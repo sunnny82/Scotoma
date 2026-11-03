@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "com.unity.pipeline": "0.9.1-exp.1"
+  }
+}
