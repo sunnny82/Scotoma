@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Scotoma.Player;
+using Scotoma.Monster;
 
 namespace Scotoma.Core
 {
@@ -21,7 +22,19 @@ namespace Scotoma.Core
     /// </summary>
     public class GameManager : MonoBehaviour
     {
-        public static GameManager Instance { get; private set; }
+        private static GameManager instance;
+        public static GameManager Instance
+        {
+            get
+            {
+                if (instance == null)
+                {
+                    instance = FindFirstObjectByType<GameManager>();
+                }
+                return instance;
+            }
+            private set => instance = value;
+        }
 
         public event Action<GameState> OnStateChanged;
         public event Action<int> OnKeycardCountChanged;
@@ -89,8 +102,8 @@ namespace Scotoma.Core
         {
             if (currentState == GameState.Ready)
             {
-                // 준비 상태에서 아무 키나 클릭 시 게임 시작
-                if (Input.anyKeyDown || Input.GetMouseButtonDown(0))
+                // 시작 대기 상태: Space, Enter, E, 또는 마우스 좌클릭 시 게임 시작
+                if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0))
                 {
                     StartGame();
                 }
@@ -232,11 +245,19 @@ namespace Scotoma.Core
                 player.ResetPlayer(defaultPlayerSpawnPosition, defaultPlayerSpawnRotation);
             }
 
-            // 2. 괴물 위치 및 회전 초기화
+            // 2. 괴물 위치, 회전 및 AI 상태 초기화
             if (monster != null)
             {
-                monster.position = defaultMonsterSpawnPosition;
-                monster.rotation = defaultMonsterSpawnRotation;
+                MonsterAI monsterAI = monster.GetComponent<MonsterAI>();
+                if (monsterAI != null)
+                {
+                    monsterAI.ResetMonster(defaultMonsterSpawnPosition, defaultMonsterSpawnRotation);
+                }
+                else
+                {
+                    monster.position = defaultMonsterSpawnPosition;
+                    monster.rotation = defaultMonsterSpawnRotation;
+                }
             }
 
             // 3. 게임 목표 및 타이머 리셋

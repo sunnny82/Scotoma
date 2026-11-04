@@ -54,6 +54,12 @@ namespace Scotoma.Player
             set => gazeDetector = value;
         }
 
+        public CanvasGroup BlinkOverlay
+        {
+            get => blinkOverlay;
+            set => blinkOverlay = value;
+        }
+
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
@@ -148,6 +154,12 @@ namespace Scotoma.Player
             if (gazeDetector != null && gazeDetector.CurrentState == GazeState.Peripheral)
             {
                 currentEyeStrain = Mathf.Min(currentEyeStrain + eyeStrainAccumulationRate * Time.deltaTime, maxEyeStrain);
+
+                // 안구 피로도 한계 도달 시 강제 눈 깜빡임 발생
+                if (currentEyeStrain >= maxEyeStrain)
+                {
+                    StartCoroutine(BlinkRoutine());
+                }
             }
         }
 

@@ -1,6 +1,7 @@
 using UnityEngine;
 using Scotoma.Core;
 using Scotoma.Gaze;
+using Scotoma.Player;
 
 namespace Scotoma.Monster
 {
@@ -36,6 +37,7 @@ namespace Scotoma.Monster
 
         private Vector3 initialSpawnPosition;
         private Quaternion initialSpawnRotation;
+        private PlayerController playerController;
 
         public MonsterState CurrentState => currentState;
         public float ChaseSpeed => chaseSpeed;
@@ -66,9 +68,13 @@ namespace Scotoma.Monster
                 }
             }
 
-            if (gazeDetector == null && playerTarget != null)
+            if (playerTarget != null)
             {
-                gazeDetector = playerTarget.GetComponentInChildren<GazeDetector>();
+                if (gazeDetector == null)
+                {
+                    gazeDetector = playerTarget.GetComponentInChildren<GazeDetector>();
+                }
+                playerController = playerTarget.GetComponent<PlayerController>();
             }
         }
 
@@ -92,6 +98,14 @@ namespace Scotoma.Monster
         /// </summary>
         private void EvaluateAIState()
         {
+            // 플레이어가 눈을 깜빡이는 동안에는 시선 억제가 풀려 돌진 추격
+            if (playerController != null && playerController.IsBlinking)
+            {
+                currentState = MonsterState.Chasing;
+                currentFocusTimer = 0.0f;
+                return;
+            }
+
             GazeState gaze = gazeDetector.CurrentState;
 
             switch (gaze)
