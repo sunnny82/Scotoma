@@ -87,6 +87,27 @@ namespace Scotoma.Core
 
         private void Update()
         {
+            if (currentState == GameState.Ready)
+            {
+                // 준비 상태에서 아무 키나 클릭 시 게임 시작
+                if (Input.anyKeyDown || Input.GetMouseButtonDown(0))
+                {
+                    StartGame();
+                }
+                return;
+            }
+
+            if (currentState == GameState.GameOver || currentState == GameState.Clear)
+            {
+                // 게임오버/클리어 상태에서 R 키 입력 시 ResetRun 메모리 즉시 재시작
+                if (Input.GetKeyDown(KeyCode.R))
+                {
+                    ResetRun();
+                    StartGame();
+                }
+                return;
+            }
+
             if (currentState == GameState.Playing)
             {
                 survivalTime += Time.deltaTime;

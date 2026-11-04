@@ -41,5 +41,80 @@ namespace Scotoma.EditorScripts
 
             Debug.Log("[URPConfigurator] URP Asset successfully configured and assigned to GraphicsSettings!");
         }
+
+        [MenuItem("Scotoma/Setup URP Materials")]
+        public static void SetupURPMaterials()
+        {
+            Shader urpLitShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLitShader == null)
+            {
+                Debug.LogError("Could not find Universal Render Pipeline/Lit shader!");
+                return;
+            }
+
+            string matDir = "Assets/_Project/Materials";
+            if (!AssetDatabase.IsValidFolder(matDir))
+            {
+                AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+            }
+
+            // 1. 바닥 머티리얼 (어두운 콘크리트 계열)
+            string floorPath = matDir + "/M_Floor.mat";
+            Material floorMat = AssetDatabase.LoadAssetAtPath<Material>(floorPath);
+            if (floorMat == null)
+            {
+                floorMat = new Material(urpLitShader) { color = new Color(0.22f, 0.23f, 0.25f) };
+                AssetDatabase.CreateAsset(floorMat, floorPath);
+            }
+
+            // 2. 벽체 머티리얼 (중간 톤 연구소 벽면)
+            string wallPath = matDir + "/M_Wall.mat";
+            Material wallMat = AssetDatabase.LoadAssetAtPath<Material>(wallPath);
+            if (wallMat == null)
+            {
+                wallMat = new Material(urpLitShader) { color = new Color(0.42f, 0.44f, 0.46f) };
+                AssetDatabase.CreateAsset(wallMat, wallPath);
+            }
+
+            // 3. 괴물 머티리얼 (어두운 크림슨 레드)
+            string monsterPath = matDir + "/M_Monster.mat";
+            Material monsterMat = AssetDatabase.LoadAssetAtPath<Material>(monsterPath);
+            if (monsterMat == null)
+            {
+                monsterMat = new Material(urpLitShader) { color = new Color(0.72f, 0.12f, 0.15f) };
+                AssetDatabase.CreateAsset(monsterMat, monsterPath);
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            // 씬의 렌더러에 머티리얼 매핑
+            GameObject floor = GameObject.Find("/Environment/Floor");
+            if (floor != null && floor.TryGetComponent<MeshRenderer>(out var floorRend))
+            {
+                floorRend.sharedMaterial = floorMat;
+            }
+
+            string[] wallNames = { "/Environment/Wall_North", "/Environment/Wall_South", "/Environment/Wall_East", "/Environment/Wall_West" };
+            foreach (var wName in wallNames)
+            {
+                GameObject wall = GameObject.Find(wName);
+                if (wall != null && wall.TryGetComponent<MeshRenderer>(out var wallRend))
+                {
+                    wallRend.sharedMaterial = wallMat;
+                }
+            }
+
+            GameObject monster = GameObject.Find("/Monster");
+            if (monster != null && monster.TryGetComponent<MeshRenderer>(out var monRend))
+            {
+                monRend.sharedMaterial = monsterMat;
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene());
+            UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+
+            Debug.Log("[URPConfigurator] URP Lit materials successfully created and applied to scene objects!");
+        }
     }
 }
