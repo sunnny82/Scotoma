@@ -59,12 +59,16 @@ namespace Scotoma.UI
         private int lastDisplayedStrain = -1;
         private GazeState lastGazeState = (GazeState)(-1);
         private bool lastOccludedState = false;
+        private bool lastForcedStaggerState = false;
+        private bool lastActiveBlinkState = false;
         private int lastKeycardCount = -1;
         private string lastInteractPrompt = null;
         private const string GazeFocusStr = "경고: 정면 초점 응시 (기습 위험!)";
         private const string GazePeripheralStr = "억제 중: 주변 시야 (안구 피로도 누적)";
         private const string GazeLostStr = "위험: 시야 완전 이탈 (초고속 돌진!)";
         private const string GazeOccludedStr = "위험: 시야 차폐 (장애물 너머 돌진 추격!)";
+        private const string GazeActiveBlinkStr = "능동 눈 깜빡임: 안구 피로도 즉시 해소 (0.20초 단기 암전)";
+        private const string GazeForcedBlinkStr = "패널티: 피로도 100% 강제 깜빡임! (0.45초 장기 암전 및 현기증)";
 
         public CanvasGroup BlinkOverlay => blinkOverlay;
         public float LeftEdgeAlpha => leftEdgeIndicator != null ? leftEdgeIndicator.color.a : 0.0f;
@@ -220,7 +224,14 @@ namespace Scotoma.UI
                 lastDisplayedStrain = currentIntStrain;
                 if (eyeStrainText != null)
                 {
-                    eyeStrainText.text = $"EYE STRAIN: {lastDisplayedStrain}%";
+                    if (lastDisplayedStrain >= 80)
+                    {
+                        eyeStrainText.text = $"EYE STRAIN: {lastDisplayedStrain}% [SPACE: 능동 깜빡임 요망!]";
+                    }
+                    else
+                    {
+                        eyeStrainText.text = $"EYE STRAIN: {lastDisplayedStrain}%";
+                    }
                 }
             }
         }
@@ -234,10 +245,33 @@ namespace Scotoma.UI
 
             GazeState currentState = player.GazeDetector.CurrentState;
             bool isOccluded = player.GazeDetector.IsOccluded;
-            if (currentState != lastGazeState || isOccluded != lastOccludedState)
+            bool isForcedStagger = player.IsForcedBlinking || player.PostBlinkStaggerRemaining > 0.0f;
+            bool isActiveBlink = player.IsBlinking && !player.IsForcedBlinking;
+
+            if (currentState != lastGazeState || isOccluded != lastOccludedState ||
+                isForcedStagger != lastForcedStaggerState || isActiveBlink != lastActiveBlinkState)
             {
                 lastGazeState = currentState;
                 lastOccludedState = isOccluded;
+                lastForcedStaggerState = isForcedStagger;
+                lastActiveBlinkState = isActiveBlink;
+
+                if (isForcedStagger)
+                {
+                    gazeStateText.text = GazeForcedBlinkStr;
+                    gazeStateText.color = highStrainColor;
+                    if (crosshairDot != null) crosshairDot.color = highStrainColor;
+                    return;
+                }
+
+                if (isActiveBlink)
+                {
+                    gazeStateText.text = GazeActiveBlinkStr;
+                    gazeStateText.color = normalStrainColor;
+                    if (crosshairDot != null) crosshairDot.color = normalStrainColor;
+                    return;
+                }
+
                 switch (currentState)
                 {
                     case GazeState.Focus:
@@ -277,7 +311,14 @@ namespace Scotoma.UI
             float leftAlpha = 0.0f;
             float rightAlpha = 0.0f;
 
-            if (state == GazeState.Focus)
+            if (player.IsForcedBlinking || player.PostBlinkStaggerRemaining > 0.0f)
+            {
+                // 강제 눈 깜빡임 패널티 중에는 양쪽 화면 테두리 모두 강렬한 적색 경고 점멸
+                float staggerPulse = 0.45f + Mathf.PingPong(Time.time * 10.0f, 0.25f);
+                leftAlpha = staggerPulse;
+                rightAlpha = staggerPulse;
+            }
+            else if (state == GazeState.Focus)
             {
                 // 정면 초점 위험 상태: 양쪽 테두리 모두 강렬한 적색 점멸
                 float pulse = 0.42f + Mathf.PingPong(Time.time * 8.0f, 0.25f);
