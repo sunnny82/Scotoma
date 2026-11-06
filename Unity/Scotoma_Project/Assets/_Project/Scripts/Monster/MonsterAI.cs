@@ -213,10 +213,119 @@ namespace Scotoma.Monster
 
         private void MoveTowardsPlayer()
         {
-            Vector3 targetPos = playerTarget.position;
-            targetPos.y = transform.position.y;
+            Vector3 currentPos = transform.position;
+            Vector3 playerPos = playerTarget.position;
+            playerPos.y = currentPos.y;
 
-            transform.position = Vector3.MoveTowards(transform.position, targetPos, chaseSpeed * Time.deltaTime);
+            Vector3 targetPos = GetNavigationTarget(currentPos, playerPos);
+            transform.position = Vector3.MoveTowards(currentPos, targetPos, chaseSpeed * Time.deltaTime);
+        }
+
+        /// <summary>
+        /// 4개 구역(중앙홀 및 동/서/북 연구실) 격벽과 기둥을 고려하여 우회 목표 지점을 계산합니다.
+        /// </summary>
+        private Vector3 GetNavigationTarget(Vector3 currentPos, Vector3 playerPos)
+        {
+            Vector3 toPlayer = playerPos - currentPos;
+            float dist = toPlayer.magnitude;
+            if (dist < 0.01f) return playerPos;
+
+            // 1. 서쪽 연구실(Room A, x = -5.0 격벽, z ∈ [-0.5, 3.5] 출입구) 진입/진출 판정
+            if (currentPos.x >= -5.0f && playerPos.x < -5.0f)
+            {
+                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
+                {
+                    return new Vector3(-4.0f, currentPos.y, 1.5f); // 출입구 정면 정렬
+                }
+                if (currentPos.x > -5.6f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
+                {
+                    return new Vector3(-6.0f, currentPos.y, 1.5f); // 출입구 통과
+                }
+            }
+            else if (currentPos.x < -5.0f && playerPos.x >= -5.0f)
+            {
+                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
+                {
+                    return new Vector3(-6.0f, currentPos.y, 1.5f); // 서쪽 방 내부 출입구 앞 정렬
+                }
+                if (currentPos.x < -4.4f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
+                {
+                    return new Vector3(-4.0f, currentPos.y, 1.5f); // 중앙홀로 출입구 통과
+                }
+            }
+
+            // 2. 동쪽 전력실(Room B, x = +5.0 격벽, z ∈ [-0.5, 3.5] 출입구) 진입/진출 판정
+            if (currentPos.x <= 5.0f && playerPos.x > 5.0f)
+            {
+                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
+                {
+                    return new Vector3(4.0f, currentPos.y, 1.5f);
+                }
+                if (currentPos.x < 5.6f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
+                {
+                    return new Vector3(6.0f, currentPos.y, 1.5f);
+                }
+            }
+            else if (currentPos.x > 5.0f && playerPos.x <= 5.0f)
+            {
+                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
+                {
+                    return new Vector3(6.0f, currentPos.y, 1.5f);
+                }
+                if (currentPos.x > 4.4f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
+                {
+                    return new Vector3(4.0f, currentPos.y, 1.5f);
+                }
+            }
+
+            // 3. 북쪽 격리실(Room C, z = +6.5 격벽, x ∈ [-2.5, +2.5] 출입구) 진입/진출 판정
+            if (currentPos.z <= 6.5f && playerPos.z > 6.5f)
+            {
+                if (currentPos.x < -1.8f || currentPos.x > 1.8f)
+                {
+                    return new Vector3(0.0f, currentPos.y, 5.5f);
+                }
+                if (currentPos.z < 7.1f && (playerPos.x < -2.0f || playerPos.x > 2.0f))
+                {
+                    return new Vector3(0.0f, currentPos.y, 7.5f);
+                }
+            }
+            else if (currentPos.z > 6.5f && playerPos.z <= 6.5f)
+            {
+                if (currentPos.x < -1.8f || currentPos.x > 1.8f)
+                {
+                    return new Vector3(0.0f, currentPos.y, 7.5f);
+                }
+                if (currentPos.z > 5.9f && (playerPos.x < -2.0f || playerPos.x > 2.0f))
+                {
+                    return new Vector3(0.0f, currentPos.y, 5.5f);
+                }
+            }
+
+            // 4. 중앙홀 기둥 등 부분 장애물 충돌 회피 슬라이딩
+            if (dist > 1.2f)
+            {
+                Vector3 dir = toPlayer / dist;
+                if (Physics.SphereCast(currentPos + dir * 0.55f, 0.35f, dir, out RaycastHit hit, dist - 1.1f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Transform hitTransform = hit.transform;
+                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) && !hitTransform.name.StartsWith("Keycard"))
+                    {
+                        Vector3 slideDir = Vector3.ProjectOnPlane(dir, hit.normal);
+                        if (slideDir.sqrMagnitude > 0.001f)
+                        {
+                            slideDir.Normalize();
+                        }
+                        else
+                        {
+                            slideDir = new Vector3(-dir.z, 0f, dir.x);
+                        }
+                        return currentPos + slideDir * 2.5f;
+                    }
+                }
+            }
+
+            return playerPos;
         }
 
         private void CheckPlayerContact()
@@ -236,13 +345,33 @@ namespace Scotoma.Monster
         }
 
         /// <summary>
-        /// 정면 주시 시 플레이어 등 뒤로 순간이동 기습
+        /// 정면 주시 시 플레이어 등 뒤로 순간이동 기습 (벽면 관통 및 맵 이탈 방지 포함)
         /// </summary>
         private void TeleportBehindPlayer()
         {
-            // 플레이어의 반대 방향(등 뒤) 벡터 계산
-            Vector3 behindVector = -playerTarget.forward * teleportBehindDistance;
-            Vector3 newPosition = playerTarget.position + behindVector;
+            Vector3 behindDir = -playerTarget.forward;
+            behindDir.y = 0f;
+            if (behindDir.sqrMagnitude < 0.001f)
+            {
+                behindDir = Vector3.back;
+            }
+            behindDir.Normalize();
+
+            Vector3 rayOrigin = new Vector3(playerTarget.position.x, transform.position.y, playerTarget.position.z) + behindDir * 0.15f;
+            float maxCheckDist = Mathf.Max(0.2f, teleportBehindDistance - 0.15f);
+            Vector3 newPosition = playerTarget.position + behindDir * teleportBehindDistance;
+
+            if (Physics.Raycast(rayOrigin, behindDir, out RaycastHit hit, maxCheckDist, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform != transform && !hit.transform.IsChildOf(transform) &&
+                    hit.transform != playerTarget && !hit.transform.IsChildOf(playerTarget))
+                {
+                    newPosition = hit.point + hit.normal * 0.65f;
+                }
+            }
+
+            newPosition.x = Mathf.Clamp(newPosition.x, -13.2f, 13.2f);
+            newPosition.z = Mathf.Clamp(newPosition.z, -13.2f, 13.2f);
             newPosition.y = transform.position.y;
 
             transform.position = newPosition;

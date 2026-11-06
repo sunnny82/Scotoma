@@ -23,15 +23,23 @@ namespace Scotoma.Gaze
         [Header("References")]
         [SerializeField] private Camera playerCamera;
         [SerializeField] private Transform monsterTarget;
+        [SerializeField] private bool checkLineOfSight = true;
 
         [Header("Debug Status (Read-Only)")]
         [SerializeField] private GazeState currentState = GazeState.Lost;
         [SerializeField] private float currentDot = 0f;
         [SerializeField] private float crossY = 0f;
+        [SerializeField] private bool isOccluded = false;
 
         public GazeState CurrentState => currentState;
         public float CurrentDot => currentDot;
         public float CrossY => crossY;
+        public bool IsOccluded => isOccluded;
+        public bool CheckLineOfSight
+        {
+            get => checkLineOfSight;
+            set => checkLineOfSight = value;
+        }
 
         public Transform MonsterTarget
         {
@@ -88,7 +96,8 @@ namespace Scotoma.Gaze
             }
 
             Vector3 forward = playerCamera.transform.forward;
-            Vector3 direction = toMonster.normalized;
+            float distance = Mathf.Sqrt(distanceSqr);
+            Vector3 direction = toMonster / distance;
 
             // 3D Vector3.Dot (내적) 계산: cos(θ)
             currentDot = Vector3.Dot(forward, direction);
@@ -96,6 +105,31 @@ namespace Scotoma.Gaze
             // 3D Vector3.Cross (외적) 계산: Y성분 부호로 좌/우 판정 (양수: 화면 우측, 음수: 화면 좌측)
             Vector3 cross = Vector3.Cross(forward, direction);
             crossY = cross.y;
+
+            // 벽면/기둥 시야 차폐(Line-of-Sight) 판정
+            isOccluded = false;
+            if (checkLineOfSight && distance > 0.3f)
+            {
+                Vector3 rayOrigin = cameraPos + direction * 0.15f;
+                float rayDist = distance - 0.15f;
+                if (Physics.Raycast(rayOrigin, direction, out RaycastHit hit, rayDist, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Transform hitTransform = hit.transform;
+                    if (hitTransform != monsterTarget && !hitTransform.IsChildOf(monsterTarget) &&
+                        hitTransform != transform.root && !hitTransform.IsChildOf(transform.root) &&
+                        !hitTransform.name.StartsWith("Keycard"))
+                    {
+                        isOccluded = true;
+                    }
+                }
+            }
+
+            if (isOccluded)
+            {
+                // 벽이나 기둥에 의해 괴물이 가려지면 시야 이탈(Lost) 상태로 전환
+                currentState = GazeState.Lost;
+                return;
+            }
 
             // 3단계 시선 판정
             if (currentDot > DOT_FOCUS_THRESHOLD)

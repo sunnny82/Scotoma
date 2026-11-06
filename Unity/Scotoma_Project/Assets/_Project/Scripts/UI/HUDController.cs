@@ -58,11 +58,13 @@ namespace Scotoma.UI
         // GC 최적화 캐시 변수
         private int lastDisplayedStrain = -1;
         private GazeState lastGazeState = (GazeState)(-1);
+        private bool lastOccludedState = false;
         private int lastKeycardCount = -1;
         private string lastInteractPrompt = null;
         private const string GazeFocusStr = "경고: 정면 초점 응시 (기습 위험!)";
         private const string GazePeripheralStr = "억제 중: 주변 시야 (안구 피로도 누적)";
         private const string GazeLostStr = "위험: 시야 완전 이탈 (초고속 돌진!)";
+        private const string GazeOccludedStr = "위험: 시야 차폐 (장애물 너머 돌진 추격!)";
 
         public CanvasGroup BlinkOverlay => blinkOverlay;
         public float LeftEdgeAlpha => leftEdgeIndicator != null ? leftEdgeIndicator.color.a : 0.0f;
@@ -231,9 +233,11 @@ namespace Scotoma.UI
             if (gazeStateText == null || player.GazeDetector == null) return;
 
             GazeState currentState = player.GazeDetector.CurrentState;
-            if (currentState != lastGazeState)
+            bool isOccluded = player.GazeDetector.IsOccluded;
+            if (currentState != lastGazeState || isOccluded != lastOccludedState)
             {
                 lastGazeState = currentState;
+                lastOccludedState = isOccluded;
                 switch (currentState)
                 {
                     case GazeState.Focus:
@@ -247,7 +251,7 @@ namespace Scotoma.UI
                         if (crosshairDot != null) crosshairDot.color = mediumStrainColor;
                         break;
                     case GazeState.Lost:
-                        gazeStateText.text = GazeLostStr;
+                        gazeStateText.text = isOccluded ? GazeOccludedStr : GazeLostStr;
                         gazeStateText.color = highStrainColor;
                         if (crosshairDot != null) crosshairDot.color = Color.gray;
                         break;

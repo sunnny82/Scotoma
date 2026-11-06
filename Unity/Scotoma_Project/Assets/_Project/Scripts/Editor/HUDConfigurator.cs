@@ -384,6 +384,8 @@ namespace Scotoma.EditorScripts
                 AssetDatabase.SaveAssets();
             }
 
+            Material wallMat = AssetDatabase.LoadAssetAtPath<Material>(matDir + "/M_Wall.mat");
+            SetupFourZoneFacility(wallMat);
             SetupFlashlightAndDarkRoom();
 
             GameObject existingObjectives = GameObject.Find("Objectives");
@@ -395,11 +397,12 @@ namespace Scotoma.EditorScripts
             GameObject objectivesRoot = new GameObject("Objectives");
             Undo.RegisterCreatedObjectUndo(objectivesRoot, "Create Objectives Root");
 
+            // 4개 구역 중 방 3개(서쪽 연구실, 동쪽 전력실, 북쪽 격리실) 내부에 키카드 1개씩 배치
             Vector3[] keycardPositions = new Vector3[]
             {
-                new Vector3(-6.0f, 1.45f, 5.0f),
-                new Vector3(6.0f, 1.45f, 5.0f),
-                new Vector3(0.0f, 1.45f, 11.0f)
+                new Vector3(-9.5f, 1.45f, 3.5f),
+                new Vector3(9.5f, 1.45f, 3.5f),
+                new Vector3(0.0f, 1.45f, 11.5f)
             };
 
             for (int i = 0; i < keycardPositions.Length; i++)
@@ -440,7 +443,74 @@ namespace Scotoma.EditorScripts
             hatchSo.ApplyModifiedProperties();
 
             SetupCanvasHUD();
-            Debug.Log("[HUDConfigurator] Phase 4 Objectives (3 Keycards + BlastHatch), Flashlight & HUD configured and saved!");
+            Debug.Log("[HUDConfigurator] Phase 4 4-Zone Facility, Objectives (3 Keycards + BlastHatch), Flashlight & HUD configured and saved!");
+        }
+
+        /// <summary>
+        /// 중앙홀 및 3개 방(서쪽 연구실, 동쪽 전력실, 북쪽 격리실) 격벽, 출입구, 시야 차폐 기둥 및 구역 조명을 생성합니다.
+        /// </summary>
+        private static void SetupFourZoneFacility(Material wallMat)
+        {
+            GameObject existingZones = GameObject.Find("FacilityZones");
+            if (existingZones != null)
+            {
+                Undo.DestroyObjectImmediate(existingZones);
+            }
+
+            GameObject zonesRoot = new GameObject("FacilityZones");
+            Undo.RegisterCreatedObjectUndo(zonesRoot, "Create FacilityZones");
+
+            // 1. 중앙홀(Central Hall) 시야 차폐 기둥 2개
+            CreateWallBlock("Pillar_West", zonesRoot.transform, new Vector3(-2.5f, 2.0f, -2.5f), new Vector3(1.0f, 4.0f, 1.0f), wallMat);
+            CreateWallBlock("Pillar_East", zonesRoot.transform, new Vector3(2.5f, 2.0f, -2.5f), new Vector3(1.0f, 4.0f, 1.0f), wallMat);
+
+            // 2. 서쪽 보안 연구실 (Room A: x = -5.0 격벽, z ∈ [-0.5, 3.5] 4m 출입구)
+            CreateWallBlock("Wall_WestRoom_South", zonesRoot.transform, new Vector3(-5.0f, 2.0f, -7.25f), new Vector3(0.4f, 4.0f, 13.5f), wallMat);
+            CreateWallBlock("Wall_WestRoom_North", zonesRoot.transform, new Vector3(-5.0f, 2.0f, 5.0f), new Vector3(0.4f, 4.0f, 3.0f), wallMat);
+            CreateWallBlock("Header_WestDoorway", zonesRoot.transform, new Vector3(-5.0f, 3.4f, 1.5f), new Vector3(0.45f, 1.2f, 4.0f), wallMat);
+            CreateZonePointLight("Light_RoomA_West", zonesRoot.transform, new Vector3(-9.5f, 3.2f, 3.5f), new Color(0.15f, 0.75f, 0.95f), 9.5f, 1.5f);
+
+            // 3. 동쪽 전력 통제실 (Room B: x = +5.0 격벽, z ∈ [-0.5, 3.5] 4m 출입구)
+            CreateWallBlock("Wall_EastRoom_South", zonesRoot.transform, new Vector3(5.0f, 2.0f, -7.25f), new Vector3(0.4f, 4.0f, 13.5f), wallMat);
+            CreateWallBlock("Wall_EastRoom_North", zonesRoot.transform, new Vector3(5.0f, 2.0f, 5.0f), new Vector3(0.4f, 4.0f, 3.0f), wallMat);
+            CreateWallBlock("Header_EastDoorway", zonesRoot.transform, new Vector3(5.0f, 3.4f, 1.5f), new Vector3(0.45f, 1.2f, 4.0f), wallMat);
+            CreateZonePointLight("Light_RoomB_East", zonesRoot.transform, new Vector3(9.5f, 3.2f, 3.5f), new Color(0.95f, 0.55f, 0.2f), 9.5f, 1.5f);
+
+            // 4. 북쪽 격리 실험실 (Room C: z = +6.5 격벽, x ∈ [-2.5, +2.5] 5m 출입구)
+            CreateWallBlock("Wall_NorthRoom_West", zonesRoot.transform, new Vector3(-8.25f, 2.0f, 6.5f), new Vector3(11.5f, 4.0f, 0.4f), wallMat);
+            CreateWallBlock("Wall_NorthRoom_East", zonesRoot.transform, new Vector3(8.25f, 2.0f, 6.5f), new Vector3(11.5f, 4.0f, 0.4f), wallMat);
+            CreateWallBlock("Header_NorthDoorway", zonesRoot.transform, new Vector3(0.0f, 3.4f, 6.5f), new Vector3(5.0f, 1.2f, 0.45f), wallMat);
+            CreateZonePointLight("Light_RoomC_North", zonesRoot.transform, new Vector3(0.0f, 3.2f, 11.5f), new Color(0.65f, 0.25f, 0.95f), 10.5f, 1.5f);
+        }
+
+        private static GameObject CreateWallBlock(string name, Transform parent, Vector3 position, Vector3 scale, Material mat)
+        {
+            GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = name;
+            block.transform.SetParent(parent, false);
+            block.transform.position = position;
+            block.transform.localScale = scale;
+
+            if (mat != null && block.TryGetComponent<MeshRenderer>(out var rend))
+            {
+                rend.sharedMaterial = mat;
+            }
+
+            return block;
+        }
+
+        private static void CreateZonePointLight(string name, Transform parent, Vector3 position, Color color, float range, float intensity)
+        {
+            GameObject lightObj = new GameObject(name);
+            lightObj.transform.SetParent(parent, false);
+            lightObj.transform.position = position;
+
+            Light ptLight = lightObj.AddComponent<Light>();
+            ptLight.type = LightType.Point;
+            ptLight.color = color;
+            ptLight.range = range;
+            ptLight.intensity = intensity;
+            ptLight.shadows = LightShadows.None;
         }
 
         private static void SetupFlashlightAndDarkRoom()
