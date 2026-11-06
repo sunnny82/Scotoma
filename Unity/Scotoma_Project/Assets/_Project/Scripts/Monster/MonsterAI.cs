@@ -49,6 +49,7 @@ namespace Scotoma.Monster
         public float ChaseSpeed => chaseSpeed;
         public float FocusTeleportDelay => focusTeleportDelay;
         public int EscalationLevel => currentEscalationLevel;
+        public float FocusNormalized => focusTeleportDelay > 0.001f ? Mathf.Clamp01(currentFocusTimer / focusTeleportDelay) : 0.0f;
 
         public GazeDetector GazeDetector
         {

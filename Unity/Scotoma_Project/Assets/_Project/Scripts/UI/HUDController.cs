@@ -28,6 +28,8 @@ namespace Scotoma.UI
         [Header("Gaze State UI")]
         [SerializeField] private Text gazeStateText;
         [SerializeField] private Image crosshairDot;
+        [SerializeField] private Image leftEdgeIndicator;
+        [SerializeField] private Image rightEdgeIndicator;
 
         [Header("Interaction UI")]
         [SerializeField] private Text interactPromptText;
@@ -63,6 +65,8 @@ namespace Scotoma.UI
         private const string GazeLostStr = "위험: 시야 완전 이탈 (초고속 돌진!)";
 
         public CanvasGroup BlinkOverlay => blinkOverlay;
+        public float LeftEdgeAlpha => leftEdgeIndicator != null ? leftEdgeIndicator.color.a : 0.0f;
+        public float RightEdgeAlpha => rightEdgeIndicator != null ? rightEdgeIndicator.color.a : 0.0f;
 
         private void Awake()
         {
@@ -116,6 +120,7 @@ namespace Scotoma.UI
 
             UpdateEyeStrainUI();
             UpdateGazeStateUI();
+            UpdateEdgeIndicators();
             UpdateInteractionUI();
         }
 
@@ -247,6 +252,75 @@ namespace Scotoma.UI
                         if (crosshairDot != null) crosshairDot.color = Color.gray;
                         break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// 외적(CrossY) 부호 기반 좌/우 화면 테두리 위협 인디케이터 갱신
+        /// CrossY < 0 : 괴물이 화면 좌측에 위치 | CrossY > 0 : 괴물이 화면 우측에 위치
+        /// </summary>
+        private void UpdateEdgeIndicators()
+        {
+            if (player.GazeDetector == null) return;
+            if (leftEdgeIndicator == null && rightEdgeIndicator == null) return;
+
+            GazeState state = player.GazeDetector.CurrentState;
+            float crossY = player.GazeDetector.CrossY;
+            float strainRatio = player.MaxEyeStrain > 0.0f ? Mathf.Clamp01(player.EyeStrain / player.MaxEyeStrain) : 0.0f;
+
+            Color targetLeftColor = highStrainColor;
+            Color targetRightColor = highStrainColor;
+            float leftAlpha = 0.0f;
+            float rightAlpha = 0.0f;
+
+            if (state == GazeState.Focus)
+            {
+                // 정면 초점 위험 상태: 양쪽 테두리 모두 강렬한 적색 점멸
+                float pulse = 0.42f + Mathf.PingPong(Time.time * 8.0f, 0.25f);
+                leftAlpha = pulse;
+                rightAlpha = pulse;
+            }
+            else if (state == GazeState.Peripheral)
+            {
+                // 주변 시야 억제 상태: 괴물이 걸려 있는 방향(CrossY 부호) 테두리에 피로도 비례 경고색 점등
+                Color edgeColor = Color.Lerp(mediumStrainColor, highStrainColor, strainRatio);
+                float intensity = Mathf.Clamp(0.25f + strainRatio * 0.35f, 0.25f, 0.60f);
+
+                if (crossY < 0.0f)
+                {
+                    targetLeftColor = edgeColor;
+                    leftAlpha = intensity;
+                }
+                else
+                {
+                    targetRightColor = edgeColor;
+                    rightAlpha = intensity;
+                }
+            }
+            else
+            {
+                // 시야 완전 이탈(Lost) 상태: 괴물이 마지막으로 위치한 방향 쪽에 붉은 잔상 경고
+                float lostPulse = 0.14f + Mathf.PingPong(Time.time * 5.0f, 0.14f);
+                if (crossY < 0.0f)
+                {
+                    leftAlpha = lostPulse;
+                }
+                else
+                {
+                    rightAlpha = lostPulse;
+                }
+            }
+
+            if (leftEdgeIndicator != null)
+            {
+                targetLeftColor.a = leftAlpha;
+                leftEdgeIndicator.color = targetLeftColor;
+            }
+
+            if (rightEdgeIndicator != null)
+            {
+                targetRightColor.a = rightAlpha;
+                rightEdgeIndicator.color = targetRightColor;
             }
         }
 

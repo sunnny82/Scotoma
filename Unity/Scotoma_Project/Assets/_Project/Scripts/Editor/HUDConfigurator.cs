@@ -82,6 +82,29 @@ namespace Scotoma.EditorScripts
             GameObject inGameHUD = CreateUIElement("InGameHUD", canvasObj);
             SetStretchFull(inGameHUD.GetComponent<RectTransform>());
 
+            // 5.0 좌/우 화면 테두리 위협 인디케이터 (CrossY 연동)
+            GameObject leftEdgeObj = CreateUIElement("LeftEdgeIndicator", inGameHUD);
+            RectTransform leftEdgeRect = leftEdgeObj.GetComponent<RectTransform>();
+            leftEdgeRect.anchorMin = new Vector2(0f, 0f);
+            leftEdgeRect.anchorMax = new Vector2(0f, 1f);
+            leftEdgeRect.pivot = new Vector2(0f, 0.5f);
+            leftEdgeRect.anchoredPosition = Vector2.zero;
+            leftEdgeRect.sizeDelta = new Vector2(96f, 0f);
+            Image leftEdgeImg = leftEdgeObj.AddComponent<Image>();
+            leftEdgeImg.color = new Color(1.0f, 0.2f, 0.2f, 0.0f);
+            leftEdgeImg.raycastTarget = false;
+
+            GameObject rightEdgeObj = CreateUIElement("RightEdgeIndicator", inGameHUD);
+            RectTransform rightEdgeRect = rightEdgeObj.GetComponent<RectTransform>();
+            rightEdgeRect.anchorMin = new Vector2(1f, 0f);
+            rightEdgeRect.anchorMax = new Vector2(1f, 1f);
+            rightEdgeRect.pivot = new Vector2(1f, 0.5f);
+            rightEdgeRect.anchoredPosition = Vector2.zero;
+            rightEdgeRect.sizeDelta = new Vector2(96f, 0f);
+            Image rightEdgeImg = rightEdgeObj.AddComponent<Image>();
+            rightEdgeImg.color = new Color(1.0f, 0.2f, 0.2f, 0.0f);
+            rightEdgeImg.raycastTarget = false;
+
             // 5.1 크로스헤어 조준점
             GameObject crosshairObj = CreateUIElement("Crosshair", inGameHUD);
             RectTransform crosshairRect = crosshairObj.GetComponent<RectTransform>();
@@ -285,6 +308,8 @@ namespace Scotoma.EditorScripts
             so.FindProperty("eyeStrainText").objectReferenceValue = strainText;
             so.FindProperty("gazeStateText").objectReferenceValue = gazeText;
             so.FindProperty("crosshairDot").objectReferenceValue = crosshairImg;
+            so.FindProperty("leftEdgeIndicator").objectReferenceValue = leftEdgeImg;
+            so.FindProperty("rightEdgeIndicator").objectReferenceValue = rightEdgeImg;
             so.FindProperty("interactPromptText").objectReferenceValue = interactPromptText;
             so.FindProperty("interactProgressSlider").objectReferenceValue = interactProgressSlider;
             so.FindProperty("keycardText").objectReferenceValue = keycardText;
@@ -343,9 +368,23 @@ namespace Scotoma.EditorScripts
                     };
                     AssetDatabase.CreateAsset(hatchMat, hatchMatPath);
                 }
+                hatchMat.EnableKeyword("_EMISSION");
+                hatchMat.SetColor("_EmissionColor", new Color(0.05f, 0.28f, 0.12f));
+                EditorUtility.SetDirty(hatchMat);
+
+                string monsterMatPath = matDir + "/M_Monster.mat";
+                Material monsterMat = AssetDatabase.LoadAssetAtPath<Material>(monsterMatPath);
+                if (monsterMat != null)
+                {
+                    monsterMat.EnableKeyword("_EMISSION");
+                    monsterMat.SetColor("_EmissionColor", new Color(0.28f, 0.03f, 0.05f));
+                    EditorUtility.SetDirty(monsterMat);
+                }
 
                 AssetDatabase.SaveAssets();
             }
+
+            SetupFlashlightAndDarkRoom();
 
             GameObject existingObjectives = GameObject.Find("Objectives");
             if (existingObjectives != null)
@@ -401,7 +440,61 @@ namespace Scotoma.EditorScripts
             hatchSo.ApplyModifiedProperties();
 
             SetupCanvasHUD();
-            Debug.Log("[HUDConfigurator] Phase 4 Objectives (3 Keycards + BlastHatch) and HUD configured and saved!");
+            Debug.Log("[HUDConfigurator] Phase 4 Objectives (3 Keycards + BlastHatch), Flashlight & HUD configured and saved!");
+        }
+
+        private static void SetupFlashlightAndDarkRoom()
+        {
+            // 1. 전역 Directional Light 어둡게 감쇠 및 암실 앰비언트 설정
+            GameObject dirLightObj = GameObject.Find("Directional Light");
+            if (dirLightObj != null && dirLightObj.TryGetComponent<Light>(out var dirLight))
+            {
+                dirLight.intensity = 0.12f;
+                dirLight.color = new Color(0.25f, 0.30f, 0.42f);
+                EditorUtility.SetDirty(dirLight);
+            }
+
+            RenderSettings.ambientLight = new Color(0.06f, 0.07f, 0.10f);
+
+            // 2. Player -> Main Camera 하위에 손전등(SpotLight) 부착
+            PlayerController player = Object.FindFirstObjectByType<PlayerController>();
+            if (player != null)
+            {
+                Camera mainCam = player.GetComponentInChildren<Camera>();
+                if (mainCam != null)
+                {
+                    Transform existingFlashlight = mainCam.transform.Find("Flashlight");
+                    GameObject flashlightObj;
+                    if (existingFlashlight != null)
+                    {
+                        flashlightObj = existingFlashlight.gameObject;
+                    }
+                    else
+                    {
+                        flashlightObj = new GameObject("Flashlight");
+                        flashlightObj.transform.SetParent(mainCam.transform, false);
+                        Undo.RegisterCreatedObjectUndo(flashlightObj, "Create Flashlight");
+                    }
+
+                    flashlightObj.transform.localPosition = new Vector3(0.15f, -0.1f, 0.1f);
+                    flashlightObj.transform.localRotation = Quaternion.identity;
+
+                    Light spotLight = flashlightObj.GetComponent<Light>();
+                    if (spotLight == null)
+                    {
+                        spotLight = flashlightObj.AddComponent<Light>();
+                    }
+
+                    spotLight.type = LightType.Spot;
+                    spotLight.range = 24.0f;
+                    spotLight.spotAngle = 92.0f;
+                    spotLight.innerSpotAngle = 38.0f;
+                    spotLight.intensity = 3.8f;
+                    spotLight.color = new Color(0.95f, 0.96f, 1.0f);
+                    spotLight.shadows = LightShadows.Soft;
+                    EditorUtility.SetDirty(spotLight);
+                }
+            }
         }
 
         private static GameObject CreateUIElement(string name, GameObject parent)

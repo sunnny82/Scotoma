@@ -30,6 +30,13 @@ namespace Scotoma.Player
         [SerializeField] private float blinkDuration = 0.25f; // 0.25초 암전
         [SerializeField] private CanvasGroup blinkOverlay;
 
+        [Header("Immersion & Focus Pressure")]
+        [SerializeField] private Camera playerCamera;
+        [SerializeField] private float defaultFOV = 60.0f;
+        [SerializeField] private float focusMinFOV = 50.0f;
+        [SerializeField] private float fovTransitionSpeed = 6.0f;
+        [SerializeField] private float maxFocusShakeAngle = 1.6f;
+
         [Header("State")]
         [SerializeField] private bool canMove = true;
         [SerializeField] private bool isBlinking = false;
@@ -41,6 +48,7 @@ namespace Scotoma.Player
         public float EyeStrain => currentEyeStrain;
         public float MaxEyeStrain => maxEyeStrain;
         public bool IsBlinking => isBlinking;
+        public float CurrentFOV => playerCamera != null ? playerCamera.fieldOfView : defaultFOV;
 
         public bool CanMove
         {
@@ -64,13 +72,19 @@ namespace Scotoma.Player
         {
             characterController = GetComponent<CharacterController>();
 
-            if (cameraTransform == null)
+            if (playerCamera == null)
             {
-                Camera cam = GetComponentInChildren<Camera>();
-                if (cam != null)
-                {
-                    cameraTransform = cam.transform;
-                }
+                playerCamera = GetComponentInChildren<Camera>();
+            }
+
+            if (cameraTransform == null && playerCamera != null)
+            {
+                cameraTransform = playerCamera.transform;
+            }
+
+            if (playerCamera != null)
+            {
+                defaultFOV = playerCamera.fieldOfView;
             }
 
             if (gazeDetector == null)
@@ -93,6 +107,7 @@ namespace Scotoma.Player
             HandleMovement();
             HandleBlinkInput();
             UpdateEyeStrain();
+            UpdateCameraPressure();
         }
 
         private void HandleLook()
@@ -164,6 +179,40 @@ namespace Scotoma.Player
         }
 
         /// <summary>
+        /// 정면 응시(Focus) 및 고피로도 시 카메라 FOV 압박 및 미세 떨림(Camera Shake) 연출
+        /// </summary>
+        private void UpdateCameraPressure()
+        {
+            if (gazeDetector == null || cameraTransform == null) return;
+
+            if (gazeDetector.CurrentState == GazeState.Focus && !isBlinking)
+            {
+                if (playerCamera != null)
+                {
+                    playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, focusMinFOV, Time.deltaTime * fovTransitionSpeed);
+                }
+
+                float shakeX = Mathf.Sin(Time.time * 48.0f) * maxFocusShakeAngle;
+                float shakeZ = Mathf.Cos(Time.time * 55.0f) * (maxFocusShakeAngle * 0.65f);
+                cameraTransform.localRotation = Quaternion.Euler(pitch + shakeX, 0.0f, shakeZ);
+            }
+            else
+            {
+                if (playerCamera != null)
+                {
+                    playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, defaultFOV, Time.deltaTime * fovTransitionSpeed * 1.5f);
+                }
+
+                if (gazeDetector.CurrentState == GazeState.Peripheral && currentEyeStrain > 75.0f && !isBlinking)
+                {
+                    float strainRatio = (currentEyeStrain - 75.0f) / 25.0f;
+                    float tremor = Mathf.Sin(Time.time * 32.0f) * (0.45f * strainRatio);
+                    cameraTransform.localRotation = Quaternion.Euler(pitch + tremor, 0.0f, 0.0f);
+                }
+            }
+        }
+
+        /// <summary>
         /// 눈 깜빡임 루틴: 0.25초 동안 암전 및 안구 피로도 0으로 초기화
         /// </summary>
         public IEnumerator BlinkRoutine()
@@ -204,6 +253,11 @@ namespace Scotoma.Player
             if (cameraTransform != null)
             {
                 cameraTransform.localRotation = Quaternion.identity;
+            }
+
+            if (playerCamera != null)
+            {
+                playerCamera.fieldOfView = defaultFOV;
             }
 
             if (characterController != null)
