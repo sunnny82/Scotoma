@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using Scotoma.Player;
 using Scotoma.Monster;
+using Scotoma.Interaction;
 
 namespace Scotoma.Core
 {
@@ -61,6 +62,8 @@ namespace Scotoma.Core
         private Quaternion defaultPlayerSpawnRotation = Quaternion.identity;
         private Vector3 defaultMonsterSpawnPosition = Vector3.zero;
         private Quaternion defaultMonsterSpawnRotation = Quaternion.identity;
+        private Keycard[] cachedKeycards;
+        private BlastHatch[] cachedBlastHatches;
 
         public GameState CurrentState => currentState;
         public int CollectedKeycards => collectedKeycards;
@@ -91,6 +94,7 @@ namespace Scotoma.Core
             Instance = this;
 
             CacheSpawnPoints();
+            CacheInteractables();
         }
 
         private void Start()
@@ -163,6 +167,12 @@ namespace Scotoma.Core
                 defaultMonsterSpawnPosition = monster.transform.position;
                 defaultMonsterSpawnRotation = monster.transform.rotation;
             }
+        }
+
+        private void CacheInteractables()
+        {
+            cachedKeycards = FindObjectsByType<Keycard>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            cachedBlastHatches = FindObjectsByType<BlastHatch>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         }
 
         /// <summary>
@@ -260,12 +270,40 @@ namespace Scotoma.Core
                 }
             }
 
-            // 3. 게임 목표 및 타이머 리셋
+            // 3. 키카드 및 방폭 해치 메모리 상 초기 상태 복구
+            if (cachedKeycards == null || cachedKeycards.Length == 0)
+            {
+                CacheInteractables();
+            }
+
+            if (cachedKeycards != null)
+            {
+                for (int i = 0; i < cachedKeycards.Length; i++)
+                {
+                    if (cachedKeycards[i] != null)
+                    {
+                        cachedKeycards[i].ResetInteractable();
+                    }
+                }
+            }
+
+            if (cachedBlastHatches != null)
+            {
+                for (int i = 0; i < cachedBlastHatches.Length; i++)
+                {
+                    if (cachedBlastHatches[i] != null)
+                    {
+                        cachedBlastHatches[i].ResetInteractable();
+                    }
+                }
+            }
+
+            // 4. 게임 목표 및 타이머 리셋
             collectedKeycards = 0;
             survivalTime = 0.0f;
             OnKeycardCountChanged?.Invoke(collectedKeycards);
 
-            // 4. 상태를 Ready로 원복 (재도전 준비 완료)
+            // 5. 상태를 Ready로 원복 (재도전 준비 완료)
             ChangeState(GameState.Ready);
         }
 

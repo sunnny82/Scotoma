@@ -7,6 +7,7 @@ using UnityEditor.SceneManagement;
 using Scotoma.Core;
 using Scotoma.Player;
 using Scotoma.UI;
+using Scotoma.Interaction;
 
 namespace Scotoma.EditorScripts
 {
@@ -103,6 +104,51 @@ namespace Scotoma.EditorScripts
             gazeText.text = "";
             gazeText.raycastTarget = false;
 
+            // 5.2b 상호작용 안내 텍스트 (InteractPromptText)
+            GameObject interactPromptObj = CreateUIElement("InteractPromptText", inGameHUD);
+            RectTransform interactPromptRect = interactPromptObj.GetComponent<RectTransform>();
+            interactPromptRect.sizeDelta = new Vector2(650, 32);
+            interactPromptRect.anchoredPosition = new Vector2(0, -78);
+            Text interactPromptText = interactPromptObj.AddComponent<Text>();
+            interactPromptText.font = defaultFont;
+            interactPromptText.fontSize = 19;
+            interactPromptText.fontStyle = FontStyle.Bold;
+            interactPromptText.alignment = TextAnchor.MiddleCenter;
+            interactPromptText.color = new Color(0.2f, 0.8f, 1.0f);
+            interactPromptText.text = "";
+            interactPromptText.raycastTarget = false;
+            interactPromptObj.SetActive(false);
+
+            // 5.2c 홀드형 상호작용 진행 바 (InteractProgressBar)
+            GameObject interactBarObj = CreateUIElement("InteractProgressBar", inGameHUD);
+            RectTransform interactBarRect = interactBarObj.GetComponent<RectTransform>();
+            interactBarRect.sizeDelta = new Vector2(240, 14);
+            interactBarRect.anchoredPosition = new Vector2(0, -108);
+            Image interactBarBg = interactBarObj.AddComponent<Image>();
+            interactBarBg.color = new Color(0.08f, 0.1f, 0.14f, 0.9f);
+            Slider interactProgressSlider = interactBarObj.AddComponent<Slider>();
+            interactProgressSlider.minValue = 0f;
+            interactProgressSlider.maxValue = 1f;
+            interactProgressSlider.value = 0f;
+            interactProgressSlider.interactable = false;
+
+            GameObject interactFillArea = CreateUIElement("Fill Area", interactBarObj);
+            RectTransform interactFillAreaRect = interactFillArea.GetComponent<RectTransform>();
+            interactFillAreaRect.anchorMin = Vector2.zero;
+            interactFillAreaRect.anchorMax = Vector2.one;
+            interactFillAreaRect.offsetMin = new Vector2(2, 2);
+            interactFillAreaRect.offsetMax = new Vector2(-2, -2);
+
+            GameObject interactFillObj = CreateUIElement("Fill", interactFillArea);
+            RectTransform interactFillRect = interactFillObj.GetComponent<RectTransform>();
+            interactFillRect.anchorMin = Vector2.zero;
+            interactFillRect.anchorMax = Vector2.one;
+            interactFillRect.sizeDelta = Vector2.zero;
+            Image interactFillImg = interactFillObj.AddComponent<Image>();
+            interactFillImg.color = new Color(0.2f, 1.0f, 0.6f);
+            interactProgressSlider.fillRect = interactFillRect;
+            interactBarObj.SetActive(false);
+
             // 5.3 키카드 트래커 텍스트
             GameObject keycardTextObj = CreateUIElement("KeycardTrackerText", inGameHUD);
             RectTransform keycardRect = keycardTextObj.GetComponent<RectTransform>();
@@ -110,7 +156,7 @@ namespace Scotoma.EditorScripts
             keycardRect.anchorMax = new Vector2(0, 1);
             keycardRect.pivot = new Vector2(0, 1);
             keycardRect.anchoredPosition = new Vector2(40, -40);
-            keycardRect.sizeDelta = new Vector2(350, 40);
+            keycardRect.sizeDelta = new Vector2(650, 40);
             Text keycardText = keycardTextObj.AddComponent<Text>();
             keycardText.font = defaultFont;
             keycardText.fontSize = 24;
@@ -176,12 +222,13 @@ namespace Scotoma.EditorScripts
 
             string guideContent =
                 "■ 게임 규칙 및 생존 지침:\n\n" +
-                "1. 괴물을 [정면 초점]으로 1.2초 이상 응시하면 플레이어 등 뒤로 기습 순간이동합니다!\n" +
+                "1. 괴물을 [정면 초점]으로 응시하면 플레이어 등 뒤로 기습 순간이동합니다!\n" +
                 "2. 괴물을 [화면 밖]으로 완전히 놓치면 초고속으로 돌진해 옵니다!\n" +
                 "3. 괴물을 [화면 구석 주변 시야]에 아슬아슬하게 걸쳐두어 행동을 억제하십시오.\n" +
                 "4. 억제 중에는 [안구 피로도]가 누적되며, Spacebar를 눌러 눈을 깜빡여야 해소됩니다.\n" +
-                "5. 시설에 흩어진 [키카드 3개]를 모두 찾아 방폭 해치로 탈출하십시오.\n\n" +
-                "[조작법] WASD: 이동 | 마우스: 시선 회전 | Spacebar: 눈 깜빡임 | ESC: 일시정지";
+                "5. [키카드 3개]를 E 키 홀드로 스캔하여 회수하고 남쪽 방폭 해치로 탈출하십시오.\n" +
+                "   (주의: 키카드를 회수할 때마다 괴물의 이동 속도와 기습 반응이 점점 빨라집니다!)\n\n" +
+                "[조작법] WASD: 이동 | 마우스: 시선 회전 | E(홀드): 스캔/개방 | Space: 깜빡임 | ESC: 일시정지";
             CreatePanelText(readyPanel, "Guide", guideContent, 16, FontStyle.Normal, Color.white, new Vector2(0, -20), new Vector2(680, 240), defaultFont, TextAnchor.MiddleLeft);
 
             GameObject startBtn = CreateButton(readyPanel, "StartButton", "[ 마우스 클릭 또는 아무 키를 눌러 플레이 시작 ]", new Vector2(0, -180), new Vector2(500, 50), defaultFont, 20);
@@ -215,21 +262,31 @@ namespace Scotoma.EditorScripts
             UnityEditor.Events.UnityEventTools.AddPersistentListener(clearRestartBtn.GetComponent<Button>().onClick, hudController.OnClickRestart);
             clearPanel.SetActive(false);
 
-            // 10. HUDController 및 PlayerController 레퍼런스 연결
+            // 10. HUDController 및 PlayerController, PlayerInteractor 레퍼런스 연결
             PlayerController player = Object.FindFirstObjectByType<PlayerController>();
+            PlayerInteractor playerInteractor = null;
             if (player != null)
             {
                 player.BlinkOverlay = blinkGroup;
+                playerInteractor = player.GetComponent<PlayerInteractor>();
+                if (playerInteractor == null)
+                {
+                    playerInteractor = player.gameObject.AddComponent<PlayerInteractor>();
+                }
                 EditorUtility.SetDirty(player);
+                EditorUtility.SetDirty(playerInteractor);
             }
 
             SerializedObject so = new SerializedObject(hudController);
             so.FindProperty("player").objectReferenceValue = player;
+            so.FindProperty("playerInteractor").objectReferenceValue = playerInteractor;
             so.FindProperty("eyeStrainSlider").objectReferenceValue = strainSlider;
             so.FindProperty("eyeStrainFill").objectReferenceValue = fillImg;
             so.FindProperty("eyeStrainText").objectReferenceValue = strainText;
             so.FindProperty("gazeStateText").objectReferenceValue = gazeText;
             so.FindProperty("crosshairDot").objectReferenceValue = crosshairImg;
+            so.FindProperty("interactPromptText").objectReferenceValue = interactPromptText;
+            so.FindProperty("interactProgressSlider").objectReferenceValue = interactProgressSlider;
             so.FindProperty("keycardText").objectReferenceValue = keycardText;
             so.FindProperty("blinkOverlay").objectReferenceValue = blinkGroup;
             so.FindProperty("inGameHUD").objectReferenceValue = inGameHUD;
@@ -238,6 +295,7 @@ namespace Scotoma.EditorScripts
             so.FindProperty("gameOverPanel").objectReferenceValue = gameOverPanel;
             so.FindProperty("clearPanel").objectReferenceValue = clearPanel;
             so.FindProperty("survivalTimeText").objectReferenceValue = goSurvivalTextObj.GetComponent<Text>();
+            so.FindProperty("clearSurvivalTimeText").objectReferenceValue = clearSurvivalTextObj.GetComponent<Text>();
             so.ApplyModifiedProperties();
 
             EditorUtility.SetDirty(hudController);
@@ -245,6 +303,105 @@ namespace Scotoma.EditorScripts
             EditorSceneManager.SaveOpenScenes();
 
             Debug.Log("[HUDConfigurator] Canvas HUD successfully configured, serialized, and saved to Main scene!");
+        }
+
+        [MenuItem("Scotoma/Setup Phase 4 Objectives & HUD")]
+        public static void SetupObjectivesAndHUD()
+        {
+            Shader urpLitShader = Shader.Find("Universal Render Pipeline/Lit");
+            string matDir = "Assets/_Project/Materials";
+            if (!AssetDatabase.IsValidFolder(matDir))
+            {
+                AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+            }
+
+            Material keycardMat = null;
+            Material hatchMat = null;
+
+            if (urpLitShader != null)
+            {
+                string kcMatPath = matDir + "/M_Keycard.mat";
+                keycardMat = AssetDatabase.LoadAssetAtPath<Material>(kcMatPath);
+                if (keycardMat == null)
+                {
+                    keycardMat = new Material(urpLitShader)
+                    {
+                        color = new Color(0.15f, 0.9f, 1.0f)
+                    };
+                    keycardMat.EnableKeyword("_EMISSION");
+                    keycardMat.SetColor("_EmissionColor", new Color(0.1f, 0.6f, 0.8f));
+                    AssetDatabase.CreateAsset(keycardMat, kcMatPath);
+                }
+
+                string hatchMatPath = matDir + "/M_BlastHatch.mat";
+                hatchMat = AssetDatabase.LoadAssetAtPath<Material>(hatchMatPath);
+                if (hatchMat == null)
+                {
+                    hatchMat = new Material(urpLitShader)
+                    {
+                        color = new Color(0.18f, 0.55f, 0.32f)
+                    };
+                    AssetDatabase.CreateAsset(hatchMat, hatchMatPath);
+                }
+
+                AssetDatabase.SaveAssets();
+            }
+
+            GameObject existingObjectives = GameObject.Find("Objectives");
+            if (existingObjectives != null)
+            {
+                Undo.DestroyObjectImmediate(existingObjectives);
+            }
+
+            GameObject objectivesRoot = new GameObject("Objectives");
+            Undo.RegisterCreatedObjectUndo(objectivesRoot, "Create Objectives Root");
+
+            Vector3[] keycardPositions = new Vector3[]
+            {
+                new Vector3(-6.0f, 1.45f, 5.0f),
+                new Vector3(6.0f, 1.45f, 5.0f),
+                new Vector3(0.0f, 1.45f, 11.0f)
+            };
+
+            for (int i = 0; i < keycardPositions.Length; i++)
+            {
+                GameObject kcObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                kcObj.name = $"Keycard_{i + 1}";
+                kcObj.transform.SetParent(objectivesRoot.transform, false);
+                kcObj.transform.position = keycardPositions[i];
+                kcObj.transform.localScale = new Vector3(0.45f, 0.65f, 0.1f);
+                kcObj.transform.rotation = Quaternion.Euler(0f, 25f * (i + 1), 15f);
+
+                if (keycardMat != null && kcObj.TryGetComponent<MeshRenderer>(out var rend))
+                {
+                    rend.sharedMaterial = keycardMat;
+                }
+
+                Keycard kcComp = kcObj.AddComponent<Keycard>();
+                SerializedObject kcSo = new SerializedObject(kcComp);
+                kcSo.FindProperty("keycardId").intValue = i + 1;
+                kcSo.FindProperty("holdDuration").floatValue = 1.5f;
+                kcSo.ApplyModifiedProperties();
+            }
+
+            GameObject hatchObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            hatchObj.name = "BlastHatch";
+            hatchObj.transform.SetParent(objectivesRoot.transform, false);
+            hatchObj.transform.position = new Vector3(0.0f, 1.25f, -13.8f);
+            hatchObj.transform.localScale = new Vector3(2.2f, 2.5f, 0.4f);
+
+            if (hatchMat != null && hatchObj.TryGetComponent<MeshRenderer>(out var hatchRend))
+            {
+                hatchRend.sharedMaterial = hatchMat;
+            }
+
+            BlastHatch hatchComp = hatchObj.AddComponent<BlastHatch>();
+            SerializedObject hatchSo = new SerializedObject(hatchComp);
+            hatchSo.FindProperty("holdDuration").floatValue = 2.0f;
+            hatchSo.ApplyModifiedProperties();
+
+            SetupCanvasHUD();
+            Debug.Log("[HUDConfigurator] Phase 4 Objectives (3 Keycards + BlastHatch) and HUD configured and saved!");
         }
 
         private static GameObject CreateUIElement(string name, GameObject parent)

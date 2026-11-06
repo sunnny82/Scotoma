@@ -26,14 +26,20 @@ namespace Scotoma.Monster
         [SerializeField] private Transform playerTarget;
 
         [Header("Movement Settings")]
-        [SerializeField] private float chaseSpeed = 9.0f;          // 초고속 돌진 속도
-        [SerializeField] private float attackDistance = 1.5f;       // 플레이어 타격 판정 거리
-        [SerializeField] private float focusTeleportDelay = 1.2f;   // 정면 주시 지속 시 순간이동 지연 시간
-        [SerializeField] private float teleportBehindDistance = 3.0f; // 플레이어 등 뒤 출현 거리
+        [SerializeField] private float baseChaseSpeed = 9.0f;          // 기본 초고속 돌진 속도
+        [SerializeField] private float speedIncreasePerKeycard = 1.5f; // 키카드 1개당 속도 증가량
+        [SerializeField] private float attackDistance = 1.5f;          // 플레이어 타격 판정 거리
+        [SerializeField] private float baseFocusTeleportDelay = 1.2f;  // 기본 정면 주시 순간이동 지연 시간
+        [SerializeField] private float focusDelayDecreasePerKeycard = 0.15f; // 키카드 1개당 기습 대기시간 단축량
+        [SerializeField] private float minFocusTeleportDelay = 0.6f;   // 최소 기습 대기시간 하한선
+        [SerializeField] private float teleportBehindDistance = 3.0f;  // 플레이어 등 뒤 출현 거리
 
         [Header("Status (Read-Only)")]
         [SerializeField] private MonsterState currentState = MonsterState.Idle;
         [SerializeField] private float currentFocusTimer = 0.0f;
+        [SerializeField] private float chaseSpeed = 9.0f;
+        [SerializeField] private float focusTeleportDelay = 1.2f;
+        [SerializeField] private int currentEscalationLevel = 0;
 
         private Vector3 initialSpawnPosition;
         private Quaternion initialSpawnRotation;
@@ -41,6 +47,8 @@ namespace Scotoma.Monster
 
         public MonsterState CurrentState => currentState;
         public float ChaseSpeed => chaseSpeed;
+        public float FocusTeleportDelay => focusTeleportDelay;
+        public int EscalationLevel => currentEscalationLevel;
 
         public GazeDetector GazeDetector
         {
@@ -76,6 +84,35 @@ namespace Scotoma.Monster
                 }
                 playerController = playerTarget.GetComponent<PlayerController>();
             }
+
+            ApplyEscalation(0);
+        }
+
+        private void OnEnable()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnKeycardCountChanged += ApplyEscalation;
+                ApplyEscalation(GameManager.Instance.CollectedKeycards);
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnKeycardCountChanged -= ApplyEscalation;
+            }
+        }
+
+        /// <summary>
+        /// 회수된 키카드 개수에 비례하여 괴물의 돌진 속도와 기습 순간이동 반응 속도를 강화(Escalation)합니다.
+        /// </summary>
+        public void ApplyEscalation(int keycardCount)
+        {
+            currentEscalationLevel = Mathf.Max(0, keycardCount);
+            chaseSpeed = baseChaseSpeed + (currentEscalationLevel * speedIncreasePerKeycard);
+            focusTeleportDelay = Mathf.Max(minFocusTeleportDelay, baseFocusTeleportDelay - (currentEscalationLevel * focusDelayDecreasePerKeycard));
         }
 
         private void Update()
@@ -220,6 +257,7 @@ namespace Scotoma.Monster
             transform.rotation = spawnRotation;
             currentState = MonsterState.Idle;
             currentFocusTimer = 0.0f;
+            ApplyEscalation(0);
         }
 
         private void OnDrawGizmosSelected()

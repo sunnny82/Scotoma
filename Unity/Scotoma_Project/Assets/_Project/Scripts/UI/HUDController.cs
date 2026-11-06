@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using Scotoma.Core;
 using Scotoma.Player;
 using Scotoma.Gaze;
+using Scotoma.Interaction;
 
 namespace Scotoma.UI
 {
@@ -14,6 +15,7 @@ namespace Scotoma.UI
     {
         [Header("Entity References")]
         [SerializeField] private PlayerController player;
+        [SerializeField] private PlayerInteractor playerInteractor;
 
         [Header("Eye Strain UI")]
         [SerializeField] private Slider eyeStrainSlider;
@@ -26,6 +28,10 @@ namespace Scotoma.UI
         [Header("Gaze State UI")]
         [SerializeField] private Text gazeStateText;
         [SerializeField] private Image crosshairDot;
+
+        [Header("Interaction UI")]
+        [SerializeField] private Text interactPromptText;
+        [SerializeField] private Slider interactProgressSlider;
 
         [Header("Keycard Objective UI")]
         [SerializeField] private Text keycardText;
@@ -45,11 +51,13 @@ namespace Scotoma.UI
         [Header("Summary Texts")]
         [SerializeField] private Text gameOverReasonText;
         [SerializeField] private Text survivalTimeText;
+        [SerializeField] private Text clearSurvivalTimeText;
 
         // GC 최적화 캐시 변수
         private int lastDisplayedStrain = -1;
         private GazeState lastGazeState = (GazeState)(-1);
         private int lastKeycardCount = -1;
+        private string lastInteractPrompt = null;
         private const string GazeFocusStr = "경고: 정면 초점 응시 (기습 위험!)";
         private const string GazePeripheralStr = "억제 중: 주변 시야 (안구 피로도 누적)";
         private const string GazeLostStr = "위험: 시야 완전 이탈 (초고속 돌진!)";
@@ -61,6 +69,11 @@ namespace Scotoma.UI
             if (player == null)
             {
                 player = FindFirstObjectByType<PlayerController>();
+            }
+
+            if (playerInteractor == null && player != null)
+            {
+                playerInteractor = player.GetComponent<PlayerInteractor>();
             }
 
             // PlayerController에 암전 오버레이 자동 등록
@@ -103,6 +116,63 @@ namespace Scotoma.UI
 
             UpdateEyeStrainUI();
             UpdateGazeStateUI();
+            UpdateInteractionUI();
+        }
+
+        /// <summary>
+        /// 상호작용 프롬프트 및 홀드 진행 바 갱신 (GC 최소화)
+        /// </summary>
+        private void UpdateInteractionUI()
+        {
+            if (playerInteractor == null) return;
+
+            IInteractable target = playerInteractor.CurrentTarget;
+            if (target != null)
+            {
+                if (interactPromptText != null)
+                {
+                    if (!interactPromptText.gameObject.activeSelf)
+                    {
+                        interactPromptText.gameObject.SetActive(true);
+                    }
+
+                    string prompt = target.GetInteractPrompt();
+                    if (!ReferenceEquals(lastInteractPrompt, prompt))
+                    {
+                        lastInteractPrompt = prompt;
+                        interactPromptText.text = prompt;
+                    }
+
+                    interactPromptText.color = target.CanInteract() ? normalStrainColor : mediumStrainColor;
+                }
+
+                if (interactProgressSlider != null)
+                {
+                    bool showSlider = playerInteractor.IsHolding && target.CanInteract();
+                    if (interactProgressSlider.gameObject.activeSelf != showSlider)
+                    {
+                        interactProgressSlider.gameObject.SetActive(showSlider);
+                    }
+
+                    if (showSlider)
+                    {
+                        interactProgressSlider.value = playerInteractor.HoldProgress;
+                    }
+                }
+            }
+            else
+            {
+                if (interactPromptText != null && interactPromptText.gameObject.activeSelf)
+                {
+                    interactPromptText.gameObject.SetActive(false);
+                    lastInteractPrompt = null;
+                }
+
+                if (interactProgressSlider != null && interactProgressSlider.gameObject.activeSelf)
+                {
+                    interactProgressSlider.gameObject.SetActive(false);
+                }
+            }
         }
 
         /// <summary>
@@ -181,7 +251,7 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// 키카드 획득 카운트 갱신
+        /// 키카드 획득 카운트 및 괴물 각성 단계 UI 갱신
         /// </summary>
         private void HandleKeycardCountChanged(int currentCount)
         {
@@ -190,7 +260,22 @@ namespace Scotoma.UI
 
             if (keycardText != null && GameManager.Instance != null)
             {
-                keycardText.text = $"KEYCARDS: {currentCount} / {GameManager.Instance.RequiredKeycards}";
+                int required = GameManager.Instance.RequiredKeycards;
+                if (currentCount <= 0)
+                {
+                    keycardText.text = $"KEYCARDS: 0 / {required}";
+                    keycardText.color = Color.white;
+                }
+                else if (currentCount < required)
+                {
+                    keycardText.text = $"KEYCARDS: {currentCount} / {required}  [괴물 각성 {currentCount}단계!]";
+                    keycardText.color = mediumStrainColor;
+                }
+                else
+                {
+                    keycardText.text = $"KEYCARDS: {currentCount} / {required}  [방폭 해치 개방 가능!]";
+                    keycardText.color = new Color(0.3f, 1.0f, 0.4f);
+                }
             }
         }
 
@@ -214,9 +299,16 @@ namespace Scotoma.UI
             }
             else if (newState == GameState.Clear)
             {
-                if (survivalTimeText != null && GameManager.Instance != null)
+                string clearStr = GameManager.Instance != null
+                    ? $"탈출 성공 시간: {GameManager.Instance.SurvivalTime:F1}초"
+                    : "탈출 성공!";
+                if (clearSurvivalTimeText != null)
                 {
-                    survivalTimeText.text = $"탈출 성공 시간: {GameManager.Instance.SurvivalTime:F1}초";
+                    clearSurvivalTimeText.text = clearStr;
+                }
+                else if (survivalTimeText != null)
+                {
+                    survivalTimeText.text = clearStr;
                 }
             }
         }
