@@ -24,3 +24,10 @@ East wing URP material derivatives: Assets/_Project/Materials/Map/EastWing.
 - medical_box: https://polyhaven.com/a/medical_box
 
 North wing URP material derivatives: Assets/_Project/Materials/Map/NorthWing.
+
+- SchoolChair_01: https://polyhaven.com/a/SchoolChair_01
+- mid_century_lounge_chair: https://polyhaven.com/a/mid_century_lounge_chair
+- industrial_coffee_table: https://polyhaven.com/a/industrial_coffee_table
+- vintage_radio_transceiver: https://polyhaven.com/a/vintage_radio_transceiver
+
+South wing URP material derivatives: Assets/_Project/Materials/Map/SouthWing.
