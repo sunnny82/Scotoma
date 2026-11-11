@@ -18,3 +18,9 @@ URP materials and packed metallic/smoothness maps are maintained separately unde
 - portable_generator: https://polyhaven.com/a/portable_generator
 
 East wing URP material derivatives: Assets/_Project/Materials/Map/EastWing.
+
+- security_camera_01: https://polyhaven.com/a/security_camera_01
+- television_02: https://polyhaven.com/a/television_02
+- medical_box: https://polyhaven.com/a/medical_box
+
+North wing URP material derivatives: Assets/_Project/Materials/Map/NorthWing.
