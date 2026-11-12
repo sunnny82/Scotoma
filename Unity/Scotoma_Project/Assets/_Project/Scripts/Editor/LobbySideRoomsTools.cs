@@ -26,6 +26,8 @@ namespace Scotoma.EditorScripts
                 throw new InvalidOperationException("Open the saved lobby in Edit mode.");
             if (GameObject.Find("Lobby_Second_Pass") == null || GameObject.Find(RootName) != null)
                 throw new InvalidOperationException("Second pass required; existing side-room work is never overwritten.");
+            if (GameObject.Find("Lobby_Floor") == null || Mathf.Abs(GameObject.Find("Lobby_Floor").transform.localScale.x - 36.6f) > .01f)
+                throw new InvalidOperationException("This generator targets the original 36m layout; do not rebuild interior rooms in the open hall.");
             LobbyAssetMaterials.Folder(Output + "/Meshes");
             ceramic = Material("Ceramic", new Color(.72f,.75f,.70f), .68f);
             partition = Material("Stall_Paint", new Color(.27f,.34f,.30f), .2f);
