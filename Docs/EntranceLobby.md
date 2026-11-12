@@ -217,3 +217,12 @@
 가져오기 재현: 저장소 루트에서 `python Tools/prepare_lobby_downloads.py` → Unity 메뉴 `Scotoma > Map > Prepare Downloaded Lobby Details` → 저장된 로비에서 `Apply Downloaded Lobby Details`(한 번만). 다운로드 ZIP은 `Temp/Imports`에 보관한다. 작업 전 씬 사본은 프로젝트의 `Temp/Lobby_Before_Downloaded_Details.unity`에 보관했다. 패키지·프로젝트 설정은 변경하지 않았다.
 
 검증: Unity 컴파일 오류 0건, 콘솔 오류 0건. Play 프레임 진행, 실제 CharacterController로 24개 목적지 이동 통과(0.5m 도달 격자 1,609개), 누락 스크립트·잘못된 재질 0개. 입구·직원 공간·수납장·승강기·등기구 화면을 검토했다. 기존 HUDConfigurator/API·재질 도구의 경고와 Unity 계정 연결 경고는 남아 있다.
+
+
+## 대기석을 접수대 앞 4인 구성으로 통합
+
+좌우에 앞뒤로 나뉜 2인 대기석 네 세트를 `Lobby_Front_Waiting` 아래의 좌우 4인 대기석 두 세트로 통합했다. 각 중심은 X=±7, Z=6.2이며 테이블 한 개와 의자 네 개를 사용한다. 테이블은 기존 에셋의 높이 0.43m를 유지하고 폭 1.5m·깊이 0.78m로 넓혔다. 의자는 앞뒤에 두 개씩 마주 보게 배치하며 기존 크기를 유지했다. 뒤쪽의 중복 테이블 두 개는 비활성화해 보관했다.
+
+서류 네 개와 컵 두 개를 새 테이블 위에 재배치하고 대기석 관련 바닥 종이·오염과 벽 공지도 앞쪽으로 이동했다. 대기석 가구 전체가 접수대 앞면(Z=9.3)보다 앞에 있으며, 의자 뒤끝은 Z≈7.78이다. 입구 중앙 통로와 접수대 업무 공간은 유지한다. 메뉴는 `Scotoma > Map > Arrange Four Seat Lobby Waiting Areas`이며 저장된 로비에 한 번만 적용한다.
+
+검증: Unity 컴파일·콘솔 오류 0건. 실제 CharacterController로 입구·양쪽 대기석·접수대 우회·직원 공간·승강기를 포함한 24개 목적지 이동 통과(도달 격자 1,587개). 좌우 각각 테이블 1개·의자 4개와 모든 대기 가구가 접수대 앞에 있는지 검사했다. 누락 스크립트·잘못된 재질 0개, 좌우 대기석 눈높이 화면 확인 완료.
