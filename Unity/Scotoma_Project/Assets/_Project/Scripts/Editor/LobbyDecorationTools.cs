@@ -225,6 +225,8 @@ namespace Scotoma.EditorScripts
                 throw new InvalidOperationException("Expected lobby Edit mode.");
             var probe = GameObject.Find("Lobby_Reflection").GetComponent<ReflectionProbe>();
             string path = LobbyAssetMaterials.Output + "/Lobby_Reflection.exr";
+            // Lobby props use native Mesh LODs and are not marked Batching Static. Include them in this one-time capture.
+            probe.renderDynamicObjects = true;
             if (!Lightmapping.BakeReflectionProbe(probe, path)) throw new InvalidOperationException("Lobby reflection bake failed.");
             AssetDatabase.ImportAsset(path);
             probe.mode = ReflectionProbeMode.Custom;
