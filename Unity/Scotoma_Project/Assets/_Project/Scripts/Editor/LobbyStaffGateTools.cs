@@ -137,6 +137,88 @@ namespace Scotoma.EditorScripts
             }
         }
 
+        [MenuItem("Scotoma/Map/Add West Lobby Staff Gate (Plan 2)")]
+        public static void AddWestGate()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != EntranceLobbyBuilder.ScenePath || scene.isDirty)
+                throw new InvalidOperationException("Open the saved Entrance_Lobby in Edit mode.");
+            var checkpoint = GameObject.Find("Lobby_Staff_Checkpoint");
+            if (checkpoint == null || checkpoint.transform.Find("West_Staff_Gate") != null)
+                throw new InvalidOperationException("Expected the existing single east gate; this conversion runs once.");
+            var originalFrame = checkpoint.transform.Find("Partition_Frames/Combined_Partition_Frames").GetComponent<MeshFilter>();
+            if (originalFrame.sharedMesh.vertexCount % 24 != 0 || originalFrame.sharedMesh.subMeshCount != 1)
+                throw new InvalidOperationException("Unexpected partition frame mesh.");
+            var originals = new[] { "Gate_Left_Reader_Unit", "Gate_Right_Reader_Unit", "Gate_Leaf_Open" }
+                .Select(n => checkpoint.transform.Find(n).gameObject).ToArray();
+            var eastLeft = BoundsOf(originals[0]); var eastRight = BoundsOf(originals[1]);
+            float shift = -(eastLeft.center.x + eastRight.center.x);
+            var metal = AssetDatabase.LoadAssetAtPath<Material>(Output + "/M_Partition_Steel.mat");
+            var glass = AssetDatabase.LoadAssetAtPath<Material>(Output + "/M_Partition_Glass.mat");
+            if (metal == null || glass == null) throw new InvalidOperationException("Missing existing checkpoint materials.");
+            File.Copy(scene.path, "Temp/Lobby_Before_Two_Staff_Gates.unity", true);
+            Undo.RegisterFullObjectHierarchyUndo(checkpoint, "Add west staff gate");
+            var west = new GameObject("West_Staff_Gate").transform; west.SetParent(checkpoint.transform, false);
+            Undo.RegisterCreatedObjectUndo(west.gameObject, "Create west staff gate");
+            var copies = originals.Select(obj =>
+            {
+                var copy = UnityEngine.Object.Instantiate(obj, west, true);
+                copy.name = "West_" + obj.name; copy.transform.position += new Vector3(shift, 0, 0); return copy;
+            }).ToArray();
+            var left = BoundsOf(copies[0]); var right = BoundsOf(copies[1]);
+            checkpoint.transform.Find("West_Closed_Collision").gameObject.SetActive(false);
+            foreach (Transform pane in checkpoint.transform.Find("Partition_Glass"))
+                if (pane.name.StartsWith("West_Closed_Pane_", StringComparison.Ordinal)) pane.gameObject.SetActive(false);
+
+            // Remove only the old west boxes from the shared batch; preserve the east gate and counter infills.
+            var source = originalFrame.sharedMesh; var vertices = source.vertices;
+            var keep = new bool[vertices.Length];
+            for (int start = 0; start < vertices.Length; start += 24)
+            {
+                var b = new Bounds(vertices[start], Vector3.zero);
+                for (int i = 1; i < 24; i++) b.Encapsulate(vertices[start + i]);
+                var world = originalFrame.transform.TransformPoint(b.center);
+                bool remove = world.x <= -4.44f && Mathf.Abs(world.z - 10) < .1f;
+                for (int i = start; i < start + 24; i++) keep[i] = !remove;
+            }
+            var remap = new int[vertices.Length]; int count = 0;
+            for (int i = 0; i < remap.Length; i++) remap[i] = keep[i] ? count++ : -1;
+            var indices = source.triangles.Where(i => keep[i]).Select(i => remap[i]).ToArray();
+            var fixedMesh = new Mesh { name = "Checkpoint_Fixed_Frames_TwoGates",
+                vertices = vertices.Where((v, i) => keep[i]).ToArray(),
+                normals = source.normals.Where((v, i) => keep[i]).ToArray(),
+                uv = source.uv.Where((v, i) => keep[i]).ToArray(), triangles = indices };
+            fixedMesh.RecalculateBounds(); fixedMesh.RecalculateTangents();
+            AssetDatabase.CreateAsset(fixedMesh, Output + "/Meshes/Checkpoint_Fixed_Frames_TwoGates.asset");
+            originalFrame.sharedMesh = fixedMesh;
+
+            var frames = new GameObject("West_Partition_Frames").transform; frames.SetParent(west, false);
+            float width = left.min.x + 11; int panels = Mathf.CeilToInt(width / 2.2f); float step = width / panels;
+            Segment(-11, left.min.x, "West_Outer_Partition");
+            for (int i = 0; i <= panels; i++)
+                Box("West_Post", frames, new Vector3(-11 + step * i, .63f, 10), new Vector3(.06f, 1.26f, .075f), metal);
+            Box("West_Top_Rail", frames, new Vector3(-11 + width / 2, 1.245f, 10), new Vector3(width, .045f, .075f), metal);
+            Box("West_Kick_Rail", frames, new Vector3(-11 + width / 2, .095f, 10), new Vector3(width, .13f, .075f), metal);
+            var panes = new GameObject("West_Partition_Glass").transform; panes.SetParent(west, false);
+            for (int i = 0; i < panels; i++)
+                Box("West_New_Pane_" + i, panes, new Vector3(-11 + step * (i + .5f), .695f, 10), new Vector3(step - .07f, 1.03f, .018f), glass);
+            Segment(right.max.x, -4.45f, "West_Column_Infill");
+            Box("West_Column_Infill", frames, new Vector3((right.max.x - 4.45f) / 2, .63f, 10), new Vector3(-4.45f - right.max.x, 1.26f, .07f), metal);
+            CombineFrames(frames, metal, "West_Gate_Partition_Frames");
+            AssetDatabase.SaveAssets(); Physics.SyncTransforms(); EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save two-gate layout.");
+            LobbyDecorationTools.BakeReflection(); Selection.activeGameObject = checkpoint;
+            Debug.Log("SCOTOMA: plan 2 saved, matching 1.2m staff gates at X +/-5.6/Z10.");
+
+            void Segment(float min, float max, string name)
+            {
+                if (max <= min) throw new InvalidOperationException("Invalid west partition segment.");
+                var obj = new GameObject(name + "_Collision"); obj.transform.SetParent(west, false);
+                obj.transform.position = new Vector3((min + max) / 2, .63f, 10);
+                obj.AddComponent<BoxCollider>().size = new Vector3(max - min, 1.26f, .12f);
+            }
+        }
+
         private static GameObject Part(GameObject source, string partName, string name, Transform parent, Material material)
         {
             var original = source.GetComponentsInChildren<MeshRenderer>().First(r => r.name == partName);
@@ -167,13 +249,13 @@ namespace Scotoma.EditorScripts
             obj.transform.position = center; obj.transform.localScale = size; obj.GetComponent<MeshRenderer>().sharedMaterial = material;
             obj.isStatic = true; UnityEngine.Object.DestroyImmediate(obj.GetComponent<Collider>());
         }
-        private static void CombineFrames(Transform parent, Material material)
+        private static void CombineFrames(Transform parent, Material material, string meshName = "Checkpoint_Frames")
         {
             var filters = parent.GetComponentsInChildren<MeshFilter>();
             var mesh = new Mesh { name = "Staff_Checkpoint_Frames" };
             mesh.CombineMeshes(filters.Select(f => new CombineInstance { mesh = f.sharedMesh, transform = f.transform.localToWorldMatrix }).ToArray(), true, true);
             mesh.RecalculateBounds(); LobbyAssetMaterials.Folder(Output + "/Meshes");
-            AssetDatabase.CreateAsset(mesh, Output + "/Meshes/Checkpoint_Frames.asset");
+            AssetDatabase.CreateAsset(mesh, Output + "/Meshes/" + meshName + ".asset");
             foreach (var f in filters) UnityEngine.Object.DestroyImmediate(f.gameObject);
             var obj = new GameObject("Combined_Partition_Frames"); obj.transform.SetParent(parent, false);
             obj.AddComponent<MeshFilter>().sharedMesh = mesh; obj.AddComponent<MeshRenderer>().sharedMaterial = material; obj.isStatic = true;
