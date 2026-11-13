@@ -40,3 +40,12 @@
 - 변경: URP Lit 재질로 변환, 금속도/매끄러움 마스크 패킹, 텍스처 최대 2K, 밝기·회전·배치 조정. 출입문은 열린 외형으로 사용한다.
 - 안내판의 지하철 이미지 대신 자체 건물·방문객·직원 안내 문구와 종이 재질을 사용한다. 원본 메시·텍스처는 보존하며 자판기와 호출 패널의 유리는 별도 투명 재질로 연결했다. 모두 정적 외형이며 결제·호출 기능은 없다.
 - 로컬 원본: `Assets/ThirdParty/RetroStyleGames/StaffGate`. 원본 FBX·텍스처와 파생 텍스처는 Git에서 제외하고 GUID가 있는 `.meta`만 보관한다. 팀원은 같은 팩을 받아 `Tools/import_staff_gate.py` → Unity의 `Prepare Lobby Staff Gate`와 `Prepare Lobby Amenities`로 설치한다. 이미 저장된 씬에는 배치 메뉴를 다시 실행하지 않는다.
+
+## Factory props — Electrical shield
+
+- 출처: https://marketplace.unity.com/packages/3d/props/electrical-shield-118266
+- 제작자: Factory props. 사용자가 My Assets에 추가하고 Unity에 Import한 다운로드를 사용한다. 라이선스는 해당 에셋의 Standard Unity Asset Store EULA를 따른다.
+- 사용: `Shield Metall rust`의 분전함·문·계기·스위치 모델. 정적 외형이며 원본 스크립트에 의존하지 않는다.
+- 변경: 원본을 `Assets/ThirdParty/FactoryProps/ElectricalShield`에 GUID 유지 이동. 전기실 전용 URP Lit 복제 재질, 텍스처 가져오기 크기 제한, 실제 높이 1.6m, 문 105도 열기, 단순 충돌체 추가.
+- 원본 FBX·재질·텍스처·프리팹·데모 씬은 로컬에만 보관하며 Git에는 메타데이터와 자체 제작물만 기록한다. `Tools/install_electrical_shield.py`와 전기실 준비 메뉴로 팀원별 다운로드를 설치한다.
+- 기존 Poly Haven의 Modular Electric Cables, Modular Industrial Pipes 01, Metal Tool Chest, Mounted Fluorescent Lights를 함께 재사용한다. 해당 원본은 CC0이며 새로 다운로드하지 않았다.
