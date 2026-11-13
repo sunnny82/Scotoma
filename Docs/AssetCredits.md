@@ -36,6 +36,6 @@
 - 제작자: RetroStyle Games
 - 출처: https://www.fab.com/listings/8e96e3cc-c578-46af-a4fe-e3e72b292bc7
 - 원본 다운로드: `rsg_ny_subway_station_gates_vending_fbx.zip`. Fab에서 받은 에셋의 이용 조건을 따른다.
-- 사용 부품: `Turnstile_Entrance_A` 2개(카드 리더기 포함), `Turnstile_Door` 1개. 자판기·지상 바닥·그 밖의 전시 모델은 씬에 추가하지 않았다.
+- 사용 부품: 좌우 게이트 합계 `Turnstile_Entrance_A` 4개(카드 리더기 포함), `Turnstile_Door` 2개. 자판기·지상 바닥·그 밖의 전시 모델은 씬에 추가하지 않았다.
 - 변경: URP Lit 재질로 변환, 금속도/매끄러움 마스크 패킹, 텍스처 최대 2K, 밝기·회전·배치 조정. 출입문은 열린 외형으로 사용한다.
 - 로컬 원본: `Assets/ThirdParty/RetroStyleGames/StaffGate`. 원본 FBX·텍스처와 파생 텍스처는 Git에서 제외하고 GUID가 있는 `.meta`만 보관한다. 팀원은 같은 팩을 받아 `Tools/import_staff_gate.py`와 Unity의 `Prepare Lobby Staff Gate`로 설치한다.
