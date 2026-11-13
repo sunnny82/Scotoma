@@ -7,8 +7,48 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Help_Point
+    second: {fileID: 2100000, guid: 3f1fd8dc200f6a94fa59c26e030b962e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Help_Point_Glass
+    second: {fileID: 2100000, guid: caab01dab2f541843a4a45dd91e14cb4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Information_Stand_01
+    second: {fileID: 2100000, guid: 7c1d3f1f778537c4fb12c7ce892d2b90, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Information_Stand_02
+    second: {fileID: 2100000, guid: 7c1d3f1f778537c4fb12c7ce892d2b90, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Turnstile
     second: {fileID: 2100000, guid: d8d375b68a00401449187861e998ec2e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vending_Machine_Snacks_01
+    second: {fileID: 2100000, guid: fa9eb721499bc8a429522f0d4646927c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vending_Machine_Snacks_02
+    second: {fileID: 2100000, guid: caab01dab2f541843a4a45dd91e14cb4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vending_Machine_Water_01
+    second: {fileID: 2100000, guid: 15959785b50855647943f484ab0cbb87, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vending_Machine_Water_02
+    second: {fileID: 2100000, guid: caab01dab2f541843a4a45dd91e14cb4, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
