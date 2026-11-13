@@ -36,6 +36,7 @@
 - 제작자: RetroStyle Games
 - 출처: https://www.fab.com/listings/8e96e3cc-c578-46af-a4fe-e3e72b292bc7
 - 원본 다운로드: `rsg_ny_subway_station_gates_vending_fbx.zip`. Fab에서 받은 에셋의 이용 조건을 따른다.
-- 현재 사용 부품: 오른쪽 게이트의 `Turnstile_Entrance_A` 2개(카드 리더기 포함), `Turnstile_Door` 1개. 이전 왼쪽 게이트는 비활성화해 보관했다. 자판기·지상 바닥·그 밖의 전시 모델은 씬에 추가하지 않았다.
+- 현재 사용 부품: 오른쪽 게이트의 `Turnstile_Entrance_A` 2개(카드 리더기 포함), `Turnstile_Door` 1개, 음료·과자 자판기 각각 1개(`Vending_Machine_Water`, `Vending_Machine_Snacks`), 안내판 `Information_Stand` 1개, 호출 패널 `Help_Point` 1개. 이전 왼쪽 게이트는 비활성화해 보관했다. 원본 전시 바닥과 나머지 모델은 배치하지 않았다.
 - 변경: URP Lit 재질로 변환, 금속도/매끄러움 마스크 패킹, 텍스처 최대 2K, 밝기·회전·배치 조정. 출입문은 열린 외형으로 사용한다.
-- 로컬 원본: `Assets/ThirdParty/RetroStyleGames/StaffGate`. 원본 FBX·텍스처와 파생 텍스처는 Git에서 제외하고 GUID가 있는 `.meta`만 보관한다. 팀원은 같은 팩을 받아 `Tools/import_staff_gate.py`와 Unity의 `Prepare Lobby Staff Gate`로 설치한다.
+- 안내판의 지하철 이미지 대신 자체 건물·방문객·직원 안내 문구와 종이 재질을 사용한다. 원본 메시·텍스처는 보존하며 자판기와 호출 패널의 유리는 별도 투명 재질로 연결했다. 모두 정적 외형이며 결제·호출 기능은 없다.
+- 로컬 원본: `Assets/ThirdParty/RetroStyleGames/StaffGate`. 원본 FBX·텍스처와 파생 텍스처는 Git에서 제외하고 GUID가 있는 `.meta`만 보관한다. 팀원은 같은 팩을 받아 `Tools/import_staff_gate.py` → Unity의 `Prepare Lobby Staff Gate`와 `Prepare Lobby Amenities`로 설치한다. 이미 저장된 씬에는 배치 메뉴를 다시 실행하지 않는다.
