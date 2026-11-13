@@ -140,3 +140,8 @@ secrets.json
 /Unity/Scotoma_Project/Assets/ThirdParty/RetroStyleGames/StaffGate/**
 !/Unity/Scotoma_Project/Assets/ThirdParty/RetroStyleGames/StaffGate/**/
 !/Unity/Scotoma_Project/Assets/ThirdParty/RetroStyleGames/StaffGate/**/*.meta
+
+# Electrical shield originals are installed from each user's Asset Store download.
+/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**
+!/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**/
+!/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**/*.meta
