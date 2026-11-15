@@ -224,7 +224,7 @@ namespace Scotoma.EditorScripts
         public void Reflection(string name, Vector3 center, Vector3 size)
         {
             var probe = new GameObject(name).AddComponent<ReflectionProbe>(); probe.transform.SetParent(Root, false); probe.transform.position = center; probe.size = size;
-            probe.mode = ReflectionProbeMode.Baked; probe.boxProjection = true; probe.blendDistance = .2f; probe.resolution = 128; probe.nearClipPlane = .05f;
+            probe.mode = ReflectionProbeMode.Custom; probe.boxProjection = true; probe.blendDistance = .2f; probe.resolution = 128; probe.nearClipPlane = .05f;
             probe.clearFlags = ReflectionProbeClearFlags.SolidColor; probe.backgroundColor = new Color(.025f, .035f, .04f);
         }
         public static Bounds BoundsOf(GameObject obj) => LobbyDownloadedDetailsTools.BoundsOf(obj);

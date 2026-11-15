@@ -35,6 +35,7 @@
 | Mounted Fluorescent Lights | https://polyhaven.com/a/mounted_fluorescent_lights | b·d 모델을 조합한 천장 등기구. URP 재질·발광·크기 조정. |
 | Office Notepads | https://polyhaven.com/a/office_notepads | 접수대·대기석의 개별 메모장·서류 묶음. URP 재질 변환. |
 | Stationery Supplies | https://polyhaven.com/a/stationery_supplies | 펜꽂이·펜·연필을 개별 배치. URP 재질 변환. |
+| Modular Fire Escape | https://polyhaven.com/a/modular_fire_escape | 사용자 다운로드 1K FBX의 계단·발판·프레임을 사용. 벽 고정 돌출부를 제외하고 지하 계단 폭·경사에 맞게 복제 메시를 변형했다. 1K URP 재질과 전용 금속 마스크를 생성하고 난간·계단참·구조 지지대를 보강했다. 원본은 `Assets/ThirdParty/PolyHaven/modular_fire_escape`에 보존하며 `Tools/import_lobby_stairs.py`로 설치한다. |
 
 기존 Poly Haven 책상·의자·화분 등의 출처와 배치는 `EntranceLobby.md`에 별도로 기록되어 있다.
 
