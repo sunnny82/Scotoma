@@ -18,3 +18,25 @@ URP materials and packed metallic/smoothness maps are maintained separately unde
 - portable_generator: https://polyhaven.com/a/portable_generator
 
 East wing URP material derivatives: Assets/_Project/Materials/Map/EastWing.
+
+- security_camera_01: https://polyhaven.com/a/security_camera_01
+- television_02: https://polyhaven.com/a/television_02
+- medical_box: https://polyhaven.com/a/medical_box
+
+North wing URP material derivatives: Assets/_Project/Materials/Map/NorthWing.
+
+- SchoolChair_01: https://polyhaven.com/a/SchoolChair_01
+- mid_century_lounge_chair: https://polyhaven.com/a/mid_century_lounge_chair
+- industrial_coffee_table: https://polyhaven.com/a/industrial_coffee_table
+- vintage_radio_transceiver: https://polyhaven.com/a/vintage_radio_transceiver
+
+South wing URP material derivatives: Assets/_Project/Materials/Map/SouthWing.
+
+Entrance lobby CC0 sources (downloaded by the user):
+
+- Marble 01, 2K maps: https://polyhaven.com/a/marble_01
+- Potted Plant 01, 1K FBX + maps: https://polyhaven.com/a/potted_plant_01
+- Wall Clock, 1K FBX + maps: https://polyhaven.com/a/wall_clock
+
+Lobby URP derivatives, packed metallic/smoothness masks and leaf RGBA: Assets/_Project/Materials/EntranceLobby/Decor.
+Original source files are kept separate; the plant source import enables native Mesh LODs.

@@ -126,3 +126,22 @@ secrets.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# Detail-pack source files are installed locally under their publishers' licenses.
+# Keep metadata so each teammate's licensed download resolves the scene references.
+/Unity/Scotoma_Project/Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/**
+!/Unity/Scotoma_Project/Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/**/
+!/Unity/Scotoma_Project/Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/**/*.meta
+/Unity/Scotoma_Project/Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/**
+!/Unity/Scotoma_Project/Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/**/
+!/Unity/Scotoma_Project/Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/**/*.meta
+
+# Fab source models and derived texture masks are installed from each user's licensed download.
+/Unity/Scotoma_Project/Assets/ThirdParty/RetroStyleGames/StaffGate/**
+!/Unity/Scotoma_Project/Assets/ThirdParty/RetroStyleGames/StaffGate/**/
+!/Unity/Scotoma_Project/Assets/ThirdParty/RetroStyleGames/StaffGate/**/*.meta
+
+# Electrical shield originals are installed from each user's Asset Store download.
+/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**
+!/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**/
+!/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**/*.meta

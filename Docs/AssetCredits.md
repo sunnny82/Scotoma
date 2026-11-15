@@ -1,0 +1,51 @@
+# 외부 에셋 크레딧
+
+이 문서는 프로젝트 내부 출처 기록이다. 배포 전 게임 크레딧 또는 동봉 문서에도 아래 CC BY 표기를 반영한다.
+아래 모델들은 `Entrance_Lobby`의 소품 외형에 사용했다. 라이선스 원문과 다운로드한 원본을 함께 보관한다.
+
+## Sketchfab — CC BY 4.0
+
+- "Desktop Computer" (https://skfb.ly/6RCNx) by Tytan is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - 원본: https://sketchfab.com/3d-models/desktop-computer-561abc2fc95941609fc7bc6f232895c2
+  - 경로: `Assets/ThirdParty/Sketchfab/DesktopComputer`
+  - 변경: Unity URP 재질로 변환, 화면 부분 메시를 분리해 꺼진 재질 적용, 로비 책상에 맞춘 크기·위치 조정.
+- "Old Filing Cabinet" (https://skfb.ly/o6V8Q) by Mik Santos is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - 원본: https://sketchfab.com/3d-models/old-filing-cabinet-89729ff6718840d6a10e5ea20d6904ce
+  - 경로: `Assets/ThirdParty/Sketchfab/OldFilingCabinet`
+  - 변경: Unity URP 재질로 변환, 텍스처 가져오기 크기 제한, 접수대 뒤 배치에 맞춘 크기·방향 조정.
+- "Simple Elevator with Animation" (https://skfb.ly/oDAsr) by lhaegy.fu is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - 원본: https://sketchfab.com/3d-models/simple-elevator-with-animation-770488a2f94a453fb90a7445bda63cd0
+  - 경로: `Assets/ThirdParty/Sketchfab/SimpleElevator`
+  - 변경: 원본 GLB에서 닫힌 외부 문·프레임·버튼·표시부를 추출해 Unity 메시·프리팹으로 변환, URP 재질과 크기·방향 조정. 로비에서는 정적 외형으로 사용하며 원본 애니메이션 GLB를 보존.
+
+## Poly Haven — CC0
+
+라이선스: https://polyhaven.com/license
+
+| 에셋 | 출처 | 사용·변경 |
+| --- | --- | --- |
+| Mounted Fluorescent Lights | https://polyhaven.com/a/mounted_fluorescent_lights | b·d 모델을 조합한 천장 등기구. URP 재질·발광·크기 조정. |
+| Office Notepads | https://polyhaven.com/a/office_notepads | 접수대·대기석의 개별 메모장·서류 묶음. URP 재질 변환. |
+| Stationery Supplies | https://polyhaven.com/a/stationery_supplies | 펜꽂이·펜·연필을 개별 배치. URP 재질 변환. |
+
+기존 Poly Haven 책상·의자·화분 등의 출처와 배치는 `EntranceLobby.md`에 별도로 기록되어 있다.
+
+## RetroStyle Games — Fab 다운로드 에셋
+
+- 에셋: Turnstile Fare Gate 3D Model – Subway Vending Machine
+- 제작자: RetroStyle Games
+- 출처: https://www.fab.com/listings/8e96e3cc-c578-46af-a4fe-e3e72b292bc7
+- 원본 다운로드: `rsg_ny_subway_station_gates_vending_fbx.zip`. Fab에서 받은 에셋의 이용 조건을 따른다.
+- 현재 사용 부품: 오른쪽 게이트의 `Turnstile_Entrance_A` 2개(카드 리더기 포함), `Turnstile_Door` 1개, 음료·과자 자판기 각각 1개(`Vending_Machine_Water`, `Vending_Machine_Snacks`), 안내판 `Information_Stand` 1개, 호출 패널 `Help_Point` 1개. 이전 왼쪽 게이트는 비활성화해 보관했다. 원본 전시 바닥과 나머지 모델은 배치하지 않았다.
+- 변경: URP Lit 재질로 변환, 금속도/매끄러움 마스크 패킹, 텍스처 최대 2K, 밝기·회전·배치 조정. 출입문은 열린 외형으로 사용한다.
+- 안내판의 지하철 이미지 대신 자체 건물·방문객·직원 안내 문구와 종이 재질을 사용한다. 원본 메시·텍스처는 보존하며 자판기와 호출 패널의 유리는 별도 투명 재질로 연결했다. 모두 정적 외형이며 결제·호출 기능은 없다.
+- 로컬 원본: `Assets/ThirdParty/RetroStyleGames/StaffGate`. 원본 FBX·텍스처와 파생 텍스처는 Git에서 제외하고 GUID가 있는 `.meta`만 보관한다. 팀원은 같은 팩을 받아 `Tools/import_staff_gate.py` → Unity의 `Prepare Lobby Staff Gate`와 `Prepare Lobby Amenities`로 설치한다. 이미 저장된 씬에는 배치 메뉴를 다시 실행하지 않는다.
+
+## Factory props — Electrical shield
+
+- 출처: https://marketplace.unity.com/packages/3d/props/electrical-shield-118266
+- 제작자: Factory props. 사용자가 My Assets에 추가하고 Unity에 Import한 다운로드를 사용한다. 라이선스는 해당 에셋의 Standard Unity Asset Store EULA를 따른다.
+- 사용: `Shield Metall rust`의 분전함·문·계기·스위치 모델. 정적 외형이며 원본 스크립트에 의존하지 않는다.
+- 변경: 원본을 `Assets/ThirdParty/FactoryProps/ElectricalShield`에 GUID 유지 이동. 전기실 전용 URP Lit 복제 재질, 텍스처 가져오기 크기 제한, 실제 높이 1.6m, 문 105도 열기, 단순 충돌체 추가.
+- 원본 FBX·재질·텍스처·프리팹·데모 씬은 로컬에만 보관하며 Git에는 메타데이터와 자체 제작물만 기록한다. `Tools/install_electrical_shield.py`와 전기실 준비 메뉴로 팀원별 다운로드를 설치한다.
+- 기존 Poly Haven의 Modular Electric Cables, Modular Industrial Pipes 01, Metal Tool Chest, Mounted Fluorescent Lights를 함께 재사용한다. 해당 원본은 CC0이며 새로 다운로드하지 않았다.
