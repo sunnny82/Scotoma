@@ -76,3 +76,13 @@ Unity/Scotoma_Project/
   - 안개/스파크 파티클 및 빈번히 재사용되는 오브젝트는 `UnityEngine.Pool.ObjectPool<T>`을 활용합니다.
 - **Gizmos 디버깅 지원**:
   - 시선 3단계 각도 경계($28^\circ$, $72^\circ$) 및 상호작용 범위는 에디터 Scene 뷰에서 `OnDrawGizmosSelected()`를 통해 직관적으로 확인할 수 있도록 시각화 코드를 포함합니다.
+
+---
+
+## 6. Unity CLI / MCP 명령 확인
+
+- 명령 이름을 추측하지 말고 연결된 에디터의 명령 목록·도구 스키마를 먼저 확인한다.
+- 열린 씬 목록의 현재 명령은 `scene list_open`이다. `scene list`는 지원하지 않으며 호출하면 콘솔 오류가 기록된다.
+- 셸에서는 `unity command scene list_open --project-path "C:/GameDev/Scotoma/Unity/Scotoma_Project" --caller plugin --skill unity-cli --format json`을 사용한다.
+- MCP에서는 노출된 실제 도구 이름·그룹 스키마를 따른다. 개별 도구 모드의 `scene_list_open`과 그룹 모드의 호출 형식을 혼동하지 않는다.
+- 연결 확인·명령 변경·오류 처리 방법은 `Docs/UnityConnection.md`를 참고한다. 연결 명령 오류를 해결하기 위해 게임 코드나 Pipeline 패키지에 임의의 별칭을 추가하지 않는다.
