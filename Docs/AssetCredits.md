@@ -1,5 +1,13 @@
 # 외부 에셋 크레딧
 
+## RetroStyle Games — Gas & Dash FREE
+
+- 출처: https://assetstore.unity.com/packages/3d/environments/gas-dash-free-modular-gas-station-convenience-store-with-interio-422960
+- 제작자: RetroStyle Games. 사용자가 My Assets에서 Download·Import한 무료 편의점 팩이며 Standard Unity Asset Store EULA를 따른다.
+- 원본 경로: `Assets/RetroStyleGames/GasStation`. 원본 모델·프리팹·텍스처·공유 셰이더는 로컬에 보존하고 Git에는 GUID 메타데이터만 기록한다. 팀원은 같은 무료 팩을 각자 Asset Store에서 Import한다.
+- 사용: Shelf 6개(양면 진열), ShopCounter·CashRegister 각 1개, IceFreezer 2개, SodaCan·FoodCan·WaterBottle 총 144개. 모두 정적 배치이며 데모 상호작용 스크립트는 사용하지 않는다.
+- 변경: 전용 URP Lit 재질 복제, 기존 로비 분위기에 맞춘 색·광택 조정, 가구의 단순 충돌체와 소품의 무충돌 배치. 원본은 수정하지 않는다.
+
 이 문서는 프로젝트 내부 출처 기록이다. 배포 전 게임 크레딧 또는 동봉 문서에도 아래 CC BY 표기를 반영한다.
 아래 모델들은 `Entrance_Lobby`의 소품 외형에 사용했다. 라이선스 원문과 다운로드한 원본을 함께 보관한다.
 
