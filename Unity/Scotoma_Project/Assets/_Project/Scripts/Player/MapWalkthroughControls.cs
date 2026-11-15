@@ -1,0 +1,66 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace Scotoma.Player
+{
+    /// <summary>Cursor release and return-to-start controls for the map inspection scene.</summary>
+    [RequireComponent(typeof(PlayerController))]
+    [DisallowMultipleComponent]
+    public sealed class MapWalkthroughControls : MonoBehaviour
+    {
+        private PlayerController player;
+        private Vector3 spawnPosition;
+        private Quaternion spawnRotation;
+        private bool captured;
+
+        private void Awake()
+        {
+            player = GetComponent<PlayerController>();
+            spawnPosition = transform.position;
+            spawnRotation = transform.rotation;
+        }
+
+        private void Start()
+        {
+            SetCaptured(true);
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                SetCaptured(false);
+                return;
+            }
+
+            if (!captured)
+            {
+                if (Input.GetMouseButtonDown(0) &&
+                    (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                    SetCaptured(true);
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.R))
+                player.ResetPlayer(spawnPosition, spawnRotation);
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) SetCaptured(false);
+        }
+
+        private void OnDisable()
+        {
+            SetCaptured(false);
+        }
+
+        private void SetCaptured(bool value)
+        {
+            captured = value;
+            if (player != null) player.CanMove = value;
+            Cursor.lockState = value ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !value;
+        }
+    }
+}
