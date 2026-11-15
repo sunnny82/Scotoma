@@ -9,6 +9,7 @@ namespace Scotoma.Player
     public sealed class MapWalkthroughControls : MonoBehaviour
     {
         private PlayerController player;
+        private BasementMapTraversal basementTraversal;
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
         private bool captured;
@@ -16,6 +17,7 @@ namespace Scotoma.Player
         private void Awake()
         {
             player = GetComponent<PlayerController>();
+            basementTraversal = GetComponent<BasementMapTraversal>();
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
         }
@@ -58,7 +60,7 @@ namespace Scotoma.Player
         private void SetCaptured(bool value)
         {
             captured = value;
-            if (player != null) player.CanMove = value;
+            if (player != null) player.CanMove = value && (basementTraversal == null || !basementTraversal.IsBusy);
             Cursor.lockState = value ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !value;
         }

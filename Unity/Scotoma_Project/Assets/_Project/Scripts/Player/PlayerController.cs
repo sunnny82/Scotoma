@@ -60,6 +60,7 @@ namespace Scotoma.Player
         public float LastBlinkDuration => lastBlinkDuration;
         public float PostBlinkStaggerRemaining => postBlinkStaggerTimer;
         public float CurrentFOV => playerCamera != null ? playerCamera.fieldOfView : defaultFOV;
+        public float MovementSpeedMultiplier { get; set; } = 1.0f;
 
         public bool CanMove
         {
@@ -158,7 +159,7 @@ namespace Scotoma.Player
                 verticalVelocity += gravity * Time.deltaTime;
             }
 
-            Vector3 velocity = moveDirection * moveSpeed;
+            Vector3 velocity = moveDirection * (moveSpeed * MovementSpeedMultiplier);
             velocity.y = verticalVelocity;
 
             characterController.Move(velocity * Time.deltaTime);
