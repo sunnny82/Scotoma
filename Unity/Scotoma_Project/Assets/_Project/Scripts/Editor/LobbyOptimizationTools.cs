@@ -68,6 +68,8 @@ namespace Scotoma.EditorScripts
             Volume(areas.transform, "Shop_Views", new Vector3(14.3f, 1.7f, 4), new Vector3(8.4f, 3.8f, 10.4f));
             Volume(areas.transform, "Basement_Views", new Vector3(-16.05f, -1.65f, 13.4f), new Vector3(29.3f, 3.7f, 15.4f));
             Volume(areas.transform, "Stair_Views", new Vector3(-12.3f, 0, 12.5f), new Vector3(4.8f, 7, 7));
+            if (GameObject.Find("Ceiling_Return_Plenum") != null)
+                Volume(areas.transform, "Ceiling_Return_Views", new Vector3(-5.9f, 5.95f, 13.5f), new Vector3(6, 1.5f, 15.2f));
             // The crouched camera needs its own small-hole data; do not let the bake close the hatch or gate.
             StaticOcclusionCulling.smallestOccluder = 1;
             StaticOcclusionCulling.smallestHole = .15f;
@@ -86,7 +88,7 @@ namespace Scotoma.EditorScripts
             for (Transform t = target; t != null; t = t.parent)
             {
                 string name = t.name;
-                if (name == "Map_Lift_Car" || name == "Hidden_Return_Hatch_Hinge" || name == "Return_Wall_Ladder" || name.StartsWith("Steel_Stair_", StringComparison.Ordinal) ||
+                if (name == "Map_Lift_Car" || name == "Hidden_Return_Hatch_Hinge" || name == "Return_Wall_Ladder" || name == "Ceiling_Return_Ladder" || name.StartsWith("Steel_Stair_", StringComparison.Ordinal) ||
                     name.StartsWith("Hub_Spare_Fuse_", StringComparison.Ordinal) || name == "Hub_Fuse_End_Cap" ||
                     name.StartsWith("Door_", StringComparison.Ordinal) || name.StartsWith("Elevator_Door_", StringComparison.Ordinal) ||
                     name.StartsWith("LeftOutsideDoor", StringComparison.Ordinal) || name.StartsWith("RightOutsideDoor", StringComparison.Ordinal) || name == "Gate_Leaf") return true;

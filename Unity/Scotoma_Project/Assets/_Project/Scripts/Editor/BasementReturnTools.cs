@@ -202,7 +202,9 @@ namespace Scotoma.EditorScripts
                 CutCuboids(filter, hole);
             }
         }
-        private static void CutCuboids(MeshFilter filter, Bounds hole)
+        private static void CutCuboids(MeshFilter filter, Bounds hole) => CutFixedCuboids(filter, hole, build);
+
+        internal static void CutFixedCuboids(MeshFilter filter, Bounds hole, ExpansionGeometry geometry)
         {
             var source = filter.sharedMesh; var points = source.vertices; var normals = source.normals; var oldUV = source.uv; var oldTriangles = source.triangles;
             var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uv = new List<Vector2>(); var triangles = new List<int>(); bool changed = false;
@@ -237,7 +239,7 @@ namespace Scotoma.EditorScripts
                 }
             }
             if (!changed) return;
-            var result = new Mesh(); result.SetVertices(verts); result.SetNormals(norms); result.SetUVs(0, uv); result.SetTriangles(triangles, 0); result.RecalculateBounds(); result.RecalculateTangents(); build.SaveMesh(filter, result, filter.name + "_ReturnOpening");
+            var result = new Mesh(); result.SetVertices(verts); result.SetNormals(norms); result.SetUVs(0, uv); result.SetTriangles(triangles, 0); result.RecalculateBounds(); result.RecalculateTangents(); geometry.SaveMesh(filter, result, filter.name + "_ReturnOpening");
             var box = filter.GetComponent<BoxCollider>(); var collider = filter.GetComponent<MeshCollider>();
             if (box != null) box.enabled = false;
             if (box != null || collider != null) { if (collider == null) collider = filter.gameObject.AddComponent<MeshCollider>(); collider.sharedMesh = result; }
