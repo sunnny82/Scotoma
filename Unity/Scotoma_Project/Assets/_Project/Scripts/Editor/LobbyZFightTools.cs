@@ -32,12 +32,16 @@ namespace Scotoma.EditorScripts
         }
 
         [MenuItem("Scotoma/Map/Repair Lobby Coplanar Surfaces")]
-        public static void Apply()
+        public static void Apply() => Repair("Lobby_Surface_Repair_Final");
+
+        public static void RepairRearService() => Repair("Rear_Service_Surface_Repair");
+
+        private static void Repair(string markerName)
         {
             var scene = SceneManager.GetActiveScene();
             if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != EntranceLobbyBuilder.ScenePath || scene.isDirty)
                 throw new InvalidOperationException("Open the saved Entrance_Lobby in Edit mode.");
-            if (GameObject.Find("Lobby_Surface_Repair_Final") != null) throw new InvalidOperationException("Surface repair already applied; preserve manual edits.");
+            if (GameObject.Find(markerName) != null) throw new InvalidOperationException("Surface repair already applied; preserve manual edits.");
             var sources = new List<Source>(); var groups = new Dictionary<(int, int, int), List<Face>>();
             foreach (var renderer in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
@@ -97,7 +101,7 @@ namespace Scotoma.EditorScripts
             ExpansionGeometry.Backup(scene, "LobbySurfaceRepair");
             var oldMarker = GameObject.Find("Lobby_Surface_Repair");
             if (oldMarker != null && oldMarker.transform.childCount == 0 && oldMarker.GetComponents<Component>().Length == 1) Undo.DestroyObjectImmediate(oldMarker);
-            var marker = new GameObject("Lobby_Surface_Repair_Final"); Undo.RegisterCreatedObjectUndo(marker, "Repair overlapping map surfaces");
+            var marker = new GameObject(markerName); Undo.RegisterCreatedObjectUndo(marker, "Repair overlapping map surfaces");
             var build = new ExpansionGeometry(marker.transform, Output); int meshes = 0;
             foreach (var source in sources.Where(s => s.changed))
             {
