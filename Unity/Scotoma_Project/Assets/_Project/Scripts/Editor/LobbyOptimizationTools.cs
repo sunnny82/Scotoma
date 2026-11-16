@@ -86,7 +86,7 @@ namespace Scotoma.EditorScripts
             for (Transform t = target; t != null; t = t.parent)
             {
                 string name = t.name;
-                if (name == "Map_Lift_Car" || name.StartsWith("Steel_Stair_", StringComparison.Ordinal) ||
+                if (name == "Map_Lift_Car" || name == "Hidden_Return_Hatch_Hinge" || name == "Return_Wall_Ladder" || name.StartsWith("Steel_Stair_", StringComparison.Ordinal) ||
                     name.StartsWith("Hub_Spare_Fuse_", StringComparison.Ordinal) || name == "Hub_Fuse_End_Cap" ||
                     name.StartsWith("Door_", StringComparison.Ordinal) || name.StartsWith("Elevator_Door_", StringComparison.Ordinal) ||
                     name.StartsWith("LeftOutsideDoor", StringComparison.Ordinal) || name.StartsWith("RightOutsideDoor", StringComparison.Ordinal) || name == "Gate_Leaf") return true;
