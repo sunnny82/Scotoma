@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -10,7 +12,114 @@ namespace Scotoma.EditorScripts
     public static class LobbyOptimizationTools
     {
         private const string AreaRoot = "Lobby_Optimization";
+        private const string LodFolder = "Assets/_Project/Materials/EntranceLobby/Optimization/Meshes";
         private static Scene bakingScene;
+
+        [MenuItem("Scotoma/Map/Prepare Lobby Mesh LODs")]
+        public static void PrepareMeshLods()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != EntranceLobbyBuilder.ScenePath || scene.isDirty || SceneManager.sceneCount != 1)
+                throw new InvalidOperationException("Open the saved Entrance_Lobby alone in Edit mode.");
+            ExpansionGeometry.Backup(scene, "LobbyMeshLods");
+            if (GameObject.Find("Shop_Stock_Render_Clusters") != null) throw new InvalidOperationException("Stock clusters already exist. Preserve manual edits; restore individual stock renderers before rebuilding.");
+            var stock = GameObject.Find("Shop_Stock_Dressing").transform;
+            var sources = stock.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && !IsMovable(r.transform) && IsStockMesh(r.GetComponent<MeshFilter>()?.sharedMesh)).ToArray();
+            if (sources.Length == 0) throw new InvalidOperationException("No fixed stock to optimize.");
+            if (sources.Any(r => r.lightmapIndex >= 0)) throw new InvalidOperationException("Reconfigure clusters for baked lightmaps before combining lightmapped stock.");
+            var holder = new GameObject("Shop_Stock_Render_Clusters"); holder.transform.SetParent(stock, false);
+            Undo.RegisterCreatedObjectUndo(holder, "Combine fixed stock by fixture");
+            EnsureFolder(LodFolder); int clusters = 0;
+            foreach (var fixture in sources.GroupBy(r => StockFixture(r.transform, stock)))
+            {
+                var parts = new Dictionary<Material, List<CombineInstance>>();
+                foreach (var renderer in fixture)
+                {
+                    var filter = renderer.GetComponent<MeshFilter>();
+                    var mesh = filter.sharedMesh;
+                    for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                    {
+                        var material = renderer.sharedMaterials[sub];
+                        if (!parts.TryGetValue(material, out var list)) { list = new List<CombineInstance>(); parts.Add(material, list); }
+                        list.Add(new CombineInstance { mesh = mesh, subMeshIndex = sub, transform = holder.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix });
+                    }
+                }
+                foreach (var part in parts)
+                {
+                    var name = fixture.Key + "_" + clusters + "_LOD";
+                    var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                    mesh.CombineMeshes(part.Value.ToArray(), true, true, false);
+                    MeshLodUtility.GenerateMeshLods(mesh, (MeshLodUtility.LodGenerationFlags)0, 4);
+                    string output = AssetDatabase.GenerateUniqueAssetPath(LodFolder + "/" + name + ".asset");
+                    AssetDatabase.CreateAsset(mesh, output);
+                    var obj = new GameObject(name); obj.transform.SetParent(holder.transform, false);
+                    obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var renderer = obj.AddComponent<MeshRenderer>(); var original = fixture.First();
+                    obj.layer = original.gameObject.layer; renderer.sharedMaterial = part.Key;
+                    renderer.shadowCastingMode = original.shadowCastingMode; renderer.receiveShadows = original.receiveShadows;
+                    renderer.lightProbeUsage = original.lightProbeUsage; renderer.reflectionProbeUsage = original.reflectionProbeUsage;
+                    renderer.renderingLayerMask = original.renderingLayerMask; renderer.allowOcclusionWhenDynamic = original.allowOcclusionWhenDynamic;
+                    clusters++;
+                }
+            }
+            foreach (var renderer in sources)
+            {
+                Undo.RecordObject(renderer, "Preserve source stock behind render clusters"); renderer.enabled = false;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+            AssetDatabase.SaveAssets(); EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+            Debug.Log($"SCOTOMA lobby Mesh LODs: {sources.Length} fixed stock renderers combined into {clusters} fixture/material clusters; sources and collision retained. Rebuild lobby optimization next.");
+        }
+
+        [MenuItem("Scotoma/Map/Restore Individual Lobby Stock Renderers")]
+        public static void RestoreStockRenderers()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != EntranceLobbyBuilder.ScenePath || scene.isDirty || SceneManager.sceneCount != 1)
+                throw new InvalidOperationException("Open the saved Entrance_Lobby alone in Edit mode.");
+            var holder = GameObject.Find("Shop_Stock_Render_Clusters");
+            if (holder == null) throw new InvalidOperationException("No stock render clusters to restore.");
+            ExpansionGeometry.Backup(scene, "RestoreLobbyStock");
+            foreach (var renderer in GameObject.Find("Shop_Stock_Dressing").GetComponentsInChildren<MeshRenderer>())
+            {
+                if (renderer.transform.IsChildOf(holder.transform) || !IsStockMesh(renderer.GetComponent<MeshFilter>()?.sharedMesh)) continue;
+                Undo.RecordObject(renderer, "Restore individual stock renderer"); renderer.enabled = true;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+            Undo.DestroyObjectImmediate(holder);
+            EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+        }
+
+        private static bool IsStockMesh(Mesh mesh)
+        {
+            if (mesh == null) return false;
+            if (!AssetDatabase.GetAssetPath(mesh).StartsWith("Assets/RetroStyleGames/GasStation/Models/", StringComparison.Ordinal)) return false;
+            var name = mesh.name;
+            return name == "SM_RSG_SodaCan" || name == "SM_RSG_WaterBottle" || name == "SM_RSG_FoodCan";
+        }
+
+        private static string StockFixture(Transform target, Transform stock)
+        {
+            while (target.parent != stock) target = target.parent;
+            int tier = target.name.IndexOf("_Tier_", StringComparison.Ordinal);
+            return tier < 0 ? target.name : target.name.Substring(0, tier);
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            int split = path.LastIndexOf('/'); var parent = path.Substring(0, split);
+            EnsureFolder(parent); AssetDatabase.CreateFolder(parent, path.Substring(split + 1));
+        }
+
+        private static bool UsesDenseMeshLod(Mesh mesh)
+        {
+            if (mesh.lodCount <= 1) return false;
+            if (AssetDatabase.GetAssetPath(mesh).StartsWith(LodFolder + "/", StringComparison.Ordinal)) return true;
+            long indices = 0;
+            for (int i = 0; i < mesh.subMeshCount; i++) indices += (long)mesh.GetIndexCount(i);
+            return indices >= 6000;
+        }
 
         [MenuItem("Scotoma/Map/Rebuild Lobby Optimization")]
         public static void Rebuild()
@@ -20,7 +129,7 @@ namespace Scotoma.EditorScripts
                 throw new InvalidOperationException("Open the saved Entrance_Lobby alone in Edit mode.");
             if (StaticOcclusionCulling.isRunning) throw new InvalidOperationException("A visibility bake is already running.");
             ExpansionGeometry.Backup(scene, "LobbyOptimization");
-            int fixedRenderers = 0, occluders = 0, movableRenderers = 0, smallControlShadows = 0;
+            int fixedRenderers = 0, occluders = 0, movableRenderers = 0, smallControlShadows = 0, lodRenderers = 0;
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(true))
@@ -46,6 +155,8 @@ namespace Scotoma.EditorScripts
                     else
                     {
                         flags |= StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic;
+                        // Static batching always renders native Mesh LOD0. Let dense props select their own LOD.
+                        if (UsesDenseMeshLod(filter.sharedMesh)) { flags &= ~StaticEditorFlags.BatchingStatic; lodRenderers++; }
                         // Thin fixture housings touch ceilings: keep them out of the coarse visibility cells.
                         if (IsFixture(renderer.transform))
                         {
@@ -85,7 +196,7 @@ namespace Scotoma.EditorScripts
             if (!StaticOcclusionCulling.GenerateInBackground()) throw new InvalidOperationException("Could not start lobby visibility bake.");
             EditorApplication.update -= FinishBake;
             EditorApplication.update += FinishBake;
-            Debug.Log($"SCOTOMA lobby optimization: {fixedRenderers} fixed renderers, {occluders} opaque structural occluders, {movableRenderers} movable renderers excluded, {smallControlShadows} tiny control shadows removed.");
+            Debug.Log($"SCOTOMA lobby optimization: {fixedRenderers} fixed renderers, {occluders} opaque structural occluders, {movableRenderers} movable renderers excluded, {smallControlShadows} tiny control shadows removed, {lodRenderers} dense renderers retain native Mesh LOD selection.");
         }
 
         private static bool IsMovable(Transform target)
@@ -105,7 +216,8 @@ namespace Scotoma.EditorScripts
 
         private static bool IsOpaqueStructure(MeshRenderer renderer)
         {
-            if (IsFixture(renderer.transform)) return false;
+            if (IsFixture(renderer.transform) ||
+                AssetDatabase.GetAssetPath(renderer.GetComponent<MeshFilter>()?.sharedMesh).StartsWith(LodFolder + "/", StringComparison.Ordinal)) return false;
             foreach (Material material in renderer.sharedMaterials)
                 if (material == null || material.renderQueue > 2500 ||
                     (material.HasProperty("_Surface") && material.GetFloat("_Surface") > 0) ||
