@@ -70,6 +70,11 @@ namespace Scotoma.EditorScripts
             Volume(areas.transform, "Stair_Views", new Vector3(-12.3f, 0, 12.5f), new Vector3(4.8f, 7, 7));
             if (GameObject.Find("Ceiling_Return_Plenum") != null)
                 Volume(areas.transform, "Ceiling_Return_Views", new Vector3(-5.9f, 5.95f, 13.5f), new Vector3(6, 1.5f, 15.2f));
+            if (GameObject.Find("Broken_Left_Lift_Service") != null)
+            {
+                Volume(areas.transform, "Rear_Ladder_Views", new Vector3(-2.9f, 1.65f, 22.1f), new Vector3(3.1f, 10.1f, 2.8f));
+                Volume(areas.transform, "Rear_Duct_Views", new Vector3(-6.3f, 5.95f, 21.7f), new Vector3(5.3f, 1.5f, 4));
+            }
             // The crouched camera needs its own small-hole data; do not let the bake close the hatch or gate.
             StaticOcclusionCulling.smallestOccluder = 1;
             StaticOcclusionCulling.smallestHole = .15f;

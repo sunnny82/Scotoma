@@ -18,6 +18,8 @@ namespace Scotoma.Player
         [SerializeField] private Transform hiddenReturnHatch;
         [SerializeField] private Transform retractableReturnLadder;
         [SerializeField] private float returnLadderHeight = 2.4f;
+        [SerializeField] private bool rearServiceLadder;
+        [SerializeField] private Scotoma.Utils.BrokenLiftFaultEffect brokenLiftFault;
         private PlayerController player;
         private CharacterController controller;
         private Transform eye;
@@ -33,6 +35,7 @@ namespace Scotoma.Player
         public bool IsBusy => busy;
         public bool IsCrouched => crouched;
         public bool ReturnExitOpened => returnExitOpened;
+        public bool UsesRearServiceLadder => rearServiceLadder;
         public bool LiftAtUpper => liftCar != null && Mathf.Abs(liftCar.position.y - upperCabPosition.y) < .02f;
 
         public void Configure(Transform car, Vector3 lower, Vector3 upper, Transform insideBottom, Transform insideTop, Transform outsideBottom, Transform outsideTop)
@@ -43,6 +46,10 @@ namespace Scotoma.Player
         public void ConfigureHiddenReturn(Transform hatch, Transform ladder, float ladderHeight = 2.4f)
         {
             hiddenReturnHatch = hatch; retractableReturnLadder = ladder; returnLadderHeight = ladderHeight;
+        }
+        public void ConfigureRearServiceRoute(Transform bottom, Transform top, Scotoma.Utils.BrokenLiftFaultEffect fault)
+        {
+            rearServiceLadder = true; cabinLadderBottom = bottom; cabinLadderTop = top; brokenLiftFault = fault;
         }
         private void Awake()
         {
@@ -81,14 +88,14 @@ namespace Scotoma.Player
         }
         public bool TryRide()
         {
-            if (busy || liftCar == null) return false;
+            if (busy || rearServiceLadder || liftCar == null) return false;
             Vector3 local = transform.position - liftCar.position;
             if (Mathf.Abs(local.x) > .82f || Mathf.Abs(local.z) > 1.05f || Mathf.Abs(local.y) > .2f) return false;
             StartCoroutine(Ride(LiftAtUpper ? lowerCabPosition : upperCabPosition)); return true;
         }
         public bool TryCabinLadder()
         {
-            if (busy || !LiftAtUpper) return false;
+            if (busy || (!rearServiceLadder && !LiftAtUpper)) return false;
             return TryLadder(cabinLadderBottom, cabinLadderTop, true);
         }
         public bool TryReturnLadder()
@@ -172,7 +179,8 @@ namespace Scotoma.Player
         {
             bool interrupted = busy;
             StopAllCoroutines(); busy = false; controller.enabled = true;
-            if (liftCar != null) liftCar.position = lowerCabPosition;
+            if (liftCar != null && !rearServiceLadder) liftCar.position = lowerCabPosition;
+            if (brokenLiftFault != null) brokenLiftFault.ResetEffect();
             crouched = false; controller.height = standingHeight; controller.center = standingCenter; eye.localPosition = eyePosition; player.MovementSpeedMultiplier = 1;
             controller.stepOffset = standingStepOffset;
             returnExitOpened = false;
