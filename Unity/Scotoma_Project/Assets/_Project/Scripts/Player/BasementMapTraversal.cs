@@ -17,6 +17,7 @@ namespace Scotoma.Player
         [SerializeField] private float climbDuration = 2.2f;
         [SerializeField] private Transform hiddenReturnHatch;
         [SerializeField] private Transform retractableReturnLadder;
+        [SerializeField] private float returnLadderHeight = 2.4f;
         private PlayerController player;
         private CharacterController controller;
         private Transform eye;
@@ -27,6 +28,7 @@ namespace Scotoma.Player
         private bool crouched, busy;
         private Quaternion closedHatchRotation;
         private Vector3 deployedLadderPosition;
+        private Vector3 deployedLadderScale;
         private bool returnExitOpened;
         public bool IsBusy => busy;
         public bool IsCrouched => crouched;
@@ -38,9 +40,9 @@ namespace Scotoma.Player
             liftCar = car; lowerCabPosition = lower; upperCabPosition = upper;
             cabinLadderBottom = insideBottom; cabinLadderTop = insideTop; returnLadderBottom = outsideBottom; returnLadderTop = outsideTop;
         }
-        public void ConfigureHiddenReturn(Transform hatch, Transform ladder)
+        public void ConfigureHiddenReturn(Transform hatch, Transform ladder, float ladderHeight = 2.4f)
         {
-            hiddenReturnHatch = hatch; retractableReturnLadder = ladder;
+            hiddenReturnHatch = hatch; retractableReturnLadder = ladder; returnLadderHeight = ladderHeight;
         }
         private void Awake()
         {
@@ -48,7 +50,7 @@ namespace Scotoma.Player
             standingHeight = controller.height; standingCenter = controller.center; eyePosition = eye.localPosition;
             standingStepOffset = controller.stepOffset;
             if (hiddenReturnHatch != null) closedHatchRotation = hiddenReturnHatch.localRotation;
-            if (retractableReturnLadder != null) deployedLadderPosition = retractableReturnLadder.position;
+            if (retractableReturnLadder != null) { deployedLadderPosition = retractableReturnLadder.position; deployedLadderScale = retractableReturnLadder.localScale; }
         }
         private void Update()
         {
@@ -102,20 +104,25 @@ namespace Scotoma.Player
             if (!returnExitOpened && hiddenReturnHatch != null && retractableReturnLadder != null)
             {
                 returnExitOpened = true;
-                retractableReturnLadder.position = deployedLadderPosition + Vector3.up * 2.4f;
+                SetLadderExtension(.12f);
                 retractableReturnLadder.gameObject.SetActive(true);
                 float elapsed = 0;
                 while (elapsed < 1.1f)
                 {
                     elapsed += Time.deltaTime; float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / 1.1f));
                     hiddenReturnHatch.localRotation = closedHatchRotation * Quaternion.Euler(-95 * t, 0, 0);
-                    retractableReturnLadder.position = Vector3.Lerp(deployedLadderPosition + Vector3.up * 2.4f, deployedLadderPosition, t);
+                    SetLadderExtension(Mathf.Lerp(.12f, 1, t));
                     yield return null;
                 }
-                retractableReturnLadder.position = deployedLadderPosition;
+                SetLadderExtension(1);
             }
             yield return Climb(returnLadderTop.position, returnLadderBottom.position, false, false);
             player.CanMove = resume && Cursor.lockState == CursorLockMode.Locked;
+        }
+        private void SetLadderExtension(float extension)
+        {
+            retractableReturnLadder.localScale = new Vector3(deployedLadderScale.x, deployedLadderScale.y * extension, deployedLadderScale.z);
+            retractableReturnLadder.position = deployedLadderPosition + Vector3.up * (returnLadderHeight * (1 - extension));
         }
         private bool TryLadder(Transform bottom, Transform top, bool insideCabin)
         {
@@ -141,12 +148,13 @@ namespace Scotoma.Player
         {
             busy = true; bool resume = player.CanMove; player.CanMove = false; controller.enabled = false; SetCrouched(true);
             Vector3 begin = transform.position; float elapsed = 0;
+            float duration = Mathf.Max(climbDuration, Mathf.Abs(to.y - from.y) / 1.3f);
             Vector3 lower = goingUp ? from : to, upper = goingUp ? to : from;
             Vector3 axisTop = new Vector3(lower.x, upper.y, lower.z);
             // The route is represented by physical endpoints; the player follows the ladder before stepping out.
-            while (elapsed < climbDuration)
+            while (elapsed < duration)
             {
-                elapsed += Time.deltaTime; float t = Mathf.Clamp01(elapsed / climbDuration);
+                elapsed += Time.deltaTime; float t = Mathf.Clamp01(elapsed / duration);
                 if (t < .12f) transform.position = Vector3.Lerp(begin, from, t / .12f);
                 else
                 {
@@ -172,6 +180,7 @@ namespace Scotoma.Player
             if (retractableReturnLadder != null)
             {
                 retractableReturnLadder.position = deployedLadderPosition;
+                retractableReturnLadder.localScale = deployedLadderScale;
                 retractableReturnLadder.gameObject.SetActive(false);
             }
             if (interrupted) player.CanMove = Cursor.lockState == CursorLockMode.Locked;
