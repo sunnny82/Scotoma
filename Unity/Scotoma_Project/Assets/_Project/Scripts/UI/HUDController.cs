@@ -9,15 +9,41 @@ using Scotoma.Interaction;
 namespace Scotoma.UI
 {
     /// <summary>
-    /// 인게임 Canvas HUD, 안구 피로도 게이지, 눈 깜빡임 암전 오버레이, 게임 상태 패널 통제 컨트롤러
+    /// 몰입형(No-HUD) 공포 연출을 위한 화면 중앙 반응형 조준점(Reticle) 상태 열거형
+    /// </summary>
+    public enum ReticleState
+    {
+        Idle = 0,                 // 평상시 탐색: 작고 반투명한 미세 원형 점 (시야 방해 최소화 및 멀미 방지)
+        InteractableAvailable = 1,// 상호작용 가능 대상 조준: 점 선명화 + 청록/아이보리 외곽 링 확장
+        InteractableLocked = 2    // 전원 차단 또는 키카드 미보유 대상 조준: 주황/적색 외곽 링으로 잠김 암시
+    }
+
+    /// <summary>
+    /// 몰입형(No-HUD) UI 컨트롤러 및 반응형 중앙 조준점(Adaptive Center Reticle) 관리 컴포넌트.
+    /// 기존 아케이드형 게이지 바(피로도 바, 키카드 카운터 등)는 숨김 처리하고,
+    /// 원본 씬(.unity) 수정 없이도 런타임에 중앙 조준점과 외곽 상호작용 링을 자동 구성합니다.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
+        private static HUDController runtimeInstance;
+
         [Header("Entity References")]
         [SerializeField] private PlayerController player;
         [SerializeField] private PlayerInteractor playerInteractor;
 
-        [Header("Eye Strain UI")]
+        [Header("Immersive No-HUD & Adaptive Reticle Settings")]
+        [SerializeField] private bool useImmersiveNoHud = true;
+        [SerializeField] private bool showTextPromptsInNoHud = false;
+        [SerializeField] private Image reticleOuterRing;
+        [SerializeField] private Color idleReticleColor = new Color(0.90f, 0.94f, 0.96f, 0.34f);
+        [SerializeField] private Color availableReticleColor = new Color(0.55f, 0.96f, 0.88f, 0.92f);
+        [SerializeField] private Color lockedReticleColor = new Color(1.0f, 0.40f, 0.18f, 0.88f);
+        [SerializeField] private float idleDotSize = 5.0f;
+        [SerializeField] private float activeDotSize = 7.0f;
+        [SerializeField] private float outerRingSize = 24.0f;
+        [SerializeField] private float reticleTransitionSpeed = 12.0f;
+
+        [Header("Eye Strain UI (Legacy Compatible)")]
         [SerializeField] private Slider eyeStrainSlider;
         [SerializeField] private Image eyeStrainFill;
         [SerializeField] private Text eyeStrainText;
@@ -25,7 +51,7 @@ namespace Scotoma.UI
         [SerializeField] private Color mediumStrainColor = new Color(1.0f, 0.7f, 0.1f);
         [SerializeField] private Color highStrainColor = new Color(1.0f, 0.2f, 0.2f);
 
-        [Header("Gaze State UI")]
+        [Header("Gaze State & Crosshair UI")]
         [SerializeField] private Text gazeStateText;
         [SerializeField] private Image crosshairDot;
         [SerializeField] private Image leftEdgeIndicator;
@@ -35,7 +61,7 @@ namespace Scotoma.UI
         [SerializeField] private Text interactPromptText;
         [SerializeField] private Slider interactProgressSlider;
 
-        [Header("Keycard Objective UI")]
+        [Header("Keycard Objective UI (Legacy Compatible)")]
         [SerializeField] private Text keycardText;
 
         [Header("Blink Blackout Overlay")]
@@ -55,7 +81,17 @@ namespace Scotoma.UI
         [SerializeField] private Text survivalTimeText;
         [SerializeField] private Text clearSurvivalTimeText;
 
-        // GC 최적화 캐시 변수
+        [Header("Status (Read-Only)")]
+        [SerializeField] private ReticleState currentReticleState = ReticleState.Idle;
+
+        private RectTransform dotRectTransform;
+        private RectTransform ringRectTransform;
+        private float currentRingScale = 0.72f;
+        private float currentRingAlpha = 0.0f;
+        private Sprite runtimeDotSprite;
+        private Sprite runtimeRingSprite;
+
+        // 레거시 GC 최적화 캐시 변수
         private int lastDisplayedStrain = -1;
         private GazeState lastGazeState = (GazeState)(-1);
         private bool lastOccludedState = false;
@@ -71,25 +107,94 @@ namespace Scotoma.UI
         private const string GazeForcedBlinkStr = "패널티: 피로도 100% 강제 깜빡임! (0.45초 장기 암전 및 현기증)";
 
         public CanvasGroup BlinkOverlay => blinkOverlay;
+        public ReticleState CurrentReticleState => currentReticleState;
         public float LeftEdgeAlpha => leftEdgeIndicator != null ? leftEdgeIndicator.color.a : 0.0f;
         public float RightEdgeAlpha => rightEdgeIndicator != null ? rightEdgeIndicator.color.a : 0.0f;
 
+        /// <summary>
+        /// 원본 씬(.unity)을 수정하지 않고, 플레이어 카메라가 있는 모든 씬에서 반응형 중앙 조준점(No-HUD Reticle)을 자동 생성합니다.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnsureRuntimeReticleHUD()
+        {
+            HUDController existing = FindAnyObjectByType<HUDController>();
+            if (existing != null)
+            {
+                runtimeInstance = existing;
+                return;
+            }
+
+            PlayerController foundPlayer = FindAnyObjectByType<PlayerController>();
+            if (foundPlayer == null) return;
+
+            // PlayerInteractor가 없으면 런타임에 자동 부착하여 IInteractable Raycast 감지 활성화
+            PlayerInteractor interactor = foundPlayer.GetComponent<PlayerInteractor>();
+            if (interactor == null)
+            {
+                interactor = foundPlayer.gameObject.AddComponent<PlayerInteractor>();
+                interactor.hideFlags = HideFlags.DontSave;
+            }
+
+            GameObject canvasObj = new GameObject("Runtime_ImmersiveReticle_Canvas");
+            canvasObj.hideFlags = HideFlags.DontSave;
+
+            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+
+            CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            runtimeInstance = canvasObj.AddComponent<HUDController>();
+        }
+
         private void Awake()
         {
+            runtimeInstance = this;
+
             if (player == null)
             {
-                player = FindFirstObjectByType<PlayerController>();
+                player = FindAnyObjectByType<PlayerController>();
             }
 
             if (playerInteractor == null && player != null)
             {
                 playerInteractor = player.GetComponent<PlayerInteractor>();
+                if (playerInteractor == null && Application.isPlaying)
+                {
+                    playerInteractor = player.gameObject.AddComponent<PlayerInteractor>();
+                    playerInteractor.hideFlags = HideFlags.DontSave;
+                }
             }
 
-            // PlayerController에 암전 오버레이 자동 등록
             if (player != null && blinkOverlay != null)
             {
                 player.BlinkOverlay = blinkOverlay;
+            }
+
+            InitializeAdaptiveReticleGraphics();
+            ApplyImmersiveNoHudVisibility();
+        }
+
+        private void OnDestroy()
+        {
+            if (runtimeInstance == this)
+            {
+                runtimeInstance = null;
+            }
+
+            if (runtimeDotSprite != null)
+            {
+                if (runtimeDotSprite.texture != null) Destroy(runtimeDotSprite.texture);
+                Destroy(runtimeDotSprite);
+            }
+
+            if (runtimeRingSprite != null)
+            {
+                if (runtimeRingSprite.texture != null) Destroy(runtimeRingSprite.texture);
+                Destroy(runtimeRingSprite);
             }
         }
 
@@ -124,10 +229,249 @@ namespace Scotoma.UI
         {
             if (player == null) return;
 
-            UpdateEyeStrainUI();
-            UpdateGazeStateUI();
-            UpdateEdgeIndicators();
-            UpdateInteractionUI();
+            UpdateAdaptiveCenterReticle();
+
+            if (!useImmersiveNoHud)
+            {
+                UpdateEyeStrainUI();
+                UpdateGazeStateUI();
+                UpdateEdgeIndicators();
+                UpdateInteractionUI();
+            }
+            else if (showTextPromptsInNoHud)
+            {
+                UpdateInteractionUI();
+            }
+        }
+
+        /// <summary>
+        /// 몰입형 No-HUD 모드 활성화 시 기존 게이지 바·텍스트 카운터·테두리 경고를 숨기고 조준점만 남깁니다.
+        /// </summary>
+        public void ApplyImmersiveNoHudVisibility()
+        {
+            if (!useImmersiveNoHud) return;
+
+            if (eyeStrainSlider != null) eyeStrainSlider.gameObject.SetActive(false);
+            if (eyeStrainText != null) eyeStrainText.gameObject.SetActive(false);
+            if (gazeStateText != null) gazeStateText.gameObject.SetActive(false);
+            if (keycardText != null) keycardText.gameObject.SetActive(false);
+            if (leftEdgeIndicator != null) leftEdgeIndicator.gameObject.SetActive(false);
+            if (rightEdgeIndicator != null) rightEdgeIndicator.gameObject.SetActive(false);
+            if (interactProgressSlider != null) interactProgressSlider.gameObject.SetActive(false);
+
+            if (!showTextPromptsInNoHud && interactPromptText != null)
+            {
+                interactPromptText.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>
+        /// 런타임에 안티앨리어싱 처리된 원형 점(Micro Dot)과 외곽 상호작용 링(Outer Ring) UI를 구성합니다.
+        /// </summary>
+        private void InitializeAdaptiveReticleGraphics()
+        {
+            if (!Application.isPlaying) return;
+
+            runtimeDotSprite = CreateProceduralCircleSprite(32, 0.0f, 0.85f);
+            runtimeRingSprite = CreateProceduralCircleSprite(48, 0.64f, 0.92f);
+
+            Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
+
+            if (crosshairDot == null)
+            {
+                GameObject dotObj = new GameObject("Reticle_CenterDot");
+                dotObj.hideFlags = HideFlags.DontSave;
+                dotObj.transform.SetParent(parentTransform, false);
+                dotRectTransform = dotObj.AddComponent<RectTransform>();
+                dotRectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                dotRectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                dotRectTransform.pivot = new Vector2(0.5f, 0.5f);
+                dotRectTransform.anchoredPosition = Vector2.zero;
+                dotRectTransform.sizeDelta = new Vector2(idleDotSize, idleDotSize);
+
+                crosshairDot = dotObj.AddComponent<Image>();
+                crosshairDot.raycastTarget = false;
+            }
+            else
+            {
+                dotRectTransform = crosshairDot.rectTransform;
+                dotRectTransform.sizeDelta = new Vector2(idleDotSize, idleDotSize);
+                crosshairDot.raycastTarget = false;
+            }
+
+            crosshairDot.sprite = runtimeDotSprite;
+            crosshairDot.color = idleReticleColor;
+
+            if (reticleOuterRing == null)
+            {
+                GameObject ringObj = new GameObject("Reticle_OuterInteractionRing");
+                ringObj.hideFlags = HideFlags.DontSave;
+                ringObj.transform.SetParent(crosshairDot.transform.parent, false);
+                ringRectTransform = ringObj.AddComponent<RectTransform>();
+                ringRectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                ringRectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                ringRectTransform.pivot = new Vector2(0.5f, 0.5f);
+                ringRectTransform.anchoredPosition = Vector2.zero;
+                ringRectTransform.sizeDelta = new Vector2(outerRingSize, outerRingSize);
+
+                reticleOuterRing = ringObj.AddComponent<Image>();
+                reticleOuterRing.raycastTarget = false;
+            }
+            else
+            {
+                ringRectTransform = reticleOuterRing.rectTransform;
+                ringRectTransform.sizeDelta = new Vector2(outerRingSize, outerRingSize);
+                reticleOuterRing.raycastTarget = false;
+            }
+
+            reticleOuterRing.sprite = runtimeRingSprite;
+            Color initRingColor = availableReticleColor;
+            initRingColor.a = 0.0f;
+            reticleOuterRing.color = initRingColor;
+        }
+
+        private static Sprite CreateProceduralCircleSprite(int resolution, float innerRadiusRatio, float outerRadiusRatio)
+        {
+            Texture2D tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
+            {
+                name = "Runtime_Reticle_Tex",
+                hideFlags = HideFlags.DontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            Color32[] pixels = new Color32[resolution * resolution];
+            float center = (resolution - 1) * 0.5f;
+            float maxRadius = resolution * 0.5f;
+            float feather = 0.08f;
+
+            for (int y = 0; y < resolution; y++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    float dx = (x - center) / maxRadius;
+                    float dy = (y - center) / maxRadius;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                    float outerAlpha = 1.0f - Mathf.Clamp01((dist - (outerRadiusRatio - feather)) / feather);
+                    float innerAlpha = innerRadiusRatio > 0.001f
+                        ? Mathf.Clamp01((dist - innerRadiusRatio) / feather)
+                        : 1.0f;
+
+                    byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(outerAlpha * innerAlpha) * 255.0f);
+                    pixels[y * resolution + x] = new Color32(255, 255, 255, a);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, resolution, resolution), new Vector2(0.5f, 0.5f), 100.0f);
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        /// <summary>
+        /// 플레이어 시선에 걸린 상호작용 대상(IInteractable 또는 로비·지하실 퍼즐 설비)을 감지하여
+        /// 중앙 조준점의 크기, 외곽 링 확장, 색상(가능: 청록/아이보리, 잠김: 주황/적색)을 실시간으로 갱신합니다.
+        /// </summary>
+        private void UpdateAdaptiveCenterReticle()
+        {
+            if (crosshairDot == null) return;
+
+            bool showReticle = Cursor.lockState == CursorLockMode.Locked;
+            if (crosshairDot.gameObject.activeSelf != showReticle)
+            {
+                crosshairDot.gameObject.SetActive(showReticle);
+            }
+            if (reticleOuterRing != null && reticleOuterRing.gameObject.activeSelf != showReticle)
+            {
+                reticleOuterRing.gameObject.SetActive(showReticle);
+            }
+            if (!showReticle) return;
+
+            currentReticleState = EvaluateCurrentReticleState();
+
+            float holdRatio = (playerInteractor != null && playerInteractor.IsHolding) ? playerInteractor.HoldProgress : 0.0f;
+            Color targetDotColor = idleReticleColor;
+            Color targetRingColor = availableReticleColor;
+            float targetDotDiameter = idleDotSize;
+            float targetRingScale = 0.72f;
+            float targetRingOpacity = 0.0f;
+
+            switch (currentReticleState)
+            {
+                case ReticleState.InteractableAvailable:
+                    targetDotColor = availableReticleColor;
+                    targetRingColor = availableReticleColor;
+                    targetDotDiameter = activeDotSize;
+                    // 홀드 중에는 외곽 링이 중심점으로 수축하며 게이지 역할을 대신함
+                    float pulse = Mathf.Sin(Time.time * 6.0f) * 0.05f;
+                    targetRingScale = holdRatio > 0.01f
+                        ? Mathf.Lerp(1.18f, 0.55f, holdRatio)
+                        : (1.05f + pulse);
+                    targetRingOpacity = availableReticleColor.a;
+                    break;
+
+                case ReticleState.InteractableLocked:
+                    targetDotColor = lockedReticleColor;
+                    targetRingColor = lockedReticleColor;
+                    targetDotDiameter = activeDotSize * 0.9f;
+                    targetRingScale = 0.92f;
+                    targetRingOpacity = lockedReticleColor.a * 0.85f;
+                    break;
+
+                default:
+                    targetDotColor = idleReticleColor;
+                    targetDotDiameter = idleDotSize;
+                    targetRingScale = 0.72f;
+                    targetRingOpacity = 0.0f;
+                    break;
+            }
+
+            float dt = Time.unscaledDeltaTime * reticleTransitionSpeed;
+            crosshairDot.color = Color.Lerp(crosshairDot.color, targetDotColor, dt);
+
+            if (dotRectTransform != null)
+            {
+                float nextSize = Mathf.Lerp(dotRectTransform.sizeDelta.x, targetDotDiameter, dt);
+                dotRectTransform.sizeDelta = new Vector2(nextSize, nextSize);
+            }
+
+            if (reticleOuterRing != null && ringRectTransform != null)
+            {
+                currentRingScale = Mathf.Lerp(currentRingScale, targetRingScale, dt);
+                currentRingAlpha = Mathf.Lerp(currentRingAlpha, targetRingOpacity, dt);
+
+                ringRectTransform.localScale = new Vector3(currentRingScale, currentRingScale, 1.0f);
+                targetRingColor.a = currentRingAlpha;
+                reticleOuterRing.color = targetRingColor;
+            }
+        }
+
+        private ReticleState EvaluateCurrentReticleState()
+        {
+            // 1. PlayerInteractor의 Raycast 기반 IInteractable 감지 확인 (Keycard, MonsterAI 정면 주사, BlastHatch 등)
+            if (playerInteractor != null && playerInteractor.CurrentTarget != null)
+            {
+                return playerInteractor.CurrentTarget.CanInteract()
+                    ? ReticleState.InteractableAvailable
+                    : ReticleState.InteractableLocked;
+            }
+
+            // 2. 로비 및 지하 발전기실 설비(발전기, 직원 게이트 리더기, 엘리베이터 호출 버튼, 사다리, 천장 환풍구) 조준 확인
+            Camera cam = Camera.main;
+            if (LobbyPowerAndPuzzleController.Instance != null && cam != null)
+            {
+                if (LobbyPowerAndPuzzleController.Instance.TryEvaluateLookTarget(cam, out bool isAvailable))
+                {
+                    return isAvailable
+                        ? ReticleState.InteractableAvailable
+                        : ReticleState.InteractableLocked;
+                }
+            }
+
+            return ReticleState.Idle;
         }
 
         /// <summary>
@@ -157,7 +501,7 @@ namespace Scotoma.UI
                     interactPromptText.color = target.CanInteract() ? normalStrainColor : mediumStrainColor;
                 }
 
-                if (interactProgressSlider != null)
+                if (interactProgressSlider != null && !useImmersiveNoHud)
                 {
                     bool showSlider = playerInteractor.IsHolding && target.CanInteract();
                     if (interactProgressSlider.gameObject.activeSelf != showSlider)
@@ -186,9 +530,6 @@ namespace Scotoma.UI
             }
         }
 
-        /// <summary>
-        /// 안구 피로도 슬라이더 및 텍스트 갱신 (정수 단위 변화 시에만 문자열 할당하여 GC 최소화)
-        /// </summary>
         private void UpdateEyeStrainUI()
         {
             if (eyeStrainSlider == null) return;
@@ -199,7 +540,6 @@ namespace Scotoma.UI
 
             eyeStrainSlider.value = normalized;
 
-            // 색상 단계 전환 (안전: 시안/블루 -> 주의: 오렌지 -> 위험: 레드)
             if (eyeStrainFill != null)
             {
                 if (normalized < 0.6f)
@@ -212,7 +552,6 @@ namespace Scotoma.UI
                 }
                 else
                 {
-                    // 임계치 도달 시 점멸 연출
                     float pingPong = Mathf.PingPong(Time.time * 6.0f, 1.0f);
                     eyeStrainFill.color = Color.Lerp(mediumStrainColor, highStrainColor, pingPong);
                 }
@@ -224,21 +563,13 @@ namespace Scotoma.UI
                 lastDisplayedStrain = currentIntStrain;
                 if (eyeStrainText != null)
                 {
-                    if (lastDisplayedStrain >= 80)
-                    {
-                        eyeStrainText.text = $"EYE STRAIN: {lastDisplayedStrain}% [SPACE: 능동 깜빡임 요망!]";
-                    }
-                    else
-                    {
-                        eyeStrainText.text = $"EYE STRAIN: {lastDisplayedStrain}%";
-                    }
+                    eyeStrainText.text = lastDisplayedStrain >= 80
+                        ? $"EYE STRAIN: {lastDisplayedStrain}% [SPACE: 능동 깜빡임 요망!]"
+                        : $"EYE STRAIN: {lastDisplayedStrain}%";
                 }
             }
         }
 
-        /// <summary>
-        /// 시선 판정 상태 UI 갱신 (상태 변경 시에만 갱신)
-        /// </summary>
         private void UpdateGazeStateUI()
         {
             if (gazeStateText == null || player.GazeDetector == null) return;
@@ -260,7 +591,6 @@ namespace Scotoma.UI
                 {
                     gazeStateText.text = GazeForcedBlinkStr;
                     gazeStateText.color = highStrainColor;
-                    if (crosshairDot != null) crosshairDot.color = highStrainColor;
                     return;
                 }
 
@@ -268,7 +598,6 @@ namespace Scotoma.UI
                 {
                     gazeStateText.text = GazeActiveBlinkStr;
                     gazeStateText.color = normalStrainColor;
-                    if (crosshairDot != null) crosshairDot.color = normalStrainColor;
                     return;
                 }
 
@@ -277,26 +606,19 @@ namespace Scotoma.UI
                     case GazeState.Focus:
                         gazeStateText.text = GazeFocusStr;
                         gazeStateText.color = highStrainColor;
-                        if (crosshairDot != null) crosshairDot.color = highStrainColor;
                         break;
                     case GazeState.Peripheral:
                         gazeStateText.text = GazePeripheralStr;
                         gazeStateText.color = mediumStrainColor;
-                        if (crosshairDot != null) crosshairDot.color = mediumStrainColor;
                         break;
                     case GazeState.Lost:
                         gazeStateText.text = isOccluded ? GazeOccludedStr : GazeLostStr;
                         gazeStateText.color = highStrainColor;
-                        if (crosshairDot != null) crosshairDot.color = Color.gray;
                         break;
                 }
             }
         }
 
-        /// <summary>
-        /// 외적(CrossY) 부호 기반 좌/우 화면 테두리 위협 인디케이터 갱신
-        /// CrossY < 0 : 괴물이 화면 좌측에 위치 | CrossY > 0 : 괴물이 화면 우측에 위치
-        /// </summary>
         private void UpdateEdgeIndicators()
         {
             if (player.GazeDetector == null) return;
@@ -313,21 +635,18 @@ namespace Scotoma.UI
 
             if (player.IsForcedBlinking || player.PostBlinkStaggerRemaining > 0.0f)
             {
-                // 강제 눈 깜빡임 패널티 중에는 양쪽 화면 테두리 모두 강렬한 적색 경고 점멸
                 float staggerPulse = 0.45f + Mathf.PingPong(Time.time * 10.0f, 0.25f);
                 leftAlpha = staggerPulse;
                 rightAlpha = staggerPulse;
             }
             else if (state == GazeState.Focus)
             {
-                // 정면 초점 위험 상태: 양쪽 테두리 모두 강렬한 적색 점멸
                 float pulse = 0.42f + Mathf.PingPong(Time.time * 8.0f, 0.25f);
                 leftAlpha = pulse;
                 rightAlpha = pulse;
             }
             else if (state == GazeState.Peripheral)
             {
-                // 주변 시야 억제 상태: 괴물이 걸려 있는 방향(CrossY 부호) 테두리에 피로도 비례 경고색 점등
                 Color edgeColor = Color.Lerp(mediumStrainColor, highStrainColor, strainRatio);
                 float intensity = Mathf.Clamp(0.25f + strainRatio * 0.35f, 0.25f, 0.60f);
 
@@ -344,7 +663,6 @@ namespace Scotoma.UI
             }
             else
             {
-                // 시야 완전 이탈(Lost) 상태: 괴물이 마지막으로 위치한 방향 쪽에 붉은 잔상 경고
                 float lostPulse = 0.14f + Mathf.PingPong(Time.time * 5.0f, 0.14f);
                 if (crossY < 0.0f)
                 {
@@ -369,15 +687,12 @@ namespace Scotoma.UI
             }
         }
 
-        /// <summary>
-        /// 키카드 획득 카운트 및 괴물 각성 단계 UI 갱신
-        /// </summary>
         private void HandleKeycardCountChanged(int currentCount)
         {
             if (currentCount == lastKeycardCount) return;
             lastKeycardCount = currentCount;
 
-            if (keycardText != null && GameManager.Instance != null)
+            if (!useImmersiveNoHud && keycardText != null && GameManager.Instance != null)
             {
                 int required = GameManager.Instance.RequiredKeycards;
                 if (currentCount <= 0)
@@ -398,9 +713,6 @@ namespace Scotoma.UI
             }
         }
 
-        /// <summary>
-        /// 게임 상태에 따른 UI 패널 On/Off 전환
-        /// </summary>
         private void HandleStateChanged(GameState newState)
         {
             if (inGameHUD != null) inGameHUD.SetActive(newState == GameState.Playing || newState == GameState.Paused);
@@ -432,18 +744,12 @@ namespace Scotoma.UI
             }
         }
 
-        /// <summary>
-        /// UI 버튼 클릭 연동: 게임 시작 (Ready -> Playing)
-        /// </summary>
         public void OnClickStart()
         {
             if (EventSystem.current != null && !EventSystem.current.IsPointerOverGameObject()) return;
             GameManager.Instance?.StartGame();
         }
 
-        /// <summary>
-        /// UI 버튼 클릭 연동: 즉시 재시작 (GameOver/Clear -> ResetRun)
-        /// </summary>
         public void OnClickRestart()
         {
             if (EventSystem.current != null && !EventSystem.current.IsPointerOverGameObject()) return;
@@ -451,9 +757,6 @@ namespace Scotoma.UI
             GameManager.Instance?.StartGame();
         }
 
-        /// <summary>
-        /// UI 버튼 클릭 연동: 일시정지 해제 (Paused -> Playing)
-        /// </summary>
         public void OnClickResume()
         {
             if (EventSystem.current != null && !EventSystem.current.IsPointerOverGameObject()) return;
