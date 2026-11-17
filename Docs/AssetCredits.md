@@ -1,5 +1,13 @@
 # 외부 에셋 크레딧
 
+## RetroStyle Games — Gas & Dash FREE
+
+- 출처: https://assetstore.unity.com/packages/3d/environments/gas-dash-free-modular-gas-station-convenience-store-with-interio-422960
+- 제작자: RetroStyle Games. 사용자가 My Assets에서 Download·Import한 무료 편의점 팩이며 Standard Unity Asset Store EULA를 따른다.
+- 원본 경로: `Assets/RetroStyleGames/GasStation`. 원본 모델·프리팹·텍스처·공유 셰이더는 로컬에 보존하고 Git에는 GUID 메타데이터만 기록한다. 팀원은 같은 무료 팩을 각자 Asset Store에서 Import한다.
+- 사용: Shelf 6개(양면 진열), ShopCounter·CashRegister 각 1개, IceFreezer 2개, SodaCan·FoodCan·WaterBottle 총 144개. 모두 정적 배치이며 데모 상호작용 스크립트는 사용하지 않는다.
+- 변경: 전용 URP Lit 재질 복제, 기존 로비 분위기에 맞춘 색·광택 조정, 가구의 단순 충돌체와 소품의 무충돌 배치. 원본은 수정하지 않는다.
+
 이 문서는 프로젝트 내부 출처 기록이다. 배포 전 게임 크레딧 또는 동봉 문서에도 아래 CC BY 표기를 반영한다.
 아래 모델들은 `Entrance_Lobby`의 소품 외형에 사용했다. 라이선스 원문과 다운로드한 원본을 함께 보관한다.
 
@@ -16,7 +24,20 @@
 - "Simple Elevator with Animation" (https://skfb.ly/oDAsr) by lhaegy.fu is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
   - 원본: https://sketchfab.com/3d-models/simple-elevator-with-animation-770488a2f94a453fb90a7445bda63cd0
   - 경로: `Assets/ThirdParty/Sketchfab/SimpleElevator`
-  - 변경: 원본 GLB에서 닫힌 외부 문·프레임·버튼·표시부를 추출해 Unity 메시·프리팹으로 변환, URP 재질과 크기·방향 조정. 로비에서는 정적 외형으로 사용하며 원본 애니메이션 GLB를 보존.
+  - 변경: 원본 GLB에서 닫힌 외부 문·프레임·버튼·표시부를 추출해 Unity 메시·프리팹으로 변환, URP 재질과 크기·방향 조정. 로비에서는 정적 외형으로 사용한다. 지하 복귀용 객실·손잡이·버튼·거울도 추출하고 객실 지붕 일부를 제거해 천장 비상구를 구성했다. 원본 애니메이션 GLB는 보존했다.
+
+## Sketchfab — 지하 탈출 구간 준비 에셋 (2026-11-16)
+
+- "Free modular air duct kit" (https://skfb.ly/ox98F) by Just8 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - 원본: https://sketchfab.com/3d-models/free-modular-air-duct-kit-42c2d823cc054268a0175380642c5cc8
+  - 경로: `Assets/ThirdParty/Sketchfab/ModularAirDuctKit`. 사용자 다운로드 ZIP에서 glTF·버퍼·텍스처·license.txt를 보존했다.
+  - 변경: 정적 glTF 메시의 좌표·삼각형 방향·UV를 Unity 형식으로 변환하고 직선·분기·꺾임 부품을 개별 프리팹으로 준비했다. URP Lit 재질과 금속도·매끄러움 마스크를 생성했다. 텍스처 가져오기 최대 크기 2K. 로비 복귀 덕트에 직선·90도 부품을 배치하고 내부 충돌 메시와 안쪽 노멀을 가진 렌더 메시·조명용 파생 재질을 만들었다. 원본은 보존했다.
+- "Ladder, Railing and Flood Light Set Up" (https://skfb.ly/6UuUU) by Dumokan Art is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+  - 원본: https://sketchfab.com/3d-models/ladder-railing-and-flood-light-set-up-c75451c06c09431b908790bce04d329d
+  - 경로: `Assets/ThirdParty/Sketchfab/LadderRailingFloodLight`. 다운로드 license.txt의 제작자 표기는 DudleyLong (https://sketchfab.com/DudleyLong)이며 원문과 사용자가 저장한 현재 COPY CREDITS 문구를 모두 보존했다.
+  - 변경: 정적 메시를 Unity 좌표로 변환하고 원본 센티미터 크기를 미터로 보정했다. 사다리·보호 케이지·상단 부품을 개별 프리팹으로 준비했다. URP Lit 재질과 금속도·매끄러움 마스크, 최대 1K 가져오기 크기를 적용했다. 승강기 객실 천장과 로비 복귀 지점에 사다리를 크기·방향 조정해 배치했다.
+
+사용자가 `Temp/Imports/Sketchfab/Credit the Creator.txt`에 저장한 문구를 각 원본 폴더에도 복사했다. 원본 파일은 그대로 유지하며 파생 메시·재질·프리팹은 `Assets/_Project/Materials/IndustrialEscape`, `Assets/_Project/Prefabs/IndustrialEscape`에 둔다. 설치는 `python Tools/prepare_escape_assets.py` 다음 Unity 메뉴 `Scotoma > Map > Prepare Industrial Escape Assets`. 기존 준비 프리팹이 있으면 다시 생성하지 않아 수동 편집을 덮어쓰지 않는다.
 
 ## Poly Haven — CC0
 
@@ -27,6 +48,7 @@
 | Mounted Fluorescent Lights | https://polyhaven.com/a/mounted_fluorescent_lights | b·d 모델을 조합한 천장 등기구. URP 재질·발광·크기 조정. |
 | Office Notepads | https://polyhaven.com/a/office_notepads | 접수대·대기석의 개별 메모장·서류 묶음. URP 재질 변환. |
 | Stationery Supplies | https://polyhaven.com/a/stationery_supplies | 펜꽂이·펜·연필을 개별 배치. URP 재질 변환. |
+| Modular Fire Escape | https://polyhaven.com/a/modular_fire_escape | 사용자 다운로드 1K FBX의 계단·발판·프레임을 사용. 벽 고정 돌출부를 제외하고 지하 계단 폭·경사에 맞게 복제 메시를 변형했다. 1K URP 재질과 전용 금속 마스크를 생성하고 난간·계단참·구조 지지대를 보강했다. 원본은 `Assets/ThirdParty/PolyHaven/modular_fire_escape`에 보존하며 `Tools/import_lobby_stairs.py`로 설치한다. |
 
 기존 Poly Haven 책상·의자·화분 등의 출처와 배치는 `EntranceLobby.md`에 별도로 기록되어 있다.
 
