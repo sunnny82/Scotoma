@@ -42,6 +42,9 @@ namespace Scotoma.UI
         [SerializeField] private float activeDotSize = 7.0f;
         [SerializeField] private float outerRingSize = 24.0f;
         [SerializeField] private float reticleTransitionSpeed = 12.0f;
+        [SerializeField] private float idleFarAlpha = 0.16f;           // 허공이나 먼 벽(>2.5m) 주시 시 낮은 투명도 (16%)
+        [SerializeField] private float idleNearAlpha = 0.38f;          // 벽이나 사물 2.5m 이내 근접 시 은은하게 떠오르는 투명도 (38%)
+        [SerializeField] private float proximityFadeDistance = 2.5f;   // 거리 비례 투명도 반응 시작 거리 (2.5m)
 
         [Header("Eye Strain UI (Legacy Compatible)")]
         [SerializeField] private Slider eyeStrainSlider;
@@ -300,7 +303,9 @@ namespace Scotoma.UI
             }
 
             crosshairDot.sprite = runtimeDotSprite;
-            crosshairDot.color = idleReticleColor;
+            Color initDotColor = idleReticleColor;
+            initDotColor.a = idleFarAlpha;
+            crosshairDot.color = initDotColor;
 
             if (reticleOuterRing == null)
             {
@@ -423,6 +428,7 @@ namespace Scotoma.UI
 
                 default:
                     targetDotColor = idleReticleColor;
+                    targetDotColor.a = CalculateDistanceProportionalIdleAlpha();
                     targetDotDiameter = idleDotSize;
                     targetRingScale = 0.72f;
                     targetRingOpacity = 0.0f;
@@ -472,6 +478,36 @@ namespace Scotoma.UI
             }
 
             return ReticleState.Idle;
+        }
+
+        /// <summary>
+        /// 아이디어 C (거리 비례 투명도): 허공이나 2.5m 밖의 먼 벽을 볼 때는 16%(idleFarAlpha)로 낮추고,
+        /// 벽이나 사물 2.5m 이내로 다가갈수록 거리에 비례하여 38%(idleNearAlpha)까지 은은하게 떠오르게 계산합니다.
+        /// </summary>
+        private float CalculateDistanceProportionalIdleAlpha()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || proximityFadeDistance <= 0.1f)
+            {
+                return idleFarAlpha;
+            }
+
+            Vector3 rayOrigin = cam.transform.position + cam.transform.forward * 0.15f;
+            float maxCheckDist = Mathf.Max(0.1f, proximityFadeDistance - 0.15f);
+
+            if (Physics.Raycast(rayOrigin, cam.transform.forward, out RaycastHit hit, maxCheckDist, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (player == null || (hit.transform != player.transform && !hit.transform.IsChildOf(player.transform)))
+                {
+                    float hitDist = hit.distance + 0.15f;
+                    float proximityRatio = 1.0f - Mathf.Clamp01(hitDist / proximityFadeDistance);
+                    // SmoothStep 보간으로 2.5m 경계에서 급격히 튀지 않고 자연스럽게 떠오르도록 처리
+                    float smoothProximity = proximityRatio * proximityRatio * (3.0f - 2.0f * proximityRatio);
+                    return Mathf.Lerp(idleFarAlpha, idleNearAlpha, smoothProximity);
+                }
+            }
+
+            return idleFarAlpha;
         }
 
         /// <summary>
