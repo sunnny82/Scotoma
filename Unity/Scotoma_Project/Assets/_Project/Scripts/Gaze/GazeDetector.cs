@@ -3,38 +3,98 @@ using UnityEngine;
 namespace Scotoma.Gaze
 {
     /// <summary>
-    /// 시선 3단계 상태 열거형
+    /// 레거시 호환용 플레이어 시선 상태 열거형
     /// </summary>
     public enum GazeState
     {
-        Focus,      // 0° ~ 28° (Dot > 0.88f) : 정면 주시, 괴물 순간이동 및 기습 위험
-        Peripheral, // 28° ~ 72° (0.31f <= Dot <= 0.88f) : 주변 시야 억제 및 안구 피로도 누적 구역
-        Lost        // > 72° (Dot < 0.31f) : 시야 완전 이탈, 괴물 초고속 돌진 위험
+        Focus,      // 정면 초점
+        Peripheral, // 주변 시야
+        Lost        // 시야 이탈
     }
 
     /// <summary>
-    /// 카메라 시선과 괴물 간의 3D Vector 내적(Dot) 및 외적(Cross) 시선 판정 컴포넌트
+    /// 괴물(양옆으로 벌어진 눈 변이체) 기준 시야 사각지대 및 측면 감지 구역 열거형
+    /// </summary>
+    public enum MonsterVisionZone
+    {
+        Occluded = 0,       // 벽이나 기둥 등 장애물에 의해 시야가 완전히 차폐됨 (안전)
+        FrontBlindSpot = 1, // 괴물 정면 중앙 맹점 (0° ~ ±20°, Scotoma 사각지대: 근접 접촉 전까지 미감지)
+        SideVision = 2,     // 괴물 좌우 측면 초광각 감지 구역 (±20° ~ ±160°: 즉시 노출 및 추격 위험)
+        RearBlindSpot = 3   // 괴물 후방 사각지대 (> ±160°: 근접 접촉 전까지 미감지)
+    }
+
+    /// <summary>
+    /// 괴물의 측면 편향 시야(정면 ±20° 맹점 / 좌우 20°~160° 측면 시야 / 근접 접촉 감지) 및 플레이어-괴물 상대 각도 판정 컴포넌트
     /// </summary>
     public class GazeDetector : MonoBehaviour
     {
-        public const float DOT_FOCUS_THRESHOLD = 0.88f;       // cos(28°) ≈ 0.8829
-        public const float DOT_PERIPHERAL_THRESHOLD = 0.31f;  // cos(72°) ≈ 0.3090
+        // 레거시 호환 상수
+        public const float DOT_FOCUS_THRESHOLD = 0.88f;
+        public const float DOT_PERIPHERAL_THRESHOLD = 0.31f;
+
+        // 신규 괴물 시야 기준 기본 상수 (cos(20°) ≈ 0.93969, cos(160°) ≈ -0.93969)
+        public const float DEFAULT_FRONT_BLIND_HALF_ANGLE = 20.0f;
+        public const float DEFAULT_REAR_BLIND_START_ANGLE = 160.0f;
 
         [Header("References")]
         [SerializeField] private Camera playerCamera;
         [SerializeField] private Transform monsterTarget;
         [SerializeField] private bool checkLineOfSight = true;
 
-        [Header("Debug Status (Read-Only)")]
+        [Header("Monster Lateral Vision & Blind Spot (Scotoma) Settings")]
+        [SerializeField] private float frontBlindHalfAngle = DEFAULT_FRONT_BLIND_HALF_ANGLE; // 정면 맹점 반각 (기본 20도)
+        [SerializeField] private float rearBlindStartAngle = DEFAULT_REAR_BLIND_START_ANGLE; // 후방 맹점 시작각 (기본 160도)
+        [SerializeField] private float maxSideVisionRange = 18.0f;                           // 좌우 측면 시야 최대 감지 거리(m)
+        [SerializeField] private float proximityDetectRadius = 1.5f;                         // 사각지대 무관 근접 접촉 감지 거리(m)
+        [SerializeField] private float eyeHeightOffset = 1.45f;                              // 시선 Raycast 높이 보정
+
+        [Header("Monster Vision Status (Read-Only)")]
+        [SerializeField] private MonsterVisionZone currentMonsterZone = MonsterVisionZone.Occluded;
+        [SerializeField] private float monsterToPlayerAngle = 180.0f;
+        [SerializeField] private float monsterToPlayerDot = -1.0f;
+        [SerializeField] private float monsterCrossY = 0.0f;
+        [SerializeField] private float distanceToMonster = 999.0f;
+        [SerializeField] private bool isWithinProximityRadius = false;
+        [SerializeField] private float sideExposureDanger = 0.0f;
+
+        [Header("Player Gaze Status (Read-Only / Legacy Compatible)")]
         [SerializeField] private GazeState currentState = GazeState.Lost;
-        [SerializeField] private float currentDot = 0f;
-        [SerializeField] private float crossY = 0f;
+        [SerializeField] private float currentDot = 0.0f;
+        [SerializeField] private float crossY = 0.0f;
         [SerializeField] private bool isOccluded = false;
 
+        // 신규 프로퍼티 (괴물 기준 시야 및 근접 판정)
+        public MonsterVisionZone CurrentMonsterZone => currentMonsterZone;
+        public float MonsterToPlayerAngle => monsterToPlayerAngle;
+        public float MonsterToPlayerDot => monsterToPlayerDot;
+        public float MonsterCrossY => monsterCrossY;
+        public float DistanceToMonster => distanceToMonster;
+        public bool IsWithinProximityRadius => isWithinProximityRadius;
+        public float SideExposureDanger => sideExposureDanger;
+        public float FrontBlindHalfAngle => frontBlindHalfAngle;
+        public float RearBlindStartAngle => rearBlindStartAngle;
+        public float MaxSideVisionRange => maxSideVisionRange;
+        public float ProximityDetectRadius => proximityDetectRadius;
+
+        /// <summary>
+        /// 플레이어가 괴물의 측면 시야에 노출되었거나 근접 접촉 범위 내에 들어와 감지되는지 여부 (청각은 반응하지 않음)
+        /// </summary>
+        public bool IsDetectedByMonster =>
+            !isOccluded && (isWithinProximityRadius ||
+            (currentMonsterZone == MonsterVisionZone.SideVision && distanceToMonster <= maxSideVisionRange));
+
+        /// <summary>
+        /// 플레이어가 괴물의 정면 사각지대(맹점, ±20° 이내) 안에 위치하는지 여부 (4F 클라이맥스 주사기 처치 조건 등에 활용)
+        /// </summary>
+        public bool IsPlayerInMonsterFrontBlindSpot =>
+            !isOccluded && currentMonsterZone == MonsterVisionZone.FrontBlindSpot;
+
+        // 기존 호환 프로퍼티
         public GazeState CurrentState => currentState;
         public float CurrentDot => currentDot;
         public float CrossY => crossY;
         public bool IsOccluded => isOccluded;
+
         public bool CheckLineOfSight
         {
             get => checkLineOfSight;
@@ -71,48 +131,62 @@ namespace Scotoma.Gaze
         }
 
         /// <summary>
-        /// 시선 판정 계산 (Dot 및 Cross 연산)
+        /// 플레이어-괴물 간 차폐(LOS), 괴물 기준 정면 맹점(Scotoma) / 좌우 측면 시야 / 근접 접촉 여부를 매 프레임 판정합니다.
         /// </summary>
         public void EvaluateGaze()
         {
-            if (playerCamera == null || monsterTarget == null)
+            if (playerCamera == null || monsterTarget == null || !monsterTarget.gameObject.activeInHierarchy)
             {
                 currentState = GazeState.Lost;
-                currentDot = -1f;
-                crossY = 0f;
+                currentMonsterZone = MonsterVisionZone.Occluded;
+                currentDot = -1.0f;
+                crossY = 0.0f;
+                monsterToPlayerDot = -1.0f;
+                monsterToPlayerAngle = 180.0f;
+                monsterCrossY = 0.0f;
+                distanceToMonster = 999.0f;
+                isWithinProximityRadius = false;
+                sideExposureDanger = 0.0f;
+                isOccluded = true;
                 return;
             }
 
             Vector3 cameraPos = playerCamera.transform.position;
-            Vector3 toMonster = monsterTarget.position - cameraPos;
-            float distanceSqr = toMonster.sqrMagnitude;
+            Vector3 monsterEyePos = monsterTarget.position + Vector3.up * eyeHeightOffset;
 
-            if (distanceSqr < 0.0001f)
+            // 수평면(XZ) 기준 거리 및 방향 계산 (시야각 왜곡 방지)
+            Vector3 toMonsterFlat = monsterTarget.position - transform.position;
+            toMonsterFlat.y = 0.0f;
+            float flatDistSqr = toMonsterFlat.sqrMagnitude;
+            distanceToMonster = Mathf.Sqrt(flatDistSqr);
+
+            Vector3 toMonster3D = monsterEyePos - cameraPos;
+            float dist3DSqr = toMonster3D.sqrMagnitude;
+            if (dist3DSqr < 0.0001f)
             {
                 currentState = GazeState.Focus;
-                currentDot = 1f;
-                crossY = 0f;
+                currentMonsterZone = MonsterVisionZone.FrontBlindSpot;
+                distanceToMonster = 0.0f;
+                isWithinProximityRadius = true;
+                sideExposureDanger = 1.0f;
                 return;
             }
 
-            Vector3 forward = playerCamera.transform.forward;
-            float distance = Mathf.Sqrt(distanceSqr);
-            Vector3 direction = toMonster / distance;
+            float dist3D = Mathf.Sqrt(dist3DSqr);
+            Vector3 dirPlayerToMonster3D = toMonster3D / dist3D;
 
-            // 3D Vector3.Dot (내적) 계산: cos(θ)
-            currentDot = Vector3.Dot(forward, direction);
+            // 1. 플레이어 카메라 기준 내적/외적 (첫 조우 연출 및 레거시 호환용)
+            Vector3 playerForward = playerCamera.transform.forward;
+            currentDot = Vector3.Dot(playerForward, dirPlayerToMonster3D);
+            crossY = Vector3.Cross(playerForward, dirPlayerToMonster3D).y;
 
-            // 3D Vector3.Cross (외적) 계산: Y성분 부호로 좌/우 판정 (양수: 화면 우측, 음수: 화면 좌측)
-            Vector3 cross = Vector3.Cross(forward, direction);
-            crossY = cross.y;
-
-            // 벽면/기둥 시야 차폐(Line-of-Sight) 판정
+            // 2. 벽면/기둥 시야 차폐(Line-of-Sight) 판정
             isOccluded = false;
-            if (checkLineOfSight && distance > 0.3f)
+            if (checkLineOfSight && dist3D > 0.3f)
             {
-                Vector3 rayOrigin = cameraPos + direction * 0.15f;
-                float rayDist = distance - 0.15f;
-                if (Physics.Raycast(rayOrigin, direction, out RaycastHit hit, rayDist, ~0, QueryTriggerInteraction.Ignore))
+                Vector3 rayOrigin = cameraPos + dirPlayerToMonster3D * 0.15f;
+                float rayDist = dist3D - 0.15f;
+                if (Physics.Raycast(rayOrigin, dirPlayerToMonster3D, out RaycastHit hit, rayDist, ~0, QueryTriggerInteraction.Ignore))
                 {
                     Transform hitTransform = hit.transform;
                     if (hitTransform != monsterTarget && !hitTransform.IsChildOf(monsterTarget) &&
@@ -124,14 +198,51 @@ namespace Scotoma.Gaze
                 }
             }
 
+            // 3. 괴물 기준 정면 맹점(±20°) / 좌우 측면 시야(20°~160°) / 후방 사각지대(>160°) 판정
+            Vector3 monsterForwardFlat = monsterTarget.forward;
+            monsterForwardFlat.y = 0.0f;
+            if (monsterForwardFlat.sqrMagnitude < 0.0001f)
+            {
+                monsterForwardFlat = Vector3.forward;
+            }
+            monsterForwardFlat.Normalize();
+
+            Vector3 dirMonsterToPlayerFlat = distanceToMonster > 0.0001f
+                ? (-toMonsterFlat / distanceToMonster)
+                : monsterForwardFlat;
+
+            monsterToPlayerDot = Mathf.Clamp(Vector3.Dot(monsterForwardFlat, dirMonsterToPlayerFlat), -1.0f, 1.0f);
+            monsterToPlayerAngle = Mathf.Acos(monsterToPlayerDot) * Mathf.Rad2Deg;
+            monsterCrossY = Vector3.Cross(monsterForwardFlat, dirMonsterToPlayerFlat).y;
+
+            // 근접 접촉 감지 (사각지대에 있더라도 일정 거리 이내면 반응)
+            isWithinProximityRadius = !isOccluded && (distanceToMonster <= proximityDetectRadius);
+
             if (isOccluded)
             {
-                // 벽이나 기둥에 의해 괴물이 가려지면 시야 이탈(Lost) 상태로 전환
+                currentMonsterZone = MonsterVisionZone.Occluded;
                 currentState = GazeState.Lost;
+                sideExposureDanger = 0.0f;
                 return;
             }
 
-            // 3단계 시선 판정
+            if (monsterToPlayerAngle <= frontBlindHalfAngle)
+            {
+                currentMonsterZone = MonsterVisionZone.FrontBlindSpot;
+            }
+            else if (monsterToPlayerAngle <= rearBlindStartAngle)
+            {
+                currentMonsterZone = MonsterVisionZone.SideVision;
+            }
+            else
+            {
+                currentMonsterZone = MonsterVisionZone.RearBlindSpot;
+            }
+
+            // 4. 몰입형(No-HUD) 측면 시야 노출 위험도(0 ~ 1) 계산
+            CalculateSideExposureDanger();
+
+            // 5. 플레이어 시선 상태 갱신
             if (currentDot > DOT_FOCUS_THRESHOLD)
             {
                 currentState = GazeState.Focus;
@@ -146,58 +257,76 @@ namespace Scotoma.Gaze
             }
         }
 
-        private void OnDrawGizmosSelected()
+        private void CalculateSideExposureDanger()
         {
-            Camera cam = playerCamera != null ? playerCamera : Camera.main;
-            if (cam == null) return;
-
-            Vector3 origin = cam.transform.position;
-            Vector3 fwd = cam.transform.forward;
-            Vector3 up = cam.transform.up;
-            Vector3 right = cam.transform.right;
-
-            // 28도 (Focus 경계)
-            Gizmos.color = Color.red;
-            DrawConeLines(origin, fwd, right, up, 28f, 15f);
-
-            // 72도 (Peripheral 경계)
-            Gizmos.color = Color.yellow;
-            DrawConeLines(origin, fwd, right, up, 72f, 15f);
-
-            // 괴물과의 연결선
-            if (monsterTarget != null)
+            if (isOccluded || distanceToMonster > maxSideVisionRange * 1.15f)
             {
-                switch (currentState)
-                {
-                    case GazeState.Focus:
-                        Gizmos.color = Color.red;
-                        break;
-                    case GazeState.Peripheral:
-                        Gizmos.color = Color.green;
-                        break;
-                    case GazeState.Lost:
-                        Gizmos.color = Color.black;
-                        break;
-                }
-                Gizmos.DrawLine(origin, monsterTarget.position);
+                sideExposureDanger = 0.0f;
+                return;
+            }
+
+            if (isWithinProximityRadius)
+            {
+                sideExposureDanger = 1.0f;
+                return;
+            }
+
+            float distFactor = 1.0f - Mathf.Clamp01(distanceToMonster / maxSideVisionRange);
+
+            if (currentMonsterZone == MonsterVisionZone.SideVision)
+            {
+                // 측면 시야 내부: 거리에 비례하여 강한 노출 경고
+                sideExposureDanger = Mathf.Clamp01(0.45f + distFactor * 0.55f);
+            }
+            else if (currentMonsterZone == MonsterVisionZone.FrontBlindSpot)
+            {
+                // 정면 사각지대(맹점) 내부지만 측면 경계(20도)에 가까워질수록 미세한 긴장감 경고 부여
+                float edgeRatio = frontBlindHalfAngle > 1.0f
+                    ? Mathf.Clamp01((monsterToPlayerAngle - (frontBlindHalfAngle * 0.55f)) / (frontBlindHalfAngle * 0.45f))
+                    : 0.0f;
+                sideExposureDanger = edgeRatio * distFactor * 0.38f;
+            }
+            else
+            {
+                sideExposureDanger = 0.0f;
             }
         }
 
-        private void DrawConeLines(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up, float angle, float distance)
+        private void OnDrawGizmosSelected()
         {
-            float rad = angle * Mathf.Deg2Rad;
-            float sin = Mathf.Sin(rad);
-            float cos = Mathf.Cos(rad);
+            if (monsterTarget != null)
+            {
+                Vector3 mOrigin = monsterTarget.position + Vector3.up * 1.0f;
+                Vector3 mFwd = monsterTarget.forward;
+                mFwd.y = 0.0f;
+                if (mFwd.sqrMagnitude < 0.001f) mFwd = Vector3.forward;
+                mFwd.Normalize();
 
-            Vector3 dirRight = (forward * cos + right * sin).normalized * distance;
-            Vector3 dirLeft = (forward * cos - right * sin).normalized * distance;
-            Vector3 dirUp = (forward * cos + up * sin).normalized * distance;
-            Vector3 dirDown = (forward * cos - up * sin).normalized * distance;
+                // 1. 괴물 정면 사각지대(맹점: ±20°) 경계선 (시안색: 생존 사각지대)
+                Gizmos.color = Color.cyan;
+                Vector3 frontRight = Quaternion.Euler(0.0f, frontBlindHalfAngle, 0.0f) * mFwd;
+                Vector3 frontLeft = Quaternion.Euler(0.0f, -frontBlindHalfAngle, 0.0f) * mFwd;
+                Gizmos.DrawRay(mOrigin, frontRight * maxSideVisionRange);
+                Gizmos.DrawRay(mOrigin, frontLeft * maxSideVisionRange);
 
-            Gizmos.DrawLine(origin, origin + dirRight);
-            Gizmos.DrawLine(origin, origin + dirLeft);
-            Gizmos.DrawLine(origin, origin + dirUp);
-            Gizmos.DrawLine(origin, origin + dirDown);
+                // 2. 괴물 좌우 측면 시야 끝 경계선 (±160°, 적색: 측면 초광각 감지 구역)
+                Gizmos.color = Color.red;
+                Vector3 rearRight = Quaternion.Euler(0.0f, rearBlindStartAngle, 0.0f) * mFwd;
+                Vector3 rearLeft = Quaternion.Euler(0.0f, -rearBlindStartAngle, 0.0f) * mFwd;
+                Gizmos.DrawRay(mOrigin, rearRight * maxSideVisionRange);
+                Gizmos.DrawRay(mOrigin, rearLeft * maxSideVisionRange);
+
+                // 3. 근접 접촉 감지 반경 (마젠타색)
+                Gizmos.color = Color.magenta;
+                Gizmos.DrawWireSphere(monsterTarget.position, proximityDetectRadius);
+            }
+
+            Camera cam = playerCamera != null ? playerCamera : Camera.main;
+            if (cam != null && monsterTarget != null)
+            {
+                Gizmos.color = IsDetectedByMonster ? Color.red : (IsPlayerInMonsterFrontBlindSpot ? Color.cyan : Color.yellow);
+                Gizmos.DrawLine(cam.transform.position, monsterTarget.position + Vector3.up * 1.0f);
+            }
         }
     }
 }

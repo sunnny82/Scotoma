@@ -1,55 +1,112 @@
+using System;
 using UnityEngine;
 using Scotoma.Core;
 using Scotoma.Gaze;
+using Scotoma.Interaction;
 using Scotoma.Player;
 
 namespace Scotoma.Monster
 {
     /// <summary>
-    /// 괴물 AI 상태 열거형
+    /// 괴물(선행 변이 피실험자) AI 상태 열거형
     /// </summary>
     public enum MonsterState
     {
-        Idle,        // 대기 (비활성/준비 상태)
-        Frozen,      // 석화 정지 (주변 시야 억제 상태: 생존 구역)
-        Chasing,     // 초고속 돌진 추격 (시야 완전 이탈 상태: 사망 위험)
-        Teleporting  // 등 뒤 기습 순간이동 (정면 초점 주시 지속 상태)
+        Idle = 0,        // 대기 (비활성/준비 상태)
+        Patrolling = 1,  // 순찰 배회 (정면 ±20° 맹점 / 좌우 20°~160° 측면 시야 탐색)
+        Chasing = 2,     // 추격 (측면 시야 발각 또는 근접 접촉 반응)
+        Searching = 3,   // 수색 (시야 상실 후 마지막 목격 지점에서 좌우 측면 스캔)
+        Defeated = 4,    // 처치/무력화 완료 (4F 클라이맥스: 정면 사각지대 괴사 약물 주사 후 옥상 열쇠 드롭)
+        Frozen = 5,      // 레거시 호환 상태
+        Teleporting = 6  // 레거시 호환 상태
     }
 
     /// <summary>
-    /// 시선 역학(GazeDetector) 기반 괴물 AI 제어 컴포넌트
+    /// 양옆으로 벌어진 눈(좌우 측면 시야 집중 / 정면 ±20° 맹점 Scotoma) 및 근접 접촉 감지(청각 무반응) 기반 괴물 AI 컴포넌트.
+    /// 후반부 4층에서 정면 사각지대로 접근해 '변이 세포 괴사 약물 주사기'로 처치할 수 있는 상호작용(IInteractable)을 지원합니다.
     /// </summary>
-    public class MonsterAI : MonoBehaviour
+    public class MonsterAI : MonoBehaviour, IInteractable
     {
         [Header("References")]
         [SerializeField] private GazeDetector gazeDetector;
         [SerializeField] private Transform playerTarget;
 
-        [Header("Movement Settings")]
-        [SerializeField] private float baseChaseSpeed = 9.0f;          // 기본 초고속 돌진 속도
-        [SerializeField] private float speedIncreasePerKeycard = 1.5f; // 키카드 1개당 속도 증가량
-        [SerializeField] private float attackDistance = 1.5f;          // 플레이어 타격 판정 거리
-        [SerializeField] private float baseFocusTeleportDelay = 1.2f;  // 기본 정면 주시 순간이동 지연 시간
-        [SerializeField] private float focusDelayDecreasePerKeycard = 0.15f; // 키카드 1개당 기습 대기시간 단축량
-        [SerializeField] private float minFocusTeleportDelay = 0.6f;   // 최소 기습 대기시간 하한선
-        [SerializeField] private float teleportBehindDistance = 3.0f;  // 플레이어 등 뒤 출현 거리
+        [Header("Lateral Vision & Blind Spot (Scotoma) Settings")]
+        [SerializeField] private float frontBlindHalfAngle = 20.0f;      // 정면 중앙 맹점 반각 (±20° 이내 미감지)
+        [SerializeField] private float rearBlindStartAngle = 160.0f;     // 후방 사각지대 시작각 (>160° 미감지)
+        [SerializeField] private float maxSideVisionRange = 18.0f;       // 좌우 측면 시야 최대 감지 거리(m)
+        [SerializeField] private float proximityContactRadius = 1.5f;    // 사각지대 무관 근접 접촉 감지 반경(m)
+        [SerializeField] private float detectionReactionDelay = 0.20f;   // 측면 시야 노출 후 추격 전환 반응 시간(초)
+        [SerializeField] private bool reactsToSound = false;             // 청각 반응 여부 (기획 확정: false, 소음에 무반응)
+
+        [Header("Movement & Patrol Settings")]
+        [SerializeField] private float patrolSpeed = 2.4f;               // 평상시 순찰 이동 속도
+        [SerializeField] private float baseChaseSpeed = 5.6f;            // 기본 추격 속도 (4F 단거리 달리기 밸런스 고려)
+        [SerializeField] private float speedIncreasePerKeycard = 0.4f;   // 진행 단계별 속도 증가량
+        [SerializeField] private float attackDistance = 1.35f;           // 플레이어 피격 판정 거리
+        [SerializeField] private float chaseMemoryDuration = 1.6f;       // 시야 상실/맹점 진입 후 추격 유지 기억 시간(초)
+        [SerializeField] private float searchDuration = 2.6f;            // 추격 종료 후 좌우 두리번거림 수색 시간(초)
+        [SerializeField] private float rotationSpeed = 6.5f;             // 회전 보간 속도
+        [SerializeField] private Transform[] patrolWaypoints;            // 지정 순찰 웨이포인트 (비어 있으면 초기 위치 기준 왕복)
+        [SerializeField] private float defaultPatrolRadius = 5.0f;
+
+        [Header("4F Climax: Necrosis Syringe & Rooftop Key")]
+        [SerializeField] private bool canBeInjectedWithSyringe = true;   // 괴사 약물 주사 처치 허용 여부
+        [SerializeField] private bool requirePlayerHasSyringeFlag = false;
+        [SerializeField] private float syringeInjectRange = 2.45f;       // 정면 맹점에서 주사 가능한 최대 거리 (근접 1.5m보다 넓음)
+        [SerializeField] private float syringeHoldDuration = 0.45f;      // 주사기 주입 홀드 시간
+        [SerializeField] private GameObject rooftopKeyObject;            // 처치 시 활성화/드롭할 옥상 열쇠 오브젝트
+        [SerializeField] private bool hasDroppedRooftopKey = false;
+
+        [Header("Legacy Settings (Compatibility)")]
+        [SerializeField] private float baseFocusTeleportDelay = 1.2f;
+        [SerializeField] private float focusDelayDecreasePerKeycard = 0.15f;
+        [SerializeField] private float minFocusTeleportDelay = 0.6f;
+        [SerializeField] private float teleportBehindDistance = 3.0f;
 
         [Header("Status (Read-Only)")]
-        [SerializeField] private MonsterState currentState = MonsterState.Idle;
-        [SerializeField] private float currentFocusTimer = 0.0f;
-        [SerializeField] private float chaseSpeed = 9.0f;
+        [SerializeField] private MonsterState currentState = MonsterState.Patrolling;
+        [SerializeField] private MonsterVisionZone currentVisionZone = MonsterVisionZone.Occluded;
+        [SerializeField] private float currentAngleToPlayer = 180.0f;
+        [SerializeField] private float currentDistanceToPlayer = 999.0f;
+        [SerializeField] private float sideExposureTimer = 0.0f;
+        [SerializeField] private float chaseMemoryTimer = 0.0f;
+        [SerializeField] private float searchTimer = 0.0f;
+        [SerializeField] private float chaseSpeed = 5.6f;
         [SerializeField] private float focusTeleportDelay = 1.2f;
         [SerializeField] private int currentEscalationLevel = 0;
+        [SerializeField] private float currentFocusTimer = 0.0f;
+        [SerializeField] private bool playerHasNecrosisSyringe = true;
 
         private Vector3 initialSpawnPosition;
         private Quaternion initialSpawnRotation;
+        private Vector3 lastKnownPlayerPosition;
+        private int currentWaypointIndex = 0;
+        private float patrolDirection = 1.0f;
+        private float searchBaseYaw = 0.0f;
         private PlayerController playerController;
 
+        public event Action OnMonsterDefeated;
+        public event Action OnFirstEncounterTriggered;
+
         public MonsterState CurrentState => currentState;
+        public MonsterVisionZone CurrentVisionZone => currentVisionZone;
+        public float CurrentAngleToPlayer => currentAngleToPlayer;
+        public float CurrentDistanceToPlayer => currentDistanceToPlayer;
+        public bool ReactsToSound => reactsToSound;
+        public bool IsDefeated => currentState == MonsterState.Defeated;
+        public bool HasDroppedRooftopKey => hasDroppedRooftopKey;
         public float ChaseSpeed => chaseSpeed;
         public float FocusTeleportDelay => focusTeleportDelay;
+        public float TeleportBehindDistance => teleportBehindDistance;
         public int EscalationLevel => currentEscalationLevel;
         public float FocusNormalized => focusTeleportDelay > 0.001f ? Mathf.Clamp01(currentFocusTimer / focusTeleportDelay) : 0.0f;
+
+        public bool PlayerHasNecrosisSyringe
+        {
+            get => playerHasNecrosisSyringe;
+            set => playerHasNecrosisSyringe = value;
+        }
 
         public GazeDetector GazeDetector
         {
@@ -63,10 +120,50 @@ namespace Scotoma.Monster
             set => playerTarget = value;
         }
 
+        // IInteractable 구현: 4F 클라이맥스 정면 사각지대(맹점) 괴사 약물 주사 처치
+        public float HoldDuration => syringeHoldDuration;
+
+        public string GetInteractPrompt()
+        {
+            if (currentState == MonsterState.Defeated)
+            {
+                return string.Empty;
+            }
+            return "[E] 정면 사각지대 기습: 변이 세포 괴사 약물 주사";
+        }
+
+        public bool CanInteract()
+        {
+            if (currentState == MonsterState.Defeated || !canBeInjectedWithSyringe || playerTarget == null)
+            {
+                return false;
+            }
+
+            if (requirePlayerHasSyringeFlag && !playerHasNecrosisSyringe)
+            {
+                return false;
+            }
+
+            // 반드시 괴물의 정면 사각지대(맹점: ±20° 이내)에서 주사 거리(2.45m) 이내로 접근했을 때만 처치 가능
+            return currentVisionZone == MonsterVisionZone.FrontBlindSpot &&
+                   currentDistanceToPlayer <= syringeInjectRange;
+        }
+
+        public void OnInteractComplete()
+        {
+            TryInjectNecrosisSyringe();
+        }
+
+        public void ResetInteractable()
+        {
+            ResetMonster(initialSpawnPosition, initialSpawnRotation);
+        }
+
         private void Awake()
         {
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
+            lastKnownPlayerPosition = transform.position;
 
             if (playerTarget == null)
             {
@@ -74,6 +171,14 @@ namespace Scotoma.Monster
                 if (playerObj != null)
                 {
                     playerTarget = playerObj.transform;
+                }
+                else
+                {
+                    PlayerController foundPlayer = FindAnyObjectByType<PlayerController>();
+                    if (foundPlayer != null)
+                    {
+                        playerTarget = foundPlayer.transform;
+                    }
                 }
             }
 
@@ -84,6 +189,11 @@ namespace Scotoma.Monster
                     gazeDetector = playerTarget.GetComponentInChildren<GazeDetector>();
                 }
                 playerController = playerTarget.GetComponent<PlayerController>();
+            }
+
+            if (gazeDetector != null && gazeDetector.MonsterTarget == null)
+            {
+                gazeDetector.MonsterTarget = transform;
             }
 
             ApplyEscalation(0);
@@ -106,9 +216,6 @@ namespace Scotoma.Monster
             }
         }
 
-        /// <summary>
-        /// 회수된 키카드 개수에 비례하여 괴물의 돌진 속도와 기습 순간이동 반응 속도를 강화(Escalation)합니다.
-        /// </summary>
         public void ApplyEscalation(int keycardCount)
         {
             currentEscalationLevel = Mathf.Max(0, keycardCount);
@@ -118,195 +225,298 @@ namespace Scotoma.Monster
 
         private void Update()
         {
-            // 게임 진행 중(Playing)이 아니면 행동 중단
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            if (currentState == MonsterState.Defeated)
             {
-                currentState = MonsterState.Idle;
                 return;
             }
 
-            if (playerTarget == null || gazeDetector == null) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            {
+                return;
+            }
 
-            EvaluateAIState();
+            if (playerTarget == null) return;
+
+            EvaluateLateralVisionAndProximity();
+            UpdateAIStateMachine();
             ExecuteAIBehavior();
         }
 
         /// <summary>
-        /// 시선 판정 상태에 따른 AI 상태 전이
+        /// 괴물 기준 정면 맹점(±20°), 좌우 측면 시야(20°~160°), 후방 사각지대(>160°) 및 근접 접촉(1.5m) 여부를 판정합니다.
+        /// 청각(발소리 등 소음)에는 일절 반응하지 않습니다.
         /// </summary>
-        private void EvaluateAIState()
+        private void EvaluateLateralVisionAndProximity()
         {
-            // 플레이어가 눈을 깜빡이는 동안에는 시선 억제가 풀려 돌진 추격
-            if (playerController != null && playerController.IsBlinking)
+            Vector3 monsterPosFlat = transform.position;
+            Vector3 playerPosFlat = playerTarget.position;
+            monsterPosFlat.y = 0.0f;
+            playerPosFlat.y = 0.0f;
+
+            Vector3 toPlayerFlat = playerPosFlat - monsterPosFlat;
+            currentDistanceToPlayer = toPlayerFlat.magnitude;
+
+            Vector3 monsterForward = transform.forward;
+            monsterForward.y = 0.0f;
+            if (monsterForward.sqrMagnitude < 0.0001f)
             {
-                currentState = MonsterState.Chasing;
-                currentFocusTimer = 0.0f;
+                monsterForward = Vector3.forward;
+            }
+            monsterForward.Normalize();
+
+            Vector3 dirToPlayer = currentDistanceToPlayer > 0.0001f
+                ? (toPlayerFlat / currentDistanceToPlayer)
+                : monsterForward;
+
+            float dot = Mathf.Clamp(Vector3.Dot(monsterForward, dirToPlayer), -1.0f, 1.0f);
+            currentAngleToPlayer = Mathf.Acos(dot) * Mathf.Rad2Deg;
+
+            // 장애물(벽/기둥) 차폐 확인
+            bool occluded = false;
+            Vector3 eyeOrigin = transform.position + Vector3.up * 1.45f;
+            Vector3 targetEye = playerTarget.position + Vector3.up * 1.25f;
+            Vector3 rayVec = targetEye - eyeOrigin;
+            float rayDist = rayVec.magnitude;
+
+            if (rayDist > 0.25f)
+            {
+                Vector3 rayDir = rayVec / rayDist;
+                if (Physics.Raycast(eyeOrigin + rayDir * 0.15f, rayDir, out RaycastHit hit, rayDist - 0.15f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Transform hitTransform = hit.transform;
+                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) &&
+                        hitTransform != transform && !hitTransform.IsChildOf(transform) &&
+                        !hitTransform.name.StartsWith("Keycard"))
+                    {
+                        occluded = true;
+                    }
+                }
+            }
+
+            if (occluded)
+            {
+                currentVisionZone = MonsterVisionZone.Occluded;
                 return;
             }
 
-            GazeState gaze = gazeDetector.CurrentState;
-
-            switch (gaze)
+            if (currentAngleToPlayer <= frontBlindHalfAngle)
             {
-                case GazeState.Peripheral:
-                    // 주변 시야 억제: 괴물 석화 정지
-                    currentState = MonsterState.Frozen;
-                    currentFocusTimer = 0.0f;
-                    break;
-
-                case GazeState.Lost:
-                    // 시야 완전 이탈: 초고속 추격 개시
-                    currentState = MonsterState.Chasing;
-                    currentFocusTimer = 0.0f;
-                    break;
-
-                case GazeState.Focus:
-                    // 정면 초점 주시: 기습 카운트다운
-                    currentFocusTimer += Time.deltaTime;
-                    if (currentFocusTimer >= focusTeleportDelay)
-                    {
-                        currentState = MonsterState.Teleporting;
-                    }
-                    else
-                    {
-                        currentState = MonsterState.Frozen; // 기습 직전까지는 정지
-                    }
-                    break;
+                currentVisionZone = MonsterVisionZone.FrontBlindSpot;
+            }
+            else if (currentAngleToPlayer <= rearBlindStartAngle)
+            {
+                currentVisionZone = MonsterVisionZone.SideVision;
+            }
+            else
+            {
+                currentVisionZone = MonsterVisionZone.RearBlindSpot;
             }
         }
 
-        /// <summary>
-        /// 현재 AI 상태에 따른 물리/위치 행동 수행
-        /// </summary>
+        private void UpdateAIStateMachine()
+        {
+            bool isProximityTriggered = (currentVisionZone != MonsterVisionZone.Occluded) &&
+                                        (currentDistanceToPlayer <= proximityContactRadius);
+
+            bool isSideVisionExposed = (currentVisionZone == MonsterVisionZone.SideVision) &&
+                                       (currentDistanceToPlayer <= maxSideVisionRange);
+
+            if (isProximityTriggered)
+            {
+                // 사각지대 여부와 무관하게 일정 거리(1.5m) 이내 근접 접촉 시 즉시 반응 및 추격
+                lastKnownPlayerPosition = playerTarget.position;
+                chaseMemoryTimer = chaseMemoryDuration;
+                currentState = MonsterState.Chasing;
+                return;
+            }
+
+            if (isSideVisionExposed)
+            {
+                sideExposureTimer += Time.deltaTime;
+                lastKnownPlayerPosition = playerTarget.position;
+
+                if (sideExposureTimer >= detectionReactionDelay || currentState == MonsterState.Chasing)
+                {
+                    chaseMemoryTimer = chaseMemoryDuration;
+                    currentState = MonsterState.Chasing;
+                    return;
+                }
+            }
+            else
+            {
+                sideExposureTimer = Mathf.Max(0.0f, sideExposureTimer - Time.deltaTime * 2.0f);
+            }
+
+            if (currentState == MonsterState.Chasing)
+            {
+                // 플레이어가 정면 사각지대(±20°)로 파고들었거나 장애물 뒤로 숨으면 기억 타이머 감소
+                chaseMemoryTimer -= Time.deltaTime;
+                if (chaseMemoryTimer <= 0.0f)
+                {
+                    currentState = MonsterState.Searching;
+                    searchTimer = searchDuration;
+                    searchBaseYaw = transform.eulerAngles.y;
+                }
+            }
+            else if (currentState == MonsterState.Searching)
+            {
+                searchTimer -= Time.deltaTime;
+                if (searchTimer <= 0.0f)
+                {
+                    currentState = MonsterState.Patrolling;
+                }
+            }
+            else if (currentState == MonsterState.Idle)
+            {
+                currentState = MonsterState.Patrolling;
+            }
+        }
+
         private void ExecuteAIBehavior()
         {
             switch (currentState)
             {
-                case MonsterState.Frozen:
-                case MonsterState.Idle:
-                    // 이동 없이 정지, 플레이어를 정면으로 바라봄
-                    LookAtPlayer();
+                case MonsterState.Patrolling:
+                    ExecutePatrol();
                     break;
 
                 case MonsterState.Chasing:
-                    // 플레이어를 향해 초고속 돌진
-                    LookAtPlayer();
-                    MoveTowardsPlayer();
+                    ExecuteChase();
                     CheckPlayerContact();
                     break;
 
-                case MonsterState.Teleporting:
-                    // 플레이어 등 뒤로 순간이동 후 카운트 리셋
-                    TeleportBehindPlayer();
-                    currentFocusTimer = 0.0f;
-                    currentState = MonsterState.Frozen;
+                case MonsterState.Searching:
+                    ExecuteSearch();
+                    CheckPlayerContact();
                     break;
             }
         }
 
-        private void LookAtPlayer()
+        private void ExecutePatrol()
         {
-            Vector3 targetPosition = playerTarget.position;
-            targetPosition.y = transform.position.y; // Y축 수평 회전만 적용
-            transform.LookAt(targetPosition);
+            Vector3 targetPoint;
+
+            if (patrolWaypoints != null && patrolWaypoints.Length > 0 && patrolWaypoints[currentWaypointIndex] != null)
+            {
+                targetPoint = patrolWaypoints[currentWaypointIndex].position;
+                targetPoint.y = transform.position.y;
+
+                if (Vector3.Distance(transform.position, targetPoint) < 0.35f)
+                {
+                    currentWaypointIndex = (currentWaypointIndex + 1) % patrolWaypoints.Length;
+                    targetPoint = patrolWaypoints[currentWaypointIndex].position;
+                    targetPoint.y = transform.position.y;
+                }
+            }
+            else
+            {
+                // 웨이포인트 미지정 시 초기 스폰 위치 전후방 왕복 순찰
+                Vector3 fwd = initialSpawnRotation * Vector3.forward;
+                fwd.y = 0.0f;
+                if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+                fwd.Normalize();
+
+                targetPoint = initialSpawnPosition + fwd * (defaultPatrolRadius * patrolDirection);
+                targetPoint.y = transform.position.y;
+
+                if (Vector3.Distance(transform.position, targetPoint) < 0.35f)
+                {
+                    patrolDirection *= -1.0f;
+                    targetPoint = initialSpawnPosition + fwd * (defaultPatrolRadius * patrolDirection);
+                    targetPoint.y = transform.position.y;
+                }
+            }
+
+            MoveAndRotateTowards(targetPoint, patrolSpeed);
         }
 
-        private void MoveTowardsPlayer()
+        private void ExecuteChase()
+        {
+            // 측면 시야에 노출 중이면 실시간 위치를, 정면 맹점/차폐에 들어갔다면 마지막 목격 위치를 추적
+            if (currentVisionZone == MonsterVisionZone.SideVision || currentDistanceToPlayer <= proximityContactRadius)
+            {
+                lastKnownPlayerPosition = playerTarget.position;
+            }
+
+            Vector3 navTarget = GetNavigationTarget(transform.position, lastKnownPlayerPosition);
+            navTarget.y = transform.position.y;
+
+            MoveAndRotateTowards(navTarget, chaseSpeed);
+        }
+
+        private void ExecuteSearch()
+        {
+            // 마지막 목격 방향에서 좌우로 고개를 저으며 측면 시야로 주변을 훑음
+            float normalizedSearch = searchDuration > 0.01f ? (1.0f - (searchTimer / searchDuration)) : 0.0f;
+            float scanYawOffset = Mathf.Sin(normalizedSearch * Mathf.PI * 2.0f) * 38.0f;
+            Quaternion targetRot = Quaternion.Euler(0.0f, searchBaseYaw + scanYawOffset, 0.0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+        }
+
+        private void MoveAndRotateTowards(Vector3 targetPos, float speed)
         {
             Vector3 currentPos = transform.position;
-            Vector3 playerPos = playerTarget.position;
-            playerPos.y = currentPos.y;
+            Vector3 diff = targetPos - currentPos;
+            diff.y = 0.0f;
 
-            Vector3 targetPos = GetNavigationTarget(currentPos, playerPos);
-            transform.position = Vector3.MoveTowards(currentPos, targetPos, chaseSpeed * Time.deltaTime);
+            if (diff.sqrMagnitude > 0.002f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(diff.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+            }
+
+            transform.position = Vector3.MoveTowards(currentPos, targetPos, speed * Time.deltaTime);
         }
 
         /// <summary>
-        /// 4개 구역(중앙홀 및 동/서/북 연구실) 격벽과 기둥을 고려하여 우회 목표 지점을 계산합니다.
+        /// 3층 도착 시 복도 끝 정면 시야에서 괴물과 첫 조우하는 연출을 트리거합니다.
         /// </summary>
+        public void TriggerFirstEncounter()
+        {
+            if (currentState == MonsterState.Defeated) return;
+            currentState = MonsterState.Patrolling;
+            if (playerController != null)
+            {
+                playerController.TriggerFirstEncounterZoom();
+            }
+            OnFirstEncounterTriggered?.Invoke();
+        }
+
+        /// <summary>
+        /// 후반부 4층에서 플레이어가 괴물의 정면 사각지대(맹점, ±20° 이내)로 접근해 변이 세포 괴사 약물 주사기를 주입합니다.
+        /// 성공 시 괴물이 처치(Defeated)되고 옥상 열쇠가 활성화/드롭됩니다.
+        /// </summary>
+        public bool TryInjectNecrosisSyringe()
+        {
+            if (!CanInteract())
+            {
+                return false;
+            }
+
+            currentState = MonsterState.Defeated;
+            hasDroppedRooftopKey = true;
+
+            if (rooftopKeyObject != null)
+            {
+                rooftopKeyObject.transform.position = transform.position + transform.forward * 0.6f + Vector3.up * 0.2f;
+                rooftopKeyObject.SetActive(true);
+            }
+
+            OnMonsterDefeated?.Invoke();
+            return true;
+        }
+
         private Vector3 GetNavigationTarget(Vector3 currentPos, Vector3 playerPos)
         {
             Vector3 toPlayer = playerPos - currentPos;
             float dist = toPlayer.magnitude;
             if (dist < 0.01f) return playerPos;
 
-            // 1. 서쪽 연구실(Room A, x = -5.0 격벽, z ∈ [-0.5, 3.5] 출입구) 진입/진출 판정
-            if (currentPos.x >= -5.0f && playerPos.x < -5.0f)
-            {
-                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
-                {
-                    return new Vector3(-4.0f, currentPos.y, 1.5f); // 출입구 정면 정렬
-                }
-                if (currentPos.x > -5.6f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
-                {
-                    return new Vector3(-6.0f, currentPos.y, 1.5f); // 출입구 통과
-                }
-            }
-            else if (currentPos.x < -5.0f && playerPos.x >= -5.0f)
-            {
-                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
-                {
-                    return new Vector3(-6.0f, currentPos.y, 1.5f); // 서쪽 방 내부 출입구 앞 정렬
-                }
-                if (currentPos.x < -4.4f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
-                {
-                    return new Vector3(-4.0f, currentPos.y, 1.5f); // 중앙홀로 출입구 통과
-                }
-            }
-
-            // 2. 동쪽 전력실(Room B, x = +5.0 격벽, z ∈ [-0.5, 3.5] 출입구) 진입/진출 판정
-            if (currentPos.x <= 5.0f && playerPos.x > 5.0f)
-            {
-                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
-                {
-                    return new Vector3(4.0f, currentPos.y, 1.5f);
-                }
-                if (currentPos.x < 5.6f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
-                {
-                    return new Vector3(6.0f, currentPos.y, 1.5f);
-                }
-            }
-            else if (currentPos.x > 5.0f && playerPos.x <= 5.0f)
-            {
-                if (currentPos.z < 0.2f || currentPos.z > 2.8f)
-                {
-                    return new Vector3(6.0f, currentPos.y, 1.5f);
-                }
-                if (currentPos.x > 4.4f && (playerPos.z < 0.0f || playerPos.z > 3.0f))
-                {
-                    return new Vector3(4.0f, currentPos.y, 1.5f);
-                }
-            }
-
-            // 3. 북쪽 격리실(Room C, z = +6.5 격벽, x ∈ [-2.5, +2.5] 출입구) 진입/진출 판정
-            if (currentPos.z <= 6.5f && playerPos.z > 6.5f)
-            {
-                if (currentPos.x < -1.8f || currentPos.x > 1.8f)
-                {
-                    return new Vector3(0.0f, currentPos.y, 5.5f);
-                }
-                if (currentPos.z < 7.1f && (playerPos.x < -2.0f || playerPos.x > 2.0f))
-                {
-                    return new Vector3(0.0f, currentPos.y, 7.5f);
-                }
-            }
-            else if (currentPos.z > 6.5f && playerPos.z <= 6.5f)
-            {
-                if (currentPos.x < -1.8f || currentPos.x > 1.8f)
-                {
-                    return new Vector3(0.0f, currentPos.y, 7.5f);
-                }
-                if (currentPos.z > 5.9f && (playerPos.x < -2.0f || playerPos.x > 2.0f))
-                {
-                    return new Vector3(0.0f, currentPos.y, 5.5f);
-                }
-            }
-
-            // 4. 중앙홀 기둥 등 부분 장애물 충돌 회피 슬라이딩
+            // 장애물 충돌 회피 슬라이딩
             if (dist > 1.2f)
             {
                 Vector3 dir = toPlayer / dist;
-                if (Physics.SphereCast(currentPos + dir * 0.55f, 0.35f, dir, out RaycastHit hit, dist - 1.1f, ~0, QueryTriggerInteraction.Ignore))
+                if (Physics.SphereCast(currentPos + Vector3.up * 0.8f + dir * 0.55f, 0.35f, dir, out RaycastHit hit, dist - 1.1f, ~0, QueryTriggerInteraction.Ignore))
                 {
                     Transform hitTransform = hit.transform;
                     if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) && !hitTransform.name.StartsWith("Keycard"))
@@ -318,7 +528,7 @@ namespace Scotoma.Monster
                         }
                         else
                         {
-                            slideDir = new Vector3(-dir.z, 0f, dir.x);
+                            slideDir = new Vector3(-dir.z, 0.0f, dir.x);
                         }
                         return currentPos + slideDir * 2.5f;
                     }
@@ -330,10 +540,12 @@ namespace Scotoma.Monster
 
         private void CheckPlayerContact()
         {
+            if (currentState == MonsterState.Defeated) return;
+
             Vector3 monsterPos = transform.position;
             Vector3 playerPos = playerTarget.position;
-            monsterPos.y = 0f;
-            playerPos.y = 0f;
+            monsterPos.y = 0.0f;
+            playerPos.y = 0.0f;
 
             if (Vector3.Distance(monsterPos, playerPos) <= attackDistance)
             {
@@ -345,66 +557,60 @@ namespace Scotoma.Monster
         }
 
         /// <summary>
-        /// 정면 주시 시 플레이어 등 뒤로 순간이동 기습 (벽면 관통 및 맵 이탈 방지 포함)
-        /// </summary>
-        private void TeleportBehindPlayer()
-        {
-            Vector3 behindDir = -playerTarget.forward;
-            behindDir.y = 0f;
-            if (behindDir.sqrMagnitude < 0.001f)
-            {
-                behindDir = Vector3.back;
-            }
-            behindDir.Normalize();
-
-            Vector3 rayOrigin = new Vector3(playerTarget.position.x, transform.position.y, playerTarget.position.z) + behindDir * 0.15f;
-            float maxCheckDist = Mathf.Max(0.2f, teleportBehindDistance - 0.15f);
-            Vector3 newPosition = playerTarget.position + behindDir * teleportBehindDistance;
-
-            if (Physics.Raycast(rayOrigin, behindDir, out RaycastHit hit, maxCheckDist, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.transform != transform && !hit.transform.IsChildOf(transform) &&
-                    hit.transform != playerTarget && !hit.transform.IsChildOf(playerTarget))
-                {
-                    newPosition = hit.point + hit.normal * 0.65f;
-                }
-            }
-
-            newPosition.x = Mathf.Clamp(newPosition.x, -13.2f, 13.2f);
-            newPosition.z = Mathf.Clamp(newPosition.z, -13.2f, 13.2f);
-            newPosition.y = transform.position.y;
-
-            transform.position = newPosition;
-            LookAtPlayer();
-        }
-
-        /// <summary>
         /// 씬 무재로드 즉시 재시작 연동 초기화
         /// </summary>
         public void ResetMonster(Vector3 spawnPosition, Quaternion spawnRotation)
         {
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
-            currentState = MonsterState.Idle;
+            lastKnownPlayerPosition = spawnPosition;
+            currentState = MonsterState.Patrolling;
+            currentVisionZone = MonsterVisionZone.Occluded;
+            sideExposureTimer = 0.0f;
+            chaseMemoryTimer = 0.0f;
+            searchTimer = 0.0f;
             currentFocusTimer = 0.0f;
+            currentWaypointIndex = 0;
+            patrolDirection = 1.0f;
+            hasDroppedRooftopKey = false;
+
+            if (rooftopKeyObject != null)
+            {
+                rooftopKeyObject.SetActive(false);
+            }
+
             ApplyEscalation(0);
         }
 
         private void OnDrawGizmosSelected()
         {
-            // 공격/피격 접촉 범위 기즈모
-            Gizmos.color = Color.magenta;
-            Gizmos.DrawWireSphere(transform.position, attackDistance);
+            Vector3 origin = transform.position + Vector3.up * 1.0f;
+            Vector3 fwd = transform.forward;
+            fwd.y = 0.0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
 
-            // 순간이동 등 뒤 목표 방향 시각화
-            if (playerTarget != null)
-            {
-                Gizmos.color = Color.cyan;
-                Vector3 behindPos = playerTarget.position - playerTarget.forward * teleportBehindDistance;
-                behindPos.y = transform.position.y;
-                Gizmos.DrawLine(playerTarget.position, behindPos);
-                Gizmos.DrawWireSphere(behindPos, 0.5f);
-            }
+            // 1. 정면 사각지대(맹점 Scotoma: ±20°) 경계 시각화 (시안색)
+            Gizmos.color = Color.cyan;
+            Vector3 blindRight = Quaternion.Euler(0.0f, frontBlindHalfAngle, 0.0f) * fwd;
+            Vector3 blindLeft = Quaternion.Euler(0.0f, -frontBlindHalfAngle, 0.0f) * fwd;
+            Gizmos.DrawRay(origin, blindRight * maxSideVisionRange);
+            Gizmos.DrawRay(origin, blindLeft * maxSideVisionRange);
+
+            // 2. 좌우 측면 초광각 감지 구역(±20° ~ ±160°) 경계 시각화 (적색)
+            Gizmos.color = Color.red;
+            Vector3 sideRightEnd = Quaternion.Euler(0.0f, rearBlindStartAngle, 0.0f) * fwd;
+            Vector3 sideLeftEnd = Quaternion.Euler(0.0f, -rearBlindStartAngle, 0.0f) * fwd;
+            Gizmos.DrawRay(origin, sideRightEnd * maxSideVisionRange);
+            Gizmos.DrawRay(origin, sideLeftEnd * maxSideVisionRange);
+
+            // 3. 근접 접촉 감지 반경 (1.5m, 마젠타색)
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawWireSphere(transform.position, proximityContactRadius);
+
+            // 4. 4F 클라이맥스 정면 사각지대 괴사 약물 주사 가능 거리 (2.45m, 녹색)
+            Gizmos.color = Color.green;
+            Gizmos.DrawWireSphere(transform.position, syringeInjectRange);
         }
     }
 }
