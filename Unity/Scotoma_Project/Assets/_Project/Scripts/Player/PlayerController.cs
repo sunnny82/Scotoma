@@ -1,18 +1,41 @@
+using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Scotoma.Gaze;
 
 namespace Scotoma.Player
 {
     /// <summary>
-    /// CharacterController 기반 1인칭 조작 및 안구 피로도/눈 깜빡임 시스템
+    /// 유전자 조작 주사 부작용에 따른 층/단계별 플레이어 신체 변이 상태
+    /// </summary>
+    public enum PlayerMutationStage
+    {
+        Stage0_Normal = 0,             // 1F 로비 ~ B1 지하실 ~ 2F 연구실: 정상 상태 (걷기·달리기·점프 모두 가능)
+        Stage1_NoJump = 1,             // 3F 실험실: 1차 변이 발현 (하지 근육 경직으로 점프 불가)
+        Stage2_ShortSprintFatigue = 2  // 4F 병실 ~ 엔딩: 2차 변이 발현 (점프 불가 + 단거리 달리기 직후 현기증/호흡곤란)
+    }
+
+    /// <summary>
+    /// CharacterController 기반 1인칭 이동, 층별 유전자 변이 제약(점프 불가/단거리 달리기 후 현기증) 및 몰입형(No-HUD) 화면 피드백 컨트롤러
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
         [Header("Movement Settings")]
         [SerializeField] private float moveSpeed = 4.5f;
+        [SerializeField] private float sprintSpeedMultiplier = 1.55f;
+        [SerializeField] private float jumpHeight = 1.10f;
         [SerializeField] private float gravity = -9.81f;
+
+        [Header("Mutation & Physical Constraint Settings")]
+        [SerializeField] private PlayerMutationStage mutationStage = PlayerMutationStage.Stage0_Normal;
+        [SerializeField] private float maxShortSprintDuration = 2.0f;       // 4F 이후 최대 연속 달리기 허용 시간(초)
+        [SerializeField] private float sprintRecoveryRate = 0.45f;          // 평상시 호흡/피로 회복 속도 (초당 비율)
+        [SerializeField] private float dizzinessPenaltyDuration = 2.8f;     // 단거리 달리기 한계 도달 시 현기증/호흡곤란 지속 시간(초)
+        [SerializeField] private float dizzySlowMultiplier = 0.52f;         // 현기증/호흡곤란 중 강제 이동 속도 감속 배율
+        [SerializeField] private float legStiffnessFeedbackDuration = 0.35f;// 점프 불가 상태에서 점프 시도 시 다리 경직 피드백 시간
 
         [Header("Mouse Look Settings")]
         [SerializeField] private Transform cameraTransform;
@@ -20,37 +43,77 @@ namespace Scotoma.Player
         [SerializeField] private float minPitch = -85.0f;
         [SerializeField] private float maxPitch = 85.0f;
 
-        [Header("Eye Strain & Gaze")]
-        [SerializeField] private GazeDetector gazeDetector;
-        [SerializeField] private float eyeStrainAccumulationRate = 18.0f; // 초당 18 누적
-        [SerializeField] private float maxEyeStrain = 100.0f;
-        [SerializeField] private float currentEyeStrain = 0.0f;
-
-        [Header("Blink Settings")]
-        [SerializeField] private float activeBlinkDuration = 0.20f; // 능동 깜빡임 암전 시간 (0.20초)
-        [SerializeField] private float forcedBlinkDuration = 0.45f; // 피로도 100% 강제 깜빡임 패널티 시간 (0.45초)
-        [SerializeField] private float forcedBlinkRecoveryStaggerDuration = 0.60f; // 강제 깜빡임 후 시야 흔들림 패널티 시간
-        [SerializeField] private CanvasGroup blinkOverlay;
-
-        [Header("Immersion & Focus Pressure")]
+        [Header("No-HUD Dizziness & Camera Feedback")]
         [SerializeField] private Camera playerCamera;
         [SerializeField] private float defaultFOV = 60.0f;
-        [SerializeField] private float focusMinFOV = 50.0f;
+        [SerializeField] private float sprintFOVBoost = 4.0f;
+        [SerializeField] private float dizzyMinFOV = 52.0f;
         [SerializeField] private float fovTransitionSpeed = 6.0f;
-        [SerializeField] private float maxFocusShakeAngle = 1.6f;
+        [SerializeField] private float maxDizzyRollAngle = 3.2f;
+        [SerializeField] private float maxDizzyPitchSway = 2.0f;
 
-        [Header("State")]
+        [Header("Legacy Compatibility (Eye Strain & Blink)")]
+        [SerializeField] private GazeDetector gazeDetector;
+        [SerializeField] private float eyeStrainAccumulationRate = 18.0f;
+        [SerializeField] private float maxEyeStrain = 100.0f;
+        [SerializeField] private float currentEyeStrain = 0.0f;
+        [SerializeField] private float activeBlinkDuration = 0.20f;
+        [SerializeField] private float forcedBlinkDuration = 0.45f;
+        [SerializeField] private float forcedBlinkRecoveryStaggerDuration = 0.60f;
+        [SerializeField] private float focusMinFOV = 50.0f;
+        [SerializeField] private float maxFocusShakeAngle = 1.6f;
+        [SerializeField] private CanvasGroup blinkOverlay;
+
+        [Header("State (Read-Only)")]
         [SerializeField] private bool canMove = true;
+        [SerializeField] private bool isSprinting = false;
+        [SerializeField] private bool isDizzyExhausted = false;
+        [SerializeField] private float sprintFatigueNormalized = 0.0f;
+        [SerializeField] private float currentDizzinessIntensity = 0.0f;
         [SerializeField] private bool isBlinking = false;
         [SerializeField] private bool isForcedBlinking = false;
         [SerializeField] private float lastBlinkDuration = 0.0f;
 
         private CharacterController characterController;
+        private BasementMapTraversal basementTraversal;
+        private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float pitch = 0.0f;
+        private float baseCameraLocalY = 1.65f;
+        private float headBobTimer = 0.0f;
+        private float dizzinessTimer = 0.0f;
+        private float legStiffnessTimer = 0.0f;
+        private float mutationTransitionTimer = 0.0f;
+        private float firstEncounterZoomTimer = 0.0f;
         private float postBlinkStaggerTimer = 0.0f;
         private Coroutine activeBlinkCoroutine;
 
+        // 런타임 전용 No-HUD 포스트프로세싱 (원본 맵/프로필 에셋 무수정 보장)
+        private GameObject runtimeVolumeObject;
+        private Volume runtimeDizzinessVolume;
+        private VolumeProfile runtimeDizzinessProfile;
+        private Vignette runtimeVignette;
+        private ChromaticAberration runtimeChromaticAberration;
+        private ColorAdjustments runtimeColorAdjustments;
+        private LensDistortion runtimeLensDistortion;
+
+        public event Action<PlayerMutationStage> OnMutationStageChanged;
+
+        // 신규 변이 및 이동 상태 프로퍼티
+        public PlayerMutationStage MutationStage
+        {
+            get => mutationStage;
+            set => SetMutationStage(value, true);
+        }
+
+        public bool CanJump => mutationStage == PlayerMutationStage.Stage0_Normal && !IsCrouchingInternal();
+        public bool IsSprinting => isSprinting;
+        public bool IsDizzyExhausted => isDizzyExhausted;
+        public float SprintFatigueNormalized => sprintFatigueNormalized;
+        public float CurrentDizzinessIntensity => currentDizzinessIntensity;
+        public float DizzinessRemaining => dizzinessTimer;
+
+        // 기존 호환 프로퍼티
         public float EyeStrain => currentEyeStrain;
         public float MaxEyeStrain => maxEyeStrain;
         public bool IsBlinking => isBlinking;
@@ -83,6 +146,8 @@ namespace Scotoma.Player
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
+            basementTraversal = GetComponent<BasementMapTraversal>();
+            initialMutationStage = mutationStage;
 
             if (playerCamera == null)
             {
@@ -94,6 +159,11 @@ namespace Scotoma.Player
                 cameraTransform = playerCamera.transform;
             }
 
+            if (cameraTransform != null)
+            {
+                baseCameraLocalY = cameraTransform.localPosition.y;
+            }
+
             if (playerCamera != null)
             {
                 defaultFOV = playerCamera.fieldOfView;
@@ -103,6 +173,8 @@ namespace Scotoma.Player
             {
                 gazeDetector = GetComponentInChildren<GazeDetector>();
             }
+
+            InitializeRuntimeDizzinessVolume();
         }
 
         private void Start()
@@ -111,15 +183,79 @@ namespace Scotoma.Player
             Cursor.visible = false;
         }
 
+        private void OnDestroy()
+        {
+            CleanupRuntimeDizzinessVolume();
+        }
+
         private void Update()
         {
-            if (!canMove) return;
+            if (!canMove)
+            {
+                isSprinting = false;
+                UpdateMutationTimersAndRecovery(false);
+                UpdateNoHudVisualFeedback(0.0f);
+                return;
+            }
 
             HandleLook();
             HandleMovement();
-            HandleBlinkInput();
             UpdateEyeStrain();
-            UpdateCameraPressure();
+            UpdateCameraAndImmersionFeedback();
+        }
+
+        /// <summary>
+        /// 층 번호(1층~4층, 지하 B1=0, 옥상=5)에 따라 기획서 기준 변이 단계를 자동 설정합니다.
+        /// 1F/B1/2F: Stage0_Normal | 3F: Stage1_NoJump | 4F 이상: Stage2_ShortSprintFatigue
+        /// </summary>
+        public void SetMutationStageByFloor(int floorNumber, bool playTransitionPulse = true)
+        {
+            if (floorNumber <= 2)
+            {
+                SetMutationStage(PlayerMutationStage.Stage0_Normal, playTransitionPulse);
+            }
+            else if (floorNumber == 3)
+            {
+                SetMutationStage(PlayerMutationStage.Stage1_NoJump, playTransitionPulse);
+            }
+            else
+            {
+                SetMutationStage(PlayerMutationStage.Stage2_ShortSprintFatigue, playTransitionPulse);
+            }
+        }
+
+        /// <summary>
+        /// 플레이어 유전자 변이 단계를 변경하고 필요 시 발작/경직 전환 연출을 재생합니다.
+        /// </summary>
+        public void SetMutationStage(PlayerMutationStage newStage, bool playTransitionPulse = true)
+        {
+            if (mutationStage == newStage) return;
+
+            mutationStage = newStage;
+
+            if (newStage == PlayerMutationStage.Stage0_Normal)
+            {
+                isDizzyExhausted = false;
+                sprintFatigueNormalized = 0.0f;
+                dizzinessTimer = 0.0f;
+                legStiffnessTimer = 0.0f;
+                mutationTransitionTimer = 0.0f;
+            }
+            else if (playTransitionPulse)
+            {
+                // 변이 단계 상승 시 일시적인 신경 발작/현기증 펄스 부여
+                mutationTransitionTimer = 1.25f;
+            }
+
+            OnMutationStageChanged?.Invoke(mutationStage);
+        }
+
+        /// <summary>
+        /// 3층 도착 후 복도 끝 정면에서 괴물과 첫 조우 시 카메라 줌(FOV 축소) 및 긴장 연출을 트리거합니다.
+        /// </summary>
+        public void TriggerFirstEncounterZoom(float duration = 1.6f)
+        {
+            firstEncounterZoomTimer = Mathf.Max(firstEncounterZoomTimer, duration);
         }
 
         private void HandleLook()
@@ -127,31 +263,46 @@ namespace Scotoma.Player
             float mouseX = Input.GetAxisRaw("Mouse X") * mouseSensitivity;
             float mouseY = Input.GetAxisRaw("Mouse Y") * mouseSensitivity;
 
-            // 좌우 회전 (플레이어 몸체 회전)
             transform.Rotate(Vector3.up * mouseX);
 
-            // 상하 회전 (카메라 pitch 각도 Clamp)
             pitch -= mouseY;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
-
-            if (cameraTransform != null)
-            {
-                cameraTransform.localRotation = Quaternion.Euler(pitch, 0.0f, 0.0f);
-            }
         }
 
         private void HandleMovement()
         {
-            float horizontal = Input.GetAxisRaw("Horizontal"); // A, D
-            float vertical = Input.GetAxisRaw("Vertical");     // W, S
+            float horizontal = Input.GetAxisRaw("Horizontal");
+            float vertical = Input.GetAxisRaw("Vertical");
 
-            Vector3 moveDirection = (transform.forward * vertical + transform.right * horizontal).normalized;
+            Vector3 moveDirection = transform.forward * vertical + transform.right * horizontal;
+            float inputMagnitude = Mathf.Clamp01(moveDirection.magnitude);
+            if (inputMagnitude > 0.001f)
+            {
+                moveDirection.Normalize();
+            }
 
-            if (characterController.isGrounded)
+            bool isGrounded = characterController.isGrounded;
+            bool isCrouched = IsCrouchingInternal();
+
+            if (isGrounded)
             {
                 if (verticalVelocity < 0.0f)
                 {
-                    verticalVelocity = -2.0f; // 지면 밀착
+                    verticalVelocity = -2.0f;
+                }
+
+                // 점프 입력 처리 (Spacebar)
+                if (Input.GetKeyDown(KeyCode.Space) && !isCrouched)
+                {
+                    if (mutationStage == PlayerMutationStage.Stage0_Normal)
+                    {
+                        verticalVelocity = Mathf.Sqrt(jumpHeight * -2.0f * gravity);
+                    }
+                    else
+                    {
+                        // 3F 이후(Stage1_NoJump, Stage2_ShortSprintFatigue): 다리 근육 경직으로 점프 불가 피드백
+                        legStiffnessTimer = legStiffnessFeedbackDuration;
+                    }
                 }
             }
             else
@@ -159,30 +310,124 @@ namespace Scotoma.Player
                 verticalVelocity += gravity * Time.deltaTime;
             }
 
-            Vector3 velocity = moveDirection * (moveSpeed * MovementSpeedMultiplier);
+            // 달리기(Shift) 입력 및 층별 변이 제약 처리
+            bool wantsToSprint = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                                 && inputMagnitude > 0.1f
+                                 && vertical > -0.1f
+                                 && !isCrouched
+                                 && !isDizzyExhausted;
+
+            isSprinting = wantsToSprint;
+            UpdateMutationTimersAndRecovery(isSprinting);
+
+            float currentSpeed = moveSpeed * MovementSpeedMultiplier;
+            if (isDizzyExhausted)
+            {
+                // 4F 이후 단거리 달리기 한계 도달 시 현기증/호흡곤란 강제 감속
+                currentSpeed *= dizzySlowMultiplier;
+            }
+            else if (isSprinting)
+            {
+                currentSpeed *= sprintSpeedMultiplier;
+            }
+            else if (legStiffnessTimer > 0.0f)
+            {
+                // 점프 불가 경직 순간 미세 감속
+                currentSpeed *= 0.80f;
+            }
+
+            Vector3 velocity = moveDirection * currentSpeed;
             velocity.y = verticalVelocity;
 
             characterController.Move(velocity * Time.deltaTime);
+
+            // 이동 중 걸음걸이 타이머 갱신
+            if (isGrounded && inputMagnitude > 0.1f && !isCrouched)
+            {
+                float bobFrequency = isSprinting ? 13.5f : (isDizzyExhausted ? 6.5f : 9.0f);
+                headBobTimer += Time.deltaTime * bobFrequency;
+            }
+            else
+            {
+                headBobTimer = 0.0f;
+            }
         }
 
-        private void HandleBlinkInput()
+        private void UpdateMutationTimersAndRecovery(bool currentlySprinting)
         {
-            if (Input.GetKeyDown(KeyCode.Space) && !isBlinking)
+            if (legStiffnessTimer > 0.0f)
             {
-                TriggerBlink(false);
+                legStiffnessTimer = Mathf.Max(0.0f, legStiffnessTimer - Time.deltaTime);
             }
+
+            if (mutationTransitionTimer > 0.0f)
+            {
+                mutationTransitionTimer = Mathf.Max(0.0f, mutationTransitionTimer - Time.deltaTime);
+            }
+
+            if (firstEncounterZoomTimer > 0.0f)
+            {
+                firstEncounterZoomTimer = Mathf.Max(0.0f, firstEncounterZoomTimer - Time.deltaTime);
+            }
+
+            if (mutationStage == PlayerMutationStage.Stage2_ShortSprintFatigue)
+            {
+                if (isDizzyExhausted)
+                {
+                    dizzinessTimer = Mathf.Max(0.0f, dizzinessTimer - Time.deltaTime);
+                    float recoveryStep = dizzinessPenaltyDuration > 0.01f
+                        ? (Time.deltaTime / dizzinessPenaltyDuration)
+                        : 1.0f;
+                    sprintFatigueNormalized = Mathf.Max(0.0f, sprintFatigueNormalized - recoveryStep);
+
+                    if (dizzinessTimer <= 0.0f && sprintFatigueNormalized <= 0.05f)
+                    {
+                        isDizzyExhausted = false;
+                        sprintFatigueNormalized = 0.0f;
+                    }
+                }
+                else if (currentlySprinting)
+                {
+                    float accumulateRate = maxShortSprintDuration > 0.05f ? (1.0f / maxShortSprintDuration) : 1.0f;
+                    sprintFatigueNormalized = Mathf.Clamp01(sprintFatigueNormalized + accumulateRate * Time.deltaTime);
+
+                    if (sprintFatigueNormalized >= 1.0f)
+                    {
+                        // 짧은 달리기 한계 도달 -> 즉시 현기증/호흡곤란 상태 진입
+                        isDizzyExhausted = true;
+                        isSprinting = false;
+                        dizzinessTimer = dizzinessPenaltyDuration;
+                    }
+                }
+                else if (sprintFatigueNormalized > 0.0f)
+                {
+                    sprintFatigueNormalized = Mathf.Max(0.0f, sprintFatigueNormalized - sprintRecoveryRate * Time.deltaTime);
+                }
+            }
+            else
+            {
+                isDizzyExhausted = false;
+                dizzinessTimer = 0.0f;
+                sprintFatigueNormalized = 0.0f;
+            }
+        }
+
+        private bool IsCrouchingInternal()
+        {
+            if (basementTraversal != null && basementTraversal.IsCrouched)
+            {
+                return true;
+            }
+            return MovementSpeedMultiplier < 0.90f;
         }
 
         private void UpdateEyeStrain()
         {
-            if (isBlinking) return;
+            if (isBlinking || gazeDetector == null) return;
 
-            // GazeDetector가 Peripheral(주변 시야 억제) 상태일 때 초당 18씩 누적
-            if (gazeDetector != null && gazeDetector.CurrentState == GazeState.Peripheral)
+            if (gazeDetector.CurrentState == GazeState.Peripheral)
             {
                 currentEyeStrain = Mathf.Min(currentEyeStrain + eyeStrainAccumulationRate * Time.deltaTime, maxEyeStrain);
-
-                // 안구 피로도 100% 한계 도달 시 강제 눈 깜빡임(패널티) 발생
                 if (currentEyeStrain >= maxEyeStrain)
                 {
                     TriggerBlink(true);
@@ -191,63 +436,223 @@ namespace Scotoma.Player
         }
 
         /// <summary>
-        /// 정면 응시(Focus), 고피로도 및 강제 깜빡임 회복 시 카메라 FOV 압박 및 미세 떨림(Camera Shake) 연출
+        /// 변이 단계별 현기증/호흡곤란 카메라 흔들림(절뚝거림), FOV 맥동 및 No-HUD 포스트프로세싱 갱신
         /// </summary>
-        private void UpdateCameraPressure()
+        private void UpdateCameraAndImmersionFeedback()
         {
-            if (gazeDetector == null || cameraTransform == null) return;
+            if (cameraTransform == null) return;
 
             if (postBlinkStaggerTimer > 0.0f)
             {
                 postBlinkStaggerTimer = Mathf.Max(0.0f, postBlinkStaggerTimer - Time.deltaTime);
             }
 
-            if (gazeDetector.CurrentState == GazeState.Focus && !isBlinking)
+            // 현재 현기증/변이 압박 강도(0 ~ 1) 계산
+            float targetDizziness = 0.0f;
+            if (mutationStage == PlayerMutationStage.Stage2_ShortSprintFatigue)
             {
-                if (playerCamera != null)
+                if (isDizzyExhausted)
                 {
-                    playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, focusMinFOV, Time.deltaTime * fovTransitionSpeed);
+                    float remainRatio = dizzinessPenaltyDuration > 0.01f
+                        ? Mathf.Clamp01(dizzinessTimer / dizzinessPenaltyDuration)
+                        : 0.0f;
+                    targetDizziness = Mathf.Clamp01(0.35f + remainRatio * 0.65f);
                 }
-
-                float shakeX = Mathf.Sin(Time.time * 48.0f) * maxFocusShakeAngle;
-                float shakeZ = Mathf.Cos(Time.time * 55.0f) * (maxFocusShakeAngle * 0.65f);
-                cameraTransform.localRotation = Quaternion.Euler(pitch + shakeX, 0.0f, shakeZ);
+                else
+                {
+                    targetDizziness = sprintFatigueNormalized * 0.55f;
+                }
             }
-            else if (postBlinkStaggerTimer > 0.0f)
+
+            if (legStiffnessTimer > 0.0f && legStiffnessFeedbackDuration > 0.01f)
             {
-                // 강제 눈 깜빡임(100% 피로도 도달) 패널티: 암전 중 및 직후 강한 현기증/시야 흔들림
-                float staggerRatio = forcedBlinkRecoveryStaggerDuration > 0.01f
-                    ? Mathf.Clamp01(postBlinkStaggerTimer / forcedBlinkRecoveryStaggerDuration)
-                    : 0.0f;
-
-                if (playerCamera != null)
-                {
-                    float targetFOV = defaultFOV - (4.5f * staggerRatio);
-                    playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFOV, Time.deltaTime * 10.0f);
-                }
-
-                float staggerX = Mathf.Sin(Time.time * 28.0f) * (2.4f * staggerRatio);
-                float staggerZ = Mathf.Cos(Time.time * 22.0f) * (2.0f * staggerRatio);
-                cameraTransform.localRotation = Quaternion.Euler(pitch + staggerX, 0.0f, staggerZ);
+                float stiffnessRatio = Mathf.Clamp01(legStiffnessTimer / legStiffnessFeedbackDuration);
+                targetDizziness = Mathf.Max(targetDizziness, stiffnessRatio * 0.45f);
             }
-            else
+
+            if (mutationTransitionTimer > 0.0f)
             {
-                if (playerCamera != null)
+                float transitionRatio = Mathf.Clamp01(mutationTransitionTimer / 1.25f);
+                targetDizziness = Mathf.Max(targetDizziness, transitionRatio * 0.75f);
+            }
+
+            // 괴물 좌우 측면 시야(±20°~160°) 노출 경계 접근 시 No-HUD 시각적 압박 반영
+            float sideExposure = gazeDetector != null ? gazeDetector.SideExposureDanger : 0.0f;
+            if (sideExposure > 0.01f)
+            {
+                targetDizziness = Mathf.Max(targetDizziness, sideExposure * 0.65f);
+            }
+
+            currentDizzinessIntensity = Mathf.MoveTowards(currentDizzinessIntensity, targetDizziness, Time.deltaTime * 3.5f);
+
+            // 1. 카메라 회전(Pitch/Roll) 및 호흡곤란/절뚝거림 연출
+            float extraPitch = 0.0f;
+            float extraRoll = 0.0f;
+
+            if (currentDizzinessIntensity > 0.01f)
+            {
+                // 거친 호흡과 현기증으로 인한 비대칭 카메라 울렁임
+                float breathWave = Mathf.Sin(Time.time * 5.2f);
+                float swayWave = Mathf.Cos(Time.time * 3.4f);
+                extraPitch += breathWave * maxDizzyPitchSway * currentDizzinessIntensity;
+                extraRoll += swayWave * maxDizzyRollAngle * currentDizzinessIntensity;
+            }
+
+            if (legStiffnessTimer > 0.0f && legStiffnessFeedbackDuration > 0.01f)
+            {
+                // 점프 불가 상태에서 Space 입력 시 다리가 굳어 내려앉는 충격 피드백
+                float stiffPulse = Mathf.Sin((1.0f - (legStiffnessTimer / legStiffnessFeedbackDuration)) * Mathf.PI);
+                extraPitch += stiffPulse * 3.2f;
+                extraRoll += stiffPulse * 1.4f;
+            }
+
+            if (mutationStage != PlayerMutationStage.Stage0_Normal && headBobTimer > 0.0f && !IsCrouchingInternal())
+            {
+                // 3F/4F 변이 상태에서 걸을 때 미세하게 절뚝거리는 비대칭 걸음걸이(Limp) 연출
+                float limpFactor = mutationStage == PlayerMutationStage.Stage2_ShortSprintFatigue ? 0.85f : 0.45f;
+                extraRoll += Mathf.Sin(headBobTimer * 0.5f) * limpFactor;
+                extraPitch += Mathf.Abs(Mathf.Cos(headBobTimer * 0.5f)) * (limpFactor * 0.6f);
+            }
+
+            // 레거시 GazeDetector 연동 카메라 떨림 지원
+            if (gazeDetector != null && gazeDetector.CurrentState == GazeState.Focus && !isBlinking)
+            {
+                extraPitch += Mathf.Sin(Time.time * 48.0f) * maxFocusShakeAngle;
+                extraRoll += Mathf.Cos(Time.time * 55.0f) * (maxFocusShakeAngle * 0.65f);
+            }
+            else if (postBlinkStaggerTimer > 0.0f && forcedBlinkRecoveryStaggerDuration > 0.01f)
+            {
+                float staggerRatio = Mathf.Clamp01(postBlinkStaggerTimer / forcedBlinkRecoveryStaggerDuration);
+                extraPitch += Mathf.Sin(Time.time * 28.0f) * (2.4f * staggerRatio);
+                extraRoll += Mathf.Cos(Time.time * 22.0f) * (2.0f * staggerRatio);
+            }
+
+            cameraTransform.localRotation = Quaternion.Euler(Mathf.Clamp(pitch + extraPitch, minPitch, maxPitch), 0.0f, extraRoll);
+
+            // 2. 카메라 FOV 연출 (3층 첫 조우 줌인 / 달리기 확장 / 현기증·호흡곤란 수축 및 맥동)
+            if (playerCamera != null)
+            {
+                float targetFOV = defaultFOV;
+                if (firstEncounterZoomTimer > 0.0f)
                 {
-                    playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, defaultFOV, Time.deltaTime * fovTransitionSpeed * 1.5f);
+                    targetFOV = focusMinFOV;
+                }
+                else if (currentDizzinessIntensity > 0.05f)
+                {
+                    float pulse = Mathf.Sin(Time.time * 7.5f) * 1.6f * currentDizzinessIntensity;
+                    targetFOV = Mathf.Lerp(defaultFOV, dizzyMinFOV, currentDizzinessIntensity) + pulse;
+                }
+                else if (isSprinting)
+                {
+                    targetFOV = defaultFOV + sprintFOVBoost;
                 }
 
-                if (gazeDetector.CurrentState == GazeState.Peripheral && currentEyeStrain > 75.0f && !isBlinking)
+                playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFOV, Time.deltaTime * fovTransitionSpeed);
+            }
+
+            // 3. No-HUD 포스트프로세싱(핏줄 비네트, 색수차, 시야 왜곡) 업데이트
+            UpdateNoHudVisualFeedback(currentDizzinessIntensity);
+        }
+
+        /// <summary>
+        /// 원본 맵이나 VolumeProfile 에셋을 수정하지 않고 런타임에만 동작하는 몰입형(No-HUD) 현기증 Volume을 생성합니다.
+        /// </summary>
+        private void InitializeRuntimeDizzinessVolume()
+        {
+            if (!Application.isPlaying || runtimeDizzinessVolume != null) return;
+
+            runtimeVolumeObject = new GameObject("Player_Runtime_MutationVolume");
+            runtimeVolumeObject.hideFlags = HideFlags.DontSave;
+            runtimeVolumeObject.transform.SetParent(transform, false);
+
+            runtimeDizzinessVolume = runtimeVolumeObject.AddComponent<Volume>();
+            runtimeDizzinessVolume.isGlobal = true;
+            runtimeDizzinessVolume.priority = 100.0f;
+            runtimeDizzinessVolume.weight = 0.0f;
+
+            runtimeDizzinessProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            runtimeDizzinessProfile.name = "Runtime_MutationDizziness_Profile";
+            runtimeDizzinessProfile.hideFlags = HideFlags.DontSave;
+
+            // 1. 검붉은 핏줄/호흡곤란 비네트 (Vignette)
+            runtimeVignette = runtimeDizzinessProfile.Add<Vignette>(true);
+            runtimeVignette.color.Override(new Color(0.28f, 0.02f, 0.03f, 1.0f));
+            runtimeVignette.intensity.Override(0.54f);
+            runtimeVignette.smoothness.Override(0.48f);
+
+            // 2. 현기증 색수차 (ChromaticAberration)
+            runtimeChromaticAberration = runtimeDizzinessProfile.Add<ChromaticAberration>(true);
+            runtimeChromaticAberration.intensity.Override(0.75f);
+
+            // 3. 시야 암전 및 채도 저하 (ColorAdjustments)
+            runtimeColorAdjustments = runtimeDizzinessProfile.Add<ColorAdjustments>(true);
+            runtimeColorAdjustments.postExposure.Override(-0.40f);
+            runtimeColorAdjustments.contrast.Override(14.0f);
+            runtimeColorAdjustments.saturation.Override(-38.0f);
+
+            // 4. 어지럼증 렌즈 울렁임 (LensDistortion)
+            runtimeLensDistortion = runtimeDizzinessProfile.Add<LensDistortion>(true);
+            runtimeLensDistortion.intensity.Override(0.0f);
+            runtimeLensDistortion.scale.Override(1.0f);
+
+            runtimeDizzinessVolume.sharedProfile = runtimeDizzinessProfile;
+        }
+
+        private void UpdateNoHudVisualFeedback(float intensity)
+        {
+            if (runtimeDizzinessVolume == null) return;
+
+            float clamped = Mathf.Clamp01(intensity);
+            runtimeDizzinessVolume.weight = clamped;
+
+            if (clamped > 0.001f)
+            {
+                float heartPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 8.0f);
+                if (runtimeVignette != null)
                 {
-                    float strainRatio = (currentEyeStrain - 75.0f) / 25.0f;
-                    float tremor = Mathf.Sin(Time.time * 32.0f) * (0.45f * strainRatio);
-                    cameraTransform.localRotation = Quaternion.Euler(pitch + tremor, 0.0f, 0.0f);
+                    runtimeVignette.intensity.value = Mathf.Lerp(0.32f, 0.58f, clamped) + (heartPulse * 0.06f * clamped);
+                }
+
+                if (runtimeLensDistortion != null)
+                {
+                    float wave = Mathf.Sin(Time.time * 4.2f) * -0.22f * clamped;
+                    runtimeLensDistortion.intensity.value = wave;
                 }
             }
         }
 
+        private void CleanupRuntimeDizzinessVolume()
+        {
+            if (runtimeDizzinessProfile != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(runtimeDizzinessProfile);
+                }
+                else
+                {
+                    DestroyImmediate(runtimeDizzinessProfile);
+                }
+                runtimeDizzinessProfile = null;
+            }
+
+            if (runtimeVolumeObject != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(runtimeVolumeObject);
+                }
+                else
+                {
+                    DestroyImmediate(runtimeVolumeObject);
+                }
+                runtimeVolumeObject = null;
+                runtimeDizzinessVolume = null;
+            }
+        }
+
         /// <summary>
-        /// 능동(forced=false: 0.20초) 또는 강제(forced=true: 0.45초 패널티) 눈 깜빡임 실행
+        /// 레거시 호환용 눈 깜빡임 실행 메서드
         /// </summary>
         public void TriggerBlink(bool forced = false)
         {
@@ -255,9 +660,6 @@ namespace Scotoma.Player
             activeBlinkCoroutine = StartCoroutine(BlinkRoutine(forced));
         }
 
-        /// <summary>
-        /// 차등형 눈 깜빡임 루틴: 능동 깜빡임(0.20초) vs 강제 깜빡임(0.45초 + 현기증 패널티)
-        /// </summary>
         public IEnumerator BlinkRoutine(bool forced = false)
         {
             isBlinking = true;
@@ -270,7 +672,6 @@ namespace Scotoma.Player
                 postBlinkStaggerTimer = forcedBlinkDuration + forcedBlinkRecoveryStaggerDuration;
             }
 
-            // 암전 시작
             if (blinkOverlay != null)
             {
                 blinkOverlay.alpha = 1.0f;
@@ -278,7 +679,6 @@ namespace Scotoma.Player
 
             yield return new WaitForSeconds(lastBlinkDuration);
 
-            // 암전 해제
             if (blinkOverlay != null)
             {
                 blinkOverlay.alpha = 0.0f;
@@ -290,7 +690,7 @@ namespace Scotoma.Player
         }
 
         /// <summary>
-        /// ResetRun 호출 시 메모리 상에서 플레이어 상태 초기화
+        /// ResetRun 또는 R키 호출 시 메모리 상에서 플레이어 위치·변이 피로도·시각 효과를 초기 상태로 복원합니다.
         /// </summary>
         public void ResetPlayer(Vector3 spawnPosition, Quaternion spawnRotation)
         {
@@ -308,6 +708,7 @@ namespace Scotoma.Player
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
             pitch = 0.0f;
+
             if (cameraTransform != null)
             {
                 cameraTransform.localRotation = Quaternion.identity;
@@ -323,12 +724,25 @@ namespace Scotoma.Player
                 characterController.enabled = true;
             }
 
+            mutationStage = initialMutationStage;
+            isSprinting = false;
+            isDizzyExhausted = false;
+            sprintFatigueNormalized = 0.0f;
+            currentDizzinessIntensity = 0.0f;
+            dizzinessTimer = 0.0f;
+            legStiffnessTimer = 0.0f;
+            mutationTransitionTimer = 0.0f;
+            firstEncounterZoomTimer = 0.0f;
+            headBobTimer = 0.0f;
+
             currentEyeStrain = 0.0f;
             verticalVelocity = 0.0f;
             isBlinking = false;
             isForcedBlinking = false;
             lastBlinkDuration = 0.0f;
             postBlinkStaggerTimer = 0.0f;
+
+            UpdateNoHudVisualFeedback(0.0f);
 
             if (blinkOverlay != null)
             {
