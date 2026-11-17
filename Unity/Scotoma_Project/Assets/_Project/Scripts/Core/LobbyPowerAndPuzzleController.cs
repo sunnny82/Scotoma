@@ -1,0 +1,773 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using Scotoma.Interaction;
+using Scotoma.Player;
+
+namespace Scotoma.Core
+{
+    /// <summary>
+    /// 연구소 건물 전력 및 보안 상태 머신 열거형
+    /// </summary>
+    public enum FacilityPowerState
+    {
+        InitialBlackout = 0,         // 시작 상태: 1차 정전 (엘리베이터 불능 / 직원 게이트는 전원 차단으로 개방 상태)
+        PowerRestored = 1,           // 지하 발전기 가동 후: 전력 복구 (엘리베이터 가능 / 직원 게이트 보안 잠금 작동)
+        SecondBlackout_Emergency = 2 // 4F 정문 출입증으로 1F 정문 개방 시도 시: 2차 정전 및 비상 대피 프로토콜(비상계단 잠금 해제)
+    }
+
+    /// <summary>
+    /// 1층 로비 및 지하 발전기실 퍼즐·이벤트 통합 제어 컨트롤러.
+    /// 원본 맵(.unity 씬 파일)을 전혀 수정하지 않고 런타임에 기존 맵 오브젝트를 탐색·연결하여 동작하며,
+    /// 우측 비상계단 문은 배치하지 않고 상태 플래그 및 이벤트만 관리합니다.
+    /// </summary>
+    public sealed class LobbyPowerAndPuzzleController : MonoBehaviour
+    {
+        private static LobbyPowerAndPuzzleController instance;
+        public static LobbyPowerAndPuzzleController Instance => instance;
+
+        [Header("Power & Puzzle State (Read-Only)")]
+        [SerializeField] private FacilityPowerState currentPowerState = FacilityPowerState.InitialBlackout;
+        [SerializeField] private bool hasBasementStairCollapsed = false;
+        [SerializeField] private bool isStaffGateLocked = false;
+        [SerializeField] private bool isEmergencyStairwellUnlocked = false;
+        [SerializeField] private int currentFloor = 1;
+
+        [Header("Keycard & Pass Inventory (Read-Only)")]
+        [SerializeField] private bool hasLobby1FKeycard = false;     // 1F 키카드: 직원 게이트 통과 + 2F 엘리베이터 겸용
+        [SerializeField] private bool hasFloor2To3FKeycard = false;  // 2F 획득: 3F행 키카드
+        [SerializeField] private bool hasFloor3To4FKeycard = false;  // 3F 획득: 4F행 키카드
+        [SerializeField] private bool hasMainEntrancePass = false;   // 4F 획득: 1F 정문 출입증
+        [SerializeField] private bool hasRooftopEscapeKey = false;   // 4F 괴물 처치 후 획득: 옥상 열쇠
+
+        [Header("Interaction Distances & Coordinates")]
+        [SerializeField] private float interactRadius = 2.2f;
+        [SerializeField] private Vector3 receptionKeycardPosition = new Vector3(0.0f, 1.135f, 9.38f);
+        [SerializeField] private Vector3 staffGateCenter = new Vector3(5.6f, 1.0f, 10.0f);
+        [SerializeField] private Vector3 mainEntranceCenter = new Vector3(0.0f, 1.0f, -3.8f);
+        [SerializeField] private Vector3 generatorRoomCenter = new Vector3(-22.3f, -2.5f, 14.65f);
+
+        private PlayerController player;
+        private NextAreaElevator lobbyElevator;
+        private Transform stairLowerFlight;
+        private Transform stairLowerRamp;
+        private Vector3 stairLowerFlightInitialPos;
+        private Quaternion stairLowerFlightInitialRot;
+        private Vector3 stairLowerRampInitialPos;
+        private Quaternion stairLowerRampInitialRot;
+
+        private Transform staffGateLeaf;
+        private Vector3 staffGateLeafOpenPos;
+        private Quaternion staffGateLeafOpenRot;
+        private Vector3 staffGateLeafClosedPos;
+        private Quaternion staffGateLeafClosedRot;
+
+        private BoxCollider runtimeGateBlocker;
+        private BoxCollider runtimeStairCollapseBlocker;
+        private Keycard runtimeLobbyKeycard;
+        private Light gateReaderLedLight;
+        private Light elevatorCallLedLight;
+        private Light generatorStatusLedLight;
+        private float gateLedPulseTimer = 0.0f;
+        private float elevatorLedPulseTimer = 0.0f;
+        private bool gateLedLastSuccess = false;
+        private bool elevatorLedLastSuccess = false;
+
+        private readonly List<Light> managedFacilityLights = new List<Light>();
+        private readonly List<float> originalLightIntensities = new List<float>();
+
+        public event Action<FacilityPowerState> OnPowerStateChanged;
+        public event Action OnBasementStairCollapsed;
+        public event Action OnStaffGateUnlocked;
+        public event Action<int> OnFloorChanged;
+        public event Action OnEmergencyEvacuationProtocolActivated;
+
+        public FacilityPowerState CurrentPowerState => currentPowerState;
+        public bool HasBasementStairCollapsed => hasBasementStairCollapsed;
+        public bool IsStaffGateLocked => isStaffGateLocked;
+        public bool IsEmergencyStairwellUnlocked => isEmergencyStairwellUnlocked;
+        public int CurrentFloor => currentFloor;
+        public bool HasLobby1FKeycard => hasLobby1FKeycard;
+        public bool HasFloor2To3FKeycard => hasFloor2To3FKeycard;
+        public bool HasFloor3To4FKeycard => hasFloor3To4FKeycard;
+        public bool HasMainEntrancePass => hasMainEntrancePass;
+        public bool HasRooftopEscapeKey => hasRooftopEscapeKey;
+
+        /// <summary>
+        /// 원본 씬 파일(.unity)을 수정하지 않고, Entrance_Lobby 플레이 시 자동으로 퍼즐 컨트롤러를 부트스트랩합니다.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void BootstrapIfLobbyScene()
+        {
+            if (instance != null) return;
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            bool isLobbyStructurePresent = GameObject.Find("Lobby_Staff_Checkpoint") != null ||
+                                           GameObject.Find("Electrical_Hub_16x14m") != null ||
+                                           activeScene.name == "Entrance_Lobby";
+
+            if (!isLobbyStructurePresent) return;
+
+            GameObject host = new GameObject("Lobby_PowerAndPuzzle_RuntimeController");
+            host.hideFlags = HideFlags.DontSave;
+            instance = host.AddComponent<LobbyPowerAndPuzzleController>();
+        }
+
+        private void Awake()
+        {
+            if (instance != null && instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            instance = this;
+
+            BindSceneReferences();
+            CreateRuntimeHelpersAndKeycard();
+            ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                instance = null;
+            }
+            RestoreOriginalSceneState();
+        }
+
+        private void Update()
+        {
+            if (player == null) return;
+
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                ResetPuzzleState();
+                return;
+            }
+
+            CheckBasementStairCollapseTrigger();
+            UpdateGateLeafAnimation();
+            UpdateDiegeticLedIndicators();
+
+            if (!player.CanMove || Cursor.lockState != CursorLockMode.Locked) return;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HandlePuzzleInteractions();
+            }
+        }
+
+        private void BindSceneReferences()
+        {
+            GameObject lobbyExplorer = GameObject.Find("Lobby_Explorer");
+            if (lobbyExplorer != null)
+            {
+                player = lobbyExplorer.GetComponent<PlayerController>();
+            }
+            if (player == null)
+            {
+                player = FindAnyObjectByType<PlayerController>();
+            }
+
+            lobbyElevator = FindAnyObjectByType<NextAreaElevator>();
+            if (lobbyElevator != null)
+            {
+                if (string.IsNullOrWhiteSpace(lobbyElevator.NextAreaId))
+                {
+                    lobbyElevator.NextAreaId = "Floor_2_ResearchLab";
+                }
+                lobbyElevator.BindAccessControl(CanUseElevatorForNextFloor, OnElevatorAccessAttempted);
+                lobbyElevator.OnElevatorDeparted += HandleElevatorDeparted;
+            }
+
+            // 1. 지하 철계단 하부 구간 캐싱 (붕괴 연출 및 복원용)
+            GameObject stairsRoot = GameObject.Find("Lobby_Basement_Stairs");
+            if (stairsRoot != null)
+            {
+                stairLowerFlight = stairsRoot.transform.Find("Steel_Stair_Lower_Flight");
+                stairLowerRamp = stairsRoot.transform.Find("Stair_Lower_Walk_Ramp");
+
+                if (stairLowerFlight != null)
+                {
+                    stairLowerFlightInitialPos = stairLowerFlight.position;
+                    stairLowerFlightInitialRot = stairLowerFlight.rotation;
+                }
+                if (stairLowerRamp != null)
+                {
+                    stairLowerRampInitialPos = stairLowerRamp.position;
+                    stairLowerRampInitialRot = stairLowerRamp.rotation;
+                }
+            }
+
+            // 2. 직원 출입 게이트 문짝 캐싱
+            GameObject checkpointRoot = GameObject.Find("Lobby_Staff_Checkpoint");
+            if (checkpointRoot != null)
+            {
+                staffGateLeaf = checkpointRoot.transform.Find("Gate_Leaf_Open");
+                if (staffGateLeaf != null)
+                {
+                    staffGateLeafOpenPos = staffGateLeaf.position;
+                    staffGateLeafOpenRot = staffGateLeaf.rotation;
+
+                    // 닫힌 상태: 통로(X=5.6, Z=10)를 가로막도록 회전 및 위치 계산
+                    staffGateLeafClosedPos = new Vector3(5.6f, staffGateLeafOpenPos.y, 10.0f);
+                    staffGateLeafClosedRot = staffGateLeafOpenRot * Quaternion.Euler(0.0f, -90.0f, 0.0f);
+                }
+            }
+
+            // 3. 정전/전력 복구 연출 대상 조명 캐싱
+            managedFacilityLights.Clear();
+            originalLightIntensities.Clear();
+            Light[] allLights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < allLights.Length; i++)
+            {
+                Light l = allLights[i];
+                if (l == null || l.type == LightType.Directional) continue;
+
+                string n = l.name;
+                // 주황색 비상 벽등(Waiting_Wall_Light)과 스파크 조명은 정전 시에도 유지하고, 일반 형광등만 제어
+                if (n.StartsWith("Lobby_Fill_", StringComparison.Ordinal) ||
+                    n.Contains("Reclaimed_Hall_Light") ||
+                    n == "Reception_Light" ||
+                    n == "Reception_Front_Wash" ||
+                    n == "Reception_Backdrop_Wash" ||
+                    n == "Elevators_Light" ||
+                    n == "Facility_Wall_Bounce" ||
+                    n.StartsWith("Hub_Light_", StringComparison.Ordinal))
+                {
+                    managedFacilityLights.Add(l);
+                    originalLightIntensities.Add(l.intensity);
+                }
+            }
+        }
+
+        private void CreateRuntimeHelpersAndKeycard()
+        {
+            // 1. 직원 게이트 잠금 시 통로(X=5.6, Z=10, 폭 1.2m)를 물리적으로 막는 런타임 콜라이더
+            GameObject gateBlockerObj = new GameObject("Runtime_StaffGate_LockCollider");
+            gateBlockerObj.hideFlags = HideFlags.DontSave;
+            gateBlockerObj.transform.SetParent(transform, false);
+            gateBlockerObj.transform.position = new Vector3(5.6f, 1.1f, 10.0f);
+            runtimeGateBlocker = gateBlockerObj.AddComponent<BoxCollider>();
+            runtimeGateBlocker.size = new Vector3(1.25f, 2.2f, 0.32f);
+            runtimeGateBlocker.enabled = false;
+
+            // 2. 지하 계단 붕괴 시 계단 역진입을 막는 런타임 콜라이더
+            GameObject stairBlockerObj = new GameObject("Runtime_CollapsedStair_Collider");
+            stairBlockerObj.hideFlags = HideFlags.DontSave;
+            stairBlockerObj.transform.SetParent(transform, false);
+            stairBlockerObj.transform.position = new Vector3(-13.25f, -2.1f, 12.1f);
+            runtimeStairCollapseBlocker = stairBlockerObj.AddComponent<BoxCollider>();
+            runtimeStairCollapseBlocker.size = new Vector3(1.8f, 2.4f, 2.4f);
+            runtimeStairCollapseBlocker.enabled = false;
+
+            // 3. 다이에제틱 단말기 LED 표시등 (직원 게이트 / 엘리베이터 호출 버튼 / 지하 발전기)
+            gateReaderLedLight = CreateDiegeticLed("Runtime_GateReader_LED", new Vector3(5.05f, 1.08f, 9.72f), Color.clear);
+            Vector3 elevLedPos = lobbyElevator != null && lobbyElevator.CallButton != null
+                ? lobbyElevator.CallButton.position + new Vector3(0.0f, 0.08f, -0.06f)
+                : new Vector3(2.95f, 1.25f, 15.72f);
+            elevatorCallLedLight = CreateDiegeticLed("Runtime_ElevatorCall_LED", elevLedPos, new Color(1.0f, 0.15f, 0.1f));
+            generatorStatusLedLight = CreateDiegeticLed("Runtime_Generator_LED", new Vector3(-22.3f, -1.95f, 14.65f), new Color(1.0f, 0.2f, 0.1f));
+
+            // 4. 1층 로비 키카드 (접수대 상판 위 런타임 스폰 — 직원 게이트 & 2층 엘리베이터 겸용)
+            Keycard existingKeycard = FindAnyObjectByType<Keycard>();
+            if (existingKeycard == null)
+            {
+                GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cardObj.name = "Keycard_1F_LobbyAndElevator";
+                cardObj.hideFlags = HideFlags.DontSave;
+                cardObj.transform.SetParent(transform, false);
+                cardObj.transform.position = receptionKeycardPosition;
+                cardObj.transform.localScale = new Vector3(0.18f, 0.015f, 0.12f);
+
+                Renderer rend = cardObj.GetComponent<Renderer>();
+                if (rend != null)
+                {
+                    Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                    if (urpLit != null)
+                    {
+                        Material cardMat = new Material(urpLit)
+                        {
+                            name = "Runtime_M_Keycard_1F",
+                            hideFlags = HideFlags.DontSave
+                        };
+                        cardMat.SetColor("_BaseColor", new Color(0.15f, 0.85f, 0.95f));
+                        cardMat.EnableKeyword("_EMISSION");
+                        cardMat.SetColor("_EmissionColor", new Color(0.08f, 0.45f, 0.55f));
+                        rend.sharedMaterial = cardMat;
+                    }
+                }
+
+                runtimeLobbyKeycard = cardObj.AddComponent<Keycard>();
+                runtimeLobbyKeycard.Configure(1, KeycardRole.Lobby1F_GateAndElevator2F, 0.4f);
+            }
+            else
+            {
+                runtimeLobbyKeycard = existingKeycard;
+            }
+        }
+
+        private Light CreateDiegeticLed(string name, Vector3 position, Color initialColor)
+        {
+            GameObject ledObj = new GameObject(name);
+            ledObj.hideFlags = HideFlags.DontSave;
+            ledObj.transform.SetParent(transform, false);
+            ledObj.transform.position = position;
+
+            Light led = ledObj.AddComponent<Light>();
+            led.type = LightType.Point;
+            led.range = 0.85f;
+            led.intensity = initialColor.a > 0.01f ? 1.2f : 0.0f;
+            led.color = initialColor;
+            led.shadows = LightShadows.None;
+            return led;
+        }
+
+        /// <summary>
+        /// 지하 철계단 하강 후 지하 발전기실 진입 시 계단이 붕괴되어 퇴로를 차단합니다.
+        /// </summary>
+        private void CheckBasementStairCollapseTrigger()
+        {
+            if (hasBasementStairCollapsed || player == null) return;
+
+            Vector3 p = player.transform.position;
+            // 지하 계단을 내려와 지하 발전기실 입구(X <= -13.6, Y <= -2.4, Z: 11.5 ~ 15.8)에 진입한 순간 트리거
+            if (p.x <= -13.6f && p.y <= -2.4f && p.z >= 11.5f && p.z <= 15.8f)
+            {
+                TriggerStairCollapse();
+            }
+        }
+
+        public void TriggerStairCollapse()
+        {
+            if (hasBasementStairCollapsed) return;
+            hasBasementStairCollapsed = true;
+
+            if (stairLowerFlight != null)
+            {
+                stairLowerFlight.position = stairLowerFlightInitialPos + new Vector3(0.0f, -0.82f, -0.25f);
+                stairLowerFlight.rotation = stairLowerFlightInitialRot * Quaternion.Euler(26.0f, 0.0f, -14.0f);
+            }
+
+            if (stairLowerRamp != null)
+            {
+                stairLowerRamp.gameObject.SetActive(false);
+            }
+
+            if (runtimeStairCollapseBlocker != null)
+            {
+                runtimeStairCollapseBlocker.enabled = true;
+            }
+
+            if (player != null)
+            {
+                player.TriggerFirstEncounterZoom(0.65f);
+            }
+
+            OnBasementStairCollapsed?.Invoke();
+        }
+
+        private void HandlePuzzleInteractions()
+        {
+            Vector3 p = player.transform.position;
+
+            // 1. 1층 키카드 회수 (접수대 근처에서 E 입력 시 즉시 회수 지원)
+            if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
+            {
+                float cardDist = Vector3.Distance(p + Vector3.up * 1.0f, runtimeLobbyKeycard.transform.position);
+                if (cardDist <= interactRadius)
+                {
+                    runtimeLobbyKeycard.OnInteractComplete();
+                    return;
+                }
+            }
+
+            // 2. 지하 발전기 가동 (전력 복구 -> 엘리베이터 활성화 & 1층 직원 게이트 보안 잠금 작동)
+            if (currentPowerState == FacilityPowerState.InitialBlackout && p.y < -1.8f)
+            {
+                Vector2 flatP = new Vector2(p.x, p.z);
+                Vector2 gen1 = new Vector2(-23.5f, 14.65f);
+                Vector2 gen2 = new Vector2(-21.1f, 14.65f);
+                Vector2 mainPanel = new Vector2(-20.2f, 15.6f);
+
+                if (Vector2.Distance(flatP, gen1) <= 2.4f ||
+                    Vector2.Distance(flatP, gen2) <= 2.4f ||
+                    Vector2.Distance(flatP, mainPanel) <= 2.4f)
+                {
+                    RestoreBasementPower();
+                    return;
+                }
+            }
+
+            // 3. 전력 복구 후 잠긴 1층 직원 출입 게이트(X=5.6, Z=10) 키카드 인증
+            if (isStaffGateLocked)
+            {
+                Vector3 gateFlat = new Vector3(staffGateCenter.x, p.y, staffGateCenter.z);
+                if (Vector3.Distance(p, gateFlat) <= 2.25f)
+                {
+                    TryUnlockStaffGateWithKeycard();
+                    return;
+                }
+            }
+
+            // 4. 후반부 4층에서 얻은 '1층 정문 출입증'으로 1층 로비 정문(Z=-4.2) 탈출 시도 -> 2차 정전 발생
+            if (hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency)
+            {
+                Vector3 entranceFlat = new Vector3(mainEntranceCenter.x, p.y, mainEntranceCenter.z);
+                if (Vector3.Distance(p, entranceFlat) <= 2.8f)
+                {
+                    TriggerSecondBlackoutAndEmergencyProtocol();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 지하 발전기를 가동하여 건물 전력을 복구합니다.
+        /// 엘리베이터가 작동 가능 상태로 전환되며, 동시에 1층 직원 게이트 보안 잠금이 작동합니다.
+        /// </summary>
+        public void RestoreBasementPower()
+        {
+            if (currentPowerState == FacilityPowerState.PowerRestored) return;
+
+            ApplyPowerStateToEnvironment(FacilityPowerState.PowerRestored, false);
+
+            // 전력 복구 시 직원 게이트 보안 잠금이 가동되어 닫힘 (환풍구로 로비 앞쪽에 복귀한 뒤 1층 키카드로 열어야 함)
+            SetStaffGateLocked(true);
+
+            if (generatorStatusLedLight != null)
+            {
+                generatorStatusLedLight.color = new Color(0.15f, 1.0f, 0.3f);
+                generatorStatusLedLight.intensity = 1.6f;
+            }
+        }
+
+        /// <summary>
+        /// 1층 키카드를 사용하여 잠긴 직원 출입 게이트를 통과 가능 상태로 해제합니다.
+        /// </summary>
+        public bool TryUnlockStaffGateWithKeycard()
+        {
+            if (!isStaffGateLocked) return true;
+
+            if (!hasLobby1FKeycard)
+            {
+                // 키카드 미보유: 단말기 LED 붉은색 경고 점멸
+                gateLedLastSuccess = false;
+                gateLedPulseTimer = 1.2f;
+                return false;
+            }
+
+            // 1층 키카드 보유: 단말기 LED 초록색 점등 및 게이트 개방
+            gateLedLastSuccess = true;
+            gateLedPulseTimer = 1.8f;
+            SetStaffGateLocked(false);
+            OnStaffGateUnlocked?.Invoke();
+            return true;
+        }
+
+        private void SetStaffGateLocked(bool locked)
+        {
+            isStaffGateLocked = locked;
+            if (runtimeGateBlocker != null)
+            {
+                runtimeGateBlocker.enabled = locked;
+            }
+
+            if (gateReaderLedLight != null)
+            {
+                if (currentPowerState == FacilityPowerState.InitialBlackout)
+                {
+                    gateReaderLedLight.intensity = 0.0f;
+                }
+                else
+                {
+                    gateReaderLedLight.color = locked ? new Color(1.0f, 0.2f, 0.1f) : new Color(0.15f, 1.0f, 0.35f);
+                    gateReaderLedLight.intensity = 1.35f;
+                }
+            }
+        }
+
+        private void UpdateGateLeafAnimation()
+        {
+            if (staffGateLeaf == null) return;
+
+            Vector3 targetPos = isStaffGateLocked ? staffGateLeafClosedPos : staffGateLeafOpenPos;
+            Quaternion targetRot = isStaffGateLocked ? staffGateLeafClosedRot : staffGateLeafOpenRot;
+
+            staffGateLeaf.position = Vector3.Lerp(staffGateLeaf.position, targetPos, Time.deltaTime * 7.5f);
+            staffGateLeaf.rotation = Quaternion.Slerp(staffGateLeaf.rotation, targetRot, Time.deltaTime * 7.5f);
+        }
+
+        private void UpdateDiegeticLedIndicators()
+        {
+            if (gateLedPulseTimer > 0.0f)
+            {
+                gateLedPulseTimer = Mathf.Max(0.0f, gateLedPulseTimer - Time.deltaTime);
+                if (gateReaderLedLight != null)
+                {
+                    if (gateLedLastSuccess)
+                    {
+                        gateReaderLedLight.color = new Color(0.15f, 1.0f, 0.35f);
+                        gateReaderLedLight.intensity = 1.8f;
+                    }
+                    else
+                    {
+                        float blink = Mathf.PingPong(Time.time * 12.0f, 1.0f);
+                        gateReaderLedLight.color = new Color(1.0f, 0.1f, 0.1f);
+                        gateReaderLedLight.intensity = blink * 2.0f;
+                    }
+                }
+            }
+
+            if (elevatorLedPulseTimer > 0.0f)
+            {
+                elevatorLedPulseTimer = Mathf.Max(0.0f, elevatorLedPulseTimer - Time.deltaTime);
+                if (elevatorCallLedLight != null)
+                {
+                    if (elevatorLedLastSuccess)
+                    {
+                        elevatorCallLedLight.color = new Color(0.15f, 1.0f, 0.35f);
+                        elevatorCallLedLight.intensity = 1.8f;
+                    }
+                    else
+                    {
+                        float blink = Mathf.PingPong(Time.time * 12.0f, 1.0f);
+                        elevatorCallLedLight.color = new Color(1.0f, 0.1f, 0.1f);
+                        elevatorCallLedLight.intensity = blink * 2.0f;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 우측 정상 엘리베이터 작동 가능 여부 판정:
+        /// 지하 전력이 복구되었고(PowerRestored), 현재 층에 맞는 키카드(1층에서는 1F 키카드)를 보유해야 합니다.
+        /// </summary>
+        public bool CanUseElevatorForNextFloor()
+        {
+            if (currentPowerState != FacilityPowerState.PowerRestored)
+            {
+                return false;
+            }
+
+            switch (currentFloor)
+            {
+                case 1:
+                    return hasLobby1FKeycard;
+                case 2:
+                    return hasFloor2To3FKeycard;
+                case 3:
+                    return hasFloor3To4FKeycard;
+                case 4:
+                    return hasMainEntrancePass;
+                default:
+                    return hasLobby1FKeycard;
+            }
+        }
+
+        private void OnElevatorAccessAttempted(bool success)
+        {
+            elevatorLedLastSuccess = success;
+            elevatorLedPulseTimer = 1.4f;
+        }
+
+        private void HandleElevatorDeparted()
+        {
+            // 층 이동 처리: 1F -> 2F -> 3F -> 4F -> (정문 출입증 획득 후) 1F 하강
+            int nextFloor = currentFloor;
+            if (currentFloor == 1) nextFloor = 2;
+            else if (currentFloor == 2) nextFloor = 3;
+            else if (currentFloor == 3) nextFloor = 4;
+            else if (currentFloor == 4 && hasMainEntrancePass) nextFloor = 1;
+
+            SetCurrentFloor(nextFloor);
+        }
+
+        public void SetCurrentFloor(int floorNumber)
+        {
+            currentFloor = Mathf.Clamp(floorNumber, 0, 5);
+            if (player != null)
+            {
+                player.SetMutationStageByFloor(currentFloor, true);
+            }
+            OnFloorChanged?.Invoke(currentFloor);
+        }
+
+        /// <summary>
+        /// 후반부 4층에서 획득한 정문 출입증으로 1층 정문 개방 시도 시 2차 정전 및 비상 대피 프로토콜(비상계단 잠금 해제)을 발동합니다.
+        /// </summary>
+        public void TriggerSecondBlackoutAndEmergencyProtocol()
+        {
+            if (currentPowerState == FacilityPowerState.SecondBlackout_Emergency) return;
+
+            isEmergencyStairwellUnlocked = true;
+            ApplyPowerStateToEnvironment(FacilityPowerState.SecondBlackout_Emergency, false);
+
+            if (lobbyElevator != null)
+            {
+                lobbyElevator.ForceCloseDoors();
+            }
+
+            if (player != null)
+            {
+                player.TriggerFirstEncounterZoom(1.0f);
+            }
+
+            OnEmergencyEvacuationProtocolActivated?.Invoke();
+        }
+
+        public void NotifyKeycardCollected(KeycardRole role)
+        {
+            switch (role)
+            {
+                case KeycardRole.Lobby1F_GateAndElevator2F:
+                    hasLobby1FKeycard = true;
+                    break;
+                case KeycardRole.Floor2_ToElevator3F:
+                    hasFloor2To3FKeycard = true;
+                    break;
+                case KeycardRole.Floor3_ToElevator4F:
+                    hasFloor3To4FKeycard = true;
+                    break;
+                case KeycardRole.Floor4_MainEntrancePass:
+                    hasMainEntrancePass = true;
+                    break;
+                case KeycardRole.Rooftop_EscapeKey:
+                    hasRooftopEscapeKey = true;
+                    break;
+            }
+        }
+
+        private void ApplyPowerStateToEnvironment(FacilityPowerState newState, bool immediate)
+        {
+            currentPowerState = newState;
+
+            float intensityFactor = newState == FacilityPowerState.PowerRestored ? 1.0f : 0.12f;
+            for (int i = 0; i < managedFacilityLights.Count; i++)
+            {
+                Light l = managedFacilityLights[i];
+                if (l != null)
+                {
+                    l.intensity = originalLightIntensities[i] * intensityFactor;
+                }
+            }
+
+            if (elevatorCallLedLight != null)
+            {
+                if (newState == FacilityPowerState.PowerRestored)
+                {
+                    elevatorCallLedLight.color = hasLobby1FKeycard
+                        ? new Color(0.15f, 1.0f, 0.35f)
+                        : new Color(1.0f, 0.55f, 0.1f);
+                    elevatorCallLedLight.intensity = 1.2f;
+                }
+                else
+                {
+                    elevatorCallLedLight.color = new Color(1.0f, 0.1f, 0.1f);
+                    elevatorCallLedLight.intensity = 0.5f;
+                }
+            }
+
+            if (!immediate)
+            {
+                OnPowerStateChanged?.Invoke(currentPowerState);
+            }
+        }
+
+        /// <summary>
+        /// R키 호출 시 계단 붕괴, 발전기 전력 상태, 직원 게이트, 1층 키카드를 메모리 상에서 초기 상태로 복원합니다.
+        /// </summary>
+        public void ResetPuzzleState()
+        {
+            hasBasementStairCollapsed = false;
+            isStaffGateLocked = false;
+            isEmergencyStairwellUnlocked = false;
+            currentFloor = 1;
+
+            hasLobby1FKeycard = false;
+            hasFloor2To3FKeycard = false;
+            hasFloor3To4FKeycard = false;
+            hasMainEntrancePass = false;
+            hasRooftopEscapeKey = false;
+
+            gateLedPulseTimer = 0.0f;
+            elevatorLedPulseTimer = 0.0f;
+
+            if (stairLowerFlight != null)
+            {
+                stairLowerFlight.position = stairLowerFlightInitialPos;
+                stairLowerFlight.rotation = stairLowerFlightInitialRot;
+            }
+
+            if (stairLowerRamp != null)
+            {
+                stairLowerRamp.gameObject.SetActive(true);
+            }
+
+            if (runtimeStairCollapseBlocker != null)
+            {
+                runtimeStairCollapseBlocker.enabled = false;
+            }
+
+            if (staffGateLeaf != null)
+            {
+                staffGateLeaf.position = staffGateLeafOpenPos;
+                staffGateLeaf.rotation = staffGateLeafOpenRot;
+            }
+
+            if (runtimeGateBlocker != null)
+            {
+                runtimeGateBlocker.enabled = false;
+            }
+
+            if (runtimeLobbyKeycard != null)
+            {
+                runtimeLobbyKeycard.ResetInteractable();
+            }
+
+            if (generatorStatusLedLight != null)
+            {
+                generatorStatusLedLight.color = new Color(1.0f, 0.2f, 0.1f);
+                generatorStatusLedLight.intensity = 1.2f;
+            }
+
+            if (gateReaderLedLight != null)
+            {
+                gateReaderLedLight.intensity = 0.0f;
+            }
+
+            ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
+        }
+
+        private void RestoreOriginalSceneState()
+        {
+            for (int i = 0; i < managedFacilityLights.Count; i++)
+            {
+                if (managedFacilityLights[i] != null)
+                {
+                    managedFacilityLights[i].intensity = originalLightIntensities[i];
+                }
+            }
+
+            if (stairLowerFlight != null)
+            {
+                stairLowerFlight.position = stairLowerFlightInitialPos;
+                stairLowerFlight.rotation = stairLowerFlightInitialRot;
+            }
+
+            if (stairLowerRamp != null)
+            {
+                stairLowerRamp.gameObject.SetActive(true);
+            }
+
+            if (staffGateLeaf != null)
+            {
+                staffGateLeaf.position = staffGateLeafOpenPos;
+                staffGateLeaf.rotation = staffGateLeafOpenRot;
+            }
+        }
+    }
+}
