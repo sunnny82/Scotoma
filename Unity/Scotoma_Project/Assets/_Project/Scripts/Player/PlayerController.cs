@@ -26,8 +26,13 @@ namespace Scotoma.Player
         [Header("Movement Settings")]
         [SerializeField] private float moveSpeed = 4.5f;
         [SerializeField] private float sprintSpeedMultiplier = 1.55f;
-        [SerializeField] private float jumpHeight = 1.10f;
-        [SerializeField] private float gravity = -9.81f;
+        [SerializeField] private float jumpHeight = 0.78f;
+        [SerializeField] private float gravity = -22.0f;
+        [SerializeField] private float fallGravityMultiplier = 1.85f;      // 하강 시 중력 가속 배율 (무중력 체공감 해소)
+        [SerializeField] private float apexGravityMultiplier = 1.35f;      // 점프 정점 부근 체공 단축 배율
+        [SerializeField] private float maxFallSpeed = -24.0f;              // 최대 낙하 속도 하한선
+        [SerializeField] private float landingDipAmount = 0.11f;           // 착지 순간 무릎 쿠션 카메라 침강 깊이(m)
+        [SerializeField] private float landingDipRecoverySpeed = 9.5f;     // 착지 쿠션 복원 속도
 
         [Header("Mutation & Physical Constraint Settings")]
         [SerializeField] private PlayerMutationStage mutationStage = PlayerMutationStage.Stage0_Normal;
@@ -78,6 +83,10 @@ namespace Scotoma.Player
         private BasementMapTraversal basementTraversal;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
+        private float lastAirborneVerticalVelocity = 0.0f;
+        private bool wasGrounded = true;
+        private float currentLandingDip = 0.0f;
+        private float targetLandingDip = 0.0f;
         private float pitch = 0.0f;
         private float baseCameraLocalY = 1.65f;
         private float headBobTimer = 0.0f;
@@ -173,6 +182,19 @@ namespace Scotoma.Player
             {
                 gazeDetector = GetComponentInChildren<GazeDetector>();
             }
+
+            // 기존 씬에 직렬화된 구버전 중력(-9.81f) 및 점프 높이(1.10f)가 로드된 경우
+            // 씬 파일을 수정하지 않고도 무중력 체공감이 사라지도록 런타임에 자연스러운 물리 수치로 자동 보정
+            if (gravity > -15.0f)
+            {
+                gravity = -22.0f;
+            }
+            if (jumpHeight > 0.95f)
+            {
+                jumpHeight = 0.78f;
+            }
+
+            wasGrounded = characterController != null && characterController.isGrounded;
 
             InitializeRuntimeDizzinessVolume();
         }
@@ -286,9 +308,16 @@ namespace Scotoma.Player
 
             if (isGrounded)
             {
+                // 공중에서 바닥으로 착지한 순간: 낙하 속도에 비례한 무릎 쿠션 카메라 침강 부여
+                if (!wasGrounded && lastAirborneVerticalVelocity < -3.0f)
+                {
+                    float impactFactor = Mathf.Clamp01((-lastAirborneVerticalVelocity - 3.0f) / 10.0f);
+                    targetLandingDip = landingDipAmount * Mathf.Lerp(0.45f, 1.0f, impactFactor);
+                }
+
                 if (verticalVelocity < 0.0f)
                 {
-                    verticalVelocity = -2.0f;
+                    verticalVelocity = -2.5f;
                 }
 
                 // 점프 입력 처리 (Spacebar)
@@ -307,8 +336,22 @@ namespace Scotoma.Player
             }
             else
             {
-                verticalVelocity += gravity * Time.deltaTime;
+                // 상승 vs 정점 vs 하강 구간별 차등 중력 가속도 적용 (하강 시 빠르게 가속하여 무중력 이질감 제거)
+                float gravityScale = 1.0f;
+                if (verticalVelocity < -0.1f)
+                {
+                    gravityScale = fallGravityMultiplier;
+                }
+                else if (Mathf.Abs(verticalVelocity) <= 0.65f)
+                {
+                    gravityScale = apexGravityMultiplier;
+                }
+
+                verticalVelocity = Mathf.Max(maxFallSpeed, verticalVelocity + (gravity * gravityScale) * Time.deltaTime);
+                lastAirborneVerticalVelocity = verticalVelocity;
             }
+
+            wasGrounded = isGrounded;
 
             // 달리기(Shift) 입력 및 층별 변이 제약 처리
             bool wantsToSprint = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
@@ -339,7 +382,12 @@ namespace Scotoma.Player
             Vector3 velocity = moveDirection * currentSpeed;
             velocity.y = verticalVelocity;
 
-            characterController.Move(velocity * Time.deltaTime);
+            CollisionFlags flags = characterController.Move(velocity * Time.deltaTime);
+            if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0.0f)
+            {
+                // 천장에 머리가 닿으면 상승 속도를 즉시 제거하여 천장에 붙어 체공하는 현상 방지
+                verticalVelocity = -0.5f;
+            }
 
             // 이동 중 걸음걸이 타이머 갱신
             if (isGrounded && inputMagnitude > 0.1f && !isCrouched)
@@ -504,6 +552,32 @@ namespace Scotoma.Player
                 float stiffPulse = Mathf.Sin((1.0f - (legStiffnessTimer / legStiffnessFeedbackDuration)) * Mathf.PI);
                 extraPitch += stiffPulse * 3.2f;
                 extraRoll += stiffPulse * 1.4f;
+            }
+
+            // 착지 순간 무릎 쿠션 반동(카메라 높이 침강 및 시선 미세 끄덕임) 보간
+            if (targetLandingDip > 0.001f)
+            {
+                currentLandingDip = Mathf.Lerp(currentLandingDip, targetLandingDip, Time.deltaTime * 22.0f);
+                if (Mathf.Abs(currentLandingDip - targetLandingDip) < 0.012f)
+                {
+                    targetLandingDip = 0.0f;
+                }
+            }
+            else if (currentLandingDip > 0.0001f)
+            {
+                currentLandingDip = Mathf.MoveTowards(currentLandingDip, 0.0f, Time.deltaTime * landingDipRecoverySpeed);
+            }
+
+            if (currentLandingDip > 0.001f && landingDipAmount > 0.001f)
+            {
+                extraPitch += (currentLandingDip / landingDipAmount) * 1.8f;
+            }
+
+            if (!IsCrouchingInternal())
+            {
+                Vector3 camLocalPos = cameraTransform.localPosition;
+                camLocalPos.y = baseCameraLocalY - currentLandingDip;
+                cameraTransform.localPosition = camLocalPos;
             }
 
             if (mutationStage != PlayerMutationStage.Stage0_Normal && headBobTimer > 0.0f && !IsCrouchingInternal())
@@ -737,6 +811,16 @@ namespace Scotoma.Player
 
             currentEyeStrain = 0.0f;
             verticalVelocity = 0.0f;
+            lastAirborneVerticalVelocity = 0.0f;
+            wasGrounded = true;
+            currentLandingDip = 0.0f;
+            targetLandingDip = 0.0f;
+            if (cameraTransform != null && !IsCrouchingInternal())
+            {
+                Vector3 camLocalPos = cameraTransform.localPosition;
+                camLocalPos.y = baseCameraLocalY;
+                cameraTransform.localPosition = camLocalPos;
+            }
             isBlinking = false;
             isForcedBlinking = false;
             lastBlinkDuration = 0.0f;
