@@ -87,6 +87,7 @@ namespace Scotoma.Player
         private bool wasGrounded = true;
         private float currentLandingDip = 0.0f;
         private float targetLandingDip = 0.0f;
+        private bool landingDipDirty = false;
         private float pitch = 0.0f;
         private float baseCameraLocalY = 1.65f;
         private float headBobTimer = 0.0f;
@@ -96,6 +97,8 @@ namespace Scotoma.Player
         private float firstEncounterZoomTimer = 0.0f;
         private float postBlinkStaggerTimer = 0.0f;
         private Coroutine activeBlinkCoroutine;
+        private WaitForSeconds cachedActiveBlinkWait;
+        private WaitForSeconds cachedForcedBlinkWait;
 
         // 런타임 전용 No-HUD 포스트프로세싱 (원본 맵/프로필 에셋 무수정 보장)
         private GameObject runtimeVolumeObject;
@@ -195,6 +198,8 @@ namespace Scotoma.Player
             }
 
             wasGrounded = characterController != null && characterController.isGrounded;
+            cachedActiveBlinkWait = new WaitForSeconds(activeBlinkDuration);
+            cachedForcedBlinkWait = new WaitForSeconds(forcedBlinkDuration);
 
             InitializeRuntimeDizzinessVolume();
         }
@@ -558,6 +563,7 @@ namespace Scotoma.Player
             if (targetLandingDip > 0.001f)
             {
                 currentLandingDip = Mathf.Lerp(currentLandingDip, targetLandingDip, Time.deltaTime * 22.0f);
+                landingDipDirty = true;
                 if (Mathf.Abs(currentLandingDip - targetLandingDip) < 0.012f)
                 {
                     targetLandingDip = 0.0f;
@@ -566,6 +572,7 @@ namespace Scotoma.Player
             else if (currentLandingDip > 0.0001f)
             {
                 currentLandingDip = Mathf.MoveTowards(currentLandingDip, 0.0f, Time.deltaTime * landingDipRecoverySpeed);
+                landingDipDirty = true;
             }
 
             if (currentLandingDip > 0.001f && landingDipAmount > 0.001f)
@@ -573,11 +580,15 @@ namespace Scotoma.Player
                 extraPitch += (currentLandingDip / landingDipAmount) * 1.8f;
             }
 
-            if (!IsCrouchingInternal())
+            if (landingDipDirty && !IsCrouchingInternal())
             {
                 Vector3 camLocalPos = cameraTransform.localPosition;
                 camLocalPos.y = baseCameraLocalY - currentLandingDip;
                 cameraTransform.localPosition = camLocalPos;
+                if (currentLandingDip <= 0.0001f && targetLandingDip <= 0.0001f)
+                {
+                    landingDipDirty = false;
+                }
             }
 
             if (mutationStage != PlayerMutationStage.Stage0_Normal && headBobTimer > 0.0f && !IsCrouchingInternal())
@@ -621,7 +632,10 @@ namespace Scotoma.Player
                     targetFOV = defaultFOV + sprintFOVBoost;
                 }
 
-                playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFOV, Time.deltaTime * fovTransitionSpeed);
+                if (Mathf.Abs(playerCamera.fieldOfView - targetFOV) > 0.01f)
+                {
+                    playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFOV, Time.deltaTime * fovTransitionSpeed);
+                }
             }
 
             // 3. No-HUD 포스트프로세싱(핏줄 비네트, 색수차, 시야 왜곡) 업데이트
@@ -670,6 +684,7 @@ namespace Scotoma.Player
             runtimeLensDistortion.scale.Override(1.0f);
 
             runtimeDizzinessVolume.sharedProfile = runtimeDizzinessProfile;
+            runtimeDizzinessVolume.enabled = false;
         }
 
         private void UpdateNoHudVisualFeedback(float intensity)
@@ -677,21 +692,32 @@ namespace Scotoma.Player
             if (runtimeDizzinessVolume == null) return;
 
             float clamped = Mathf.Clamp01(intensity);
+            bool shouldEnable = clamped > 0.001f;
+
+            // 평상시(강도 0)에는 글로벌 Volume 자체를 비활성화하여 URP VolumeManager 블렌딩 비용 절감
+            if (runtimeDizzinessVolume.enabled != shouldEnable)
+            {
+                runtimeDizzinessVolume.enabled = shouldEnable;
+                if (!shouldEnable)
+                {
+                    runtimeDizzinessVolume.weight = 0.0f;
+                }
+            }
+
+            if (!shouldEnable) return;
+
             runtimeDizzinessVolume.weight = clamped;
 
-            if (clamped > 0.001f)
+            float heartPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 8.0f);
+            if (runtimeVignette != null)
             {
-                float heartPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 8.0f);
-                if (runtimeVignette != null)
-                {
-                    runtimeVignette.intensity.value = Mathf.Lerp(0.32f, 0.58f, clamped) + (heartPulse * 0.06f * clamped);
-                }
+                runtimeVignette.intensity.value = Mathf.Lerp(0.32f, 0.58f, clamped) + (heartPulse * 0.06f * clamped);
+            }
 
-                if (runtimeLensDistortion != null)
-                {
-                    float wave = Mathf.Sin(Time.time * 4.2f) * -0.22f * clamped;
-                    runtimeLensDistortion.intensity.value = wave;
-                }
+            if (runtimeLensDistortion != null)
+            {
+                float wave = Mathf.Sin(Time.time * 4.2f) * -0.22f * clamped;
+                runtimeLensDistortion.intensity.value = wave;
             }
         }
 
@@ -751,7 +777,7 @@ namespace Scotoma.Player
                 blinkOverlay.alpha = 1.0f;
             }
 
-            yield return new WaitForSeconds(lastBlinkDuration);
+            yield return forced ? cachedForcedBlinkWait : cachedActiveBlinkWait;
 
             if (blinkOverlay != null)
             {

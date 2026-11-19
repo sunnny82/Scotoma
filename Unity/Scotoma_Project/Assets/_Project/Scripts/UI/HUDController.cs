@@ -87,8 +87,10 @@ namespace Scotoma.UI
         [Header("Status (Read-Only)")]
         [SerializeField] private ReticleState currentReticleState = ReticleState.Idle;
 
+        private Camera cachedCamera;
         private RectTransform dotRectTransform;
         private RectTransform ringRectTransform;
+        private float currentDotDiameter = 5.0f;
         private float currentRingScale = 0.72f;
         private float currentRingAlpha = 0.0f;
         private Sprite runtimeDotSprite;
@@ -177,8 +179,24 @@ namespace Scotoma.UI
                 player.BlinkOverlay = blinkOverlay;
             }
 
+            ResolveCachedCamera();
+            currentDotDiameter = idleDotSize;
             InitializeAdaptiveReticleGraphics();
             ApplyImmersiveNoHudVisibility();
+        }
+
+        private Camera ResolveCachedCamera()
+        {
+            if (cachedCamera != null) return cachedCamera;
+            if (playerInteractor != null && playerInteractor.PlayerCamera != null)
+            {
+                cachedCamera = playerInteractor.PlayerCamera;
+            }
+            else
+            {
+                cachedCamera = Camera.main;
+            }
+            return cachedCamera;
         }
 
         private void OnDestroy()
@@ -436,22 +454,43 @@ namespace Scotoma.UI
             }
 
             float dt = Time.unscaledDeltaTime * reticleTransitionSpeed;
-            crosshairDot.color = Color.Lerp(crosshairDot.color, targetDotColor, dt);
+            Color currentDotColor = crosshairDot.color;
+            Color nextDotColor = Color.Lerp(currentDotColor, targetDotColor, dt);
+            if (Mathf.Abs(nextDotColor.r - currentDotColor.r) > 0.002f ||
+                Mathf.Abs(nextDotColor.g - currentDotColor.g) > 0.002f ||
+                Mathf.Abs(nextDotColor.b - currentDotColor.b) > 0.002f ||
+                Mathf.Abs(nextDotColor.a - currentDotColor.a) > 0.002f)
+            {
+                crosshairDot.color = nextDotColor;
+            }
 
             if (dotRectTransform != null)
             {
-                float nextSize = Mathf.Lerp(dotRectTransform.sizeDelta.x, targetDotDiameter, dt);
-                dotRectTransform.sizeDelta = new Vector2(nextSize, nextSize);
+                float nextSize = Mathf.Lerp(currentDotDiameter, targetDotDiameter, dt);
+                if (Mathf.Abs(nextSize - currentDotDiameter) > 0.01f)
+                {
+                    currentDotDiameter = nextSize;
+                    dotRectTransform.sizeDelta = new Vector2(currentDotDiameter, currentDotDiameter);
+                }
             }
 
             if (reticleOuterRing != null && ringRectTransform != null)
             {
-                currentRingScale = Mathf.Lerp(currentRingScale, targetRingScale, dt);
-                currentRingAlpha = Mathf.Lerp(currentRingAlpha, targetRingOpacity, dt);
+                float nextScale = Mathf.Lerp(currentRingScale, targetRingScale, dt);
+                float nextAlpha = Mathf.Lerp(currentRingAlpha, targetRingOpacity, dt);
 
-                ringRectTransform.localScale = new Vector3(currentRingScale, currentRingScale, 1.0f);
-                targetRingColor.a = currentRingAlpha;
-                reticleOuterRing.color = targetRingColor;
+                if (Mathf.Abs(nextScale - currentRingScale) > 0.001f)
+                {
+                    currentRingScale = nextScale;
+                    ringRectTransform.localScale = new Vector3(currentRingScale, currentRingScale, 1.0f);
+                }
+
+                if (Mathf.Abs(nextAlpha - currentRingAlpha) > 0.002f || nextAlpha > 0.002f)
+                {
+                    currentRingAlpha = nextAlpha;
+                    targetRingColor.a = currentRingAlpha;
+                    reticleOuterRing.color = targetRingColor;
+                }
             }
         }
 
@@ -466,7 +505,7 @@ namespace Scotoma.UI
             }
 
             // 2. 로비 및 지하 발전기실 설비(발전기, 직원 게이트 리더기, 엘리베이터 호출 버튼, 사다리, 천장 환풍구) 조준 확인
-            Camera cam = Camera.main;
+            Camera cam = ResolveCachedCamera();
             if (LobbyPowerAndPuzzleController.Instance != null && cam != null)
             {
                 if (LobbyPowerAndPuzzleController.Instance.TryEvaluateLookTarget(cam, out bool isAvailable))
@@ -481,27 +520,45 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// 아이디어 C (거리 비례 투명도): 허공이나 2.5m 밖의 먼 벽을 볼 때는 16%(idleFarAlpha)로 낮추고,
-        /// 벽이나 사물 2.5m 이내로 다가갈수록 거리에 비례하여 38%(idleNearAlpha)까지 은은하게 떠오르게 계산합니다.
+        /// 아이디어 C (거리 비례 투명도): PlayerInteractor의 단일 Raycast 결과를 재사용해 중복 Raycast 없이
+        /// 허공/먼 벽(>2.5m)은 16%(idleFarAlpha), 2.5m 이내 근접 시 38%(idleNearAlpha)까지 부드럽게 보간합니다.
         /// </summary>
         private float CalculateDistanceProportionalIdleAlpha()
         {
-            Camera cam = Camera.main;
-            if (cam == null || proximityFadeDistance <= 0.1f)
+            if (proximityFadeDistance <= 0.1f)
             {
                 return idleFarAlpha;
             }
 
-            Vector3 rayOrigin = cam.transform.position + cam.transform.forward * 0.15f;
+            // PlayerInteractor의 단일 전방 Raycast 결과를 그대로 재사용 (중복 Physics.Raycast 제거)
+            if (playerInteractor != null)
+            {
+                if (!playerInteractor.HasForwardSurfaceHit || playerInteractor.ForwardSurfaceDistance > proximityFadeDistance)
+                {
+                    return idleFarAlpha;
+                }
+
+                float proximityRatio = 1.0f - Mathf.Clamp01(playerInteractor.ForwardSurfaceDistance / proximityFadeDistance);
+                float smoothProximity = proximityRatio * proximityRatio * (3.0f - 2.0f * proximityRatio);
+                return Mathf.Lerp(idleFarAlpha, idleNearAlpha, smoothProximity);
+            }
+
+            Camera cam = ResolveCachedCamera();
+            if (cam == null)
+            {
+                return idleFarAlpha;
+            }
+
+            Transform camTransform = cam.transform;
+            Vector3 rayOrigin = camTransform.position + camTransform.forward * 0.15f;
             float maxCheckDist = Mathf.Max(0.1f, proximityFadeDistance - 0.15f);
 
-            if (Physics.Raycast(rayOrigin, cam.transform.forward, out RaycastHit hit, maxCheckDist, ~0, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(rayOrigin, camTransform.forward, out RaycastHit hit, maxCheckDist, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (player == null || (hit.transform != player.transform && !hit.transform.IsChildOf(player.transform)))
                 {
                     float hitDist = hit.distance + 0.15f;
                     float proximityRatio = 1.0f - Mathf.Clamp01(hitDist / proximityFadeDistance);
-                    // SmoothStep 보간으로 2.5m 경계에서 급격히 튀지 않고 자연스럽게 떠오르도록 처리
                     float smoothProximity = proximityRatio * proximityRatio * (3.0f - 2.0f * proximityRatio);
                     return Mathf.Lerp(idleFarAlpha, idleNearAlpha, smoothProximity);
                 }
