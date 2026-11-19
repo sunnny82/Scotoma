@@ -26,6 +26,7 @@ namespace Scotoma.Player
 
         public bool IsOpen => opening >= .999f;
         public bool IsMoving => targetOpen ? !IsOpen : opening > .001f;
+        public bool IsPlayerInsideCabin => IsInsideCabin();
         public bool HasDestination => !string.IsNullOrWhiteSpace(nextAreaId);
         public string NextAreaId
         {

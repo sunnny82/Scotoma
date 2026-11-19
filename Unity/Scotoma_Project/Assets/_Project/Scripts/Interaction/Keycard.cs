@@ -134,6 +134,11 @@ namespace Scotoma.Interaction
                 LobbyPowerAndPuzzleController.Instance.NotifyKeycardCollected(keycardRole);
             }
 
+            if (FloorTransitionManager.Instance != null)
+            {
+                FloorTransitionManager.Instance.RecordKeycardCollected(keycardRole);
+            }
+
             OnKeycardCollected?.Invoke(this);
         }
 
