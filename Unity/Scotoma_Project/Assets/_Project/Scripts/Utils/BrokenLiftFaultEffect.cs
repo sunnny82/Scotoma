@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Pool;
+using Scotoma.Audio;
 
 namespace Scotoma.Utils
 {
@@ -51,6 +52,7 @@ namespace Scotoma.Utils
             activeEmitter = pool.Get(); activeEmitter.Play(true); activeEmitter.Emit(Random.Range(12, 20));
             burstAt = Time.time; releaseAt = burstAt + .85f; nextBurst = burstAt + Random.Range(interval.x, interval.y); BurstCount++;
             if (flashLight != null) flashLight.enabled = true;
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.ElectricSpark, transform.position, 0.65f, 14.0f, 0.90f, 1.15f);
         }
         public void ResetEffect()
         {
