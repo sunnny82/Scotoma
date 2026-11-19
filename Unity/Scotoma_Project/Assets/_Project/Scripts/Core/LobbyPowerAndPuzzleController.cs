@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 using Scotoma.Audio;
 using Scotoma.Interaction;
 using Scotoma.Player;
+using Scotoma.UI;
 
 namespace Scotoma.Core
 {
@@ -80,6 +81,10 @@ namespace Scotoma.Core
         private bool gateLedLastSuccess = false;
         private bool elevatorLedLastSuccess = false;
 
+        private const string LobbyEntryMonologueLine = "정전이라 정문도 승강기도 막혔어... 안쪽 지하 계단으로 내려가 발전기부터 켜야 해.";
+        private float entryMonologueDelayTimer = -1.0f;
+        private bool hasShownEntryMonologue = false;
+
         private readonly List<Light> managedFacilityLights = new List<Light>();
         private readonly List<float> originalLightIntensities = new List<float>();
 
@@ -144,6 +149,7 @@ namespace Scotoma.Core
             {
                 ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
                 ScotomaAudioManager.Instance?.ResetAudioState();
+                ScheduleLobbyEntryMonologue();
                 return;
             }
 
@@ -183,6 +189,30 @@ namespace Scotoma.Core
                     saved.PowerState == FacilityPowerState.PowerRestored,
                     saved.PowerState == FacilityPowerState.SecondBlackout_Emergency);
             }
+
+            if (saved.CurrentFloor == FacilityFloor.Lobby1F && saved.PowerState == FacilityPowerState.InitialBlackout)
+            {
+                ScheduleLobbyEntryMonologue();
+            }
+        }
+
+        private void ScheduleLobbyEntryMonologue()
+        {
+            hasShownEntryMonologue = false;
+            entryMonologueDelayTimer = 0.75f;
+        }
+
+        private void UpdateEntryMonologueTimer()
+        {
+            if (hasShownEntryMonologue || entryMonologueDelayTimer < 0.0f) return;
+
+            entryMonologueDelayTimer -= Time.unscaledDeltaTime;
+            if (entryMonologueDelayTimer <= 0.0f)
+            {
+                hasShownEntryMonologue = true;
+                entryMonologueDelayTimer = -1.0f;
+                HUDController.Instance?.ShowMonologue(LobbyEntryMonologueLine, 5.2f);
+            }
         }
 
         private void OnDestroy()
@@ -218,6 +248,7 @@ namespace Scotoma.Core
                 return;
             }
 
+            UpdateEntryMonologueTimer();
             CheckBasementStairCollapseTrigger();
             UpdateGateLeafAnimation();
             UpdateDiegeticLedIndicators();
@@ -1076,6 +1107,8 @@ namespace Scotoma.Core
             ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
             FloorTransitionManager.Instance?.ResetFullRun();
             ScotomaAudioManager.Instance?.ResetAudioState();
+            HUDController.Instance?.ClearMonologue();
+            ScheduleLobbyEntryMonologue();
         }
 
         private void RestoreOriginalSceneState()
