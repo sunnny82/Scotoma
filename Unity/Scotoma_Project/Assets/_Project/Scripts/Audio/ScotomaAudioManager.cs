@@ -23,7 +23,14 @@ namespace Scotoma.Audio
         PowerDownBlackout = 10,
         ElectricSpark = 11,
         FirstEncounterStinger = 12,
-        SyringeInjectDefeat = 13
+        SyringeInjectDefeat = 13,
+        FootstepConcrete = 14,
+        FootstepMat = 15,
+        JumpTakeoff = 16,
+        BumpWallConcrete = 17,
+        BumpMetal = 18,
+        BumpGlass = 19,
+        BumpFurniture = 20
     }
 
     /// <summary>
@@ -37,7 +44,8 @@ namespace Scotoma.Audio
         private const string PrefSfxVolume = "Scotoma_SfxVolume";
         private const string PrefAmbienceVolume = "Scotoma_AmbienceVolume";
         private const int SynthSampleRate = 22050;
-        private const int SfxCount = 14;
+        private const int SfxCount = 21;
+        private const int TwoDOneShotPoolSize = 4;
 
         private static ScotomaAudioManager instance;
         public static ScotomaAudioManager Instance => instance;
@@ -54,7 +62,14 @@ namespace Scotoma.Audio
         [SerializeField] private AudioClip tinnitusLoopClip;
         [SerializeField] private AudioClip footstepTileClip;
         [SerializeField] private AudioClip footstepMetalClip;
+        [SerializeField] private AudioClip footstepConcreteClip;
+        [SerializeField] private AudioClip footstepMatClip;
+        [SerializeField] private AudioClip jumpTakeoffClip;
         [SerializeField] private AudioClip landingThudClip;
+        [SerializeField] private AudioClip bumpWallConcreteClip;
+        [SerializeField] private AudioClip bumpMetalClip;
+        [SerializeField] private AudioClip bumpGlassClip;
+        [SerializeField] private AudioClip bumpFurnitureClip;
         [SerializeField] private AudioClip legStiffnessClip;
         [SerializeField] private AudioClip keycardPickupClip;
         [SerializeField] private AudioClip terminalGrantedClip;
@@ -67,6 +82,8 @@ namespace Scotoma.Audio
         [SerializeField] private AudioClip firstEncounterStingerClip;
         [SerializeField] private AudioClip syringeInjectDefeatClip;
 
+        private readonly AudioSource[] oneShot2DSources = new AudioSource[TwoDOneShotPoolSize];
+        private int next2DSourceIndex = 0;
         private AudioSource uiAndPlayer2DSource;
         private AudioSource blackoutAmbienceSource;
         private AudioSource poweredAmbienceSource;
@@ -215,7 +232,15 @@ namespace Scotoma.Audio
 
         private void BuildAudioSourcesAndPool()
         {
-            uiAndPlayer2DSource = CreateLoopOr2DSource("Audio_2D_SFX", false, 0.0f);
+            // PlayOneShot은 AudioSource.volume * volumeScale로 곱해지므로 2D SFX 소스는 반드시 volume = 1.0f로 유지
+            for (int i = 0; i < TwoDOneShotPoolSize; i++)
+            {
+                AudioSource src2D = CreateLoopOr2DSource("Audio_2D_SFX_" + i, false, 0.0f);
+                src2D.volume = 1.0f;
+                oneShot2DSources[i] = src2D;
+            }
+            uiAndPlayer2DSource = oneShot2DSources[0];
+
             blackoutAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Blackout", true, 0.0f);
             poweredAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Powered", true, 0.0f);
             heartbeatSource = CreateLoopOr2DSource("Audio_Bio_Heartbeat", true, 0.0f);
@@ -334,7 +359,7 @@ namespace Scotoma.Audio
         }
 
         /// <summary>
-        /// 2D 플레이어/UI 효과음을 즉시 재생합니다 (GC 0바이트).
+        /// 2D 플레이어/UI 효과음을 즉시 재생합니다 (GC 0바이트, 다중 채널 라운드로빈으로 동시 재생 피치 간섭 차단).
         /// </summary>
         public void PlaySfx2D(ScotomaSfxId sfxId, float volumeScale = 1.0f, float pitchMin = 0.96f, float pitchMax = 1.04f)
         {
@@ -346,8 +371,13 @@ namespace Scotoma.Audio
             float finalVol = Mathf.Clamp01(volumeScale * sfxVolume * masterVolume);
             if (finalVol <= 0.001f) return;
 
-            uiAndPlayer2DSource.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
-            uiAndPlayer2DSource.PlayOneShot(clip, finalVol);
+            AudioSource src = oneShot2DSources[next2DSourceIndex];
+            next2DSourceIndex = (next2DSourceIndex + 1) % TwoDOneShotPoolSize;
+            if (src == null) src = uiAndPlayer2DSource;
+
+            src.volume = 1.0f;
+            src.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
+            src.PlayOneShot(clip, finalVol);
         }
 
         /// <summary>
@@ -466,9 +496,16 @@ namespace Scotoma.Audio
             if (heartbeatLoopClip == null) heartbeatLoopClip = SynthesizeHeartbeatLoop("Fallback_Bio_Heartbeat", 0.92f);
             if (tinnitusLoopClip == null) tinnitusLoopClip = SynthesizeTinnitusLoop("Fallback_Bio_Tinnitus", 2.0f);
 
-            resolvedSfxClips[(int)ScotomaSfxId.FootstepTile] = footstepTileClip != null ? footstepTileClip : SynthesizeFootstep("Fallback_Footstep_Tile", false);
-            resolvedSfxClips[(int)ScotomaSfxId.FootstepMetal] = footstepMetalClip != null ? footstepMetalClip : SynthesizeFootstep("Fallback_Footstep_Metal", true);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepTile] = footstepTileClip != null ? footstepTileClip : SynthesizeFootstep("Fallback_Footstep_Tile", 0);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepMetal] = footstepMetalClip != null ? footstepMetalClip : SynthesizeFootstep("Fallback_Footstep_Metal", 1);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepConcrete] = footstepConcreteClip != null ? footstepConcreteClip : SynthesizeFootstep("Fallback_Footstep_Concrete", 2);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepMat] = footstepMatClip != null ? footstepMatClip : SynthesizeFootstep("Fallback_Footstep_Mat", 3);
+            resolvedSfxClips[(int)ScotomaSfxId.JumpTakeoff] = jumpTakeoffClip != null ? jumpTakeoffClip : SynthesizeJumpTakeoff("Fallback_Jump_Takeoff");
             resolvedSfxClips[(int)ScotomaSfxId.LandingThud] = landingThudClip != null ? landingThudClip : SynthesizeLandingThud("Fallback_Landing_Thud");
+            resolvedSfxClips[(int)ScotomaSfxId.BumpWallConcrete] = bumpWallConcreteClip != null ? bumpWallConcreteClip : SynthesizeObjectBump("Fallback_Bump_Concrete", 0);
+            resolvedSfxClips[(int)ScotomaSfxId.BumpMetal] = bumpMetalClip != null ? bumpMetalClip : SynthesizeObjectBump("Fallback_Bump_Metal", 1);
+            resolvedSfxClips[(int)ScotomaSfxId.BumpGlass] = bumpGlassClip != null ? bumpGlassClip : SynthesizeObjectBump("Fallback_Bump_Glass", 2);
+            resolvedSfxClips[(int)ScotomaSfxId.BumpFurniture] = bumpFurnitureClip != null ? bumpFurnitureClip : SynthesizeObjectBump("Fallback_Bump_Furniture", 3);
             resolvedSfxClips[(int)ScotomaSfxId.LegStiffnessGrunt] = legStiffnessClip != null ? legStiffnessClip : SynthesizeLowPulse("Fallback_Leg_Stiffness", 0.24f, 115.0f, 68.0f);
             resolvedSfxClips[(int)ScotomaSfxId.KeycardPickup] = keycardPickupClip != null ? keycardPickupClip : SynthesizeTerminalChime("Fallback_Keycard_Pickup", 880.0f, 1320.0f, 0.16f);
             resolvedSfxClips[(int)ScotomaSfxId.TerminalGranted] = terminalGrantedClip != null ? terminalGrantedClip : SynthesizeTerminalChime("Fallback_Terminal_Granted", 740.0f, 1180.0f, 0.22f);
@@ -554,23 +591,147 @@ namespace Scotoma.Audio
             return CreateFallbackClip(name, data);
         }
 
-        private AudioClip SynthesizeFootstep(string name, bool metallic)
+        /// <summary>
+        /// 재질별 2단계(뒤꿈치 충격 + 발바닥 마찰 스침) 현실감 있는 발소리 합성
+        /// surfaceType: 0=Tile, 1=Metal, 2=Concrete, 3=Mat/Carpet
+        /// </summary>
+        private AudioClip SynthesizeFootstep(string name, int surfaceType)
         {
-            float duration = metallic ? 0.14f : 0.10f;
+            float duration = surfaceType == 1 ? 0.16f : (surfaceType == 3 ? 0.13f : 0.12f);
             int count = Mathf.RoundToInt(duration * SynthSampleRate);
             float[] data = new float[count];
-            uint seed = metallic ? 0x2468ACE1u : 0x98765431u;
+            uint seed = 0x98765431u ^ ((uint)surfaceType * 0x1F3D5B79u);
+            float lp = 0.0f;
+            float prevLp = 0.0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SynthSampleRate;
+                float n = NextNoise(ref seed);
+
+                // 1단계: 뒤꿈치 접지 임팩트 (0 ~ 35ms)
+                float heelEnv = Mathf.Exp(-t * (surfaceType == 3 ? 34.0f : (surfaceType == 1 ? 26.0f : 42.0f)));
+                // 2단계: 발볼 굴림 마찰음 (24ms 이후)
+                float toeT = Mathf.Max(0.0f, t - 0.024f);
+                float toeEnv = t >= 0.024f
+                    ? Mathf.Sin(Mathf.Min(1.0f, toeT / 0.014f) * Mathf.PI * 0.5f) * Mathf.Exp(-toeT * 34.0f)
+                    : 0.0f;
+
+                float cutoff = surfaceType == 0 ? 0.32f : (surfaceType == 1 ? 0.42f : (surfaceType == 2 ? 0.25f : 0.12f));
+                lp += (n - lp) * cutoff;
+                float hpScuff = lp - prevLp;
+                prevLp = lp;
+
+                float sample;
+                if (surfaceType == 0)
+                {
+                    // 로비 타일/석재 바닥: 또렷한 구두 뒤꿈치 탭 + 깔끔한 마찰
+                    float heelTap = Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(175.0f, 88.0f, t / duration) * t) * 0.52f;
+                    float click = Mathf.Sin(2.0f * Mathf.PI * 520.0f * t) * Mathf.Exp(-t * 95.0f) * 0.34f;
+                    sample = (heelTap + click + lp * 0.65f) * heelEnv + (lp * 0.45f + hpScuff * 0.75f) * toeEnv;
+                }
+                else if (surfaceType == 1)
+                {
+                    // 철계단/사다리/덕트: 금속판 울림 + 쇳소리 배음
+                    float clangLow = Mathf.Sin(2.0f * Mathf.PI * 215.0f * t) * 0.48f;
+                    float clangMid = Mathf.Sin(2.0f * Mathf.PI * 645.0f * t) * Mathf.Exp(-t * 28.0f) * 0.32f;
+                    float clangHigh = Mathf.Sin(2.0f * Mathf.PI * 1180.0f * t) * Mathf.Exp(-t * 48.0f) * 0.18f;
+                    sample = (clangLow + clangMid + clangHigh + lp * 0.55f) * heelEnv + (lp * 0.40f + hpScuff * 0.85f) * toeEnv;
+                }
+                else if (surfaceType == 2)
+                {
+                    // 지하 콘크리트/보도: 거칠고 묵직한 모래·콘크리트 마찰음
+                    float thud = Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(130.0f, 65.0f, t / duration) * t) * 0.58f;
+                    sample = (thud + lp * 0.80f) * heelEnv + (lp * 0.65f + hpScuff * 1.05f) * toeEnv;
+                }
+                else
+                {
+                    // 입구 매트/카펫: 저음 위주의 푹신하고 먹먹한 발소리
+                    float softThud = Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(95.0f, 52.0f, t / duration) * t) * 0.50f;
+                    sample = (softThud + lp * 0.65f) * heelEnv + lp * 0.50f * toeEnv;
+                }
+
+                data[i] = Mathf.Clamp(sample * 0.88f, -0.95f, 0.95f);
+            }
+            return CreateFallbackClip(name, data);
+        }
+
+        /// <summary>
+        /// 점프 도약 순간의 발 박차기 + 옷깃 스침 음향 합성
+        /// </summary>
+        private AudioClip SynthesizeJumpTakeoff(string name)
+        {
+            float duration = 0.17f;
+            int count = Mathf.RoundToInt(duration * SynthSampleRate);
+            float[] data = new float[count];
+            uint seed = 0x7A3B9C11u;
             float lp = 0.0f;
 
             for (int i = 0; i < count; i++)
             {
                 float t = i / (float)SynthSampleRate;
-                float env = Mathf.Exp(-t * (metallic ? 24.0f : 36.0f));
+                float p = t / duration;
+                float env = Mathf.Sin(Mathf.Min(1.0f, t / 0.022f) * Mathf.PI * 0.5f) * Mathf.Exp(-t * 17.0f);
                 float n = NextNoise(ref seed);
-                lp += (n - lp) * (metallic ? 0.28f : 0.15f);
-                float body = Mathf.Sin(2.0f * Mathf.PI * (metallic ? 240.0f : 95.0f) * t) * (metallic ? 0.45f : 0.55f);
-                float ring = metallic ? Mathf.Sin(2.0f * Mathf.PI * 760.0f * t) * 0.25f : 0.0f;
-                data[i] = Mathf.Clamp((lp * 0.65f + body + ring) * env * 0.65f, -0.95f, 0.95f);
+                lp += (n - lp) * Mathf.Lerp(0.18f, 0.36f, p);
+                float pushTone = Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(78.0f, 165.0f, p) * t) * 0.42f;
+                float rustle = lp * 0.72f;
+                data[i] = Mathf.Clamp((pushTone + rustle) * env * 0.88f, -0.95f, 0.95f);
+            }
+            return CreateFallbackClip(name, data);
+        }
+
+        /// <summary>
+        /// 플레이어가 벽·금속·유리·가구와 접촉/충돌했을 때 재질별 사운드 합성
+        /// materialType: 0=Concrete/Wall, 1=Metal, 2=Glass, 3=Furniture/Wood
+        /// </summary>
+        private AudioClip SynthesizeObjectBump(string name, int materialType)
+        {
+            float duration = materialType == 1 ? 0.24f : (materialType == 2 ? 0.20f : 0.16f);
+            int count = Mathf.RoundToInt(duration * SynthSampleRate);
+            float[] data = new float[count];
+            uint seed = 0xC0111DE0u ^ ((uint)materialType * 0x27D4EB2Du);
+            float lp = 0.0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SynthSampleRate;
+                float n = NextNoise(ref seed);
+                float env = Mathf.Exp(-t * (materialType == 1 ? 15.0f : (materialType == 2 ? 22.0f : 28.0f)));
+                lp += (n - lp) * (materialType == 0 ? 0.14f : 0.24f);
+
+                float sample;
+                if (materialType == 0)
+                {
+                    // 콘크리트/석고 벽·기둥: 묵직하고 둔탁한 충격음
+                    float body = Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(105.0f, 48.0f, t / duration) * t) * 0.78f;
+                    sample = (body + lp * 0.58f) * env;
+                }
+                else if (materialType == 1)
+                {
+                    // 금속 설비(게이트/자판기/승강기 문/분전함/배관): 묵직한 철판 텅 울림
+                    float body = Mathf.Sin(2.0f * Mathf.PI * 168.0f * t) * 0.52f;
+                    float ring1 = Mathf.Sin(2.0f * Mathf.PI * 442.0f * t) * Mathf.Exp(-t * 16.0f) * 0.34f;
+                    float ring2 = Mathf.Sin(2.0f * Mathf.PI * 890.0f * t) * Mathf.Exp(-t * 32.0f) * 0.20f;
+                    sample = (body + ring1 + ring2 + lp * 0.35f) * env;
+                }
+                else if (materialType == 2)
+                {
+                    // 유리문/유리창/파티션: 단단하고 맑은 유리 툭·팅 울림
+                    float thump = Mathf.Sin(2.0f * Mathf.PI * 240.0f * t) * Mathf.Exp(-t * 38.0f) * 0.42f;
+                    float glass1 = Mathf.Sin(2.0f * Mathf.PI * 980.0f * t) * Mathf.Exp(-t * 24.0f) * 0.36f;
+                    float glass2 = Mathf.Sin(2.0f * Mathf.PI * 1640.0f * t) * Mathf.Exp(-t * 34.0f) * 0.22f;
+                    sample = (thump + glass1 + glass2 + lp * 0.20f) * env;
+                }
+                else
+                {
+                    // 가구/책상/의자/카운터/선반: 속이 빈 나무·플라스틱 가구 턱 부딪힘
+                    float knock1 = Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(190.0f, 95.0f, t / duration) * t) * 0.65f;
+                    float knock2 = Mathf.Sin(2.0f * Mathf.PI * 360.0f * t) * Mathf.Exp(-t * 44.0f) * 0.32f;
+                    sample = (knock1 + knock2 + lp * 0.45f) * env;
+                }
+
+                data[i] = Mathf.Clamp(sample * 0.88f, -0.95f, 0.95f);
             }
             return CreateFallbackClip(name, data);
         }
