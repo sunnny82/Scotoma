@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
+using Scotoma.Audio;
 
 namespace Scotoma.Player
 {
@@ -115,6 +116,7 @@ namespace Scotoma.Player
             if (targetOpen && InDoorway()) return false;
             targetOpen = !targetOpen;
             accessFeedbackCallback?.Invoke(true);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, leftClosed, 0.80f, 18.0f, 0.95f, 1.05f);
             return true;
         }
 

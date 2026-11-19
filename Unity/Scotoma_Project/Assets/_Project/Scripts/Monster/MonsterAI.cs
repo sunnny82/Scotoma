@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Gaze;
 using Scotoma.Interaction;
@@ -479,6 +480,7 @@ namespace Scotoma.Monster
             {
                 playerController.TriggerFirstEncounterZoom();
             }
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 0.95f, 0.98f, 1.02f);
             OnFirstEncounterTriggered?.Invoke();
         }
 
@@ -502,6 +504,7 @@ namespace Scotoma.Monster
                 rooftopKeyObject.SetActive(true);
             }
 
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.SyringeInjectDefeat, transform.position, 0.95f, 18.0f, 0.96f, 1.04f);
             OnMonsterDefeated?.Invoke();
             return true;
         }
