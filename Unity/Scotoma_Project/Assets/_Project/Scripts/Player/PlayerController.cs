@@ -80,11 +80,22 @@ namespace Scotoma.Player
         [SerializeField] private bool isForcedBlinking = false;
         [SerializeField] private float lastBlinkDuration = 0.0f;
 
+        private enum SurfaceAudioKind
+        {
+            Tile = 0,
+            Metal = 1,
+            Concrete = 2,
+            Mat = 3,
+            Glass = 4,
+            Furniture = 5
+        }
+
         private CharacterController characterController;
         private BasementMapTraversal basementTraversal;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
+        private Vector3 lastHorizontalVelocity = Vector3.zero;
         private bool wasGrounded = true;
         private float currentLandingDip = 0.0f;
         private float targetLandingDip = 0.0f;
@@ -93,6 +104,14 @@ namespace Scotoma.Player
         private float baseCameraLocalY = 1.65f;
         private float headBobTimer = 0.0f;
         private float footstepTimer = 0.0f;
+        private bool footstepLeftToggle = false;
+        private Collider lastGroundCollider;
+        private SurfaceAudioKind cachedGroundSurface = SurfaceAudioKind.Tile;
+        private Collider lastBumpedCollider;
+        private SurfaceAudioKind cachedBumpSurface = SurfaceAudioKind.Concrete;
+        private float lastBumpContactTime = -10.0f;
+        private float nextAllowedBumpAudioTime = -10.0f;
+        private float nextAllowedCeilingBumpTime = -10.0f;
         private float dizzinessTimer = 0.0f;
         private float legStiffnessTimer = 0.0f;
         private float mutationTransitionTimer = 0.0f;
@@ -335,12 +354,12 @@ namespace Scotoma.Player
 
             if (isGrounded)
             {
-                // 공중에서 바닥으로 착지한 순간: 낙하 속도에 비례한 무릎 쿠션 카메라 침강 및 착지음 부여
-                if (!wasGrounded && lastAirborneVerticalVelocity < -3.0f)
+                // 공중에서 바닥으로 착지한 순간: 낙하 속도에 비례한 무릎 쿠션 카메라 침강 및 바닥 재질별 착지음 부여
+                if (!wasGrounded && lastAirborneVerticalVelocity < -1.8f)
                 {
-                    float impactFactor = Mathf.Clamp01((-lastAirborneVerticalVelocity - 3.0f) / 10.0f);
-                    targetLandingDip = landingDipAmount * Mathf.Lerp(0.45f, 1.0f, impactFactor);
-                    ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, Mathf.Lerp(0.45f, 0.90f, impactFactor), 0.90f, 1.05f);
+                    float impactFactor = Mathf.Clamp01((-lastAirborneVerticalVelocity - 1.8f) / 11.0f);
+                    targetLandingDip = landingDipAmount * Mathf.Lerp(0.38f, 1.0f, impactFactor);
+                    PlayContextualLandingAudio(impactFactor);
                 }
 
                 if (verticalVelocity < 0.0f)
@@ -354,6 +373,7 @@ namespace Scotoma.Player
                     if (mutationStage == PlayerMutationStage.Stage0_Normal)
                     {
                         verticalVelocity = Mathf.Sqrt(jumpHeight * -2.0f * gravity);
+                        PlayContextualJumpAudio();
                     }
                     else
                     {
@@ -409,16 +429,22 @@ namespace Scotoma.Player
             }
 
             Vector3 velocity = moveDirection * currentSpeed;
+            lastHorizontalVelocity = velocity;
             velocity.y = verticalVelocity;
 
             CollisionFlags flags = characterController.Move(velocity * Time.deltaTime);
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0.0f)
             {
-                // 천장에 머리가 닿으면 상승 속도를 즉시 제거하여 천장에 붙어 체공하는 현상 방지
+                // 천장에 머리가 닿으면 상승 속도를 즉시 제거하고 천장 충돌음 재생
+                if (verticalVelocity > 1.5f && Time.time >= nextAllowedCeilingBumpTime)
+                {
+                    nextAllowedCeilingBumpTime = Time.time + 0.35f;
+                    ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.BumpWallConcrete, 0.45f, 0.95f, 1.08f);
+                }
                 verticalVelocity = -0.5f;
             }
 
-            // 이동 중 걸음걸이 타이머 및 재질별 발소리 갱신
+            // 이동 중 걸음걸이 타이머 및 재질별 발소리 갱신 (걷기 / 달리기 / 웅크리기 차등 적용)
             if (isGrounded && inputMagnitude > 0.1f)
             {
                 if (!isCrouched)
@@ -431,7 +457,7 @@ namespace Scotoma.Player
                     headBobTimer = 0.0f;
                 }
 
-                float stepInterval = isCrouched ? 0.68f : (isSprinting ? 0.34f : (isDizzyExhausted ? 0.62f : 0.50f));
+                float stepInterval = isCrouched ? 0.64f : (isSprinting ? 0.31f : (isDizzyExhausted ? 0.60f : 0.48f));
                 footstepTimer -= Time.deltaTime;
                 if (footstepTimer <= 0.0f)
                 {
@@ -442,7 +468,7 @@ namespace Scotoma.Player
             else
             {
                 headBobTimer = 0.0f;
-                footstepTimer = 0.12f;
+                footstepTimer = 0.10f;
             }
         }
 
@@ -450,11 +476,221 @@ namespace Scotoma.Player
         {
             if (ScotomaAudioManager.Instance == null) return;
 
+            ScotomaSfxId sfx = ResolveFloorFootstepSfx();
+            footstepLeftToggle = !footstepLeftToggle;
+
+            float vol;
+            float pitchMin;
+            float pitchMax;
+            if (isCrouched)
+            {
+                vol = 0.32f;
+                pitchMin = footstepLeftToggle ? 0.84f : 0.88f;
+                pitchMax = footstepLeftToggle ? 0.90f : 0.94f;
+            }
+            else if (isSprinting)
+            {
+                vol = 0.88f;
+                pitchMin = footstepLeftToggle ? 1.02f : 1.08f;
+                pitchMax = footstepLeftToggle ? 1.09f : 1.16f;
+            }
+            else
+            {
+                vol = isDizzyExhausted ? 0.46f : 0.62f;
+                pitchMin = footstepLeftToggle ? 0.93f : 0.99f;
+                pitchMax = footstepLeftToggle ? 1.00f : 1.06f;
+            }
+
+            ScotomaAudioManager.Instance.PlaySfx2D(sfx, vol, pitchMin, pitchMax);
+        }
+
+        private void PlayContextualJumpAudio()
+        {
+            if (ScotomaAudioManager.Instance == null) return;
+
+            ScotomaAudioManager.Instance.PlaySfx2D(ScotomaSfxId.JumpTakeoff, 0.64f, 0.94f, 1.06f);
+            ScotomaAudioManager.Instance.PlaySfx2D(ResolveFloorFootstepSfx(), 0.38f, 1.08f, 1.18f);
+        }
+
+        private void PlayContextualLandingAudio(float impactFactor)
+        {
+            if (ScotomaAudioManager.Instance == null) return;
+
+            float thudVol = Mathf.Lerp(0.48f, 0.98f, impactFactor);
+            float thudPitch = Mathf.Lerp(1.06f, 0.84f, impactFactor);
+            ScotomaAudioManager.Instance.PlaySfx2D(ScotomaSfxId.LandingThud, thudVol, thudPitch - 0.04f, thudPitch + 0.04f);
+
+            // 바닥 재질 특유의 착지 질감(금속 울림, 타일 탭, 매트 흡수 등) 레이어링
+            float surfaceVol = Mathf.Lerp(0.32f, 0.72f, impactFactor);
+            ScotomaAudioManager.Instance.PlaySfx2D(ResolveFloorFootstepSfx(), surfaceVol, 0.82f, 0.94f);
+        }
+
+        private ScotomaSfxId ResolveFloorFootstepSfx()
+        {
             Vector3 p = transform.position;
-            bool isMetallicSurface = p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f);
-            ScotomaSfxId sfx = isMetallicSurface ? ScotomaSfxId.FootstepMetal : ScotomaSfxId.FootstepTile;
-            float vol = isCrouched ? 0.25f : (isSprinting ? 0.68f : 0.45f);
-            ScotomaAudioManager.Instance.PlaySfx2D(sfx, vol, 0.90f, 1.12f);
+
+            // 천장 환풍구 덕트 내부 또는 지하 철계단실은 금속 바닥 발소리 우선 적용
+            if (p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f))
+            {
+                return ScotomaSfxId.FootstepMetal;
+            }
+
+            // 1층 현관 입구 매트 영역(Entry_Mat) 위에서는 푹신한 매트 발소리 적용
+            if (Mathf.Abs(p.y) < 0.25f && Mathf.Abs(p.x) <= 3.0f && p.z >= -3.3f && p.z <= -0.6f)
+            {
+                return ScotomaSfxId.FootstepMat;
+            }
+
+            switch (cachedGroundSurface)
+            {
+                case SurfaceAudioKind.Metal:
+                    return ScotomaSfxId.FootstepMetal;
+                case SurfaceAudioKind.Mat:
+                    return ScotomaSfxId.FootstepMat;
+                case SurfaceAudioKind.Concrete:
+                    return ScotomaSfxId.FootstepConcrete;
+                default:
+                    return p.y < -1.5f ? ScotomaSfxId.FootstepConcrete : ScotomaSfxId.FootstepTile;
+            }
+        }
+
+        /// <summary>
+        /// CharacterController 충돌 콜백: 바닥 재질 캐싱 및 벽·금속·유리·가구 접촉 시 적합한 3D 충돌음 재생 (GC 0바이트)
+        /// </summary>
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            Collider hitCol = hit.collider;
+            if (hitCol == null || hitCol.isTrigger) return;
+
+            // 1. 발밑 바닥 표면 판별 및 캐싱
+            if (hit.normal.y > 0.55f)
+            {
+                if (!ReferenceEquals(hitCol, lastGroundCollider))
+                {
+                    lastGroundCollider = hitCol;
+                    cachedGroundSurface = ClassifyColliderSurface(hitCol, hit.point, true);
+                }
+                return;
+            }
+
+            // 2. 측면 물체(벽·금속·유리·가구) 접촉/충돌음 처리
+            if (hit.normal.y < -0.55f || ScotomaAudioManager.Instance == null) return;
+
+            float approachSpeed = Vector3.Dot(lastHorizontalVelocity, -hit.normal);
+            if (approachSpeed < 1.15f) return;
+
+            float now = Time.time;
+            bool sameCollider = ReferenceEquals(hitCol, lastBumpedCollider);
+            if (sameCollider && (now - lastBumpContactTime) < 0.14f)
+            {
+                // 같은 벽/물체에 계속 비비며 밀고 있는 동안에는 접촉 시각만 갱신해 연타 스팸 차단
+                lastBumpContactTime = now;
+                return;
+            }
+
+            if (now < nextAllowedBumpAudioTime) return;
+            if (sameCollider && (now - lastBumpContactTime) < 0.38f) return;
+
+            if (!sameCollider)
+            {
+                lastBumpedCollider = hitCol;
+                cachedBumpSurface = ClassifyColliderSurface(hitCol, hit.point, false);
+            }
+
+            lastBumpContactTime = now;
+            nextAllowedBumpAudioTime = now + 0.22f;
+
+            ScotomaSfxId bumpSfx;
+            switch (cachedBumpSurface)
+            {
+                case SurfaceAudioKind.Metal:
+                    bumpSfx = ScotomaSfxId.BumpMetal;
+                    break;
+                case SurfaceAudioKind.Glass:
+                    bumpSfx = ScotomaSfxId.BumpGlass;
+                    break;
+                case SurfaceAudioKind.Furniture:
+                    bumpSfx = ScotomaSfxId.BumpFurniture;
+                    break;
+                default:
+                    bumpSfx = ScotomaSfxId.BumpWallConcrete;
+                    break;
+            }
+
+            float speedFactor = Mathf.Clamp01((approachSpeed - 1.15f) / 3.6f);
+            float bumpVol = Mathf.Lerp(0.34f, 0.78f, speedFactor);
+            float pitchCenter = Mathf.Lerp(0.94f, 1.06f, speedFactor);
+            ScotomaAudioManager.Instance.PlaySfx3D(bumpSfx, hit.point, bumpVol, 14.0f, pitchCenter - 0.05f, pitchCenter + 0.05f);
+        }
+
+        private static readonly string[] MatKeywords = { "Mat", "Carpet", "Rug" };
+        private static readonly string[] GlassKeywords = { "Glass", "Window", "Glazing", "Partition_Glass" };
+        private static readonly string[] MetalKeywords =
+        {
+            "Metal", "Steel", "Stair", "Ladder", "Duct", "Lift", "Elevator", "Gate",
+            "Turnstile", "Vending", "Shield", "Pipe", "Grate", "Hatch", "Rail", "Generator", "Panel", "Barrier"
+        };
+        private static readonly string[] FurnitureKeywords =
+        {
+            "Desk", "Chair", "Table", "Counter", "Reception", "Cabinet", "Shelf", "Plant",
+            "Stand", "Sofa", "Bench", "Freezer", "Register", "Monitor", "Door", "Box", "Trash", "Cup", "Bottle", "Can"
+        };
+        private static readonly string[] ConcreteKeywords = { "Electrical_Floor", "Basement", "Pit", "Concrete", "Pavement", "Road", "Sidewalk" };
+
+        private static SurfaceAudioKind ClassifyColliderSurface(Collider col, Vector3 pos, bool isFloor)
+        {
+            string objName = col.name;
+            string parentName = col.transform.parent != null ? col.transform.parent.name : string.Empty;
+
+            if (ContainsAnyKeyword(objName, parentName, MatKeywords))
+            {
+                return SurfaceAudioKind.Mat;
+            }
+
+            if (ContainsAnyKeyword(objName, parentName, GlassKeywords))
+            {
+                return SurfaceAudioKind.Glass;
+            }
+
+            if (ContainsAnyKeyword(objName, parentName, MetalKeywords))
+            {
+                return SurfaceAudioKind.Metal;
+            }
+
+            if (!isFloor && ContainsAnyKeyword(objName, parentName, FurnitureKeywords))
+            {
+                return SurfaceAudioKind.Furniture;
+            }
+
+            if (ContainsAnyKeyword(objName, parentName, ConcreteKeywords))
+            {
+                return SurfaceAudioKind.Concrete;
+            }
+
+            if (isFloor)
+            {
+                if (pos.y > 4.2f) return SurfaceAudioKind.Metal;
+                return pos.y < -1.5f ? SurfaceAudioKind.Concrete : SurfaceAudioKind.Tile;
+            }
+
+            return SurfaceAudioKind.Concrete;
+        }
+
+        private static bool ContainsAnyKeyword(string primary, string secondary, string[] keywords)
+        {
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                string kw = keywords[i];
+                if (!string.IsNullOrEmpty(primary) && primary.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+                if (!string.IsNullOrEmpty(secondary) && secondary.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void UpdateMutationTimersAndRecovery(bool currentlySprinting)
