@@ -6,7 +6,7 @@ using Scotoma.Player;
 namespace Scotoma.Interaction
 {
     /// <summary>
-    /// 플레이어 시선 중심 Raycast 기반 홀드형(Channeled) 상호작용 제어 컴포넌트
+    /// 플레이어 시선 중심 단일 Raycast 기반 상호작용 및 전방 표면 거리 캐싱 컴포넌트 (GC/중복 Raycast 최소화)
     /// </summary>
     public class PlayerInteractor : MonoBehaviour
     {
@@ -23,11 +23,19 @@ namespace Scotoma.Interaction
         [SerializeField] private float currentHoldTimer = 0.0f;
         [SerializeField] private bool isHolding = false;
 
+        private Transform playerRoot;
         private IInteractable currentTarget;
+        private Collider lastHitCollider;
+        private IInteractable lastHitInteractable;
+        private bool hasForwardSurfaceHit = false;
+        private float forwardSurfaceDistance = float.MaxValue;
 
         public IInteractable CurrentTarget => currentTarget;
         public bool IsHolding => isHolding;
         public float InteractRange => interactRange;
+        public bool HasForwardSurfaceHit => hasForwardSurfaceHit;
+        public float ForwardSurfaceDistance => forwardSurfaceDistance;
+        public Camera PlayerCamera => playerCamera;
 
         public float HoldProgress
         {
@@ -42,6 +50,8 @@ namespace Scotoma.Interaction
 
         private void Awake()
         {
+            playerRoot = transform.root;
+
             if (playerController == null)
             {
                 playerController = GetComponent<PlayerController>();
@@ -62,10 +72,11 @@ namespace Scotoma.Interaction
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
             {
                 ClearTarget();
+                hasForwardSurfaceHit = false;
+                forwardSurfaceDistance = float.MaxValue;
                 return;
             }
 
-            // 눈을 깜빡이는 중에는 시야가 차단되므로 홀드 진행이 즉시 취소됨 (시선-상호작용 딜레마)
             if (playerController != null && playerController.IsBlinking)
             {
                 CancelHold();
@@ -81,22 +92,54 @@ namespace Scotoma.Interaction
             if (playerCamera == null)
             {
                 ClearTarget();
+                hasForwardSurfaceHit = false;
+                forwardSurfaceDistance = float.MaxValue;
                 return;
             }
 
-            Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-            if (Physics.Raycast(ray, out RaycastHit hit, interactRange, interactLayerMask, QueryTriggerInteraction.Collide))
+            Transform camTransform = playerCamera.transform;
+            Vector3 origin = camTransform.position + camTransform.forward * 0.15f;
+            float maxRayDist = Mathf.Max(0.1f, interactRange - 0.15f);
+
+            if (Physics.Raycast(origin, camTransform.forward, out RaycastHit hit, maxRayDist, interactLayerMask, QueryTriggerInteraction.Collide))
             {
-                IInteractable detected = hit.collider.GetComponentInParent<IInteractable>();
-                if (detected != null)
+                Collider hitCollider = hit.collider;
+                bool isSelf = hitCollider.transform == playerRoot || hitCollider.transform.IsChildOf(playerRoot);
+
+                if (!isSelf && !hitCollider.isTrigger)
                 {
-                    if (!ReferenceEquals(currentTarget, detected))
+                    hasForwardSurfaceHit = true;
+                    forwardSurfaceDistance = hit.distance + 0.15f;
+                }
+                else
+                {
+                    hasForwardSurfaceHit = false;
+                    forwardSurfaceDistance = float.MaxValue;
+                }
+
+                // 동일 콜라이더를 연속 조준 중이면 GetComponentInParent 호출 생략 (프레임당 탐색 비용 절감)
+                if (!ReferenceEquals(hitCollider, lastHitCollider))
+                {
+                    lastHitCollider = hitCollider;
+                    lastHitInteractable = isSelf ? null : hitCollider.GetComponentInParent<IInteractable>();
+                }
+
+                if (lastHitInteractable != null)
+                {
+                    if (!ReferenceEquals(currentTarget, lastHitInteractable))
                     {
-                        currentTarget = detected;
+                        currentTarget = lastHitInteractable;
                         CancelHold();
                     }
                     return;
                 }
+            }
+            else
+            {
+                hasForwardSurfaceHit = false;
+                forwardSurfaceDistance = float.MaxValue;
+                lastHitCollider = null;
+                lastHitInteractable = null;
             }
 
             ClearTarget();
@@ -110,7 +153,6 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            // UI 클릭 간섭 차단 (AGENTS.md 4.4 불변 규칙)
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
                 CancelHold();

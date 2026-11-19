@@ -67,6 +67,8 @@ namespace Scotoma.Core
         private BoxCollider runtimeGateBlocker;
         private BoxCollider runtimeStairCollapseBlocker;
         private Keycard runtimeLobbyKeycard;
+        private Material runtimeKeycardMaterial;
+        private bool gateLeafAnimating = false;
         private Light gateReaderLedLight;
         private Light elevatorCallLedLight;
         private Light generatorStatusLedLight;
@@ -134,6 +136,11 @@ namespace Scotoma.Core
             if (instance == this)
             {
                 instance = null;
+            }
+            if (runtimeKeycardMaterial != null)
+            {
+                Destroy(runtimeKeycardMaterial);
+                runtimeKeycardMaterial = null;
             }
             RestoreOriginalSceneState();
         }
@@ -290,15 +297,15 @@ namespace Scotoma.Core
                     Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
                     if (urpLit != null)
                     {
-                        Material cardMat = new Material(urpLit)
+                        runtimeKeycardMaterial = new Material(urpLit)
                         {
                             name = "Runtime_M_Keycard_1F",
                             hideFlags = HideFlags.DontSave
                         };
-                        cardMat.SetColor("_BaseColor", new Color(0.15f, 0.85f, 0.95f));
-                        cardMat.EnableKeyword("_EMISSION");
-                        cardMat.SetColor("_EmissionColor", new Color(0.08f, 0.45f, 0.55f));
-                        rend.sharedMaterial = cardMat;
+                        runtimeKeycardMaterial.SetColor("_BaseColor", new Color(0.15f, 0.85f, 0.95f));
+                        runtimeKeycardMaterial.EnableKeyword("_EMISSION");
+                        runtimeKeycardMaterial.SetColor("_EmissionColor", new Color(0.08f, 0.45f, 0.55f));
+                        rend.sharedMaterial = runtimeKeycardMaterial;
                     }
                 }
 
@@ -471,6 +478,7 @@ namespace Scotoma.Core
         private void SetStaffGateLocked(bool locked)
         {
             isStaffGateLocked = locked;
+            gateLeafAnimating = true;
             if (runtimeGateBlocker != null)
             {
                 runtimeGateBlocker.enabled = locked;
@@ -492,13 +500,24 @@ namespace Scotoma.Core
 
         private void UpdateGateLeafAnimation()
         {
-            if (staffGateLeaf == null) return;
+            if (!gateLeafAnimating || staffGateLeaf == null) return;
 
             Vector3 targetPos = isStaffGateLocked ? staffGateLeafClosedPos : staffGateLeafOpenPos;
             Quaternion targetRot = isStaffGateLocked ? staffGateLeafClosedRot : staffGateLeafOpenRot;
 
-            staffGateLeaf.position = Vector3.Lerp(staffGateLeaf.position, targetPos, Time.deltaTime * 7.5f);
-            staffGateLeaf.rotation = Quaternion.Slerp(staffGateLeaf.rotation, targetRot, Time.deltaTime * 7.5f);
+            Vector3 nextPos = Vector3.Lerp(staffGateLeaf.position, targetPos, Time.deltaTime * 7.5f);
+            Quaternion nextRot = Quaternion.Slerp(staffGateLeaf.rotation, targetRot, Time.deltaTime * 7.5f);
+
+            if ((nextPos - targetPos).sqrMagnitude < 0.00001f && Quaternion.Angle(nextRot, targetRot) < 0.05f)
+            {
+                staffGateLeaf.position = targetPos;
+                staffGateLeaf.rotation = targetRot;
+                gateLeafAnimating = false;
+                return;
+            }
+
+            staffGateLeaf.position = nextPos;
+            staffGateLeaf.rotation = nextRot;
         }
 
         private void UpdateDiegeticLedIndicators()
@@ -653,8 +672,57 @@ namespace Scotoma.Core
             Vector3 camPos = cam.transform.position;
             Vector3 camFwd = cam.transform.forward;
             Vector3 playerPos = player.transform.position;
+            float playerY = playerPos.y;
 
-            // 1. 1층 키카드 조준 확인
+            // 고도별 구역 조기 분기: 지하실 / 천장 덕트 / 1층 로비 판정 비용 최소화
+            if (playerY < -1.8f)
+            {
+                // 지하 발전기 / 주분전반 조준 확인
+                if (currentPowerState == FacilityPowerState.InitialBlackout)
+                {
+                    if (IsLookingAtPoint(camPos, camFwd, new Vector3(-23.5f, -2.5f, 14.65f), 2.6f, 0.80f) ||
+                        IsLookingAtPoint(camPos, camFwd, new Vector3(-21.1f, -2.5f, 14.65f), 2.6f, 0.80f) ||
+                        IsLookingAtPoint(camPos, camFwd, new Vector3(-20.2f, -2.1f, 15.6f), 2.6f, 0.80f))
+                    {
+                        isAvailableToUse = true;
+                        return true;
+                    }
+                }
+
+                // 승강기 뒤편 비상 사다리 하단 조준 확인 (sqrMagnitude 활용)
+                if ((playerPos - new Vector3(-3.4f, -3.28f, 22.2f)).sqrMagnitude <= 2.56f &&
+                    IsLookingAtPoint(camPos, camFwd, new Vector3(-3.4f, -2.2f, 22.2f), 2.4f, 0.72f))
+                {
+                    isAvailableToUse = true;
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (playerY > 4.2f)
+            {
+                // 승강기 뒤편 비상 사다리 상단 및 천장 환풍구 출구 해치 조준 확인
+                Vector3 rearLadderTop = new Vector3(-4.45f, 5.35f, 22.2f);
+                if ((playerPos - rearLadderTop).sqrMagnitude <= 2.56f &&
+                    IsLookingAtPoint(camPos, camFwd, rearLadderTop, 2.4f, 0.72f))
+                {
+                    isAvailableToUse = true;
+                    return true;
+                }
+
+                if ((playerPos - new Vector3(-7.6f, 5.35f, 6.95f)).sqrMagnitude <= 2.56f &&
+                    IsLookingAtPoint(camPos, camFwd, new Vector3(-7.6f, 5.15f, 6.95f), 2.4f, 0.70f))
+                {
+                    isAvailableToUse = true;
+                    return true;
+                }
+
+                return false;
+            }
+
+            // 1층 로비 구역 설비 조준 확인
+            // 1. 1층 키카드
             if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
             {
                 if (IsLookingAtPoint(camPos, camFwd, runtimeLobbyKeycard.transform.position, interactRadius, 0.86f))
@@ -664,60 +732,18 @@ namespace Scotoma.Core
                 }
             }
 
-            // 2. 지하 발전기 / 주분전반 조준 확인
-            if (playerPos.y < -1.8f && currentPowerState == FacilityPowerState.InitialBlackout)
-            {
-                Vector3 gen1 = new Vector3(-23.5f, -2.5f, 14.65f);
-                Vector3 gen2 = new Vector3(-21.1f, -2.5f, 14.65f);
-                Vector3 mainPanel = new Vector3(-20.2f, -2.1f, 15.6f);
-
-                if (IsLookingAtPoint(camPos, camFwd, gen1, 2.6f, 0.80f) ||
-                    IsLookingAtPoint(camPos, camFwd, gen2, 2.6f, 0.80f) ||
-                    IsLookingAtPoint(camPos, camFwd, mainPanel, 2.6f, 0.80f))
-                {
-                    isAvailableToUse = true;
-                    return true;
-                }
-            }
-
-            // 3. 승강기 뒤편 비상 사다리 & 천장 환풍구 출구 해치 조준 확인
-            Vector3 rearLadderBottom = new Vector3(-3.4f, -2.2f, 22.2f);
-            Vector3 rearLadderTop = new Vector3(-4.45f, 5.35f, 22.2f);
-            Vector3 ductExitHatch = new Vector3(-7.6f, 5.15f, 6.95f);
-
-            if (Vector3.Distance(playerPos, new Vector3(-3.4f, -3.28f, 22.2f)) <= 1.6f &&
-                IsLookingAtPoint(camPos, camFwd, rearLadderBottom, 2.4f, 0.72f))
-            {
-                isAvailableToUse = true;
-                return true;
-            }
-            if (Vector3.Distance(playerPos, rearLadderTop) <= 1.6f &&
-                IsLookingAtPoint(camPos, camFwd, rearLadderTop, 2.4f, 0.72f))
-            {
-                isAvailableToUse = true;
-                return true;
-            }
-            if (playerPos.y > 4.8f && Vector3.Distance(playerPos, new Vector3(-7.6f, 5.35f, 6.95f)) <= 1.6f &&
-                IsLookingAtPoint(camPos, camFwd, ductExitHatch, 2.4f, 0.70f))
-            {
-                isAvailableToUse = true;
-                return true;
-            }
-
-            // 4. 직원 출입 게이트 리더기 조준 확인
+            // 2. 직원 출입 게이트 리더기
             if (isStaffGateLocked)
             {
-                Vector3 gateReaderPos = new Vector3(5.05f, 1.08f, 10.0f);
-                Vector3 gateCenterPos = new Vector3(5.6f, 1.1f, 10.0f);
-                if (IsLookingAtPoint(camPos, camFwd, gateReaderPos, 2.5f, 0.80f) ||
-                    IsLookingAtPoint(camPos, camFwd, gateCenterPos, 2.4f, 0.82f))
+                if (IsLookingAtPoint(camPos, camFwd, new Vector3(5.05f, 1.08f, 10.0f), 2.5f, 0.80f) ||
+                    IsLookingAtPoint(camPos, camFwd, new Vector3(5.6f, 1.1f, 10.0f), 2.4f, 0.82f))
                 {
                     isAvailableToUse = hasLobby1FKeycard;
                     return true;
                 }
             }
 
-            // 5. 우측 정상 엘리베이터 호출 버튼 / 객실 내부 조준 확인
+            // 3. 우측 정상 엘리베이터 호출 버튼
             if (lobbyElevator != null && lobbyElevator.CallButton != null)
             {
                 if (IsLookingAtPoint(camPos, camFwd, lobbyElevator.CallButton.position, 2.3f, 0.82f))
@@ -727,7 +753,7 @@ namespace Scotoma.Core
                 }
             }
 
-            // 6. 1층 로비 정문 조준 확인
+            // 4. 1층 로비 정문
             if (IsLookingAtPoint(camPos, camFwd, mainEntranceCenter, 2.8f, 0.82f))
             {
                 isAvailableToUse = hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency;
@@ -740,9 +766,10 @@ namespace Scotoma.Core
         private static bool IsLookingAtPoint(Vector3 camPos, Vector3 camFwd, Vector3 targetPos, float maxDist, float minDot)
         {
             Vector3 toTarget = targetPos - camPos;
-            float dist = toTarget.magnitude;
-            if (dist > maxDist || dist < 0.05f) return false;
-            return Vector3.Dot(camFwd, toTarget / dist) >= minDot;
+            float distSqr = toTarget.sqrMagnitude;
+            if (distSqr > maxDist * maxDist || distSqr < 0.0025f) return false;
+            float invDist = 1.0f / Mathf.Sqrt(distSqr);
+            return Vector3.Dot(camFwd, toTarget * invDist) >= minDot;
         }
 
         private void ApplyPowerStateToEnvironment(FacilityPowerState newState, bool immediate)
@@ -788,6 +815,7 @@ namespace Scotoma.Core
         {
             hasBasementStairCollapsed = false;
             isStaffGateLocked = false;
+            gateLeafAnimating = false;
             isEmergencyStairwellUnlocked = false;
             currentFloor = 1;
 
