@@ -67,6 +67,7 @@ namespace Scotoma.Core
 
         private PlayerController player;
         private Camera cachedPlayerCamera;
+        private BasementMapTraversal basementTraversal;
         private NextAreaElevator lobbyElevator;
         private Transform stairLowerFlight;
         private Transform stairLowerRamp;
@@ -291,6 +292,7 @@ namespace Scotoma.Core
             if (player != null)
             {
                 cachedPlayerCamera = player.GetComponentInChildren<Camera>();
+                basementTraversal = player.GetComponent<BasementMapTraversal>();
             }
             if (cachedPlayerCamera == null)
             {
@@ -545,6 +547,7 @@ namespace Scotoma.Core
             if (player != null)
             {
                 cachedPlayerCamera = player.GetComponentInChildren<Camera>();
+                basementTraversal = player.GetComponent<BasementMapTraversal>();
             }
             if (cachedPlayerCamera == null)
             {
@@ -912,6 +915,7 @@ namespace Scotoma.Core
         {
             isAvailableToUse = false;
             if (cam == null || player == null) return LobbyLookTarget.None;
+            if (basementTraversal != null && basementTraversal.IsBusy) return LobbyLookTarget.None;
 
             Vector3 camPos = cam.transform.position;
             Vector3 camFwd = cam.transform.forward;
@@ -933,12 +937,15 @@ namespace Scotoma.Core
                     }
                 }
 
-                // 승강기 뒤편 비상 사다리 하단 조준 확인 (BasementMapTraversal 1.25m 거리와 정합)
-                if ((playerPos - new Vector3(-3.4f, -3.28f, 22.2f)).sqrMagnitude <= 1.5625f &&
-                    IsAimingAtTarget(camPos, camFwd, new Vector3(-3.4f, -2.2f, 22.2f), 2.0f, 0.38f, 0.90f))
+                // 승강기 뒤편 비상 사다리 하단 조준 확인 (눈높이 구간 사다리 발판 세그먼트 정밀 투영)
+                if ((playerPos - new Vector3(-3.4f, -3.28f, 22.2f)).sqrMagnitude <= 2.1025f)
                 {
-                    isAvailableToUse = true;
-                    return LobbyLookTarget.RearLadderBottom;
+                    float ladderAimY = Mathf.Clamp(camPos.y + camFwd.y * 0.8f, -2.8f, -0.4f);
+                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-3.4f, ladderAimY, 22.35f), 2.0f, 0.36f, 0.90f))
+                    {
+                        isAvailableToUse = true;
+                        return LobbyLookTarget.RearLadderBottom;
+                    }
                 }
 
                 return LobbyLookTarget.None;
@@ -946,17 +953,20 @@ namespace Scotoma.Core
 
             if (playerY > 4.2f)
             {
-                // 승강기 뒤편 비상 사다리 상단 및 천장 환풍구 출구 해치 정밀 조준 확인 (1.25m 거리 정합)
+                // 승강기 뒤편 비상 사다리 상단 정밀 조준 확인 (1.45m 거리 정합)
                 Vector3 rearLadderTop = new Vector3(-4.45f, 5.35f, 22.2f);
-                if ((playerPos - rearLadderTop).sqrMagnitude <= 1.5625f &&
-                    IsAimingAtTarget(camPos, camFwd, rearLadderTop, 2.0f, 0.38f, 0.90f))
+                if ((playerPos - rearLadderTop).sqrMagnitude <= 2.1025f &&
+                    IsAimingAtTarget(camPos, camFwd, new Vector3(-3.75f, 5.15f, 22.2f), 2.0f, 0.38f, 0.90f))
                 {
                     isAvailableToUse = true;
                     return LobbyLookTarget.RearLadderTop;
                 }
 
-                if ((playerPos - new Vector3(-7.6f, 5.35f, 6.95f)).sqrMagnitude <= 1.5625f &&
-                    IsAimingAtTarget(camPos, camFwd, new Vector3(-7.6f, 5.15f, 6.95f), 2.0f, 0.40f, 0.90f))
+                // 천장 환풍구 끝 덮개(아직 부수지 않았을 때만 조준점 표시, 파손 후에는 빈 구멍이므로 비표시)
+                bool ventAlreadyBroken = basementTraversal != null && basementTraversal.ReturnExitOpened;
+                if (!ventAlreadyBroken &&
+                    (playerPos - new Vector3(-7.6f, 5.35f, 6.95f)).sqrMagnitude <= 3.0625f &&
+                    IsAimingAtTarget(camPos, camFwd, new Vector3(-7.6f, 5.04f, 6.95f), 2.0f, 0.44f, 0.88f))
                 {
                     isAvailableToUse = true;
                     return LobbyLookTarget.ReturnVentHatch;
