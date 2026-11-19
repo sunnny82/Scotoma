@@ -15,7 +15,8 @@ namespace Scotoma.Interaction
         [SerializeField] private PlayerController playerController;
 
         [Header("Interaction Settings")]
-        [SerializeField] private float interactRange = 3.5f;
+        [SerializeField] private float interactRange = 2.3f;
+        [SerializeField] private float proximityProbeRange = 2.5f;
         [SerializeField] private LayerMask interactLayerMask = ~0;
         [SerializeField] private KeyCode interactKey = KeyCode.E;
 
@@ -51,6 +52,12 @@ namespace Scotoma.Interaction
         private void Awake()
         {
             playerRoot = transform.root;
+
+            // 기존 씬에 직렬화된 과도하게 긴 구버전 상호작용 거리(3.5m 등)를 씬 수정 없이 자연스러운 팔 뻗는 거리(2.3m)로 자동 보정
+            if (interactRange > 2.6f)
+            {
+                interactRange = 2.3f;
+            }
 
             if (playerController == null)
             {
@@ -99,17 +106,19 @@ namespace Scotoma.Interaction
 
             Transform camTransform = playerCamera.transform;
             Vector3 origin = camTransform.position + camTransform.forward * 0.15f;
-            float maxRayDist = Mathf.Max(0.1f, interactRange - 0.15f);
+            float probeDistance = Mathf.Max(interactRange, proximityProbeRange);
+            float maxRayDist = Mathf.Max(0.1f, probeDistance - 0.15f);
 
             if (Physics.Raycast(origin, camTransform.forward, out RaycastHit hit, maxRayDist, interactLayerMask, QueryTriggerInteraction.Collide))
             {
                 Collider hitCollider = hit.collider;
                 bool isSelf = hitCollider.transform == playerRoot || hitCollider.transform.IsChildOf(playerRoot);
+                float hitDistanceFromEye = hit.distance + 0.15f;
 
                 if (!isSelf && !hitCollider.isTrigger)
                 {
                     hasForwardSurfaceHit = true;
-                    forwardSurfaceDistance = hit.distance + 0.15f;
+                    forwardSurfaceDistance = hitDistanceFromEye;
                 }
                 else
                 {
@@ -117,21 +126,24 @@ namespace Scotoma.Interaction
                     forwardSurfaceDistance = float.MaxValue;
                 }
 
-                // 동일 콜라이더를 연속 조준 중이면 GetComponentInParent 호출 생략 (프레임당 탐색 비용 절감)
-                if (!ReferenceEquals(hitCollider, lastHitCollider))
+                if (hitDistanceFromEye <= interactRange)
                 {
-                    lastHitCollider = hitCollider;
-                    lastHitInteractable = isSelf ? null : hitCollider.GetComponentInParent<IInteractable>();
-                }
-
-                if (lastHitInteractable != null)
-                {
-                    if (!ReferenceEquals(currentTarget, lastHitInteractable))
+                    // 동일 콜라이더를 연속 조준 중이면 GetComponentInParent 호출 생략 (프레임당 탐색 비용 절감)
+                    if (!ReferenceEquals(hitCollider, lastHitCollider))
                     {
-                        currentTarget = lastHitInteractable;
-                        CancelHold();
+                        lastHitCollider = hitCollider;
+                        lastHitInteractable = isSelf ? null : hitCollider.GetComponentInParent<IInteractable>();
                     }
-                    return;
+
+                    if (lastHitInteractable != null)
+                    {
+                        if (!ReferenceEquals(currentTarget, lastHitInteractable))
+                        {
+                            currentTarget = lastHitInteractable;
+                            CancelHold();
+                        }
+                        return;
+                    }
                 }
             }
             else
