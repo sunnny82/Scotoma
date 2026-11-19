@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using Scotoma.Audio;
 using Scotoma.Interaction;
 using Scotoma.Player;
 
@@ -129,6 +130,7 @@ namespace Scotoma.Core
             BindSceneReferences();
             CreateRuntimeHelpersAndKeycard();
             ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
+            ScotomaAudioManager.Instance?.ResetAudioState();
         }
 
         private void OnDestroy()
@@ -375,6 +377,9 @@ namespace Scotoma.Core
                 player.TriggerFirstEncounterZoom(0.65f);
             }
 
+            Vector3 crashPos = stairLowerFlight != null ? stairLowerFlight.position : new Vector3(-13.25f, -2.5f, 12.1f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.StairCollapse, crashPos, 1.0f, 26.0f, 0.94f, 1.04f);
+
             OnBasementStairCollapsed?.Invoke();
         }
 
@@ -450,6 +455,9 @@ namespace Scotoma.Core
                 generatorStatusLedLight.color = new Color(0.15f, 1.0f, 0.3f);
                 generatorStatusLedLight.intensity = 1.6f;
             }
+
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.GeneratorStartup, generatorRoomCenter, 1.0f, 28.0f, 0.98f, 1.02f);
+            ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(true, false);
         }
 
         /// <summary>
@@ -461,16 +469,19 @@ namespace Scotoma.Core
 
             if (!hasLobby1FKeycard)
             {
-                // 키카드 미보유: 단말기 LED 붉은색 경고 점멸
+                // 키카드 미보유: 단말기 LED 붉은색 경고 점멸 및 경고음
                 gateLedLastSuccess = false;
                 gateLedPulseTimer = 1.2f;
+                ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
                 return false;
             }
 
-            // 1층 키카드 보유: 단말기 LED 초록색 점등 및 게이트 개방
+            // 1층 키카드 보유: 단말기 LED 초록색 점등, 승인음 및 게이트 개방
             gateLedLastSuccess = true;
             gateLedPulseTimer = 1.8f;
             SetStaffGateLocked(false);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, staffGateCenter, 0.72f, 16.0f, 0.96f, 1.04f);
             OnStaffGateUnlocked?.Invoke();
             return true;
         }
@@ -591,6 +602,15 @@ namespace Scotoma.Core
         {
             elevatorLedLastSuccess = success;
             elevatorLedPulseTimer = 1.4f;
+
+            Vector3 ledPos = elevatorCallLedLight != null ? elevatorCallLedLight.transform.position : new Vector3(2.95f, 1.25f, 15.72f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(
+                success ? ScotomaSfxId.TerminalGranted : ScotomaSfxId.TerminalDenied,
+                ledPos,
+                0.85f,
+                16.0f,
+                0.98f,
+                1.02f);
         }
 
         private void HandleElevatorDeparted()
@@ -635,11 +655,16 @@ namespace Scotoma.Core
                 player.TriggerFirstEncounterZoom(1.0f);
             }
 
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PowerDownBlackout, 0.95f, 0.97f, 1.03f);
+            ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(false, true);
+
             OnEmergencyEvacuationProtocolActivated?.Invoke();
         }
 
         public void NotifyKeycardCollected(KeycardRole role)
         {
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.KeycardPickup, 0.85f, 0.98f, 1.04f);
+
             switch (role)
             {
                 case KeycardRole.Lobby1F_GateAndElevator2F:
@@ -872,6 +897,7 @@ namespace Scotoma.Core
             }
 
             ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
+            ScotomaAudioManager.Instance?.ResetAudioState();
         }
 
         private void RestoreOriginalSceneState()
