@@ -1,4 +1,5 @@
 using UnityEngine;
+using Scotoma.Interaction;
 
 namespace Scotoma.Gaze
 {
@@ -191,7 +192,7 @@ namespace Scotoma.Gaze
                     Transform hitTransform = hit.transform;
                     if (hitTransform != monsterTarget && !hitTransform.IsChildOf(monsterTarget) &&
                         hitTransform != transform.root && !hitTransform.IsChildOf(transform.root) &&
-                        !hitTransform.name.StartsWith("Keycard"))
+                        !hitTransform.TryGetComponent<Keycard>(out _))
                     {
                         isOccluded = true;
                     }

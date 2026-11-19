@@ -286,7 +286,7 @@ namespace Scotoma.Monster
                     Transform hitTransform = hit.transform;
                     if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) &&
                         hitTransform != transform && !hitTransform.IsChildOf(transform) &&
-                        !hitTransform.name.StartsWith("Keycard"))
+                        !hitTransform.TryGetComponent<Keycard>(out _))
                     {
                         occluded = true;
                     }
@@ -401,7 +401,7 @@ namespace Scotoma.Monster
                 targetPoint = patrolWaypoints[currentWaypointIndex].position;
                 targetPoint.y = transform.position.y;
 
-                if (Vector3.Distance(transform.position, targetPoint) < 0.35f)
+                if ((transform.position - targetPoint).sqrMagnitude < 0.1225f)
                 {
                     currentWaypointIndex = (currentWaypointIndex + 1) % patrolWaypoints.Length;
                     targetPoint = patrolWaypoints[currentWaypointIndex].position;
@@ -419,7 +419,7 @@ namespace Scotoma.Monster
                 targetPoint = initialSpawnPosition + fwd * (defaultPatrolRadius * patrolDirection);
                 targetPoint.y = transform.position.y;
 
-                if (Vector3.Distance(transform.position, targetPoint) < 0.35f)
+                if ((transform.position - targetPoint).sqrMagnitude < 0.1225f)
                 {
                     patrolDirection *= -1.0f;
                     targetPoint = initialSpawnPosition + fwd * (defaultPatrolRadius * patrolDirection);
@@ -519,7 +519,7 @@ namespace Scotoma.Monster
                 if (Physics.SphereCast(currentPos + Vector3.up * 0.8f + dir * 0.55f, 0.35f, dir, out RaycastHit hit, dist - 1.1f, ~0, QueryTriggerInteraction.Ignore))
                 {
                     Transform hitTransform = hit.transform;
-                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) && !hitTransform.name.StartsWith("Keycard"))
+                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) && !hitTransform.TryGetComponent<Keycard>(out _))
                     {
                         Vector3 slideDir = Vector3.ProjectOnPlane(dir, hit.normal);
                         if (slideDir.sqrMagnitude > 0.001f)
@@ -547,7 +547,9 @@ namespace Scotoma.Monster
             monsterPos.y = 0.0f;
             playerPos.y = 0.0f;
 
-            if (Vector3.Distance(monsterPos, playerPos) <= attackDistance)
+            float dx = monsterPos.x - playerPos.x;
+            float dz = monsterPos.z - playerPos.z;
+            if ((dx * dx + dz * dz) <= (attackDistance * attackDistance))
             {
                 if (GameManager.Instance != null)
                 {
