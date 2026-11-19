@@ -3,6 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Scotoma.Audio;
 using Scotoma.Gaze;
 
 namespace Scotoma.Player
@@ -91,6 +92,7 @@ namespace Scotoma.Player
         private float pitch = 0.0f;
         private float baseCameraLocalY = 1.65f;
         private float headBobTimer = 0.0f;
+        private float footstepTimer = 0.0f;
         private float dizzinessTimer = 0.0f;
         private float legStiffnessTimer = 0.0f;
         private float mutationTransitionTimer = 0.0f;
@@ -313,11 +315,12 @@ namespace Scotoma.Player
 
             if (isGrounded)
             {
-                // 공중에서 바닥으로 착지한 순간: 낙하 속도에 비례한 무릎 쿠션 카메라 침강 부여
+                // 공중에서 바닥으로 착지한 순간: 낙하 속도에 비례한 무릎 쿠션 카메라 침강 및 착지음 부여
                 if (!wasGrounded && lastAirborneVerticalVelocity < -3.0f)
                 {
                     float impactFactor = Mathf.Clamp01((-lastAirborneVerticalVelocity - 3.0f) / 10.0f);
                     targetLandingDip = landingDipAmount * Mathf.Lerp(0.45f, 1.0f, impactFactor);
+                    ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, Mathf.Lerp(0.45f, 0.90f, impactFactor), 0.90f, 1.05f);
                 }
 
                 if (verticalVelocity < 0.0f)
@@ -336,6 +339,7 @@ namespace Scotoma.Player
                     {
                         // 3F 이후(Stage1_NoJump, Stage2_ShortSprintFatigue): 다리 근육 경직으로 점프 불가 피드백
                         legStiffnessTimer = legStiffnessFeedbackDuration;
+                        ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LegStiffnessGrunt, 0.72f, 0.92f, 1.04f);
                     }
                 }
             }
@@ -394,16 +398,43 @@ namespace Scotoma.Player
                 verticalVelocity = -0.5f;
             }
 
-            // 이동 중 걸음걸이 타이머 갱신
-            if (isGrounded && inputMagnitude > 0.1f && !isCrouched)
+            // 이동 중 걸음걸이 타이머 및 재질별 발소리 갱신
+            if (isGrounded && inputMagnitude > 0.1f)
             {
-                float bobFrequency = isSprinting ? 13.5f : (isDizzyExhausted ? 6.5f : 9.0f);
-                headBobTimer += Time.deltaTime * bobFrequency;
+                if (!isCrouched)
+                {
+                    float bobFrequency = isSprinting ? 13.5f : (isDizzyExhausted ? 6.5f : 9.0f);
+                    headBobTimer += Time.deltaTime * bobFrequency;
+                }
+                else
+                {
+                    headBobTimer = 0.0f;
+                }
+
+                float stepInterval = isCrouched ? 0.68f : (isSprinting ? 0.34f : (isDizzyExhausted ? 0.62f : 0.50f));
+                footstepTimer -= Time.deltaTime;
+                if (footstepTimer <= 0.0f)
+                {
+                    footstepTimer = stepInterval;
+                    PlayContextualFootstep(isCrouched);
+                }
             }
             else
             {
                 headBobTimer = 0.0f;
+                footstepTimer = 0.12f;
             }
+        }
+
+        private void PlayContextualFootstep(bool isCrouched)
+        {
+            if (ScotomaAudioManager.Instance == null) return;
+
+            Vector3 p = transform.position;
+            bool isMetallicSurface = p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f);
+            ScotomaSfxId sfx = isMetallicSurface ? ScotomaSfxId.FootstepMetal : ScotomaSfxId.FootstepTile;
+            float vol = isCrouched ? 0.25f : (isSprinting ? 0.68f : 0.45f);
+            ScotomaAudioManager.Instance.PlaySfx2D(sfx, vol, 0.90f, 1.12f);
         }
 
         private void UpdateMutationTimersAndRecovery(bool currentlySprinting)
@@ -638,8 +669,9 @@ namespace Scotoma.Player
                 }
             }
 
-            // 3. No-HUD 포스트프로세싱(핏줄 비네트, 색수차, 시야 왜곡) 업데이트
+            // 3. No-HUD 포스트프로세싱(핏줄 비네트, 색수차, 시야 왜곡) 및 심장박동·이명 생체음 업데이트
             UpdateNoHudVisualFeedback(currentDizzinessIntensity);
+            ScotomaAudioManager.Instance?.SetPlayerBioAudioIntensity(currentDizzinessIntensity, sideExposure);
         }
 
         /// <summary>
@@ -834,6 +866,7 @@ namespace Scotoma.Player
             mutationTransitionTimer = 0.0f;
             firstEncounterZoomTimer = 0.0f;
             headBobTimer = 0.0f;
+            footstepTimer = 0.12f;
 
             currentEyeStrain = 0.0f;
             verticalVelocity = 0.0f;
