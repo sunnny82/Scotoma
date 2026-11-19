@@ -30,7 +30,7 @@ namespace Scotoma.Core
             {
                 if (instance == null)
                 {
-                    instance = FindFirstObjectByType<GameManager>();
+                    instance = FindAnyObjectByType<GameManager>();
                 }
                 return instance;
             }
@@ -171,8 +171,8 @@ namespace Scotoma.Core
 
         private void CacheInteractables()
         {
-            cachedKeycards = FindObjectsByType<Keycard>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            cachedBlastHatches = FindObjectsByType<BlastHatch>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            cachedKeycards = FindObjectsByType<Keycard>(FindObjectsInactive.Include);
+            cachedBlastHatches = FindObjectsByType<BlastHatch>(FindObjectsInactive.Include);
         }
 
         /// <summary>
