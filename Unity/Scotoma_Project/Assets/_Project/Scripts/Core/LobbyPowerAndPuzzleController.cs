@@ -44,8 +44,8 @@ namespace Scotoma.Core
         [SerializeField] private bool hasRooftopEscapeKey = false;   // 4F 괴물 처치 후 획득: 옥상 열쇠
 
         [Header("Interaction Distances & Coordinates")]
-        [SerializeField] private float interactRadius = 2.2f;
-        [SerializeField] private Vector3 receptionKeycardPosition = new Vector3(0.0f, 1.135f, 9.38f);
+        [SerializeField] private float interactRadius = 2.4f;
+        [SerializeField] private Vector3 receptionKeycardPosition = new Vector3(0.0f, 1.125f, 6.90f);
         [SerializeField] private Vector3 staffGateCenter = new Vector3(5.6f, 1.0f, 10.0f);
         [SerializeField] private Vector3 mainEntranceCenter = new Vector3(0.0f, 1.0f, -3.8f);
         [SerializeField] private Vector3 generatorRoomCenter = new Vector3(-22.3f, -2.5f, 14.65f);
@@ -66,6 +66,8 @@ namespace Scotoma.Core
         private Quaternion staffGateLeafClosedRot;
 
         private BoxCollider runtimeGateBlocker;
+        private Transform runtimeGateBarrierVisual;
+        private Material runtimeGateBarrierMaterial;
         private BoxCollider runtimeStairCollapseBlocker;
         private Keycard runtimeLobbyKeycard;
         private Material runtimeKeycardMaterial;
@@ -129,8 +131,58 @@ namespace Scotoma.Core
 
             BindSceneReferences();
             CreateRuntimeHelpersAndKeycard();
-            ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
-            ScotomaAudioManager.Instance?.ResetAudioState();
+            if (FloorTransitionManager.Instance != null)
+            {
+                FloorTransitionManager.Instance.OnFloorTransitionCompleted += HandleFloorTransitionCompleted;
+            }
+            SyncFromFloorTransitionManager();
+        }
+
+        private void SyncFromFloorTransitionManager()
+        {
+            if (FloorTransitionManager.Instance == null)
+            {
+                ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
+                ScotomaAudioManager.Instance?.ResetAudioState();
+                return;
+            }
+
+            RunProgressState saved = FloorTransitionManager.Instance.Progress;
+            currentFloor = (int)saved.CurrentFloor;
+            hasLobby1FKeycard = saved.HasLobby1FKeycard;
+            hasFloor2To3FKeycard = saved.HasFloor2To3FKeycard;
+            hasFloor3To4FKeycard = saved.HasFloor3To4FKeycard;
+            hasMainEntrancePass = saved.HasMainEntrancePass;
+            hasRooftopEscapeKey = saved.HasRooftopEscapeKey;
+            isEmergencyStairwellUnlocked = saved.IsEmergencyStairwellUnlocked;
+
+            if (hasLobby1FKeycard && runtimeLobbyKeycard != null)
+            {
+                runtimeLobbyKeycard.gameObject.SetActive(false);
+            }
+
+            if (saved.HasBasementStairCollapsed)
+            {
+                TriggerStairCollapse();
+            }
+
+            ApplyPowerStateToEnvironment(saved.PowerState, true);
+
+            if (saved.PowerState == FacilityPowerState.PowerRestored && !saved.IsStaffGateUnlockedAfterPower)
+            {
+                SetStaffGateLocked(true);
+            }
+            else
+            {
+                SetStaffGateLocked(false);
+            }
+
+            if (ScotomaAudioManager.Instance != null)
+            {
+                ScotomaAudioManager.Instance.SetFacilityPowerAudioState(
+                    saved.PowerState == FacilityPowerState.PowerRestored,
+                    saved.PowerState == FacilityPowerState.SecondBlackout_Emergency);
+            }
         }
 
         private void OnDestroy()
@@ -139,10 +191,19 @@ namespace Scotoma.Core
             {
                 instance = null;
             }
+            if (FloorTransitionManager.Instance != null)
+            {
+                FloorTransitionManager.Instance.OnFloorTransitionCompleted -= HandleFloorTransitionCompleted;
+            }
             if (runtimeKeycardMaterial != null)
             {
                 Destroy(runtimeKeycardMaterial);
                 runtimeKeycardMaterial = null;
+            }
+            if (runtimeGateBarrierMaterial != null)
+            {
+                Destroy(runtimeGateBarrierMaterial);
+                runtimeGateBarrierMaterial = null;
             }
             RestoreOriginalSceneState();
         }
@@ -191,6 +252,14 @@ namespace Scotoma.Core
                 }
                 lobbyElevator.BindAccessControl(CanUseElevatorForNextFloor, OnElevatorAccessAttempted);
                 lobbyElevator.OnElevatorDeparted += HandleElevatorDeparted;
+            }
+
+            // 0. 접수대 상판(Reception_Counter_Top) 실제 경계 기반 1층 키카드 배치 좌표 자동 정합
+            GameObject receptionTop = GameObject.Find("Reception_Counter_Top");
+            if (receptionTop != null && receptionTop.TryGetComponent<Renderer>(out Renderer topRend))
+            {
+                Bounds b = topRend.bounds;
+                receptionKeycardPosition = new Vector3(b.center.x, b.max.y + 0.012f, b.center.z);
             }
 
             // 1. 지하 철계단 하부 구간 캐싱 (붕괴 연출 및 복원용)
@@ -256,7 +325,9 @@ namespace Scotoma.Core
 
         private void CreateRuntimeHelpersAndKeycard()
         {
-            // 1. 직원 게이트 잠금 시 통로(X=5.6, Z=10, 폭 1.2m)를 물리적으로 막는 런타임 콜라이더
+            // 1. 직원 게이트 잠금 시 통로(X=5.6, Z=10, 폭 1.2m)를 물리적·시각적으로 막는 런타임 보안 차단바
+            // (원본 Gate_Leaf_Open은 Static Batching 플래그가 켜져 있어 런타임 이동 시 시각 메시가 고정되므로,
+            //  씬 파일을 수정하지 않고 별도 동적 차단바를 생성해 투명 벽 현상을 방지)
             GameObject gateBlockerObj = new GameObject("Runtime_StaffGate_LockCollider");
             gateBlockerObj.hideFlags = HideFlags.DontSave;
             gateBlockerObj.transform.SetParent(transform, false);
@@ -264,6 +335,35 @@ namespace Scotoma.Core
             runtimeGateBlocker = gateBlockerObj.AddComponent<BoxCollider>();
             runtimeGateBlocker.size = new Vector3(1.25f, 2.2f, 0.32f);
             runtimeGateBlocker.enabled = false;
+
+            GameObject barrierVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barrierVisualObj.name = "Runtime_StaffGate_SecurityBarrier";
+            barrierVisualObj.hideFlags = HideFlags.DontSave;
+            barrierVisualObj.transform.SetParent(transform, false);
+            barrierVisualObj.transform.position = new Vector3(5.6f, 0.92f, 10.0f);
+            barrierVisualObj.transform.localScale = new Vector3(0.01f, 0.08f, 0.08f);
+            if (barrierVisualObj.TryGetComponent<Collider>(out Collider barrierCol))
+            {
+                Destroy(barrierCol);
+            }
+            if (barrierVisualObj.TryGetComponent<Renderer>(out Renderer barrierRend))
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                if (urpLit != null)
+                {
+                    runtimeGateBarrierMaterial = new Material(urpLit)
+                    {
+                        name = "Runtime_M_StaffGate_SecurityBar",
+                        hideFlags = HideFlags.DontSave
+                    };
+                    runtimeGateBarrierMaterial.SetColor("_BaseColor", new Color(0.18f, 0.20f, 0.22f));
+                    runtimeGateBarrierMaterial.EnableKeyword("_EMISSION");
+                    runtimeGateBarrierMaterial.SetColor("_EmissionColor", new Color(0.95f, 0.12f, 0.08f));
+                    barrierRend.sharedMaterial = runtimeGateBarrierMaterial;
+                }
+            }
+            barrierVisualObj.SetActive(false);
+            runtimeGateBarrierVisual = barrierVisualObj.transform;
 
             // 2. 지하 계단 붕괴 시 계단 역진입을 막는 런타임 콜라이더
             GameObject stairBlockerObj = new GameObject("Runtime_CollapsedStair_Collider");
@@ -312,7 +412,7 @@ namespace Scotoma.Core
                 }
 
                 runtimeLobbyKeycard = cardObj.AddComponent<Keycard>();
-                runtimeLobbyKeycard.Configure(1, KeycardRole.Lobby1F_GateAndElevator2F, 0.4f);
+                runtimeLobbyKeycard.Configure(1, KeycardRole.Lobby1F_GateAndElevator2F, 0.0f);
             }
             else
             {
@@ -344,8 +444,9 @@ namespace Scotoma.Core
             if (hasBasementStairCollapsed || player == null) return;
 
             Vector3 p = player.transform.position;
-            // 지하 계단을 내려와 지하 발전기실 입구(X <= -13.6, Y <= -2.4, Z: 11.5 ~ 15.8)에 진입한 순간 트리거
-            if (p.x <= -13.6f && p.y <= -2.4f && p.z >= 11.5f && p.z <= 15.8f)
+            // 플레이어가 철계단을 완전히 벗어나 지하 발전기실 문틀(X=-14.15) 안쪽(X <= -14.55, Y <= -2.8)에 들어선 직후 붕괴
+            // (계단 위에서 붕괴 차단 콜라이더에 끼이는 현상을 원천 방지)
+            if (p.x <= -14.55f && p.y <= -2.8f)
             {
                 TriggerStairCollapse();
             }
@@ -355,6 +456,7 @@ namespace Scotoma.Core
         {
             if (hasBasementStairCollapsed) return;
             hasBasementStairCollapsed = true;
+            FloorTransitionManager.Instance?.RecordBasementStairCollapsed();
 
             if (stairLowerFlight != null)
             {
@@ -406,9 +508,9 @@ namespace Scotoma.Core
                 Vector2 gen2 = new Vector2(-21.1f, 14.65f);
                 Vector2 mainPanel = new Vector2(-20.2f, 15.6f);
 
-                if (Vector2.Distance(flatP, gen1) <= 2.4f ||
-                    Vector2.Distance(flatP, gen2) <= 2.4f ||
-                    Vector2.Distance(flatP, mainPanel) <= 2.4f)
+                if (Vector2.Distance(flatP, gen1) <= 2.8f ||
+                    Vector2.Distance(flatP, gen2) <= 2.8f ||
+                    Vector2.Distance(flatP, mainPanel) <= 2.8f)
                 {
                     RestoreBasementPower();
                     return;
@@ -446,6 +548,7 @@ namespace Scotoma.Core
             if (currentPowerState == FacilityPowerState.PowerRestored) return;
 
             ApplyPowerStateToEnvironment(FacilityPowerState.PowerRestored, false);
+            FloorTransitionManager.Instance?.RecordPowerState(FacilityPowerState.PowerRestored);
 
             // 전력 복구 시 직원 게이트 보안 잠금이 가동되어 닫힘 (환풍구로 로비 앞쪽에 복귀한 뒤 1층 키카드로 열어야 함)
             SetStaffGateLocked(true);
@@ -480,6 +583,7 @@ namespace Scotoma.Core
             gateLedLastSuccess = true;
             gateLedPulseTimer = 1.8f;
             SetStaffGateLocked(false);
+            FloorTransitionManager.Instance?.RecordStaffGateUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, staffGateCenter, 0.72f, 16.0f, 0.96f, 1.04f);
             OnStaffGateUnlocked?.Invoke();
@@ -493,6 +597,20 @@ namespace Scotoma.Core
             if (runtimeGateBlocker != null)
             {
                 runtimeGateBlocker.enabled = locked;
+            }
+
+            if (runtimeGateBarrierVisual != null)
+            {
+                if (locked)
+                {
+                    runtimeGateBarrierVisual.gameObject.SetActive(true);
+                }
+                if (runtimeGateBarrierMaterial != null)
+                {
+                    runtimeGateBarrierMaterial.SetColor("_EmissionColor", locked
+                        ? new Color(0.95f, 0.12f, 0.08f)
+                        : new Color(0.15f, 0.95f, 0.35f));
+                }
             }
 
             if (gateReaderLedLight != null)
@@ -511,24 +629,55 @@ namespace Scotoma.Core
 
         private void UpdateGateLeafAnimation()
         {
-            if (!gateLeafAnimating || staffGateLeaf == null) return;
+            if (!gateLeafAnimating) return;
 
-            Vector3 targetPos = isStaffGateLocked ? staffGateLeafClosedPos : staffGateLeafOpenPos;
-            Quaternion targetRot = isStaffGateLocked ? staffGateLeafClosedRot : staffGateLeafOpenRot;
-
-            Vector3 nextPos = Vector3.Lerp(staffGateLeaf.position, targetPos, Time.deltaTime * 7.5f);
-            Quaternion nextRot = Quaternion.Slerp(staffGateLeaf.rotation, targetRot, Time.deltaTime * 7.5f);
-
-            if ((nextPos - targetPos).sqrMagnitude < 0.00001f && Quaternion.Angle(nextRot, targetRot) < 0.05f)
+            bool barrierDone = true;
+            if (runtimeGateBarrierVisual != null)
             {
-                staffGateLeaf.position = targetPos;
-                staffGateLeaf.rotation = targetRot;
-                gateLeafAnimating = false;
-                return;
+                float targetWidth = isStaffGateLocked ? 1.22f : 0.01f;
+                Vector3 curScale = runtimeGateBarrierVisual.localScale;
+                float nextWidth = Mathf.Lerp(curScale.x, targetWidth, Time.deltaTime * 9.0f);
+                if (Mathf.Abs(nextWidth - targetWidth) < 0.01f)
+                {
+                    runtimeGateBarrierVisual.localScale = new Vector3(targetWidth, curScale.y, curScale.z);
+                    if (!isStaffGateLocked)
+                    {
+                        runtimeGateBarrierVisual.gameObject.SetActive(false);
+                    }
+                }
+                else
+                {
+                    runtimeGateBarrierVisual.localScale = new Vector3(nextWidth, curScale.y, curScale.z);
+                    barrierDone = false;
+                }
             }
 
-            staffGateLeaf.position = nextPos;
-            staffGateLeaf.rotation = nextRot;
+            bool leafDone = true;
+            if (staffGateLeaf != null && !staffGateLeaf.gameObject.isStatic)
+            {
+                Vector3 targetPos = isStaffGateLocked ? staffGateLeafClosedPos : staffGateLeafOpenPos;
+                Quaternion targetRot = isStaffGateLocked ? staffGateLeafClosedRot : staffGateLeafOpenRot;
+
+                Vector3 nextPos = Vector3.Lerp(staffGateLeaf.position, targetPos, Time.deltaTime * 7.5f);
+                Quaternion nextRot = Quaternion.Slerp(staffGateLeaf.rotation, targetRot, Time.deltaTime * 7.5f);
+
+                if ((nextPos - targetPos).sqrMagnitude < 0.00001f && Quaternion.Angle(nextRot, targetRot) < 0.05f)
+                {
+                    staffGateLeaf.position = targetPos;
+                    staffGateLeaf.rotation = targetRot;
+                }
+                else
+                {
+                    staffGateLeaf.position = nextPos;
+                    staffGateLeaf.rotation = nextRot;
+                    leafDone = false;
+                }
+            }
+
+            if (barrierDone && leafDone)
+            {
+                gateLeafAnimating = false;
+            }
         }
 
         private void UpdateDiegeticLedIndicators()
@@ -615,7 +764,15 @@ namespace Scotoma.Core
 
         private void HandleElevatorDeparted()
         {
-            // 층 이동 처리: 1F -> 2F -> 3F -> 4F -> (정문 출입증 획득 후) 1F 하강
+            if (FloorTransitionManager.Instance != null)
+            {
+                if (FloorTransitionManager.Instance.TryTravelToNextElevatorDestination())
+                {
+                    return;
+                }
+            }
+
+            // FloorTransitionManager 미존재 시 폴백 층 이동 처리
             int nextFloor = currentFloor;
             if (currentFloor == 1) nextFloor = 2;
             else if (currentFloor == 2) nextFloor = 3;
@@ -623,6 +780,12 @@ namespace Scotoma.Core
             else if (currentFloor == 4 && hasMainEntrancePass) nextFloor = 1;
 
             SetCurrentFloor(nextFloor);
+        }
+
+        private void HandleFloorTransitionCompleted(FacilityFloor previousFloor, FacilityFloor newFloor)
+        {
+            currentFloor = (int)newFloor;
+            OnFloorChanged?.Invoke(currentFloor);
         }
 
         public void SetCurrentFloor(int floorNumber)
@@ -644,6 +807,7 @@ namespace Scotoma.Core
 
             isEmergencyStairwellUnlocked = true;
             ApplyPowerStateToEnvironment(FacilityPowerState.SecondBlackout_Emergency, false);
+            FloorTransitionManager.Instance?.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
 
             if (lobbyElevator != null)
             {
@@ -768,10 +932,17 @@ namespace Scotoma.Core
                 }
             }
 
-            // 3. 우측 정상 엘리베이터 호출 버튼
-            if (lobbyElevator != null && lobbyElevator.CallButton != null)
+            // 3. 우측 정상 엘리베이터 호출 버튼 또는 열린 객실 내부 출발 대기 상태 확인
+            if (lobbyElevator != null)
             {
-                if (IsLookingAtPoint(camPos, camFwd, lobbyElevator.CallButton.position, 2.3f, 0.82f))
+                if (lobbyElevator.IsOpen && lobbyElevator.IsPlayerInsideCabin)
+                {
+                    isAvailableToUse = CanUseElevatorForNextFloor();
+                    return true;
+                }
+
+                if (lobbyElevator.CallButton != null &&
+                    IsLookingAtPoint(camPos, camFwd, lobbyElevator.CallButton.position, 2.3f, 0.82f))
                 {
                     isAvailableToUse = CanUseElevatorForNextFloor();
                     return true;
@@ -880,6 +1051,12 @@ namespace Scotoma.Core
                 runtimeGateBlocker.enabled = false;
             }
 
+            if (runtimeGateBarrierVisual != null)
+            {
+                runtimeGateBarrierVisual.localScale = new Vector3(0.01f, 0.08f, 0.08f);
+                runtimeGateBarrierVisual.gameObject.SetActive(false);
+            }
+
             if (runtimeLobbyKeycard != null)
             {
                 runtimeLobbyKeycard.ResetInteractable();
@@ -897,6 +1074,7 @@ namespace Scotoma.Core
             }
 
             ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
+            FloorTransitionManager.Instance?.ResetFullRun();
             ScotomaAudioManager.Instance?.ResetAudioState();
         }
 

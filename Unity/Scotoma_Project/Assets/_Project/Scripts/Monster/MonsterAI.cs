@@ -42,8 +42,8 @@ namespace Scotoma.Monster
 
         [Header("Movement & Patrol Settings")]
         [SerializeField] private float patrolSpeed = 2.4f;               // 평상시 순찰 이동 속도
-        [SerializeField] private float baseChaseSpeed = 5.6f;            // 기본 추격 속도 (4F 단거리 달리기 밸런스 고려)
-        [SerializeField] private float speedIncreasePerKeycard = 0.4f;   // 진행 단계별 속도 증가량
+        [SerializeField] private float baseChaseSpeed = 4.95f;           // 기본 추격 속도 (로비 이동 3.0m/s, 질주 4.65m/s 기준 긴박감·공정성 밸런스)
+        [SerializeField] private float speedIncreasePerKeycard = 0.25f;  // 진행 단계별 속도 증가량
         [SerializeField] private float attackDistance = 1.35f;           // 플레이어 피격 판정 거리
         [SerializeField] private float chaseMemoryDuration = 1.6f;       // 시야 상실/맹점 진입 후 추격 유지 기억 시간(초)
         [SerializeField] private float searchDuration = 2.6f;            // 추격 종료 후 좌우 두리번거림 수색 시간(초)
@@ -481,6 +481,7 @@ namespace Scotoma.Monster
                 playerController.TriggerFirstEncounterZoom();
             }
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 0.95f, 0.98f, 1.02f);
+            FloorTransitionManager.Instance?.RecordFirstEncounterSeen();
             OnFirstEncounterTriggered?.Invoke();
         }
 
@@ -505,6 +506,7 @@ namespace Scotoma.Monster
             }
 
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.SyringeInjectDefeat, transform.position, 0.95f, 18.0f, 0.96f, 1.04f);
+            FloorTransitionManager.Instance?.RecordMonsterDefeated();
             OnMonsterDefeated?.Invoke();
             return true;
         }
