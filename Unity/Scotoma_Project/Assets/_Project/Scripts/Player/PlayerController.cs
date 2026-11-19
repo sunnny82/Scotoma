@@ -137,6 +137,8 @@ namespace Scotoma.Player
         public float LastBlinkDuration => lastBlinkDuration;
         public float PostBlinkStaggerRemaining => postBlinkStaggerTimer;
         public float CurrentFOV => playerCamera != null ? playerCamera.fieldOfView : defaultFOV;
+        public float CurrentPitch => pitch;
+        public float MouseSensitivity => mouseSensitivity;
         public float MovementSpeedMultiplier { get; set; } = 1.0f;
 
         public bool CanMove
@@ -285,6 +287,24 @@ namespace Scotoma.Player
         public void TriggerFirstEncounterZoom(float duration = 1.6f)
         {
             firstEncounterZoomTimer = Mathf.Max(firstEncounterZoomTimer, duration);
+        }
+
+        /// <summary>
+        /// 사다리 등반/환풍구 파손 등 외부 시점 연출 종료 후 카메라 상하 각도(Pitch)를 이질감 없이 동기화합니다.
+        /// </summary>
+        public void SetLookPitch(float newPitch)
+        {
+            pitch = Mathf.Clamp(newPitch, minPitch, maxPitch);
+        }
+
+        /// <summary>
+        /// 사다리 하차 직후 오탐 착지 충격이 발생하지 않도록 수직 속도와 접지 상태를 초기화합니다.
+        /// </summary>
+        public void ResetVerticalVelocity()
+        {
+            verticalVelocity = 0.0f;
+            lastAirborneVerticalVelocity = 0.0f;
+            wasGrounded = true;
         }
 
         private void HandleLook()
