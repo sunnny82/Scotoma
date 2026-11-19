@@ -19,6 +19,7 @@ namespace Scotoma.Player
         private Vector3 leftClosed, rightClosed;
         private float opening;
         private bool targetOpen, initialized;
+        private Camera actorCamera;
         private Func<bool> accessValidator;
         private Action<bool> accessFeedbackCallback;
 
@@ -103,9 +104,8 @@ namespace Scotoma.Player
         public bool TryToggleDoors()
         {
             if (!initialized || actor == null || OverUI()) return false;
-            var p = actor.transform.position;
-            bool nearButton = callButton != null && (p + Vector3.up * 1.3f - callButton.position).sqrMagnitude <= 3.24f;
-            if (!nearButton && !IsInsideCabin()) return false;
+            bool insideCabin = IsInsideCabin();
+            if (!insideCabin && !IsAimingAtCallButton()) return false;
 
             // 문을 열려고 할 때 전력 복구 및 1층 키카드 보유 여부 확인
             if (!targetOpen && accessValidator != null && !accessValidator.Invoke())
@@ -138,6 +138,36 @@ namespace Scotoma.Player
             }
             OnElevatorDeparted?.Invoke();
             return true;
+        }
+
+        private bool IsAimingAtCallButton()
+        {
+            if (callButton == null || actor == null) return false;
+            if (actorCamera == null)
+            {
+                actorCamera = actor.GetComponentInChildren<Camera>();
+                if (actorCamera == null) actorCamera = Camera.main;
+            }
+            if (actorCamera == null) return false;
+
+            const float maxDist = 1.9f;
+            const float hitRadius = 0.22f;
+            const float minDot = 0.94f;
+
+            Vector3 camPos = actorCamera.transform.position;
+            Vector3 camFwd = actorCamera.transform.forward;
+            Vector3 toTarget = callButton.position - camPos;
+            float distSqr = toTarget.sqrMagnitude;
+            if (distSqr > maxDist * maxDist || distSqr < 0.0025f) return false;
+
+            float alongRay = Vector3.Dot(camFwd, toTarget);
+            if (alongRay <= 0.05f || alongRay > maxDist) return false;
+
+            float dist = Mathf.Sqrt(distSqr);
+            if (alongRay < dist * minDot) return false;
+
+            float perpDistSqr = distSqr - alongRay * alongRay;
+            return perpDistSqr <= hitRadius * hitRadius;
         }
 
         private bool IsInsideCabin()

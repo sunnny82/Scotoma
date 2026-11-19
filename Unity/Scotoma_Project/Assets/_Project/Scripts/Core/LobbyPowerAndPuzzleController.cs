@@ -45,13 +45,28 @@ namespace Scotoma.Core
         [SerializeField] private bool hasRooftopEscapeKey = false;   // 4F 괴물 처치 후 획득: 옥상 열쇠
 
         [Header("Interaction Distances & Coordinates")]
-        [SerializeField] private float interactRadius = 2.4f;
+        [SerializeField] private float interactRadius = 2.0f;
         [SerializeField] private Vector3 receptionKeycardPosition = new Vector3(0.0f, 1.125f, 6.90f);
         [SerializeField] private Vector3 staffGateCenter = new Vector3(5.6f, 1.0f, 10.0f);
         [SerializeField] private Vector3 mainEntranceCenter = new Vector3(0.0f, 1.0f, -3.8f);
         [SerializeField] private Vector3 generatorRoomCenter = new Vector3(-22.3f, -2.5f, 14.65f);
 
+        private enum LobbyLookTarget
+        {
+            None = 0,
+            Keycard1F,
+            BasementGenerator,
+            StaffGate,
+            ElevatorCallButton,
+            ElevatorCabinDeparture,
+            MainEntrance,
+            RearLadderBottom,
+            RearLadderTop,
+            ReturnVentHatch
+        }
+
         private PlayerController player;
+        private Camera cachedPlayerCamera;
         private NextAreaElevator lobbyElevator;
         private Transform stairLowerFlight;
         private Transform stairLowerRamp;
@@ -272,6 +287,14 @@ namespace Scotoma.Core
             if (player == null)
             {
                 player = FindAnyObjectByType<PlayerController>();
+            }
+            if (player != null)
+            {
+                cachedPlayerCamera = player.GetComponentInChildren<Camera>();
+            }
+            if (cachedPlayerCamera == null)
+            {
+                cachedPlayerCamera = Camera.main;
             }
 
             lobbyElevator = FindAnyObjectByType<NextAreaElevator>();
@@ -516,57 +539,53 @@ namespace Scotoma.Core
             OnBasementStairCollapsed?.Invoke();
         }
 
+        private Camera ResolvePlayerCamera()
+        {
+            if (cachedPlayerCamera != null) return cachedPlayerCamera;
+            if (player != null)
+            {
+                cachedPlayerCamera = player.GetComponentInChildren<Camera>();
+            }
+            if (cachedPlayerCamera == null)
+            {
+                cachedPlayerCamera = Camera.main;
+            }
+            return cachedPlayerCamera;
+        }
+
         private void HandlePuzzleInteractions()
         {
-            Vector3 p = player.transform.position;
-
-            // 1. 1층 키카드 회수 (접수대 근처에서 E 입력 시 즉시 회수 지원)
-            if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
+            // 조준점(Reticle)이 실제로 포착한 대상과 E키 상호작용 대상을 100% 일치시킴
+            LobbyLookTarget target = EvaluateLookTargetInternal(ResolvePlayerCamera(), out _);
+            switch (target)
             {
-                float cardDist = Vector3.Distance(p + Vector3.up * 1.0f, runtimeLobbyKeycard.transform.position);
-                if (cardDist <= interactRadius)
-                {
-                    runtimeLobbyKeycard.OnInteractComplete();
-                    return;
-                }
-            }
+                case LobbyLookTarget.Keycard1F:
+                    if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
+                    {
+                        runtimeLobbyKeycard.OnInteractComplete();
+                    }
+                    break;
 
-            // 2. 지하 발전기 가동 (전력 복구 -> 엘리베이터 활성화 & 1층 직원 게이트 보안 잠금 작동)
-            if (currentPowerState == FacilityPowerState.InitialBlackout && p.y < -1.8f)
-            {
-                Vector2 flatP = new Vector2(p.x, p.z);
-                Vector2 gen1 = new Vector2(-23.5f, 14.65f);
-                Vector2 gen2 = new Vector2(-21.1f, 14.65f);
-                Vector2 mainPanel = new Vector2(-20.2f, 15.6f);
+                case LobbyLookTarget.BasementGenerator:
+                    if (currentPowerState == FacilityPowerState.InitialBlackout)
+                    {
+                        RestoreBasementPower();
+                    }
+                    break;
 
-                if (Vector2.Distance(flatP, gen1) <= 2.8f ||
-                    Vector2.Distance(flatP, gen2) <= 2.8f ||
-                    Vector2.Distance(flatP, mainPanel) <= 2.8f)
-                {
-                    RestoreBasementPower();
-                    return;
-                }
-            }
+                case LobbyLookTarget.StaffGate:
+                    if (isStaffGateLocked)
+                    {
+                        TryUnlockStaffGateWithKeycard();
+                    }
+                    break;
 
-            // 3. 전력 복구 후 잠긴 1층 직원 출입 게이트(X=5.6, Z=10) 키카드 인증
-            if (isStaffGateLocked)
-            {
-                Vector3 gateFlat = new Vector3(staffGateCenter.x, p.y, staffGateCenter.z);
-                if (Vector3.Distance(p, gateFlat) <= 2.25f)
-                {
-                    TryUnlockStaffGateWithKeycard();
-                    return;
-                }
-            }
-
-            // 4. 후반부 4층에서 얻은 '1층 정문 출입증'으로 1층 로비 정문(Z=-4.2) 탈출 시도 -> 2차 정전 발생
-            if (hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency)
-            {
-                Vector3 entranceFlat = new Vector3(mainEntranceCenter.x, p.y, mainEntranceCenter.z);
-                if (Vector3.Distance(p, entranceFlat) <= 2.8f)
-                {
-                    TriggerSecondBlackoutAndEmergencyProtocol();
-                }
+                case LobbyLookTarget.MainEntrance:
+                    if (hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency)
+                    {
+                        TriggerSecondBlackoutAndEmergencyProtocol();
+                    }
+                    break;
             }
         }
 
@@ -882,12 +901,17 @@ namespace Scotoma.Core
 
         /// <summary>
         /// 화면 중앙 조준점(Reticle)이 로비·지하실의 상호작용 설비(키카드, 발전기, 게이트 리더기, 승강기 버튼, 비상 사다리, 천장 환풍구)를
-        /// 바라보고 있는지 판정하고, 즉시 작동 가능 여부(true: 가능/승인, false: 잠김/전원차단)를 반환합니다.
+        /// 정확히 조준하고 있는지 판정하고, 즉시 작동 가능 여부(true: 가능/승인, false: 잠김/전원차단)를 반환합니다.
         /// </summary>
         public bool TryEvaluateLookTarget(Camera cam, out bool isAvailableToUse)
         {
+            return EvaluateLookTargetInternal(cam, out isAvailableToUse) != LobbyLookTarget.None;
+        }
+
+        private LobbyLookTarget EvaluateLookTargetInternal(Camera cam, out bool isAvailableToUse)
+        {
             isAvailableToUse = false;
-            if (cam == null || player == null) return false;
+            if (cam == null || player == null) return LobbyLookTarget.None;
 
             Vector3 camPos = cam.transform.position;
             Vector3 camFwd = cam.transform.forward;
@@ -897,69 +921,69 @@ namespace Scotoma.Core
             // 고도별 구역 조기 분기: 지하실 / 천장 덕트 / 1층 로비 판정 비용 최소화
             if (playerY < -1.8f)
             {
-                // 지하 발전기 / 주분전반 조준 확인
+                // 지하 발전기 / 주분전반 정밀 조준 확인 (실제 설비 전면 폭 기준 0.52m 반경)
                 if (currentPowerState == FacilityPowerState.InitialBlackout)
                 {
-                    if (IsLookingAtPoint(camPos, camFwd, new Vector3(-23.5f, -2.5f, 14.65f), 2.6f, 0.80f) ||
-                        IsLookingAtPoint(camPos, camFwd, new Vector3(-21.1f, -2.5f, 14.65f), 2.6f, 0.80f) ||
-                        IsLookingAtPoint(camPos, camFwd, new Vector3(-20.2f, -2.1f, 15.6f), 2.6f, 0.80f))
+                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.35f, 14.65f), 2.2f, 0.52f, 0.92f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.35f, 14.65f), 2.2f, 0.52f, 0.92f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.1f, 15.6f), 2.2f, 0.52f, 0.92f))
                     {
                         isAvailableToUse = true;
-                        return true;
+                        return LobbyLookTarget.BasementGenerator;
                     }
                 }
 
-                // 승강기 뒤편 비상 사다리 하단 조준 확인 (sqrMagnitude 활용)
-                if ((playerPos - new Vector3(-3.4f, -3.28f, 22.2f)).sqrMagnitude <= 2.56f &&
-                    IsLookingAtPoint(camPos, camFwd, new Vector3(-3.4f, -2.2f, 22.2f), 2.4f, 0.72f))
+                // 승강기 뒤편 비상 사다리 하단 조준 확인 (BasementMapTraversal 1.25m 거리와 정합)
+                if ((playerPos - new Vector3(-3.4f, -3.28f, 22.2f)).sqrMagnitude <= 1.5625f &&
+                    IsAimingAtTarget(camPos, camFwd, new Vector3(-3.4f, -2.2f, 22.2f), 2.0f, 0.38f, 0.90f))
                 {
                     isAvailableToUse = true;
-                    return true;
+                    return LobbyLookTarget.RearLadderBottom;
                 }
 
-                return false;
+                return LobbyLookTarget.None;
             }
 
             if (playerY > 4.2f)
             {
-                // 승강기 뒤편 비상 사다리 상단 및 천장 환풍구 출구 해치 조준 확인
+                // 승강기 뒤편 비상 사다리 상단 및 천장 환풍구 출구 해치 정밀 조준 확인 (1.25m 거리 정합)
                 Vector3 rearLadderTop = new Vector3(-4.45f, 5.35f, 22.2f);
-                if ((playerPos - rearLadderTop).sqrMagnitude <= 2.56f &&
-                    IsLookingAtPoint(camPos, camFwd, rearLadderTop, 2.4f, 0.72f))
+                if ((playerPos - rearLadderTop).sqrMagnitude <= 1.5625f &&
+                    IsAimingAtTarget(camPos, camFwd, rearLadderTop, 2.0f, 0.38f, 0.90f))
                 {
                     isAvailableToUse = true;
-                    return true;
+                    return LobbyLookTarget.RearLadderTop;
                 }
 
-                if ((playerPos - new Vector3(-7.6f, 5.35f, 6.95f)).sqrMagnitude <= 2.56f &&
-                    IsLookingAtPoint(camPos, camFwd, new Vector3(-7.6f, 5.15f, 6.95f), 2.4f, 0.70f))
+                if ((playerPos - new Vector3(-7.6f, 5.35f, 6.95f)).sqrMagnitude <= 1.5625f &&
+                    IsAimingAtTarget(camPos, camFwd, new Vector3(-7.6f, 5.15f, 6.95f), 2.0f, 0.40f, 0.90f))
                 {
                     isAvailableToUse = true;
-                    return true;
+                    return LobbyLookTarget.ReturnVentHatch;
                 }
 
-                return false;
+                return LobbyLookTarget.None;
             }
 
-            // 1층 로비 구역 설비 조준 확인
-            // 1. 1층 키카드
+            // 1층 로비 구역 설비 정밀 조준 확인
+            // 1. 1층 키카드 (실제 카드 크기 18×12cm 기준 0.20m 정밀 반경)
             if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
             {
-                if (IsLookingAtPoint(camPos, camFwd, runtimeLobbyKeycard.transform.position, interactRadius, 0.86f))
+                if (IsAimingAtTarget(camPos, camFwd, runtimeLobbyKeycard.transform.position, interactRadius, 0.20f, 0.94f))
                 {
                     isAvailableToUse = true;
-                    return true;
+                    return LobbyLookTarget.Keycard1F;
                 }
             }
 
-            // 2. 직원 출입 게이트 리더기
+            // 2. 직원 출입 게이트 리더기 및 차단 바
             if (isStaffGateLocked)
             {
-                if (IsLookingAtPoint(camPos, camFwd, new Vector3(5.05f, 1.08f, 10.0f), 2.5f, 0.80f) ||
-                    IsLookingAtPoint(camPos, camFwd, new Vector3(5.6f, 1.1f, 10.0f), 2.4f, 0.82f))
+                if (IsAimingAtTarget(camPos, camFwd, new Vector3(5.05f, 1.08f, 10.0f), 2.0f, 0.30f, 0.93f) ||
+                    IsAimingAtTarget(camPos, camFwd, new Vector3(5.6f, 1.05f, 10.0f), 2.0f, 0.35f, 0.93f))
                 {
                     isAvailableToUse = hasLobby1FKeycard;
-                    return true;
+                    return LobbyLookTarget.StaffGate;
                 }
             }
 
@@ -969,34 +993,61 @@ namespace Scotoma.Core
                 if (lobbyElevator.IsOpen && lobbyElevator.IsPlayerInsideCabin)
                 {
                     isAvailableToUse = CanUseElevatorForNextFloor();
-                    return true;
+                    return LobbyLookTarget.ElevatorCabinDeparture;
                 }
 
                 if (lobbyElevator.CallButton != null &&
-                    IsLookingAtPoint(camPos, camFwd, lobbyElevator.CallButton.position, 2.3f, 0.82f))
+                    IsAimingAtTarget(camPos, camFwd, lobbyElevator.CallButton.position, 1.9f, 0.22f, 0.94f))
                 {
                     isAvailableToUse = CanUseElevatorForNextFloor();
-                    return true;
+                    return LobbyLookTarget.ElevatorCallButton;
                 }
             }
 
-            // 4. 1층 로비 정문
-            if (IsLookingAtPoint(camPos, camFwd, mainEntranceCenter, 2.8f, 0.82f))
+            // 4. 1층 로비 정문 (유리문 중심부 0.60m 반경 내 근접 조준)
+            if (IsAimingAtTarget(camPos, camFwd, mainEntranceCenter, 2.2f, 0.60f, 0.92f))
             {
                 isAvailableToUse = hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency;
-                return true;
+                return LobbyLookTarget.MainEntrance;
             }
 
-            return false;
+            return LobbyLookTarget.None;
         }
 
-        private static bool IsLookingAtPoint(Vector3 camPos, Vector3 camFwd, Vector3 targetPos, float maxDist, float minDot)
+        /// <summary>
+        /// 시선 광선(Ray)과 목적물 중심 사이의 수직 거리(hitRadius), 정면 각도(minDot),
+        /// 그리고 벽/기둥/카운터 차폐 여부를 함께 검사하여 목적물 밖 허공 오감지를 차단합니다.
+        /// </summary>
+        private bool IsAimingAtTarget(Vector3 camPos, Vector3 camFwd, Vector3 targetPos, float maxDist, float hitRadius, float minDot)
         {
             Vector3 toTarget = targetPos - camPos;
             float distSqr = toTarget.sqrMagnitude;
             if (distSqr > maxDist * maxDist || distSqr < 0.0025f) return false;
-            float invDist = 1.0f / Mathf.Sqrt(distSqr);
-            return Vector3.Dot(camFwd, toTarget * invDist) >= minDot;
+
+            float alongRay = Vector3.Dot(camFwd, toTarget);
+            if (alongRay <= 0.05f || alongRay > maxDist) return false;
+
+            float dist = Mathf.Sqrt(distSqr);
+            if (alongRay < dist * minDot) return false;
+
+            float perpDistSqr = distSqr - alongRay * alongRay;
+            if (perpDistSqr > hitRadius * hitRadius) return false;
+
+            float occlusionCheckDist = alongRay - hitRadius - 0.15f;
+            if (occlusionCheckDist > 0.08f)
+            {
+                Vector3 rayOrigin = camPos + camFwd * 0.15f;
+                if (Physics.Raycast(rayOrigin, camFwd, out RaycastHit hit, occlusionCheckDist, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Transform hitTransform = hit.transform;
+                    if (player == null || (hitTransform != player.transform && !hitTransform.IsChildOf(player.transform)))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         private void ApplyPowerStateToEnvironment(FacilityPowerState newState, bool immediate)
