@@ -146,6 +146,12 @@ secrets.json
 !/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**/
 !/Unity/Scotoma_Project/Assets/ThirdParty/FactoryProps/ElectricalShield/**/*.meta
 
+# CGTrader medical trolley: teammates install their own licensed free download.
+/Unity/Scotoma_Project/Assets/ThirdParty/CGTrader/MedicalTrolley/**
+!/Unity/Scotoma_Project/Assets/ThirdParty/CGTrader/MedicalTrolley/**/
+!/Unity/Scotoma_Project/Assets/ThirdParty/CGTrader/MedicalTrolley/**/*.meta
+/Unity/Scotoma_Project/Assets/_Project/Materials/Floor3/Textures/MedicalTrolley_MetalSmooth.png
+
 # Imported Gas & Dash source content is installed by each licensed Asset Store user.
 /Unity/Scotoma_Project/Assets/RetroStyleGames/**
 !/Unity/Scotoma_Project/Assets/RetroStyleGames/**/
