@@ -1,5 +1,26 @@
 # 외부 에셋 크레딧
 
+## 3층 실험실 추가 소품 (2026-11-22)
+
+- "Syringe" by stfuaahil — https://sketchfab.com/3d-models/syringe-324b3ed0026940808db353c8c6d7450e
+  - 라이선스: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/Syringe`. 변경: 길이 18cm 보정, 전용 URP 재질과 유리 표현, 텍스처 가져오기 최대 1K, 트레이 위 배치.
+- "Hospital Stretcher" by Gunnar Correa — https://sketchfab.com/3d-models/hospital-stretcher-a74239ec0dfe454a906c339071855d87
+  - 라이선스: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/HospitalStretcher`. 변경: 길이 2.1m 보정, 원본 텍스처를 사용하는 전용 URP 재질, 최대 1K 가져오기 설정, 투약실 배치.
+- "Kitchen Sink" by HippoStance — https://sketchfab.com/3d-models/kitchen-sink-504248ed68e3480a807aced6f002b2d5
+  - 라이선스: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/KitchenSink`. 변경: 방향과 폭 1.25m 보정, 금속도·매끄러움 마스크 패킹, 전용 URP 재질, 최대 1K 가져오기 설정, 세척대 프레임과 조합.
+
+위 Sketchfab 세 소품은 각 원본 폴더에도 `CREDITS.txt`를 보관한다. 게임 배포용 크레딧에 제작자·모델 링크·라이선스·변경 사항을 함께 반영한다.
+
+- "Medical Trolley" by Wyreframe — https://www.cgtrader.com/free-3d-models/science/medical/medical-trolley-1c2a1372-1ea8-4b1b-ba5b-4f9778939fa7
+  - 배포 페이지 표기: Royalty Free License (no AI). 사용자가 직접 받은 무료 FBX ZIP을 설치하며 원본과 파생 텍스처는 Git에서 제외한다.
+  - 원본: `Assets/ThirdParty/CGTrader/MedicalTrolley`. 변경: 높이 0.95m 보정, 원본 LOD 4단계, 전용 URP 재질과 금속도·매끄러움 마스크, 최대 1K 가져오기 설정. 약물 준비실과 투약실에 배치.
+  - 팀원은 직접 다운로드 후 `Tools/prepare_floor3_sources.py`를 실행한다. 자세한 설치는 `Floor3RoomDressing.md`를 참고한다.
+
+기존 Poly Haven의 Chemistry Set, Medical Box, Metal Office Desk, Worn Metal Rack, School Chair, Office Notepads, Stationery Supplies, Vintage Radio Transceiver를 3층에서도 재사용했다. 기존 컴퓨터·서류장 및 꺼진 모니터 메시·재질도 재사용했으며 해당 기존 크레딧을 유지한다.
+
 ## RetroStyle Games — Gas & Dash FREE
 
 - 출처: https://assetstore.unity.com/packages/3d/environments/gas-dash-free-modular-gas-station-convenience-store-with-interio-422960
