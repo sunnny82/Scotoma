@@ -1,0 +1,6 @@
+"Laboratory Cabinet Storage | PBR Low poly | FREE" by Naked Singularity Studio
+https://sketchfab.com/3d-models/laboratory-cabinet-storage-pbr-low-poly-free-6c5d3bde09dd4f55ad973d8429441190
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Project changes: URP material conversion, 1K texture import limits, scale and placement.
+Publisher NoAI tag retained: not for generative AI inputs or training.
