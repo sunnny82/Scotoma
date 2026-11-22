@@ -103,3 +103,11 @@
 - 변경: 원본을 `Assets/ThirdParty/FactoryProps/ElectricalShield`에 GUID 유지 이동. 전기실 전용 URP Lit 복제 재질, 텍스처 가져오기 크기 제한, 실제 높이 1.6m, 문 105도 열기, 단순 충돌체 추가.
 - 원본 FBX·재질·텍스처·프리팹·데모 씬은 로컬에만 보관하며 Git에는 메타데이터와 자체 제작물만 기록한다. `Tools/install_electrical_shield.py`와 전기실 준비 메뉴로 팀원별 다운로드를 설치한다.
 - 기존 Poly Haven의 Modular Electric Cables, Modular Industrial Pipes 01, Metal Tool Chest, Mounted Fluorescent Lights를 함께 재사용한다. 해당 원본은 CC0이며 새로 다운로드하지 않았다.
+
+## 4층 병상과 린넨실 소품
+
+아래 모델의 원본은 모두 CC0 1.0이며, Unity용 메시·재질·텍스처는 `Assets/_Project/Materials/Floor4/WardDressing`에, 배치용 프리팹은 `Assets/_Project/Prefabs/Floor4`에 둔다.
+
+- Innerscene의 병상 커튼은 레일과 천을 가져와, 천이 한쪽으로 걷혀 있는 형태로 8인실과 4인실의 천장에 맞췄다. [Privacy curtain and ceiling track](https://www.innerscene.com/tools/library/3d-parts/privacy-curtain-and-ceiling-track-0353bfbc)
+- Innerscene의 병상 수납장은 원본 크기를 유지하고 플레이어 이동에 쓰는 상자 충돌체를 추가했다. [Patient bedside cabinet](https://www.innerscene.com/tools/library/3d-parts/patient-bedside-cabinet-19c0b99c)
+- tevy의 접은 수건은 원본 LOD0 메시와 텍스처를 변환해 린넨실 선반과 분류대에 배치했다. [Folded Towel Stack](https://tevy.dev/models/folded-towel-stack)
