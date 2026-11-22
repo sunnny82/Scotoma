@@ -53,3 +53,5 @@ CGTrader 카트의 원본 FBX·텍스처·압축파일과 파생 마스크 PNG�
 이 단계는 방의 기본 가구·소품 배치다. 괴물·키카드·퍼즐·층 이동 및 최종 조명 연출은 아직 연결하지 않았다.
 
 이후 기존 시설과의 분위기 통일을 위해 벽·바닥·천장 마감 및 조명을 수정했다. 현재 표현은 [Floor3FacilityStyle.md](Floor3FacilityStyle.md)를 따른다.
+
+방 내부와 상부 벽의 빈 공간을 보강한 후속 배치는 [Floor3RoomDetailExpansion.md](Floor3RoomDetailExpansion.md)에 기록했다.
