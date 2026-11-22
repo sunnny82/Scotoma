@@ -1,5 +1,16 @@
 # 외부 에셋 크레딧
 
+## 3층 임상 연구실 시범 소품 (2026-11-22)
+
+- "Microscope" by lionclaw0612 — https://sketchfab.com/3d-models/microscope-dd9e73d51edb43198bd40d0bbd2dd54e
+  - Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/Microscope`. 변경: 48cm 높이 보정, URP 재질 및 스페큘러/매끄러움 마스크, 사용 텍스처 최대 1K, 몸체 흰색 도장, 준비실 작업대 배치.
+- "Laboratory Cabinet Storage | PBR Low poly | FREE" by Naked Singularity Studio — https://sketchfab.com/3d-models/laboratory-cabinet-storage-pbr-low-poly-free-6c5d3bde09dd4f55ad973d8429441190
+  - Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/. 제작자 페이지의 NoAI 태그를 유지하며 생성형 AI 입력이나 학습에 사용하지 않는다.
+  - 원본: `Assets/ThirdParty/Sketchfab/LaboratoryCabinet`. 변경: 높이 1.8m, URP 도장·유리 재질, 금속도/매끄러움 마스크, 사용 텍스처 최대 1K, 오른쪽 문을 닫은 정적 배치와 단순 충돌체.
+
+두 원본 폴더의 `CREDITS.txt`에도 출처를 보관한다. 게임 배포용 크레딧에 제작자·모델 링크·라이선스·변경 사항을 반영한다. Lab Bench는 사용하지 않았다.
+
 ## 3층 실험실 추가 소품 (2026-11-22)
 
 - "Syringe" by stfuaahil — https://sketchfab.com/3d-models/syringe-324b3ed0026940808db353c8c6d7450e
