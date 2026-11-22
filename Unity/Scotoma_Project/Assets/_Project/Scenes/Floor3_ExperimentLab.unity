@@ -17,10 +17,10 @@ RenderSettings:
   m_Fog: 1
   m_FogColor: {r: 0.025, g: 0.047, b: 0.065, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.018
+  m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.17, g: 0.205, b: 0.23, a: 1}
+  m_AmbientSkyColor: {r: 0.3, g: 0.345, b: 0.39, a: 1}
   m_AmbientEquatorColor: {r: 0.15, g: 0.18, b: 0.19, a: 1}
   m_AmbientGroundColor: {r: 0.085, g: 0.095, b: 0.09, a: 1}
   m_AmbientIntensity: 0.8
@@ -507,7 +507,7 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 1.2
+  m_Intensity: 1.7
   m_Range: 4.8
   m_SpotAngle: 110
   m_InnerSpotAngle: 70
@@ -1692,8 +1692,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 6
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 8
   m_Range: 8.5
   m_SpotAngle: 140
   m_InnerSpotAngle: 90
@@ -2871,8 +2871,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -6858,8 +6858,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 6
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 8
   m_Range: 8.5
   m_SpotAngle: 140
   m_InnerSpotAngle: 90
@@ -17805,7 +17805,7 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 1.2
+  m_Intensity: 1.7
   m_Range: 4.8
   m_SpotAngle: 110
   m_InnerSpotAngle: 70
@@ -18831,7 +18831,7 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 1.2
+  m_Intensity: 1.7
   m_Range: 4.8
   m_SpotAngle: 110
   m_InnerSpotAngle: 70
@@ -20005,8 +20005,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -24114,8 +24114,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -27581,8 +27581,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -27968,7 +27968,7 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 0.94, g: 0.98, b: 1, a: 1}
-  m_Intensity: 8
+  m_Intensity: 8.5
   m_Range: 8
   m_SpotAngle: 145
   m_InnerSpotAngle: 105
@@ -37756,8 +37756,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -38726,7 +38726,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.92, g: 0.97, b: 1, a: 1}
-  m_Intensity: 2.8
+  m_Intensity: 3
   m_Range: 7
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -39860,7 +39860,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.92, g: 0.97, b: 1, a: 1}
-  m_Intensity: 2.8
+  m_Intensity: 3
   m_Range: 7
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -53647,8 +53647,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -56034,7 +56034,7 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 1.2
+  m_Intensity: 1.7
   m_Range: 4.8
   m_SpotAngle: 110
   m_InnerSpotAngle: 70
@@ -61102,7 +61102,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.92, g: 0.97, b: 1, a: 1}
-  m_Intensity: 2.8
+  m_Intensity: 3
   m_Range: 7
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -61358,8 +61358,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -61567,8 +61567,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -62554,8 +62554,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -63783,8 +63783,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -63942,8 +63942,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -66144,7 +66144,7 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 1.2
+  m_Intensity: 1.7
   m_Range: 4.8
   m_SpotAngle: 110
   m_InnerSpotAngle: 70
@@ -67963,8 +67963,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -70132,8 +70132,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
@@ -71669,8 +71669,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.71, g: 0.86, b: 0.94, a: 1}
-  m_Intensity: 4.8
+  m_Color: {r: 0.82, g: 0.9, b: 0.96, a: 1}
+  m_Intensity: 6.5
   m_Range: 8.5
   m_SpotAngle: 108
   m_InnerSpotAngle: 65
