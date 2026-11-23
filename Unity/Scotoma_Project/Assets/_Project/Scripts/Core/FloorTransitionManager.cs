@@ -205,6 +205,7 @@ namespace Scotoma.Core
             HUDController.EnsureRuntimeReticleForActiveScene();
             LobbyPowerAndPuzzleController.EnsureForActiveScene();
             FloorScenarioController.EnsureForActiveScene();
+            ClueDocumentBinder.EnsureForActiveScene();
             ApplyPersistentStateToActiveScene();
         }
 
@@ -540,6 +541,7 @@ namespace Scotoma.Core
 
         private void StartFloorTransition(FacilityFloor targetFloor, bool viaElevator)
         {
+            DocumentReaderUI.Instance?.ForceCloseImmediate();
             if (activeTransitionCoroutine != null)
             {
                 StopCoroutine(activeTransitionCoroutine);
@@ -677,6 +679,8 @@ namespace Scotoma.Core
             }
 
             progress = RunProgressState.CreateInitial();
+            DocumentReaderUI.Instance?.ResetReadHistory();
+            ClueDocumentBinder.Instance?.ResetAllBoundDocuments();
             ApplyPersistentStateToActiveScene();
             OnProgressChanged?.Invoke(progress);
         }
