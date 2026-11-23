@@ -1,0 +1,5 @@
+"Kitchen Sink" by HippoStance
+https://sketchfab.com/3d-models/kitchen-sink-504248ed68e3480a807aced6f002b2d5
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Project changes: URP materials, import texture limits, scale and placement.
