@@ -131,7 +131,8 @@ namespace Scotoma.Core
                 survivalTime += Time.deltaTime;
             }
 
-            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame)
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
+                PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame)
             {
                 return;
             }

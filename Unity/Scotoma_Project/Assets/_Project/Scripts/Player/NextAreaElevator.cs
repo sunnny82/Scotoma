@@ -77,6 +77,7 @@ namespace Scotoma.Player
         private void Update()
         {
             if (!DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
+                !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
                 Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
             {
                 if (Input.GetKeyDown(KeyCode.R))

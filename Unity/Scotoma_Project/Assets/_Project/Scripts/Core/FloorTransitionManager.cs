@@ -100,6 +100,7 @@ namespace Scotoma.Core
 
         private bool isTransitioning = false;
         private bool lastArrivalViaStairwell = false;
+        private float runElapsedSeconds = 0.0f;
         private CanvasGroup runtimeFadeGroup;
         private GameObject runtimeFadeCanvasObj;
         private Coroutine activeTransitionCoroutine;
@@ -112,6 +113,7 @@ namespace Scotoma.Core
         public FacilityFloor CurrentFloor => progress.CurrentFloor;
         public bool IsTransitioning => isTransitioning;
         public bool LastArrivalViaStairwell => lastArrivalViaStairwell;
+        public float RunElapsedSeconds => runElapsedSeconds;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureFloorTransitionManager()
@@ -152,6 +154,13 @@ namespace Scotoma.Core
         private void OnDisable()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+        }
+
+        private void Update()
+        {
+            if (isTransitioning || progress.HasEscapedRooftop) return;
+            if (SceneManager.GetActiveScene().name == "Main") return;
+            runElapsedSeconds += Time.deltaTime;
         }
 
         private void OnDestroy()
@@ -263,7 +272,7 @@ namespace Scotoma.Core
             OnProgressChanged?.Invoke(progress);
             OnRooftopEscapeEndingTriggered?.Invoke();
 
-            HUDController.Instance?.ShowMonologue("옥상 헬기장 문을 열었다... 드디어 유전자 조작 연구소에서 탈출했다! (CLEAR)", 8.0f);
+            PauseAndOptionsUI.EnsureInstance().ShowEscapeEnding();
 
             if (GameManager.Instance != null)
             {
@@ -271,6 +280,63 @@ namespace Scotoma.Core
             }
 
             isTransitioning = false;
+        }
+
+        /// <summary>
+        /// 인게임 일시정지 또는 엔딩 화면에서 1층 로비 새 게임으로 즉시 복귀합니다.
+        /// </summary>
+        public void RestartFromLobby1F()
+        {
+            if (activeTransitionCoroutine != null)
+            {
+                StopCoroutine(activeTransitionCoroutine);
+            }
+            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine(lobby1FSceneName, true));
+        }
+
+        /// <summary>
+        /// 인게임 일시정지 또는 엔딩 화면에서 메인 타이틀(Main 씬)로 깔끔하게 복귀합니다.
+        /// </summary>
+        public void ReturnToTitleMenu()
+        {
+            if (activeTransitionCoroutine != null)
+            {
+                StopCoroutine(activeTransitionCoroutine);
+            }
+            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine("Main", false));
+        }
+
+        private IEnumerator LoadCleanSceneRoutine(string targetScene, bool lockCursorAfterLoad)
+        {
+            isTransitioning = true;
+            DocumentReaderUI.Instance?.ForceCloseImmediate();
+            PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+            Time.timeScale = 1.0f;
+
+            yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
+
+            runElapsedSeconds = 0.0f;
+            lastArrivalViaStairwell = false;
+            progress = RunProgressState.CreateInitial();
+            DocumentReaderUI.Instance?.ResetReadHistory();
+            ScotomaAudioManager.Instance?.ResetAudioState();
+
+            AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(targetScene);
+            while (asyncLoad != null && !asyncLoad.isDone)
+            {
+                yield return null;
+            }
+
+            if (!lockCursorAfterLoad)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
+            yield return FadeOverlay(1.0f, 0.0f, 0.35f);
+
+            isTransitioning = false;
+            activeTransitionCoroutine = null;
         }
 
         public IEnumerator PlayExternalFade(float from, float to, float duration)
@@ -540,6 +606,7 @@ namespace Scotoma.Core
         private void StartFloorTransition(FacilityFloor targetFloor, bool viaElevator)
         {
             DocumentReaderUI.Instance?.ForceCloseImmediate();
+            PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
             if (activeTransitionCoroutine != null)
             {
                 StopCoroutine(activeTransitionCoroutine);
@@ -676,6 +743,7 @@ namespace Scotoma.Core
                 runtimeFadeGroup.alpha = 0.0f;
             }
 
+            runElapsedSeconds = 0.0f;
             progress = RunProgressState.CreateInitial();
             DocumentReaderUI.Instance?.ResetReadHistory();
             ClueDocumentBinder.Instance?.ResetAllBoundDocuments();
