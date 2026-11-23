@@ -426,6 +426,7 @@ namespace Scotoma.UI
             switch (sceneName)
             {
                 case "Entrance_Lobby": return "1F 메인 로비 / B1 전기실";
+                case "Floor2_ResearchLab":
                 case "Map_Blockout_A": return "2F 연구원 업무실";
                 case "Floor3_ExperimentLab": return "3F 약물 임상 실험실";
                 case "Floor4_PatientWard": return "4F 피실험자 병동";

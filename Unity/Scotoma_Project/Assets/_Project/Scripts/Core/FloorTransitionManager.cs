@@ -114,6 +114,8 @@ namespace Scotoma.Core
         public bool IsTransitioning => isTransitioning;
         public bool LastArrivalViaStairwell => lastArrivalViaStairwell;
         public float RunElapsedSeconds => runElapsedSeconds;
+        public bool IsFloor2SceneReady => HasSceneAvailable(FacilityFloor.ResearchLab2F);
+        public string GetExpectedSceneName(FacilityFloor floor) => GetSceneNameForFloor(floor);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureFloorTransitionManager()
@@ -552,14 +554,22 @@ namespace Scotoma.Core
             }
 
 #if UNITY_EDITOR
-            string editorScenePath = "Assets/_Project/Scenes/" + sceneName + ".unity";
-            if (System.IO.File.Exists(editorScenePath))
+            if (HasEditorSceneFile(sceneName))
             {
                 return true;
             }
 #endif
             return false;
         }
+
+#if UNITY_EDITOR
+        private static bool HasEditorSceneFile(string sceneName)
+        {
+            string fullPath = System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.dataPath, "_Project", "Scenes", sceneName + ".unity"));
+            return System.IO.File.Exists(fullPath);
+        }
+#endif
 
         /// <summary>
         /// 현재 층에서 스토리 흐름상 다음 엘리베이터 목적지 층을 자동 계산해 이동을 시도합니다.
@@ -652,7 +662,7 @@ namespace Scotoma.Core
                 }
             }
 #if UNITY_EDITOR
-            else if (differentScene && System.IO.File.Exists("Assets/_Project/Scenes/" + targetSceneName + ".unity"))
+            else if (differentScene && HasEditorSceneFile(targetSceneName))
             {
                 AsyncOperation editorLoad = EditorSceneManager.LoadSceneAsyncInPlayMode(
                     "Assets/_Project/Scenes/" + targetSceneName + ".unity",

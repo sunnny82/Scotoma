@@ -14,10 +14,10 @@ using Scotoma.UI;
 namespace Scotoma.Core
 {
     /// <summary>
-    /// 3층 약물 임상 실험실(Floor3_ExperimentLab) 및 4층 피실험자 병동(Floor4_PatientWard)의
-    /// 게임플레이(변이 발동, 괴물 스폰·순찰·첫 조우·정면 맹점 주사 처치, 키카드·출입증·주사기 배치,
-    /// 엘리베이터/비상계단 층간 씬 전환, 피격 시 층별 체크포인트 리스폰)를
-    /// 원본 씬(.unity) 수정 없이 런타임에 자동 바인딩하는 시나리오 컨트롤러입니다.
+    /// 2층 연구원 업무실(Floor2_ResearchLab), 3층 약물 임상 실험실(Floor3_ExperimentLab),
+    /// 4층 피실험자 병동(Floor4_PatientWard)의 게임플레이(층별 변이 발동, 2F 단서·3F 키카드,
+    /// 3F/4F 괴물 스폰·순찰·첫 조우·정면 맹점 주사 처치, 엘리베이터/비상계단 층간 씬 전환,
+    /// 체크포인트 리스폰)를 원본 씬(.unity) 수정 없이 런타임에 자동 바인딩하는 시나리오 컨트롤러입니다.
     /// </summary>
     public sealed class FloorScenarioController : MonoBehaviour
     {
@@ -41,6 +41,9 @@ namespace Scotoma.Core
         private Keycard floorObjectiveKeycard;
         private Keycard runtimeRooftopKey;
         private NecrosisSyringePickup runtimeSyringePickup;
+        private NextAreaElevator floorNextAreaElevator;
+        private bool hasElevatorPortal = true;
+        private bool hasStairPortal = true;
 
         private Vector3 arrivalSpawnPosition;
         private Quaternion arrivalSpawnRotation = Quaternion.identity;
@@ -73,14 +76,18 @@ namespace Scotoma.Core
         }
 
         /// <summary>
-        /// 현재 활성 씬이 3층(Floor3_ExperimentLab) 또는 4층(Floor4_PatientWard)인 경우
+        /// 현재 활성 씬이 2층(Floor2_ResearchLab), 3층(Floor3_ExperimentLab), 4층(Floor4_PatientWard)인 경우
         /// 런타임 시나리오 컨트롤러를 자동으로 생성·바인딩합니다.
         /// </summary>
         public static void EnsureForActiveScene()
         {
             Scene activeScene = SceneManager.GetActiveScene();
             FacilityFloor detectedFloor;
-            if (activeScene.name == "Floor3_ExperimentLab")
+            if (activeScene.name == "Floor2_ResearchLab")
+            {
+                detectedFloor = FacilityFloor.ResearchLab2F;
+            }
+            else if (activeScene.name == "Floor3_ExperimentLab")
             {
                 detectedFloor = FacilityFloor.ExperimentLab3F;
             }
@@ -141,6 +148,11 @@ namespace Scotoma.Core
                 runtimeSyringePickup.OnSyringeCollected -= HandleSyringeCollected;
             }
 
+            if (floorNextAreaElevator != null)
+            {
+                floorNextAreaElevator.OnElevatorDeparted -= HandleNextAreaElevatorDeparted;
+            }
+
             for (int i = 0; i < runtimeMaterials.Count; i++)
             {
                 if (runtimeMaterials[i] != null)
@@ -169,7 +181,11 @@ namespace Scotoma.Core
 
             SyncStandaloneProgressIfNeeded(floor);
 
-            if (floor == FacilityFloor.ExperimentLab3F)
+            if (floor == FacilityFloor.ResearchLab2F)
+            {
+                SetupFloor2ResearchLab();
+            }
+            else if (floor == FacilityFloor.ExperimentLab3F)
             {
                 SetupFloor3ExperimentLab();
             }
@@ -190,6 +206,11 @@ namespace Scotoma.Core
             if (playerCamera == null)
             {
                 playerCamera = Camera.main;
+            }
+
+            if (player.GetComponent<MapWalkthroughControls>() == null && GameManager.Instance == null)
+            {
+                player.gameObject.AddComponent<MapWalkthroughControls>();
             }
 
             PlayerInteractor interactor = player.GetComponent<PlayerInteractor>();
@@ -220,6 +241,130 @@ namespace Scotoma.Core
                 ftm.SyncCurrentFloorFromDirectSceneLaunch(floor);
             }
         }
+
+        #region 2F Research Lab Setup (Plug-and-Play Auto Binding)
+
+        private void SetupFloor2ResearchLab()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
+
+            bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
+            Transform spawnMarker = viaStair
+                ? FindFirstMarkerTransform("Stair_Arrival_From_1F", "Stair_Arrival_From_2F", "Emergency_Stair_Connection_NotImplemented", "Stair_Arrival_From_Roof")
+                : FindFirstMarkerTransform("Elevator_Arrival_From_1F", "Player_Arrival_Position");
+
+            if (spawnMarker != null)
+            {
+                arrivalSpawnPosition = spawnMarker.position + Vector3.up * 0.05f;
+                arrivalSpawnRotation = Quaternion.Euler(0.0f, spawnMarker.eulerAngles.y, 0.0f);
+                TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            }
+            else
+            {
+                // 2층 씬에 별도 스폰 마커가 아직 없으면 씬에 배치된 플레이어 초기 위치/방향을 그대로 존중
+                arrivalSpawnPosition = player.transform.position;
+                arrivalSpawnRotation = player.transform.rotation;
+            }
+
+            // 2층은 정상 신체 상태 (0단계: 걷기·달리기·점프·웅크리기 모두 가능)
+            player.SetMutationStageByFloor(2, false);
+
+            // 1. 승강기 연동: 씬에 1F 방식의 NextAreaElevator가 있으면 자동 바인딩하고,
+            //    없으면 3F/4F 표준 마커(Elevator_2F_Code / Elevator_2F_Door / Closed_Lift_Door)를 바인딩
+            floorNextAreaElevator = FindAnyObjectByType<NextAreaElevator>();
+            if (floorNextAreaElevator != null)
+            {
+                floorNextAreaElevator.NextAreaId = "Floor3_ExperimentLab";
+                floorNextAreaElevator.BindAccessControl(CanUseCurrentFloorElevator, TriggerElevatorFeedback);
+                floorNextAreaElevator.OnElevatorDeparted -= HandleNextAreaElevatorDeparted;
+                floorNextAreaElevator.OnElevatorDeparted += HandleNextAreaElevatorDeparted;
+
+                if (floorNextAreaElevator.CallButton != null)
+                {
+                    elevatorPortalPosition = floorNextAreaElevator.CallButton.position;
+                    elevatorLedLight = CreateDiegeticLed("Runtime_2F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.14f, 0.06f), Color.red);
+                }
+                hasElevatorPortal = false; // NextAreaElevator가 직접 문/출발 상호작용 처리
+            }
+            else
+            {
+                Transform elevMarker = FindFirstMarkerTransform("Elevator_2F_Code", "Elevator_2F_Door", "Closed_Lift_Door", "Elevator_Door");
+                if (elevMarker != null)
+                {
+                    elevatorPortalPosition = new Vector3(elevMarker.position.x, Mathf.Clamp(elevMarker.position.y, 1.1f, 1.5f), elevMarker.position.z);
+                    elevatorLedLight = CreateDiegeticLed("Runtime_2F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.22f, 0.08f), Color.red);
+                    hasElevatorPortal = true;
+                }
+                else
+                {
+                    // 마커 미배치 시에도 스폰 지점 바로 뒤쪽을 임시 승강기 복귀 포탈로 구성하여 진행 막힘 방지
+                    elevatorPortalPosition = arrivalSpawnPosition - arrivalSpawnRotation * Vector3.forward * 1.35f + Vector3.up * 1.25f;
+                    elevatorLedLight = CreateDiegeticLed("Runtime_2F_Elevator_LED", elevatorPortalPosition + Vector3.up * 0.22f, Color.red);
+                    hasElevatorPortal = true;
+                }
+            }
+
+            // 2. 비상계단 방화문 마커 자동 탐색
+            Transform stairMarker = FindFirstMarkerTransform("Stair_2F_Code", "Stair_Fire_Door", "Stair_Placeholder_Code", "Emergency_Stair_Door");
+            if (stairMarker != null)
+            {
+                stairPortalPosition = new Vector3(stairMarker.position.x, Mathf.Clamp(stairMarker.position.y, 1.1f, 1.5f), stairMarker.position.z);
+                stairLedLight = CreateDiegeticLed("Runtime_2F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.22f, 0.08f), Color.red);
+                hasStairPortal = true;
+            }
+            else
+            {
+                hasStairPortal = false;
+            }
+
+            // 3. 3층행 보안 키카드 자동 바인딩 (씬에 수동 배치된 Keycard가 있으면 그대로 활용, 없으면 마커 위치에 런타임 스폰)
+            if (!progress.HasFloor2To3FKeycard)
+            {
+                Keycard existing2FKey = FindExistingKeycardByRole(KeycardRole.Floor2_ToElevator3F);
+                if (existing2FKey != null)
+                {
+                    floorObjectiveKeycard = existing2FKey;
+                    floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
+                }
+                else
+                {
+                    Transform keyMarker = FindFirstMarkerTransform(
+                        "Floor3_Keycard_Position",
+                        "Floor3_Keycard_Position_NotImplemented",
+                        "Keycard_2F_Spawn",
+                        "Keycard_3F_Spawn");
+
+                    Vector3 keyPos = keyMarker != null
+                        ? keyMarker.position
+                        : (arrivalSpawnPosition + arrivalSpawnRotation * Vector3.forward * 4.0f + Vector3.up * 0.95f);
+
+                    floorObjectiveKeycard = SpawnRuntimeKeycard(
+                        "Runtime_Keycard_2F_To_3F",
+                        keyPos,
+                        2,
+                        KeycardRole.Floor2_ToElevator3F,
+                        new Color(0.25f, 0.95f, 0.62f),
+                        new Color(0.10f, 0.58f, 0.35f));
+                    floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
+                }
+            }
+
+            // 4. 2층 진입 독백 (기획서 기준: 괴물 부재 긴장 구간, 진상·사각지대 단서 + 3F 키카드 탐색 유도)
+            string entryLine = (viaStair || progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
+                ? "2차 정전 상태야... 비상계단을 따라 위층으로 계속 올라가야 해."
+                : "2층 연구원 업무실이다. 실험 기록에서 단서를 찾고 3층행 보안 키카드를 확보하자.";
+            StartCoroutine(ShowDelayedMonologue(entryLine, 0.45f, 5.0f));
+        }
+
+        private void HandleNextAreaElevatorDeparted()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null || ftm.IsTransitioning) return;
+            ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F);
+        }
+
+        #endregion
 
         #region 3F Experiment Lab Setup
 
@@ -523,13 +668,13 @@ namespace Scotoma.Core
             Vector3 camPos = cam.transform.position;
             Vector3 camFwd = cam.transform.forward;
 
-            if (IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.3f, 0.58f, 0.90f))
+            if (hasElevatorPortal && IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.3f, 0.58f, 0.90f))
             {
                 isAvailableToUse = CanUseCurrentFloorElevator();
                 return FloorLookTarget.ElevatorDoor;
             }
 
-            if (IsAimingAtTarget(camPos, camFwd, stairPortalPosition, 2.3f, 0.58f, 0.90f))
+            if (hasStairPortal && IsAimingAtTarget(camPos, camFwd, stairPortalPosition, 2.3f, 0.58f, 0.90f))
             {
                 isAvailableToUse = CanUseCurrentFloorEmergencyStair();
                 return FloorLookTarget.EmergencyStairDoor;
@@ -558,6 +703,23 @@ namespace Scotoma.Core
 
         private void HandleElevatorPortalInteract(FloorTransitionManager ftm)
         {
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                if (ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F))
+                {
+                    TriggerElevatorFeedback(true);
+                }
+                else
+                {
+                    TriggerElevatorFeedback(false);
+                    string msg = ftm.Progress.PowerState != FacilityPowerState.PowerRestored
+                        ? "전력이 끊겨 승강기가 작동하지 않아."
+                        : "3층 임상 실험실행 보안 키카드가 필요해. 연구원 업무실과 분석실을 찾아보자.";
+                    HUDController.Instance?.ShowMonologue(msg, 3.8f);
+                }
+                return;
+            }
+
             if (activeFloor == FacilityFloor.ExperimentLab3F)
             {
                 if (ftm.TryTravelByElevator(FacilityFloor.PatientWard4F))
@@ -603,6 +765,16 @@ namespace Scotoma.Core
                 return;
             }
 
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                TriggerStairFeedback(true);
+                FacilityFloor nextUp = ftm.HasSceneAvailable(FacilityFloor.ExperimentLab3F)
+                    ? FacilityFloor.ExperimentLab3F
+                    : FacilityFloor.PatientWard4F;
+                ftm.TryTravelByEmergencyStairwell(nextUp);
+                return;
+            }
+
             if (activeFloor == FacilityFloor.ExperimentLab3F)
             {
                 TriggerStairFeedback(true);
@@ -636,6 +808,11 @@ namespace Scotoma.Core
         {
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null) return false;
+
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                return ftm.CanTravelByElevator(FacilityFloor.ExperimentLab3F);
+            }
 
             if (activeFloor == FacilityFloor.ExperimentLab3F)
             {
@@ -706,7 +883,11 @@ namespace Scotoma.Core
         private void HandleObjectiveKeycardCollected(Keycard card)
         {
             RefreshPortalLedStates();
-            if (card.Role == KeycardRole.Floor3_ToElevator4F)
+            if (card.Role == KeycardRole.Floor2_ToElevator3F)
+            {
+                HUDController.Instance?.ShowMonologue("3층 임상 실험실행 보안 키카드를 얻었다! 엘리베이터로 돌아가 3층으로 올라가자.", 4.6f);
+            }
+            else if (card.Role == KeycardRole.Floor3_ToElevator4F)
             {
                 HUDController.Instance?.ShowMonologue("4층 병동 승강기 키카드를 얻었다! 엘리베이터로 돌아가 4층으로 올라가자.", 4.6f);
             }
@@ -984,6 +1165,34 @@ namespace Scotoma.Core
         {
             GameObject obj = GameObject.Find(objectName);
             return obj != null ? obj.transform.position : fallback;
+        }
+
+        private static Transform FindFirstMarkerTransform(params string[] candidateNames)
+        {
+            if (candidateNames == null) return null;
+            for (int i = 0; i < candidateNames.Length; i++)
+            {
+                if (string.IsNullOrEmpty(candidateNames[i])) continue;
+                GameObject found = GameObject.Find(candidateNames[i]);
+                if (found != null)
+                {
+                    return found.transform;
+                }
+            }
+            return null;
+        }
+
+        private static Keycard FindExistingKeycardByRole(KeycardRole role)
+        {
+            Keycard[] existing = FindObjectsByType<Keycard>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null && existing[i].Role == role)
+                {
+                    return existing[i];
+                }
+            }
+            return null;
         }
 
         private void TeleportPlayerTo(Vector3 pos, Quaternion rot)
