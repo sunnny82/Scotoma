@@ -629,7 +629,7 @@ namespace Scotoma.UI
 
             UpdateReticleScreenScaleIfNeeded();
 
-            bool showReticle = Cursor.lockState == CursorLockMode.Locked && !DocumentReaderUI.IsReading;
+            bool showReticle = Cursor.lockState == CursorLockMode.Locked && !DocumentReaderUI.IsReading && !PauseAndOptionsUI.IsOpen;
             if (crosshairDot.gameObject.activeSelf != showReticle)
             {
                 crosshairDot.gameObject.SetActive(showReticle);

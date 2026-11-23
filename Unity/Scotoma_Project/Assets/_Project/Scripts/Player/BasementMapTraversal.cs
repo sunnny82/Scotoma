@@ -130,6 +130,7 @@ namespace Scotoma.Player
         private void Update()
         {
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (Input.GetKeyDown(KeyCode.R))
             {

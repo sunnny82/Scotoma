@@ -44,12 +44,15 @@ namespace Scotoma.UI
         private float targetAlpha = 0.0f;
         private float previousTimeScale = 1.0f;
         private int openedFrame = -1;
+        private bool openedFromPauseMenu = false;
         private PlayerController cachedPlayer;
         private bool restorePlayerMoveOnClose = true;
 
         private readonly HashSet<string> readDocumentIds = new HashSet<string>();
+        private readonly List<ClueDocumentData> collectedClues = new List<ClueDocumentData>(12);
 
         public int ReadDocumentCount => readDocumentIds.Count;
+        public IReadOnlyList<ClueDocumentData> CollectedClues => collectedClues;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BootstrapBeforeSceneLoad()
@@ -157,6 +160,7 @@ namespace Scotoma.UI
         public void ResetReadHistory()
         {
             readDocumentIds.Clear();
+            collectedClues.Clear();
             ForceCloseImmediate();
         }
 
@@ -167,9 +171,9 @@ namespace Scotoma.UI
                 BuildRuntimeReaderCanvas();
             }
 
-            if (!string.IsNullOrEmpty(data.DocumentId))
+            if (!string.IsNullOrEmpty(data.DocumentId) && readDocumentIds.Add(data.DocumentId))
             {
-                readDocumentIds.Add(data.DocumentId);
+                collectedClues.Add(data);
             }
 
             if (stampText != null)
@@ -230,21 +234,30 @@ namespace Scotoma.UI
                 footerText.text = "[E / ESC / 우클릭] 문서 닫기";
             }
 
-            cachedPlayer = FindAnyObjectByType<PlayerController>();
-            if (cachedPlayer != null)
+            openedFromPauseMenu = PauseAndOptionsUI.IsOpen;
+            if (!openedFromPauseMenu)
             {
-                restorePlayerMoveOnClose = cachedPlayer.CanMove;
-                cachedPlayer.CanMove = false;
+                cachedPlayer = FindAnyObjectByType<PlayerController>();
+                if (cachedPlayer != null)
+                {
+                    restorePlayerMoveOnClose = cachedPlayer.CanMove;
+                    cachedPlayer.CanMove = false;
+                }
+                else
+                {
+                    restorePlayerMoveOnClose = true;
+                }
+
+                if (!isReading)
+                {
+                    previousTimeScale = Time.timeScale > 0.001f ? Time.timeScale : 1.0f;
+                    Time.timeScale = 0.0f;
+                }
             }
             else
             {
-                restorePlayerMoveOnClose = true;
-            }
-
-            if (!isReading)
-            {
-                previousTimeScale = Time.timeScale > 0.001f ? Time.timeScale : 1.0f;
-                Time.timeScale = 0.0f;
+                cachedPlayer = null;
+                restorePlayerMoveOnClose = false;
             }
 
             isReading = true;
@@ -264,12 +277,18 @@ namespace Scotoma.UI
             isReading = false;
             lastClosedFrame = Time.frameCount;
             targetAlpha = 0.0f;
-            Time.timeScale = previousTimeScale > 0.001f ? previousTimeScale : 1.0f;
 
-            if (cachedPlayer != null && restorePlayerMoveOnClose)
+            // 일시정지 아카이브에서 열어본 경우 일시정지(Time.timeScale = 0) 상태를 그대로 유지하고 아카이브로 복귀
+            if (!openedFromPauseMenu && !PauseAndOptionsUI.IsOpen)
             {
-                cachedPlayer.CanMove = Cursor.lockState == CursorLockMode.Locked;
+                Time.timeScale = previousTimeScale > 0.001f ? previousTimeScale : 1.0f;
+
+                if (cachedPlayer != null && restorePlayerMoveOnClose)
+                {
+                    cachedPlayer.CanMove = Cursor.lockState == CursorLockMode.Locked;
+                }
             }
+            openedFromPauseMenu = false;
 
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PaperRustle, 0.60f, 1.06f, 1.16f);
         }
@@ -298,7 +317,7 @@ namespace Scotoma.UI
         {
             Canvas canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 300;
+            canvas.sortingOrder = 650;
 
             CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
