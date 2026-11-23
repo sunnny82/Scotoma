@@ -412,6 +412,7 @@ namespace Scotoma.Core
         private void Update()
         {
             if (player == null) return;
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
 
             if (Input.GetKeyDown(KeyCode.R) && !isRespawning)
             {

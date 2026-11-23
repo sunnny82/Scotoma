@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using Scotoma.UI;
 
 namespace Scotoma.Player
 {
@@ -29,6 +30,11 @@ namespace Scotoma.Player
 
         private void Update()
         {
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame)
+            {
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 SetCaptured(false);
