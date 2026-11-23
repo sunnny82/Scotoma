@@ -1,0 +1,5 @@
+"Syringe" by stfuaahil
+https://sketchfab.com/3d-models/syringe-324b3ed0026940808db353c8c6d7450e
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Project changes: URP materials, import texture limits, scale and placement.

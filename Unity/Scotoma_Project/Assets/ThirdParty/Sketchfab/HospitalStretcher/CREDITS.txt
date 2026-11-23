@@ -1,0 +1,5 @@
+"Hospital Stretcher" by Gunnar Correa
+https://sketchfab.com/3d-models/hospital-stretcher-a74239ec0dfe454a906c339071855d87
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Project changes: URP materials, import texture limits, scale and placement.

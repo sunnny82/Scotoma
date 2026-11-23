@@ -1,0 +1,5 @@
+"Microscope" by lionclaw0612
+https://sketchfab.com/3d-models/microscope-dd9e73d51edb43198bd40d0bbd2dd54e
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Project changes: URP material conversion, 1K texture import limits, scale and placement.

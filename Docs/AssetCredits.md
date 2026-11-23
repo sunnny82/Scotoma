@@ -1,5 +1,37 @@
 # 외부 에셋 크레딧
 
+## 3층 임상 연구실 시범 소품 (2026-11-22)
+
+- "Microscope" by lionclaw0612 — https://sketchfab.com/3d-models/microscope-dd9e73d51edb43198bd40d0bbd2dd54e
+  - Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/Microscope`. 변경: 48cm 높이 보정, URP 재질 및 스페큘러/매끄러움 마스크, 사용 텍스처 최대 1K, 몸체 흰색 도장, 준비실 작업대 배치.
+- "Laboratory Cabinet Storage | PBR Low poly | FREE" by Naked Singularity Studio — https://sketchfab.com/3d-models/laboratory-cabinet-storage-pbr-low-poly-free-6c5d3bde09dd4f55ad973d8429441190
+  - Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/. 제작자 페이지의 NoAI 태그를 유지하며 생성형 AI 입력이나 학습에 사용하지 않는다.
+  - 원본: `Assets/ThirdParty/Sketchfab/LaboratoryCabinet`. 변경: 높이 1.8m, URP 도장·유리 재질, 금속도/매끄러움 마스크, 사용 텍스처 최대 1K, 오른쪽 문을 닫은 정적 배치와 단순 충돌체.
+
+두 원본 폴더의 `CREDITS.txt`에도 출처를 보관한다. 게임 배포용 크레딧에 제작자·모델 링크·라이선스·변경 사항을 반영한다. Lab Bench는 사용하지 않았다.
+
+## 3층 실험실 추가 소품 (2026-11-22)
+
+- "Syringe" by stfuaahil — https://sketchfab.com/3d-models/syringe-324b3ed0026940808db353c8c6d7450e
+  - 라이선스: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/Syringe`. 변경: 길이 18cm 보정, 전용 URP 재질과 유리 표현, 텍스처 가져오기 최대 1K, 트레이 위 배치.
+- "Hospital Stretcher" by Gunnar Correa — https://sketchfab.com/3d-models/hospital-stretcher-a74239ec0dfe454a906c339071855d87
+  - 라이선스: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/HospitalStretcher`. 변경: 길이 2.1m 보정, 원본 텍스처를 사용하는 전용 URP 재질, 최대 1K 가져오기 설정, 투약실 배치.
+- "Kitchen Sink" by HippoStance — https://sketchfab.com/3d-models/kitchen-sink-504248ed68e3480a807aced6f002b2d5
+  - 라이선스: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+  - 원본: `Assets/ThirdParty/Sketchfab/KitchenSink`. 변경: 방향과 폭 1.25m 보정, 금속도·매끄러움 마스크 패킹, 전용 URP 재질, 최대 1K 가져오기 설정, 세척대 프레임과 조합.
+
+위 Sketchfab 세 소품은 각 원본 폴더에도 `CREDITS.txt`를 보관한다. 게임 배포용 크레딧에 제작자·모델 링크·라이선스·변경 사항을 함께 반영한다.
+
+- "Medical Trolley" by Wyreframe — https://www.cgtrader.com/free-3d-models/science/medical/medical-trolley-1c2a1372-1ea8-4b1b-ba5b-4f9778939fa7
+  - 배포 페이지 표기: Royalty Free License (no AI). 사용자가 직접 받은 무료 FBX ZIP을 설치하며 원본과 파생 텍스처는 Git에서 제외한다.
+  - 원본: `Assets/ThirdParty/CGTrader/MedicalTrolley`. 변경: 높이 0.95m 보정, 원본 LOD 4단계, 전용 URP 재질과 금속도·매끄러움 마스크, 최대 1K 가져오기 설정. 약물 준비실과 투약실에 배치.
+  - 팀원은 직접 다운로드 후 `Tools/prepare_floor3_sources.py`를 실행한다. 자세한 설치는 `Floor3RoomDressing.md`를 참고한다.
+
+기존 Poly Haven의 Chemistry Set, Medical Box, Metal Office Desk, Worn Metal Rack, School Chair, Office Notepads, Stationery Supplies, Vintage Radio Transceiver를 3층에서도 재사용했다. 기존 컴퓨터·서류장 및 꺼진 모니터 메시·재질도 재사용했으며 해당 기존 크레딧을 유지한다.
+
 ## RetroStyle Games — Gas & Dash FREE
 
 - 출처: https://assetstore.unity.com/packages/3d/environments/gas-dash-free-modular-gas-station-convenience-store-with-interio-422960
@@ -71,3 +103,11 @@
 - 변경: 원본을 `Assets/ThirdParty/FactoryProps/ElectricalShield`에 GUID 유지 이동. 전기실 전용 URP Lit 복제 재질, 텍스처 가져오기 크기 제한, 실제 높이 1.6m, 문 105도 열기, 단순 충돌체 추가.
 - 원본 FBX·재질·텍스처·프리팹·데모 씬은 로컬에만 보관하며 Git에는 메타데이터와 자체 제작물만 기록한다. `Tools/install_electrical_shield.py`와 전기실 준비 메뉴로 팀원별 다운로드를 설치한다.
 - 기존 Poly Haven의 Modular Electric Cables, Modular Industrial Pipes 01, Metal Tool Chest, Mounted Fluorescent Lights를 함께 재사용한다. 해당 원본은 CC0이며 새로 다운로드하지 않았다.
+
+## 4층 병상과 린넨실 소품
+
+아래 모델의 원본은 모두 CC0 1.0이며, Unity용 메시·재질·텍스처는 `Assets/_Project/Materials/Floor4/WardDressing`에, 배치용 프리팹은 `Assets/_Project/Prefabs/Floor4`에 둔다.
+
+- Innerscene의 병상 커튼은 레일과 천을 가져와, 천이 한쪽으로 걷혀 있는 형태로 8인실과 4인실의 천장에 맞췄다. [Privacy curtain and ceiling track](https://www.innerscene.com/tools/library/3d-parts/privacy-curtain-and-ceiling-track-0353bfbc)
+- Innerscene의 병상 수납장은 원본 크기를 유지하고 플레이어 이동에 쓰는 상자 충돌체를 추가했다. [Patient bedside cabinet](https://www.innerscene.com/tools/library/3d-parts/patient-bedside-cabinet-19c0b99c)
+- tevy의 접은 수건은 원본 LOD0 메시와 텍스처를 변환해 린넨실 선반과 분류대에 배치했다. [Folded Towel Stack](https://tevy.dev/models/folded-towel-stack)
