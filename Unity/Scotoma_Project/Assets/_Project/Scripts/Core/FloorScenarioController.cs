@@ -1,0 +1,1017 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using Scotoma.Audio;
+using Scotoma.Gaze;
+using Scotoma.Interaction;
+using Scotoma.Monster;
+using Scotoma.Player;
+using Scotoma.UI;
+
+namespace Scotoma.Core
+{
+    /// <summary>
+    /// 3층 약물 임상 실험실(Floor3_ExperimentLab) 및 4층 피실험자 병동(Floor4_PatientWard)의
+    /// 게임플레이(변이 발동, 괴물 스폰·순찰·첫 조우·정면 맹점 주사 처치, 키카드·출입증·주사기 배치,
+    /// 엘리베이터/비상계단 층간 씬 전환, 피격 시 층별 체크포인트 리스폰)를
+    /// 원본 씬(.unity) 수정 없이 런타임에 자동 바인딩하는 시나리오 컨트롤러입니다.
+    /// </summary>
+    public sealed class FloorScenarioController : MonoBehaviour
+    {
+        private static FloorScenarioController instance;
+        public static FloorScenarioController Instance => instance;
+
+        private enum FloorLookTarget
+        {
+            None = 0,
+            ElevatorDoor,
+            EmergencyStairDoor
+        }
+
+        [Header("Active Floor (Read-Only)")]
+        [SerializeField] private FacilityFloor activeFloor = FacilityFloor.ExperimentLab3F;
+
+        private PlayerController player;
+        private Camera playerCamera;
+        private GazeDetector gazeDetector;
+        private MonsterAI runtimeMonster;
+        private Keycard floorObjectiveKeycard;
+        private Keycard runtimeRooftopKey;
+        private NecrosisSyringePickup runtimeSyringePickup;
+
+        private Vector3 arrivalSpawnPosition;
+        private Quaternion arrivalSpawnRotation = Quaternion.identity;
+        private Vector3 elevatorPortalPosition;
+        private Vector3 stairPortalPosition;
+        private Vector3 monsterSpawnPosition;
+        private Quaternion monsterSpawnRotation = Quaternion.identity;
+
+        private Light elevatorLedLight;
+        private Light stairLedLight;
+        private float elevatorLedPulseTimer = 0.0f;
+        private float stairLedPulseTimer = 0.0f;
+        private bool elevatorLedSuccess = false;
+        private bool stairLedSuccess = false;
+
+        private bool waitingForFirstEncounter = false;
+        private float firstEncounterDelayTimer = 0.0f;
+        private bool isRespawning = false;
+
+        private readonly List<Material> runtimeMaterials = new List<Material>(8);
+        private readonly List<GameObject> runtimeObjects = new List<GameObject>(16);
+
+        public FacilityFloor ActiveFloor => activeFloor;
+        public MonsterAI ActiveMonster => runtimeMonster;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void BootstrapOnInitialLoad()
+        {
+            EnsureForActiveScene();
+        }
+
+        /// <summary>
+        /// 현재 활성 씬이 3층(Floor3_ExperimentLab) 또는 4층(Floor4_PatientWard)인 경우
+        /// 런타임 시나리오 컨트롤러를 자동으로 생성·바인딩합니다.
+        /// </summary>
+        public static void EnsureForActiveScene()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            FacilityFloor detectedFloor;
+            if (activeScene.name == "Floor3_ExperimentLab")
+            {
+                detectedFloor = FacilityFloor.ExperimentLab3F;
+            }
+            else if (activeScene.name == "Floor4_PatientWard")
+            {
+                detectedFloor = FacilityFloor.PatientWard4F;
+            }
+            else
+            {
+                return;
+            }
+
+            if (instance != null && instance.gameObject.scene == activeScene)
+            {
+                return;
+            }
+
+            GameObject host = new GameObject("Runtime_FloorScenarioController");
+            host.hideFlags = HideFlags.DontSave;
+            FloorScenarioController ctrl = host.AddComponent<FloorScenarioController>();
+            ctrl.InitializeForFloor(detectedFloor);
+        }
+
+        private void Awake()
+        {
+            if (instance != null && instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                instance = null;
+            }
+
+            if (runtimeMonster != null)
+            {
+                runtimeMonster.OnPlayerCaught -= HandlePlayerCaught;
+                runtimeMonster.OnMonsterDefeated -= HandleMonsterDefeated;
+            }
+
+            if (floorObjectiveKeycard != null)
+            {
+                floorObjectiveKeycard.OnKeycardCollected -= HandleObjectiveKeycardCollected;
+            }
+
+            if (runtimeRooftopKey != null)
+            {
+                runtimeRooftopKey.OnKeycardCollected -= HandleRooftopKeyCollected;
+            }
+
+            if (runtimeSyringePickup != null)
+            {
+                runtimeSyringePickup.OnSyringeCollected -= HandleSyringeCollected;
+            }
+
+            for (int i = 0; i < runtimeMaterials.Count; i++)
+            {
+                if (runtimeMaterials[i] != null)
+                {
+                    Destroy(runtimeMaterials[i]);
+                }
+            }
+            runtimeMaterials.Clear();
+
+            for (int i = 0; i < runtimeObjects.Count; i++)
+            {
+                if (runtimeObjects[i] != null)
+                {
+                    Destroy(runtimeObjects[i]);
+                }
+            }
+            runtimeObjects.Clear();
+        }
+
+        private void InitializeForFloor(FacilityFloor floor)
+        {
+            activeFloor = floor;
+
+            EnsureCoreManagersAndPlayer();
+            if (player == null) return;
+
+            SyncStandaloneProgressIfNeeded(floor);
+
+            if (floor == FacilityFloor.ExperimentLab3F)
+            {
+                SetupFloor3ExperimentLab();
+            }
+            else if (floor == FacilityFloor.PatientWard4F)
+            {
+                SetupFloor4PatientWard();
+            }
+
+            RefreshPortalLedStates();
+        }
+
+        private void EnsureCoreManagersAndPlayer()
+        {
+            player = FindAnyObjectByType<PlayerController>();
+            if (player == null) return;
+
+            playerCamera = player.GetComponentInChildren<Camera>();
+            if (playerCamera == null)
+            {
+                playerCamera = Camera.main;
+            }
+
+            PlayerInteractor interactor = player.GetComponent<PlayerInteractor>();
+            if (interactor == null)
+            {
+                interactor = player.gameObject.AddComponent<PlayerInteractor>();
+                interactor.hideFlags = HideFlags.DontSave;
+            }
+
+            gazeDetector = player.GetComponentInChildren<GazeDetector>();
+            if (gazeDetector == null)
+            {
+                gazeDetector = player.gameObject.AddComponent<GazeDetector>();
+                gazeDetector.hideFlags = HideFlags.DontSave;
+            }
+            gazeDetector.PlayerCamera = playerCamera;
+            player.GazeDetector = gazeDetector;
+
+            HUDController.EnsureRuntimeReticleForActiveScene();
+        }
+
+        private void SyncStandaloneProgressIfNeeded(FacilityFloor floor)
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null) return;
+
+            // 에디터에서 3F/4F 씬을 단독 실행(Direct Play)한 경우에도 정상 테스트 가능하도록 기본 전력·층 상태 정합
+            if (ftm.CurrentFloor != floor)
+            {
+                ftm.SyncCurrentFloorFromDirectSceneLaunch(floor);
+            }
+        }
+
+        #region 3F Experiment Lab Setup
+
+        private void SetupFloor3ExperimentLab()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
+
+            bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
+            arrivalSpawnPosition = viaStair
+                ? FindMarkerPosition("Emergency_Stair_Connection_NotImplemented", new Vector3(11.5f, 0.05f, 1.5f)) + Vector3.up * 0.05f
+                : FindMarkerPosition("Player_Arrival_Position", new Vector3(0.0f, 0.05f, 1.5f));
+            arrivalSpawnRotation = Quaternion.identity;
+            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+
+            // 1차 유전자 변이 발현 (점프 불가)
+            player.SetMutationStageByFloor(3, true);
+
+            // 포탈 좌표 및 LED 배치
+            Vector3 elevMarker = FindMarkerPosition("Elevator_3F_Code", new Vector3(0.0f, 1.35f, 0.12f));
+            elevatorPortalPosition = new Vector3(elevMarker.x, 1.25f, elevMarker.z + 0.14f);
+
+            Vector3 stairMarker = FindMarkerPosition("Stair_Placeholder_Code", new Vector3(11.5f, 1.35f, 0.12f));
+            stairPortalPosition = new Vector3(stairMarker.x, 1.25f, stairMarker.z + 0.14f);
+
+            elevatorLedLight = CreateDiegeticLed("Runtime_3F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.18f, 0.08f), Color.red);
+            stairLedLight = CreateDiegeticLed("Runtime_3F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.18f, 0.08f), Color.red);
+
+            // 4층행 보안 키카드 스폰 (관찰·통제실 마커 위치)
+            if (!progress.HasFloor3To4FKeycard)
+            {
+                Vector3 keyPos = FindMarkerPosition("Floor4_Keycard_Position_NotImplemented", new Vector3(10.0f, 1.0f, 13.0f));
+                floorObjectiveKeycard = SpawnRuntimeKeycard(
+                    "Runtime_Keycard_3F_To_4F",
+                    keyPos,
+                    3,
+                    KeycardRole.Floor3_ToElevator4F,
+                    new Color(0.15f, 0.90f, 0.95f),
+                    new Color(0.08f, 0.55f, 0.65f));
+                floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
+            }
+
+            // 변이 세포 괴사 약물 주사기 배치 (약물 준비실 Prepared_Syringe_01 연동)
+            if (!progress.HasNecrosisSyringe)
+            {
+                BindOrSpawnNecrosisSyringe("Prepared_Syringe_01", new Vector3(-6.81f, 0.90f, 26.70f));
+            }
+
+            // 3층 괴물 스폰 (복도 끝 First_Encounter_Position_NotImplemented에서 정면 응시 대기 -> 첫 조우 연출 후 순찰 시작)
+            monsterSpawnPosition = FindMarkerPosition("First_Encounter_Position_NotImplemented", new Vector3(0.0f, 0.0f, 22.0f));
+            monsterSpawnPosition.y = 0.0f;
+            monsterSpawnRotation = Quaternion.Euler(0.0f, 180.0f, 0.0f);
+
+            Transform[] waypoints3F = CreatePatrolWaypoints(new[]
+            {
+                monsterSpawnPosition,
+                FindMarkerPosition("Main_Corridor", new Vector3(0.0f, 0.0f, 14.0f)),
+                FindMarkerPosition("West_Bypass_Lower", new Vector3(-6.75f, 0.0f, 6.0f)),
+                FindMarkerPosition("West_Bypass_Spine", new Vector3(-11.0f, 0.0f, 12.5f)),
+                FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f))
+            });
+
+            runtimeMonster = SpawnRuntimeMonster(monsterSpawnPosition, monsterSpawnRotation, waypoints3F, false, true, null);
+
+            bool alreadySeenEncounter = progress.HasSeenFirstEncounter3F;
+            if (!alreadySeenEncounter && !viaStair)
+            {
+                // 첫 조우 직전 1초 동안 복도 끝 정면 사각지대에 서 있도록 대기 후 줌인·충격음과 함께 활성화
+                runtimeMonster.enabled = false;
+                waitingForFirstEncounter = true;
+                firstEncounterDelayTimer = 1.05f;
+                StartCoroutine(ShowDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 4층행 키카드를 찾아야 해.", 0.35f, 4.4f));
+            }
+            else
+            {
+                StartCoroutine(ShowDelayedMonologue("3층 임상 실험실이다. 괴물의 양옆 시야를 피해 이동해야 해.", 0.4f, 4.2f));
+            }
+        }
+
+        #endregion
+
+        #region 4F Patient Ward Setup
+
+        private void SetupFloor4PatientWard()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
+
+            bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
+            arrivalSpawnPosition = viaStair
+                ? FindMarkerPosition("Stair_Arrival_From_Roof", new Vector3(11.5f, 0.05f, 1.5f))
+                : FindMarkerPosition("Elevator_Arrival_From_3F", new Vector3(0.0f, 0.05f, 1.5f));
+            arrivalSpawnRotation = Quaternion.identity;
+            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+
+            // 2차 유전자 변이 발현 (점프 불가 + 단거리 달리기 직후 현기증/호흡곤란)
+            player.SetMutationStageByFloor(4, true);
+
+            // 포탈 좌표 및 LED 배치
+            Vector3 liftDoor = FindMarkerPosition("Closed_Lift_Door", new Vector3(0.0f, 1.19f, 0.14f));
+            elevatorPortalPosition = new Vector3(liftDoor.x, 1.25f, liftDoor.z + 0.16f);
+
+            Vector3 stairDoor = FindMarkerPosition("Stair_Fire_Door", new Vector3(11.5f, 1.13f, 0.14f));
+            stairPortalPosition = new Vector3(stairDoor.x, 1.25f, stairDoor.z + 0.16f);
+
+            elevatorLedLight = CreateDiegeticLed("Runtime_4F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.18f, 0.10f), Color.red);
+            stairLedLight = CreateDiegeticLed("Runtime_4F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.18f, 0.10f), Color.red);
+
+            // 1층 로비 정문 출입증 스폰 (간호기록실 Main_Entrance_Pass_Future)
+            if (!progress.HasMainEntrancePass)
+            {
+                Vector3 passPos = FindMarkerPosition("Main_Entrance_Pass_Future", new Vector3(-5.08f, 0.86f, 37.92f));
+                floorObjectiveKeycard = SpawnRuntimeKeycard(
+                    "Runtime_Pass_4F_MainEntrance",
+                    passPos,
+                    4,
+                    KeycardRole.Floor4_MainEntrancePass,
+                    new Color(1.0f, 0.78f, 0.22f),
+                    new Color(0.65f, 0.45f, 0.08f));
+                floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
+            }
+
+            // 3층에서 주사기를 지나쳤거나 4층을 단독 테스트하는 경우 소프트락 방지를 위해 간호 스테이션 카운터에 백업 주사기 배치
+            if (!progress.HasNecrosisSyringe)
+            {
+                Vector3 counterPos = FindMarkerPosition("Duty_Counter", new Vector3(3.82f, 0.0f, 35.60f));
+                BindOrSpawnNecrosisSyringe(null, new Vector3(counterPos.x, 0.96f, counterPos.z));
+            }
+
+            // 옥상 열쇠 준비 (괴물 처치 시 드롭, 이미 처치되었으나 미회수 상태면 격리실 바닥에 활성화)
+            Vector3 isolationPos = FindMarkerPosition("Isolation_Monster_And_Rooftop_Key_Future", new Vector3(4.95f, 0.0f, 24.95f));
+            if (!progress.HasRooftopEscapeKey)
+            {
+                runtimeRooftopKey = SpawnRuntimeKeycard(
+                    "Runtime_Key_4F_RooftopEscape",
+                    new Vector3(isolationPos.x, 0.26f, isolationPos.z),
+                    5,
+                    KeycardRole.Rooftop_EscapeKey,
+                    new Color(1.0f, 0.90f, 0.30f),
+                    new Color(0.75f, 0.62f, 0.10f));
+                runtimeRooftopKey.OnKeycardCollected += HandleRooftopKeyCollected;
+                runtimeRooftopKey.gameObject.SetActive(progress.IsMonsterDefeated);
+            }
+
+            // 4층 클라이맥스 괴물 스폰 (격리실 중심 순찰, 정면 사각지대 ±20° 주사 처치 가능)
+            if (!progress.IsMonsterDefeated)
+            {
+                monsterSpawnPosition = new Vector3(isolationPos.x, 0.0f, isolationPos.z);
+                monsterSpawnRotation = Quaternion.Euler(0.0f, 90.0f, 0.0f);
+
+                Transform[] waypoints4F = CreatePatrolWaypoints(new[]
+                {
+                    monsterSpawnPosition,
+                    new Vector3(1.4f, 0.0f, 25.0f),
+                    new Vector3(8.0f, 0.0f, 25.0f),
+                    new Vector3(4.6f, 0.0f, 28.8f)
+                });
+
+                runtimeMonster = SpawnRuntimeMonster(
+                    monsterSpawnPosition,
+                    monsterSpawnRotation,
+                    waypoints4F,
+                    true,
+                    true,
+                    runtimeRooftopKey != null ? runtimeRooftopKey.gameObject : null);
+                runtimeMonster.PlayerHasNecrosisSyringe = progress.HasNecrosisSyringe;
+            }
+
+            // 상황별 진입 1줄 독백
+            if (viaStair || progress.IsEmergencyStairwellUnlocked)
+            {
+                string line = progress.HasNecrosisSyringe
+                    ? "옥상 열쇠는 격리실 괴물에게 있어... 정면 사각지대(±20°)로 파고들어 괴사 주사기를 찔러야 해."
+                    : "격리실 괴물을 쓰러뜨려 옥상 열쇠를 얻어야 해. 먼저 간호 스테이션 쪽에서 괴사 약물 주사기를 찾자.";
+                StartCoroutine(ShowDelayedMonologue(line, 0.45f, 5.4f));
+            }
+            else
+            {
+                StartCoroutine(ShowDelayedMonologue("숨이 막히고 어지러워... 오래 달릴 수 없어. 간호기록실에서 1층 정문 출입증을 찾아야 해.", 0.45f, 5.2f));
+            }
+        }
+
+        #endregion
+
+        #region Update, Reticle & Portal Interactions
+
+        private void Update()
+        {
+            if (player == null) return;
+
+            if (Input.GetKeyDown(KeyCode.R) && !isRespawning)
+            {
+                TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+                player.SetMutationStageByFloor((int)activeFloor, false);
+                if (runtimeMonster != null && !runtimeMonster.IsDefeated)
+                {
+                    runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
+                }
+                return;
+            }
+
+            UpdateFirstEncounterTrigger();
+            UpdateLedPulseTimers();
+
+            if (isRespawning) return;
+            if (!player.CanMove || Cursor.lockState != CursorLockMode.Locked) return;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                HandleFloorPortalInteraction();
+            }
+        }
+
+        private void UpdateFirstEncounterTrigger()
+        {
+            if (!waitingForFirstEncounter || runtimeMonster == null || player == null) return;
+
+            firstEncounterDelayTimer -= Time.deltaTime;
+            bool walkedForward = player.transform.position.z >= 3.2f;
+            if (firstEncounterDelayTimer <= 0.0f || walkedForward)
+            {
+                waitingForFirstEncounter = false;
+                runtimeMonster.enabled = true;
+                runtimeMonster.TriggerFirstEncounter();
+                HUDController.Instance?.ShowMonologue("저 괴물... 눈이 양옆으로 벌어져 있어. 정면은 보지 못하는 건가?", 5.2f);
+            }
+        }
+
+        private void UpdateLedPulseTimers()
+        {
+            if (elevatorLedPulseTimer > 0.0f)
+            {
+                elevatorLedPulseTimer = Mathf.Max(0.0f, elevatorLedPulseTimer - Time.deltaTime);
+                if (elevatorLedLight != null)
+                {
+                    if (elevatorLedSuccess)
+                    {
+                        elevatorLedLight.color = new Color(0.15f, 1.0f, 0.35f);
+                        elevatorLedLight.intensity = 1.9f;
+                    }
+                    else
+                    {
+                        float blink = Mathf.PingPong(Time.time * 12.0f, 1.0f);
+                        elevatorLedLight.color = new Color(1.0f, 0.12f, 0.12f);
+                        elevatorLedLight.intensity = blink * 2.0f;
+                    }
+                }
+                if (elevatorLedPulseTimer <= 0.0f) RefreshPortalLedStates();
+            }
+
+            if (stairLedPulseTimer > 0.0f)
+            {
+                stairLedPulseTimer = Mathf.Max(0.0f, stairLedPulseTimer - Time.deltaTime);
+                if (stairLedLight != null)
+                {
+                    if (stairLedSuccess)
+                    {
+                        stairLedLight.color = new Color(0.15f, 1.0f, 0.35f);
+                        stairLedLight.intensity = 1.9f;
+                    }
+                    else
+                    {
+                        float blink = Mathf.PingPong(Time.time * 12.0f, 1.0f);
+                        stairLedLight.color = new Color(1.0f, 0.12f, 0.12f);
+                        stairLedLight.intensity = blink * 2.0f;
+                    }
+                }
+                if (stairLedPulseTimer <= 0.0f) RefreshPortalLedStates();
+            }
+        }
+
+        /// <summary>
+        /// HUDController 중앙 조준점이 3F/4F 승강기 문 또는 비상계단 방화문을 정확히 조준 중인지 판정합니다.
+        /// </summary>
+        public bool TryEvaluateLookTarget(Camera cam, out bool isAvailableToUse)
+        {
+            return EvaluateLookTargetInternal(cam, out isAvailableToUse) != FloorLookTarget.None;
+        }
+
+        private FloorLookTarget EvaluateLookTargetInternal(Camera cam, out bool isAvailableToUse)
+        {
+            isAvailableToUse = false;
+            if (cam == null || player == null || isRespawning) return FloorLookTarget.None;
+
+            Vector3 camPos = cam.transform.position;
+            Vector3 camFwd = cam.transform.forward;
+
+            if (IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.3f, 0.58f, 0.90f))
+            {
+                isAvailableToUse = CanUseCurrentFloorElevator();
+                return FloorLookTarget.ElevatorDoor;
+            }
+
+            if (IsAimingAtTarget(camPos, camFwd, stairPortalPosition, 2.3f, 0.58f, 0.90f))
+            {
+                isAvailableToUse = CanUseCurrentFloorEmergencyStair();
+                return FloorLookTarget.EmergencyStairDoor;
+            }
+
+            return FloorLookTarget.None;
+        }
+
+        private void HandleFloorPortalInteraction()
+        {
+            FloorLookTarget target = EvaluateLookTargetInternal(playerCamera, out _);
+            if (target == FloorLookTarget.None) return;
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null || ftm.IsTransitioning) return;
+
+            if (target == FloorLookTarget.ElevatorDoor)
+            {
+                HandleElevatorPortalInteract(ftm);
+            }
+            else if (target == FloorLookTarget.EmergencyStairDoor)
+            {
+                HandleEmergencyStairPortalInteract(ftm);
+            }
+        }
+
+        private void HandleElevatorPortalInteract(FloorTransitionManager ftm)
+        {
+            if (activeFloor == FacilityFloor.ExperimentLab3F)
+            {
+                if (ftm.TryTravelByElevator(FacilityFloor.PatientWard4F))
+                {
+                    TriggerElevatorFeedback(true);
+                }
+                else
+                {
+                    TriggerElevatorFeedback(false);
+                    string msg = ftm.Progress.PowerState != FacilityPowerState.PowerRestored
+                        ? "전력이 끊겨 승강기가 작동하지 않아."
+                        : "4층 병동행 보안 키카드가 필요해. 관찰·통제실 쪽을 찾아보자.";
+                    HUDController.Instance?.ShowMonologue(msg, 3.8f);
+                }
+            }
+            else if (activeFloor == FacilityFloor.PatientWard4F)
+            {
+                if (ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
+                {
+                    TriggerElevatorFeedback(false);
+                    HUDController.Instance?.ShowMonologue("2차 정전으로 승강기가 완전히 멈췄어. 동쪽 비상계단을 이용해야 해.", 4.0f);
+                    return;
+                }
+
+                if (ftm.Progress.HasMainEntrancePass && ftm.TryTravelByElevator(FacilityFloor.Lobby1F))
+                {
+                    TriggerElevatorFeedback(true);
+                }
+                else
+                {
+                    TriggerElevatorFeedback(false);
+                    HUDController.Instance?.ShowMonologue("먼저 간호기록실에서 1층 정문 출입증을 확보해야 내려갈 수 있어.", 3.8f);
+                }
+            }
+        }
+
+        private void HandleEmergencyStairPortalInteract(FloorTransitionManager ftm)
+        {
+            if (!ftm.Progress.IsEmergencyStairwellUnlocked)
+            {
+                TriggerStairFeedback(false);
+                HUDController.Instance?.ShowMonologue("비상계단 방화문이 전자 잠금으로 닫혀 있어.", 3.4f);
+                return;
+            }
+
+            if (activeFloor == FacilityFloor.ExperimentLab3F)
+            {
+                TriggerStairFeedback(true);
+                ftm.TryTravelByEmergencyStairwell(FacilityFloor.PatientWard4F);
+                return;
+            }
+
+            if (activeFloor == FacilityFloor.PatientWard4F)
+            {
+                // 옥상 씬이 빌드/프로젝트에 존재하면 실제 옥상 씬 로드, 아직 미제작 시 4F 비상계단 상단에서 옥상 문 잠금 확인/탈출 클라이맥스 처리
+                if (ftm.HasSceneAvailable(FacilityFloor.RooftopHelipad))
+                {
+                    TriggerStairFeedback(true);
+                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
+                }
+                else if (!ftm.Progress.HasRooftopEscapeKey)
+                {
+                    TriggerStairFeedback(false);
+                    ftm.RecordCheckedLockedRooftopDoor();
+                    HUDController.Instance?.ShowMonologue("옥상 헬기장 문이 잠겨 있어... 열쇠는 4층 격리실 괴물에게 있다. 괴사 주사기로 정면 사각지대를 노려 처치하자!", 5.5f);
+                }
+                else
+                {
+                    TriggerStairFeedback(true);
+                    ftm.TriggerDirectRooftopEscapeFromStairwell();
+                }
+            }
+        }
+
+        private bool CanUseCurrentFloorElevator()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null) return false;
+
+            if (activeFloor == FacilityFloor.ExperimentLab3F)
+            {
+                return ftm.CanTravelByElevator(FacilityFloor.PatientWard4F);
+            }
+
+            if (activeFloor == FacilityFloor.PatientWard4F)
+            {
+                return ftm.Progress.HasMainEntrancePass && ftm.CanTravelByElevator(FacilityFloor.Lobby1F);
+            }
+
+            return false;
+        }
+
+        private bool CanUseCurrentFloorEmergencyStair()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            return ftm != null && ftm.Progress.IsEmergencyStairwellUnlocked;
+        }
+
+        private void TriggerElevatorFeedback(bool granted)
+        {
+            elevatorLedSuccess = granted;
+            elevatorLedPulseTimer = 1.4f;
+            ScotomaAudioManager.Instance?.PlaySfx3D(
+                granted ? ScotomaSfxId.TerminalGranted : ScotomaSfxId.TerminalDenied,
+                elevatorPortalPosition,
+                0.85f,
+                16.0f,
+                0.98f,
+                1.02f);
+        }
+
+        private void TriggerStairFeedback(bool granted)
+        {
+            stairLedSuccess = granted;
+            stairLedPulseTimer = 1.4f;
+            ScotomaAudioManager.Instance?.PlaySfx3D(
+                granted ? ScotomaSfxId.TerminalGranted : ScotomaSfxId.TerminalDenied,
+                stairPortalPosition,
+                0.85f,
+                16.0f,
+                0.98f,
+                1.02f);
+        }
+
+        private void RefreshPortalLedStates()
+        {
+            if (elevatorLedLight != null)
+            {
+                bool avail = CanUseCurrentFloorElevator();
+                elevatorLedLight.color = avail ? new Color(0.15f, 1.0f, 0.35f) : new Color(1.0f, 0.16f, 0.12f);
+                elevatorLedLight.intensity = avail ? 1.45f : 0.85f;
+            }
+
+            if (stairLedLight != null)
+            {
+                bool avail = CanUseCurrentFloorEmergencyStair();
+                stairLedLight.color = avail ? new Color(0.15f, 1.0f, 0.35f) : new Color(1.0f, 0.16f, 0.12f);
+                stairLedLight.intensity = avail ? 1.45f : 0.75f;
+            }
+        }
+
+        #endregion
+
+        #region Event Callbacks & Checkpoint Respawn
+
+        private void HandleObjectiveKeycardCollected(Keycard card)
+        {
+            RefreshPortalLedStates();
+            if (card.Role == KeycardRole.Floor3_ToElevator4F)
+            {
+                HUDController.Instance?.ShowMonologue("4층 병동 승강기 키카드를 얻었다! 엘리베이터로 돌아가 4층으로 올라가자.", 4.6f);
+            }
+            else if (card.Role == KeycardRole.Floor4_MainEntrancePass)
+            {
+                HUDController.Instance?.ShowMonologue("1층 로비 정문 출입증을 얻었다! 엘리베이터로 1층에 내려가 정문으로 탈출하자.", 4.8f);
+            }
+        }
+
+        private void HandleSyringeCollected(NecrosisSyringePickup pickup)
+        {
+            if (runtimeMonster != null)
+            {
+                runtimeMonster.PlayerHasNecrosisSyringe = true;
+            }
+            HUDController.Instance?.ShowMonologue("변이 세포 괴사 약물 주사기를 확보했다. 괴물의 정면 사각지대(±20°)에서 주입하면 처치할 수 있어.", 5.2f);
+        }
+
+        private void HandleMonsterDefeated()
+        {
+            HUDController.Instance?.ShowMonologue("괴물이 쓰러졌다! 바닥에 떨어진 옥상 열쇠를 챙겨 동쪽 비상계단으로 올라가자!", 5.2f);
+        }
+
+        private void HandleRooftopKeyCollected(Keycard key)
+        {
+            RefreshPortalLedStates();
+            HUDController.Instance?.ShowMonologue("옥상 헬기장 열쇠를 획득했다! 동쪽 비상계단 방화문으로 올라가 탈출하자!", 5.0f);
+        }
+
+        private void HandlePlayerCaught()
+        {
+            if (isRespawning) return;
+            StartCoroutine(FloorCheckpointRespawnRoutine());
+        }
+
+        /// <summary>
+        /// 괴물에게 피격 시 1층부터 처음부터 다시 시작하는 이탈 스트레스를 방지하기 위해,
+        /// 짧은 암전 충격 연출 후 현재 층의 도착 체크포인트로 즉시 리스폰합니다(수집 키카드 유지).
+        /// </summary>
+        private IEnumerator FloorCheckpointRespawnRoutine()
+        {
+            isRespawning = true;
+            if (player != null)
+            {
+                player.CanMove = false;
+            }
+
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 1.0f, 0.85f, 0.92f);
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.78f, 0.86f);
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm != null)
+            {
+                yield return ftm.PlayExternalFade(0.0f, 1.0f, 0.32f);
+            }
+            else
+            {
+                yield return new WaitForSecondsRealtime(0.35f);
+            }
+
+            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            if (runtimeMonster != null && !runtimeMonster.IsDefeated)
+            {
+                runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
+            }
+
+            HUDController.Instance?.ShowMonologue("측면 시야에 들켰어... 괴물의 정면 사각지대(±20°)나 엄폐물을 이용해 피해야 해.", 4.8f);
+
+            yield return new WaitForSecondsRealtime(0.25f);
+
+            if (ftm != null)
+            {
+                yield return ftm.PlayExternalFade(1.0f, 0.0f, 0.40f);
+            }
+
+            if (player != null)
+            {
+                player.CanMove = Cursor.lockState == CursorLockMode.Locked;
+            }
+
+            isRespawning = false;
+        }
+
+        private IEnumerator ShowDelayedMonologue(string line, float delay, float duration)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            HUDController.Instance?.ShowMonologue(line, duration);
+        }
+
+        #endregion
+
+        #region Runtime Entity Builders (No Scene Modification)
+
+        private MonsterAI SpawnRuntimeMonster(
+            Vector3 spawnPos,
+            Quaternion spawnRot,
+            Transform[] waypoints,
+            bool allowSyringe,
+            bool requireSyringe,
+            GameObject rooftopKeyObj)
+        {
+            GameObject monsterRoot = new GameObject("Runtime_Scotoma_Monster");
+            monsterRoot.hideFlags = HideFlags.DontSave;
+            monsterRoot.transform.position = spawnPos;
+            monsterRoot.transform.rotation = spawnRot;
+            runtimeObjects.Add(monsterRoot);
+
+            CapsuleCollider bodyCol = monsterRoot.AddComponent<CapsuleCollider>();
+            bodyCol.center = new Vector3(0.0f, 1.05f, 0.0f);
+            bodyCol.radius = 0.38f;
+            bodyCol.height = 2.05f;
+
+            // 어두운 복도에서도 괴물의 방향과 '양옆으로 돌출된 안구 / 정면 맹점' 특성을 직관적으로 읽을 수 있는 런타임 실루엣
+            Material fleshMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Body", new Color(0.11f, 0.10f, 0.12f), Color.black, 0.15f);
+            Material eyeGlowMat = CreateRuntimeLitMaterial("Runtime_M_Monster_SideEyes", new Color(0.95f, 0.88f, 0.65f), new Color(1.4f, 0.32f, 0.14f), 0.75f);
+            Material blindBridgeMat = CreateRuntimeLitMaterial("Runtime_M_Monster_FrontBlind", new Color(0.04f, 0.04f, 0.05f), Color.black, 0.05f);
+
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Torso", new Vector3(0.0f, 1.02f, 0.0f), new Vector3(0.50f, 0.82f, 0.34f), Quaternion.identity, fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0.0f, 1.84f, 0.06f), new Vector3(0.32f, 0.36f, 0.30f), Quaternion.identity, fleshMat);
+            // 정면 중앙은 어두운 맹점(눈 없음)으로 비워두고, 좌(-X)/우(+X) 양옆 관자놀이로 비정상적으로 돌출된 발광 안구 배치
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Front_Blind_Bridge", new Vector3(0.0f, 1.84f, 0.19f), new Vector3(0.14f, 0.10f, 0.06f), Quaternion.identity, blindBridgeMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Protruding_Eye", new Vector3(-0.18f, 1.86f, 0.05f), new Vector3(0.10f, 0.09f, 0.11f), Quaternion.identity, eyeGlowMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Protruding_Eye", new Vector3(0.18f, 1.86f, 0.05f), new Vector3(0.10f, 0.09f, 0.11f), Quaternion.identity, eyeGlowMat);
+            // 긴 팔 실루엣
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_Arm", new Vector3(-0.34f, 1.00f, 0.08f), new Vector3(0.13f, 0.56f, 0.13f), Quaternion.Euler(12.0f, 0.0f, 8.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_Arm", new Vector3(0.34f, 1.00f, 0.08f), new Vector3(0.13f, 0.56f, 0.13f), Quaternion.Euler(12.0f, 0.0f, -8.0f), fleshMat);
+
+            // 어둠 속 실루엣 판별용 미세 측면 적색 광원 (그림자 없음)
+            Light auraLight = CreateDiegeticLed("Monster_Eye_Glow", spawnPos + Vector3.up * 1.85f, new Color(1.0f, 0.25f, 0.12f));
+            auraLight.transform.SetParent(monsterRoot.transform, true);
+            auraLight.range = 2.6f;
+            auraLight.intensity = 0.75f;
+
+            MonsterAI ai = monsterRoot.AddComponent<MonsterAI>();
+            ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
+            ai.OnPlayerCaught += HandlePlayerCaught;
+            ai.OnMonsterDefeated += HandleMonsterDefeated;
+            return ai;
+        }
+
+        private Keycard SpawnRuntimeKeycard(string objectName, Vector3 worldPos, int id, KeycardRole role, Color baseColor, Color emissionColor)
+        {
+            GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cardObj.name = objectName;
+            cardObj.hideFlags = HideFlags.DontSave;
+            cardObj.transform.position = worldPos;
+            cardObj.transform.localScale = new Vector3(0.20f, 0.022f, 0.14f);
+            runtimeObjects.Add(cardObj);
+
+            Material mat = CreateRuntimeLitMaterial("Runtime_M_" + objectName, baseColor, emissionColor, 0.55f);
+            if (cardObj.TryGetComponent<Renderer>(out Renderer r))
+            {
+                r.sharedMaterial = mat;
+            }
+
+            Light glow = CreateDiegeticLed(objectName + "_Glow", worldPos + Vector3.up * 0.12f, baseColor);
+            glow.transform.SetParent(cardObj.transform, true);
+            glow.range = 1.15f;
+            glow.intensity = 1.1f;
+
+            Keycard keycard = cardObj.AddComponent<Keycard>();
+            keycard.Configure(id, role, 0.0f);
+            return keycard;
+        }
+
+        private void BindOrSpawnNecrosisSyringe(string existingObjectName, Vector3 fallbackPosition)
+        {
+            GameObject existingObj = !string.IsNullOrEmpty(existingObjectName) ? GameObject.Find(existingObjectName) : null;
+            Vector3 syringePos = existingObj != null ? existingObj.transform.position : fallbackPosition;
+
+            GameObject pickupObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            pickupObj.name = "Runtime_Necrosis_Syringe_Pickup";
+            pickupObj.hideFlags = HideFlags.DontSave;
+            pickupObj.transform.position = syringePos + Vector3.up * 0.04f;
+            pickupObj.transform.rotation = Quaternion.Euler(0.0f, 35.0f, 82.0f);
+            pickupObj.transform.localScale = new Vector3(0.06f, 0.14f, 0.06f);
+            runtimeObjects.Add(pickupObj);
+
+            Material syringeMat = CreateRuntimeLitMaterial("Runtime_M_NecrosisSyringe", new Color(0.18f, 0.95f, 0.45f), new Color(0.12f, 0.80f, 0.35f), 0.7f);
+            if (pickupObj.TryGetComponent<Renderer>(out Renderer rend))
+            {
+                rend.sharedMaterial = syringeMat;
+            }
+
+            Light bioGlow = CreateDiegeticLed("Runtime_Syringe_BioGlow", syringePos + Vector3.up * 0.16f, new Color(0.20f, 1.0f, 0.45f));
+            bioGlow.transform.SetParent(pickupObj.transform, true);
+            bioGlow.range = 1.3f;
+            bioGlow.intensity = 1.15f;
+
+            runtimeSyringePickup = pickupObj.AddComponent<NecrosisSyringePickup>();
+            runtimeSyringePickup.Configure(bioGlow, 0.0f);
+            runtimeSyringePickup.OnSyringeCollected += HandleSyringeCollected;
+        }
+
+        private Transform[] CreatePatrolWaypoints(Vector3[] points)
+        {
+            Transform[] result = new Transform[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                GameObject wpObj = new GameObject("Runtime_PatrolWP_" + i);
+                wpObj.hideFlags = HideFlags.DontSave;
+                wpObj.transform.SetParent(transform, false);
+                wpObj.transform.position = new Vector3(points[i].x, 0.0f, points[i].z);
+                result[i] = wpObj.transform;
+            }
+            return result;
+        }
+
+        private void CreateVisualPart(Transform parent, PrimitiveType type, string name, Vector3 localPos, Vector3 localScale, Quaternion localRot, Material mat)
+        {
+            GameObject part = GameObject.CreatePrimitive(type);
+            part.name = name;
+            part.hideFlags = HideFlags.DontSave;
+            Collider col = part.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPos;
+            part.transform.localRotation = localRot;
+            part.transform.localScale = localScale;
+
+            if (mat != null && part.TryGetComponent<Renderer>(out Renderer r))
+            {
+                r.sharedMaterial = mat;
+            }
+        }
+
+        private Material CreateRuntimeLitMaterial(string matName, Color baseColor, Color emissionColor, float smoothness)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit == null) urpLit = Shader.Find("Standard");
+            Material mat = new Material(urpLit)
+            {
+                name = matName,
+                hideFlags = HideFlags.DontSave
+            };
+            mat.SetColor("_BaseColor", baseColor);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (emissionColor.maxColorComponent > 0.001f)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emissionColor);
+            }
+            runtimeMaterials.Add(mat);
+            return mat;
+        }
+
+        private Light CreateDiegeticLed(string ledName, Vector3 position, Color initialColor)
+        {
+            GameObject ledObj = new GameObject(ledName);
+            ledObj.hideFlags = HideFlags.DontSave;
+            ledObj.transform.SetParent(transform, false);
+            ledObj.transform.position = position;
+
+            Light led = ledObj.AddComponent<Light>();
+            led.type = LightType.Point;
+            led.range = 1.15f;
+            led.intensity = 1.0f;
+            led.color = initialColor;
+            led.shadows = LightShadows.None;
+            return led;
+        }
+
+        private static Vector3 FindMarkerPosition(string objectName, Vector3 fallback)
+        {
+            GameObject obj = GameObject.Find(objectName);
+            return obj != null ? obj.transform.position : fallback;
+        }
+
+        private void TeleportPlayerTo(Vector3 pos, Quaternion rot)
+        {
+            if (player == null) return;
+
+            CharacterController cc = player.GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+
+            player.transform.position = pos;
+            player.transform.rotation = rot;
+            player.SetLookPitch(0.0f);
+            player.ResetVerticalVelocity();
+
+            if (cc != null) cc.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        private bool IsAimingAtTarget(Vector3 camPos, Vector3 camFwd, Vector3 targetPos, float maxDist, float hitRadius, float minDot)
+        {
+            Vector3 toTarget = targetPos - camPos;
+            float distSqr = toTarget.sqrMagnitude;
+            if (distSqr > maxDist * maxDist || distSqr < 0.0025f) return false;
+
+            float alongRay = Vector3.Dot(camFwd, toTarget);
+            if (alongRay <= 0.05f || alongRay > maxDist) return false;
+
+            float dist = Mathf.Sqrt(distSqr);
+            if (alongRay < dist * minDot) return false;
+
+            float perpDistSqr = distSqr - alongRay * alongRay;
+            if (perpDistSqr > hitRadius * hitRadius) return false;
+
+            float occlusionCheckDist = alongRay - hitRadius - 0.15f;
+            if (occlusionCheckDist > 0.08f)
+            {
+                Vector3 rayOrigin = camPos + camFwd * 0.15f;
+                if (Physics.Raycast(rayOrigin, camFwd, out RaycastHit hit, occlusionCheckDist, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Transform hitTransform = hit.transform;
+                    if (player == null || (hitTransform != player.transform && !hitTransform.IsChildOf(player.transform)))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        #endregion
+    }
+}

@@ -50,6 +50,7 @@ namespace Scotoma.Core
         [SerializeField] private Vector3 staffGateCenter = new Vector3(5.6f, 1.0f, 10.0f);
         [SerializeField] private Vector3 mainEntranceCenter = new Vector3(0.0f, 1.0f, -3.8f);
         [SerializeField] private Vector3 generatorRoomCenter = new Vector3(-22.3f, -2.5f, 14.65f);
+        [SerializeField] private Vector3 eastEmergencyStairCenter = new Vector3(9.45f, 1.25f, 15.6f);
 
         private enum LobbyLookTarget
         {
@@ -60,6 +61,7 @@ namespace Scotoma.Core
             ElevatorCallButton,
             ElevatorCabinDeparture,
             MainEntrance,
+            EmergencyStairwell1F,
             RearLadderBottom,
             RearLadderTop,
             ReturnVentHatch
@@ -92,6 +94,7 @@ namespace Scotoma.Core
         private Light gateReaderLedLight;
         private Light elevatorCallLedLight;
         private Light generatorStatusLedLight;
+        private Light emergencyStairLedLight;
         private float gateLedPulseTimer = 0.0f;
         private float elevatorLedPulseTimer = 0.0f;
         private bool gateLedLastSuccess = false;
@@ -127,9 +130,17 @@ namespace Scotoma.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void BootstrapIfLobbyScene()
         {
-            if (instance != null) return;
+            EnsureForActiveScene();
+        }
 
+        /// <summary>
+        /// 씬 전환으로 Entrance_Lobby에 재진입할 때도 퍼즐 컨트롤러를 자동 부트스트랩합니다.
+        /// </summary>
+        public static void EnsureForActiveScene()
+        {
             Scene activeScene = SceneManager.GetActiveScene();
+            if (instance != null && instance.gameObject.scene == activeScene) return;
+
             bool isLobbyStructurePresent = GameObject.Find("Lobby_Staff_Checkpoint") != null ||
                                            GameObject.Find("Electrical_Hub_16x14m") != null ||
                                            activeScene.name == "Entrance_Lobby";
@@ -199,6 +210,12 @@ namespace Scotoma.Core
                 SetStaffGateLocked(false);
             }
 
+            if (emergencyStairLedLight != null)
+            {
+                emergencyStairLedLight.color = isEmergencyStairwellUnlocked ? new Color(0.15f, 1.0f, 0.35f) : Color.clear;
+                emergencyStairLedLight.intensity = isEmergencyStairwellUnlocked ? 1.65f : 0.0f;
+            }
+
             if (ScotomaAudioManager.Instance != null)
             {
                 ScotomaAudioManager.Instance.SetFacilityPowerAudioState(
@@ -206,7 +223,26 @@ namespace Scotoma.Core
                     saved.PowerState == FacilityPowerState.SecondBlackout_Emergency);
             }
 
-            if (saved.CurrentFloor == FacilityFloor.Lobby1F && saved.PowerState == FacilityPowerState.InitialBlackout)
+            // 4층에서 정문 출입증을 챙겨 엘리베이터로 1층 로비에 복귀한 경우: 우측 엘리베이터 앞에 배치하고 복귀 독백 출력
+            if (saved.HasMainEntrancePass && player != null)
+            {
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                player.transform.position = new Vector3(2.0f, 0.05f, 15.0f);
+                player.transform.rotation = Quaternion.Euler(0.0f, 180.0f, 0.0f);
+                player.SetLookPitch(0.0f);
+                player.ResetVerticalVelocity();
+                if (cc != null) cc.enabled = true;
+                Physics.SyncTransforms();
+
+                hasShownEntryMonologue = true;
+                entryMonologueDelayTimer = -1.0f;
+                string returnLine = isEmergencyStairwellUnlocked
+                    ? "비상계단 잠금이 해제됐다. 동쪽 홀 비상계단으로 올라가자!"
+                    : "1층 정문 출입증을 들고 돌아왔다. 정문으로 가서 탈출하자.";
+                HUDController.Instance?.ShowMonologue(returnLine, 4.8f);
+            }
+            else if (saved.CurrentFloor == FacilityFloor.Lobby1F && saved.PowerState == FacilityPowerState.InitialBlackout)
             {
                 ScheduleLobbyEntryMonologue();
             }
@@ -437,6 +473,7 @@ namespace Scotoma.Core
                 : new Vector3(2.95f, 1.25f, 15.72f);
             elevatorCallLedLight = CreateDiegeticLed("Runtime_ElevatorCall_LED", elevLedPos, new Color(1.0f, 0.15f, 0.1f));
             generatorStatusLedLight = CreateDiegeticLed("Runtime_Generator_LED", new Vector3(-22.3f, -1.95f, 14.65f), new Color(1.0f, 0.2f, 0.1f));
+            emergencyStairLedLight = CreateDiegeticLed("Runtime_EastEmergencyStair_LED", eastEmergencyStairCenter + new Vector3(-0.15f, 0.15f, 0.0f), Color.clear);
 
             // 4. 1층 로비 키카드 (접수대 상판 위 런타임 스폰 — 직원 게이트 & 2층 엘리베이터 겸용)
             Keycard existingKeycard = FindAnyObjectByType<Keycard>();
@@ -587,6 +624,14 @@ namespace Scotoma.Core
                     if (hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency)
                     {
                         TriggerSecondBlackoutAndEmergencyProtocol();
+                    }
+                    break;
+
+                case LobbyLookTarget.EmergencyStairwell1F:
+                    if (isEmergencyStairwellUnlocked && FloorTransitionManager.Instance != null)
+                    {
+                        ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, eastEmergencyStairCenter, 0.85f, 16.0f, 0.98f, 1.02f);
+                        FloorTransitionManager.Instance.TryTravelByEmergencyStairwell(FacilityFloor.PatientWard4F);
                     }
                     break;
             }
@@ -872,8 +917,15 @@ namespace Scotoma.Core
                 player.TriggerFirstEncounterZoom(1.0f);
             }
 
+            if (emergencyStairLedLight != null)
+            {
+                emergencyStairLedLight.color = new Color(0.15f, 1.0f, 0.35f);
+                emergencyStairLedLight.intensity = 1.65f;
+            }
+
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PowerDownBlackout, 0.95f, 0.97f, 1.03f);
             ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(false, true);
+            HUDController.Instance?.ShowMonologue("전력이 또 끊겼어... 정문도 승강기도 막혔다! 동쪽 홀 비상계단 잠금이 풀렸으니 위로 올라가자!", 5.6f);
 
             OnEmergencyEvacuationProtocolActivated?.Invoke();
         }
@@ -1021,6 +1073,14 @@ namespace Scotoma.Core
                 return LobbyLookTarget.MainEntrance;
             }
 
+            // 5. 2차 정전 이후 개방된 동쪽 홀 지상 비상계단 출입 지점 (원본 씬 미수정, 런타임 LED 연동)
+            if (isEmergencyStairwellUnlocked &&
+                IsAimingAtTarget(camPos, camFwd, eastEmergencyStairCenter, 2.3f, 0.58f, 0.90f))
+            {
+                isAvailableToUse = true;
+                return LobbyLookTarget.EmergencyStairwell1F;
+            }
+
             return LobbyLookTarget.None;
         }
 
@@ -1163,6 +1223,11 @@ namespace Scotoma.Core
             if (gateReaderLedLight != null)
             {
                 gateReaderLedLight.intensity = 0.0f;
+            }
+
+            if (emergencyStairLedLight != null)
+            {
+                emergencyStairLedLight.intensity = 0.0f;
             }
 
             ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);

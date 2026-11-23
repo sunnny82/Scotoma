@@ -102,6 +102,11 @@ namespace Scotoma.Player
         private bool landingDipDirty = false;
         private float pitch = 0.0f;
         private float baseCameraLocalY = 1.65f;
+        private float standingControllerHeight = 1.8f;
+        private Vector3 standingControllerCenter = new Vector3(0.0f, 0.9f, 0.0f);
+        private float standingStepOffset = 0.3f;
+        private bool isNativeCrouching = false;
+        private readonly Collider[] crouchClearanceBuffer = new Collider[16];
         private float headBobTimer = 0.0f;
         private float footstepTimer = 0.0f;
         private bool footstepLeftToggle = false;
@@ -199,6 +204,13 @@ namespace Scotoma.Player
                 baseCameraLocalY = cameraTransform.localPosition.y;
             }
 
+            if (characterController != null)
+            {
+                standingControllerHeight = characterController.height;
+                standingControllerCenter = characterController.center;
+                standingStepOffset = characterController.stepOffset;
+            }
+
             if (playerCamera != null)
             {
                 defaultFOV = playerCamera.fieldOfView;
@@ -249,6 +261,7 @@ namespace Scotoma.Player
             }
 
             HandleLook();
+            UpdateNativeCrouchIfStandalone();
             HandleMovement();
             UpdateEyeStrain();
             UpdateCameraAndImmersionFeedback();
@@ -752,9 +765,54 @@ namespace Scotoma.Player
             }
         }
 
+        private void UpdateNativeCrouchIfStandalone()
+        {
+            // Entrance_Lobby에서는 BasementMapTraversal이 웅크리기를 관리하므로, 3F/4F 등 단독 씬에서만 네이티브 Ctrl 웅크리기 처리
+            if (basementTraversal != null || characterController == null) return;
+
+            bool wantsCrouch = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            if (!wantsCrouch && isNativeCrouching)
+            {
+                Vector3 p = transform.position + Vector3.up * 0.05f;
+                int hitCount = Physics.OverlapCapsuleNonAlloc(
+                    p + Vector3.up * 0.33f,
+                    p + Vector3.up * 1.47f,
+                    0.31f,
+                    crouchClearanceBuffer,
+                    ~0,
+                    QueryTriggerInteraction.Ignore);
+                if (hitCount == crouchClearanceBuffer.Length) return;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    if (!crouchClearanceBuffer[i].transform.IsChildOf(transform)) return;
+                }
+            }
+
+            if (wantsCrouch == isNativeCrouching) return;
+
+            isNativeCrouching = wantsCrouch;
+            characterController.height = wantsCrouch ? 0.85f : standingControllerHeight;
+            characterController.stepOffset = wantsCrouch ? 0.025f : standingStepOffset;
+            characterController.center = wantsCrouch
+                ? new Vector3(standingControllerCenter.x, 0.425f, standingControllerCenter.z)
+                : standingControllerCenter;
+            MovementSpeedMultiplier = wantsCrouch ? 0.38f : 1.0f;
+
+            if (cameraTransform != null)
+            {
+                Vector3 camPos = cameraTransform.localPosition;
+                camPos.y = wantsCrouch ? 0.66f : baseCameraLocalY;
+                cameraTransform.localPosition = camPos;
+            }
+        }
+
         private bool IsCrouchingInternal()
         {
             if (basementTraversal != null && basementTraversal.IsCrouched)
+            {
+                return true;
+            }
+            if (isNativeCrouching)
             {
                 return true;
             }
