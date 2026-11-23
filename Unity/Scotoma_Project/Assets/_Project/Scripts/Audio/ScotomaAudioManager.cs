@@ -157,7 +157,7 @@ namespace Scotoma.Audio
             }
 
             GameObject host = new GameObject("Scotoma_AudioManager");
-            host.hideFlags = HideFlags.DontSave;
+            DontDestroyOnLoad(host);
             instance = host.AddComponent<ScotomaAudioManager>();
         }
 
@@ -169,6 +169,7 @@ namespace Scotoma.Audio
                 return;
             }
             instance = this;
+            DontDestroyOnLoad(gameObject);
 
             LoadSavedVolumes();
             BuildAudioSourcesAndPool();
