@@ -30,7 +30,8 @@ namespace Scotoma.Audio
         BumpWallConcrete = 17,
         BumpMetal = 18,
         BumpGlass = 19,
-        BumpFurniture = 20
+        BumpFurniture = 20,
+        PaperRustle = 21
     }
 
     /// <summary>
@@ -44,7 +45,7 @@ namespace Scotoma.Audio
         private const string PrefSfxVolume = "Scotoma_SfxVolume";
         private const string PrefAmbienceVolume = "Scotoma_AmbienceVolume";
         private const int SynthSampleRate = 22050;
-        private const int SfxCount = 21;
+        private const int SfxCount = 22;
         private const int TwoDOneShotPoolSize = 4;
 
         private static ScotomaAudioManager instance;
@@ -70,6 +71,7 @@ namespace Scotoma.Audio
         [SerializeField] private AudioClip bumpMetalClip;
         [SerializeField] private AudioClip bumpGlassClip;
         [SerializeField] private AudioClip bumpFurnitureClip;
+        [SerializeField] private AudioClip paperRustleClip;
         [SerializeField] private AudioClip legStiffnessClip;
         [SerializeField] private AudioClip keycardPickupClip;
         [SerializeField] private AudioClip terminalGrantedClip;
@@ -507,6 +509,7 @@ namespace Scotoma.Audio
             resolvedSfxClips[(int)ScotomaSfxId.BumpMetal] = bumpMetalClip != null ? bumpMetalClip : SynthesizeObjectBump("Fallback_Bump_Metal", 1);
             resolvedSfxClips[(int)ScotomaSfxId.BumpGlass] = bumpGlassClip != null ? bumpGlassClip : SynthesizeObjectBump("Fallback_Bump_Glass", 2);
             resolvedSfxClips[(int)ScotomaSfxId.BumpFurniture] = bumpFurnitureClip != null ? bumpFurnitureClip : SynthesizeObjectBump("Fallback_Bump_Furniture", 3);
+            resolvedSfxClips[(int)ScotomaSfxId.PaperRustle] = paperRustleClip != null ? paperRustleClip : SynthesizePaperRustle("Fallback_Paper_Rustle");
             resolvedSfxClips[(int)ScotomaSfxId.LegStiffnessGrunt] = legStiffnessClip != null ? legStiffnessClip : SynthesizeLowPulse("Fallback_Leg_Stiffness", 0.24f, 115.0f, 68.0f);
             resolvedSfxClips[(int)ScotomaSfxId.KeycardPickup] = keycardPickupClip != null ? keycardPickupClip : SynthesizeTerminalChime("Fallback_Keycard_Pickup", 880.0f, 1320.0f, 0.16f);
             resolvedSfxClips[(int)ScotomaSfxId.TerminalGranted] = terminalGrantedClip != null ? terminalGrantedClip : SynthesizeTerminalChime("Fallback_Terminal_Granted", 740.0f, 1180.0f, 0.22f);
@@ -733,6 +736,39 @@ namespace Scotoma.Audio
                 }
 
                 data[i] = Mathf.Clamp(sample * 0.88f, -0.95f, 0.95f);
+            }
+            return CreateFallbackClip(name, data);
+        }
+
+        /// <summary>
+        /// 단서 문서 열기/닫기 시 종이 넘기는 바스락거림 음향 합성
+        /// </summary>
+        private AudioClip SynthesizePaperRustle(string name)
+        {
+            const float duration = 0.22f;
+            int count = Mathf.RoundToInt(duration * SynthSampleRate);
+            float[] data = new float[count];
+            uint seed = 0x50415045u;
+            float lp1 = 0.0f;
+            float lp2 = 0.0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SynthSampleRate;
+                float p = t / duration;
+                float n = NextNoise(ref seed);
+
+                // 고역대 종이 마찰(Band-pass 근사: 빠른 로우패스 - 느린 로우패스)
+                lp1 += (n - lp1) * 0.55f;
+                lp2 += (n - lp2) * 0.14f;
+                float band = lp1 - lp2;
+
+                // 두 번 스치는 자연스러운 종이 펼침 포락선
+                float env1 = Mathf.Sin(Mathf.Clamp01(p / 0.55f) * Mathf.PI) * 0.85f;
+                float env2 = p > 0.35f ? Mathf.Sin(Mathf.Clamp01((p - 0.35f) / 0.65f) * Mathf.PI) * 0.65f : 0.0f;
+                float env = Mathf.Max(env1, env2);
+
+                data[i] = Mathf.Clamp(band * env * 0.92f, -0.95f, 0.95f);
             }
             return CreateFallbackClip(name, data);
         }

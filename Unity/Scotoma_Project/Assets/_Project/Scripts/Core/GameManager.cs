@@ -3,6 +3,7 @@ using UnityEngine;
 using Scotoma.Player;
 using Scotoma.Monster;
 using Scotoma.Interaction;
+using Scotoma.UI;
 
 namespace Scotoma.Core
 {
@@ -130,6 +131,11 @@ namespace Scotoma.Core
                 survivalTime += Time.deltaTime;
             }
 
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame)
+            {
+                return;
+            }
+
             // ESC 키로 일시정지 / 재개 토글
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -205,12 +211,14 @@ namespace Scotoma.Core
                     break;
 
                 case GameState.GameOver:
+                    DocumentReaderUI.Instance?.ForceCloseImmediate();
                     Time.timeScale = 0.0f;
                     SetCursorState(true);
                     if (player != null) player.CanMove = false;
                     break;
 
                 case GameState.Clear:
+                    DocumentReaderUI.Instance?.ForceCloseImmediate();
                     Time.timeScale = 0.0f;
                     SetCursorState(true);
                     if (player != null) player.CanMove = false;
@@ -298,9 +306,11 @@ namespace Scotoma.Core
                 }
             }
 
-            // 4. 게임 목표 및 타이머 리셋
+            // 4. 게임 목표, 단서 열람 이력 및 타이머 리셋
             collectedKeycards = 0;
             survivalTime = 0.0f;
+            DocumentReaderUI.Instance?.ResetReadHistory();
+            ClueDocumentBinder.Instance?.ResetAllBoundDocuments();
             OnKeycardCountChanged?.Invoke(collectedKeycards);
 
             // 5. 상태를 Ready로 원복 (재도전 준비 완료)

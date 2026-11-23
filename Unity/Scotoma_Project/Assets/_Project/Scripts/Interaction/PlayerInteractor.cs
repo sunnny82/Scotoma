@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using Scotoma.Core;
 using Scotoma.Player;
+using Scotoma.UI;
 
 namespace Scotoma.Interaction
 {
@@ -76,6 +77,12 @@ namespace Scotoma.Interaction
 
         private void Update()
         {
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame)
+            {
+                ClearTarget();
+                return;
+            }
+
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
             {
                 ClearTarget();
@@ -168,6 +175,23 @@ namespace Scotoma.Interaction
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
                 CancelHold();
+                return;
+            }
+
+            // 즉발형 상호작용(HoldDuration <= 0, 단서 문서·키카드·주사기)은 GetKeyDown으로 처리하여
+            // 문서 닫기 직후 키를 잠깐 누르고 있어도 다음 프레임에 재열림되는 현상을 방지
+            if (currentTarget.HoldDuration <= 0.0f)
+            {
+                if (Input.GetKeyDown(interactKey))
+                {
+                    IInteractable completedTarget = currentTarget;
+                    CancelHold();
+                    completedTarget.OnInteractComplete();
+                }
+                else
+                {
+                    CancelHold();
+                }
                 return;
             }
 
