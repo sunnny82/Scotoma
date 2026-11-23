@@ -23,6 +23,8 @@ namespace Scotoma.EditorScripts
         public readonly List<string> PendingNotYetCreatedScenes = new List<string>();
         public readonly List<string> VerifiedEnabledStoryScenes = new List<string>();
         public string InvalidFirstScenePath = string.Empty;
+        public string SceneListSource = "Global Scene List (EditorBuildSettings)";
+        public bool IsUsingBuildProfileOverride = false;
 
         public bool HasBlockingErrors =>
             MissingExistingStoryScenes.Count > 0 ||
@@ -93,15 +95,21 @@ namespace Scotoma.EditorScripts
         }
 
         /// <summary>
-        /// 현재 EditorBuildSettings와 디스크 상의 정규 스토리 씬 목록을 대조해 검증 결과를 생성합니다.
+        /// 현재 활성 BuildProfile 오버라이드(또는 글로벌 EditorBuildSettings)와 디스크 상의 정규 스토리 씬 목록을 대조해 검증 결과를 생성합니다.
         /// </summary>
         public static BuildSceneAuditResult AuditCurrentBuildSettings()
         {
+            EditorBuildSettingsScene[] effectiveScenes = FloorSceneRegistryTools.ResolveEffectiveBuildScenes(
+                out string sourceDescription,
+                out bool isUsingBuildProfileOverride);
+
             return EvaluateBuildScenes(
                 FloorSceneRegistryTools.CanonicalStoryScenes,
                 FloorSceneRegistryTools.MainScenePath,
-                EditorBuildSettings.scenes,
-                FloorSceneRegistryTools.SceneAssetExists);
+                effectiveScenes,
+                FloorSceneRegistryTools.SceneAssetExists,
+                sourceDescription,
+                isUsingBuildProfileOverride);
         }
 
         /// <summary>
@@ -111,9 +119,17 @@ namespace Scotoma.EditorScripts
             IReadOnlyList<string> canonicalScenes,
             string requiredFirstScenePath,
             EditorBuildSettingsScene[] buildScenes,
-            Func<string, bool> sceneExistsPredicate)
+            Func<string, bool> sceneExistsPredicate,
+            string sceneListSource = "Global Scene List (EditorBuildSettings)",
+            bool isUsingBuildProfileOverride = false)
         {
-            BuildSceneAuditResult result = new BuildSceneAuditResult();
+            BuildSceneAuditResult result = new BuildSceneAuditResult
+            {
+                SceneListSource = string.IsNullOrWhiteSpace(sceneListSource)
+                    ? "Global Scene List (EditorBuildSettings)"
+                    : sceneListSource,
+                IsUsingBuildProfileOverride = isUsingBuildProfileOverride
+            };
             if (canonicalScenes == null || sceneExistsPredicate == null)
             {
                 return result;
@@ -216,6 +232,7 @@ namespace Scotoma.EditorScripts
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("=== SCOTOMA 빌드 전 씬 정합성 점검 (Pre-Build Scene Guard) ===");
+            sb.AppendLine($"[INFO] 검사 대상 씬 목록: {result.SceneListSource}");
 
             if (result.VerifiedEnabledStoryScenes.Count > 0)
             {
@@ -259,7 +276,14 @@ namespace Scotoma.EditorScripts
 
             if (result.HasBlockingErrors)
             {
-                sb.AppendLine("[ACTION] 해결 방법: Unity 상단 메뉴 'Scotoma -> Scenes -> Sync Build Settings (Main -> 1F -> 2F -> 3F -> 4F -> RF)' 실행 후 다시 확인하세요.");
+                if (result.IsUsingBuildProfileOverride)
+                {
+                    sb.AppendLine("[ACTION] 해결 방법: 메뉴 'Scotoma -> Scenes -> Sync Build Settings (Main -> 1F -> 2F -> 3F -> 4F -> RF)'를 실행해 글로벌 + 활성 BuildProfile 씬 목록을 함께 동기화하거나, Build Profiles 창에서 해당 프로필의 씬 목록을 보정하세요.");
+                }
+                else
+                {
+                    sb.AppendLine("[ACTION] 해결 방법: Unity 상단 메뉴 'Scotoma -> Scenes -> Sync Build Settings (Main -> 1F -> 2F -> 3F -> 4F -> RF)' 실행 후 다시 확인하세요.");
+                }
             }
             else
             {

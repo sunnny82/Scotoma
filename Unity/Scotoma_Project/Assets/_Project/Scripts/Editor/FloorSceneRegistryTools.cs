@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
+#if UNITY_6000_0_OR_NEWER
+using UnityEditor.Build.Profile;
+#endif
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -38,6 +41,53 @@ namespace Scotoma.EditorScripts
             return File.Exists(fullPath);
         }
 
+        /// <summary>
+        /// Unity 6 BuildProfile이 글로벌 씬 목록을 오버라이드 중이면 활성 BuildProfile의 씬 목록을,
+        /// 그렇지 않으면 기본 EditorBuildSettings.scenes를 반환합니다.
+        /// </summary>
+        internal static EditorBuildSettingsScene[] ResolveEffectiveBuildScenes(
+            out string sourceDescription,
+            out bool isUsingBuildProfileOverride)
+        {
+#if UNITY_6000_0_OR_NEWER
+            return ResolveEffectiveBuildScenesForProfile(
+                BuildProfile.GetActiveBuildProfile(),
+                EditorBuildSettings.scenes,
+                out sourceDescription,
+                out isUsingBuildProfileOverride);
+#else
+            isUsingBuildProfileOverride = false;
+            sourceDescription = "Global Scene List (EditorBuildSettings)";
+            return EditorBuildSettings.scenes ?? Array.Empty<EditorBuildSettingsScene>();
+#endif
+        }
+
+#if UNITY_6000_0_OR_NEWER
+        /// <summary>
+        /// 주어진 BuildProfile과 글로벌 씬 목록으로부터 실제 빌드에 적용될 씬 배열을 판별하는 순수 리졸버.
+        /// </summary>
+        public static EditorBuildSettingsScene[] ResolveEffectiveBuildScenesForProfile(
+            BuildProfile activeProfile,
+            EditorBuildSettingsScene[] globalScenes,
+            out string sourceDescription,
+            out bool isUsingBuildProfileOverride)
+        {
+            if (activeProfile != null && activeProfile.overrideGlobalScenes)
+            {
+                isUsingBuildProfileOverride = true;
+                string profileName = string.IsNullOrWhiteSpace(activeProfile.name) ? "(Unnamed BuildProfile)" : activeProfile.name;
+                sourceDescription = $"Active BuildProfile '{profileName}' (Override Global Scene List)";
+                return activeProfile.GetScenesForBuild() ?? activeProfile.scenes ?? Array.Empty<EditorBuildSettingsScene>();
+            }
+
+            isUsingBuildProfileOverride = false;
+            sourceDescription = activeProfile != null
+                ? $"Global Scene List (EditorBuildSettings, Active Profile: '{activeProfile.name}')"
+                : "Global Scene List (EditorBuildSettings)";
+            return globalScenes ?? Array.Empty<EditorBuildSettingsScene>();
+        }
+#endif
+
         [MenuItem("Scotoma/Scenes/Sync Build Settings (Main -> 1F -> 2F -> 3F -> 4F -> RF)", priority = 10)]
         public static void SyncBuildSettings()
         {
@@ -59,11 +109,24 @@ namespace Scotoma.EditorScripts
                 }
             }
 
-            EditorBuildSettings.scenes = nextScenes.ToArray();
+            EditorBuildSettingsScene[] sceneArray = nextScenes.ToArray();
+            EditorBuildSettings.scenes = sceneArray;
+
+            string syncedTargets = "Global Scene List (EditorBuildSettings)";
+#if UNITY_6000_0_OR_NEWER
+            BuildProfile activeProfile = BuildProfile.GetActiveBuildProfile();
+            if (activeProfile != null && activeProfile.overrideGlobalScenes)
+            {
+                activeProfile.scenes = sceneArray;
+                EditorUtility.SetDirty(activeProfile);
+                syncedTargets += $" + Active BuildProfile '{activeProfile.name}'";
+            }
+#endif
             AssetDatabase.SaveAssets();
 
             Debug.Log(
                 "[Scotoma] Build Settings 동기화 완료\n" +
+                $"• 동기화 대상: {syncedTargets}\n" +
                 $"• 등록된 스토리 씬 ({registered.Count}개): {string.Join(" -> ", registered)}\n" +
                 $"• 아직 미제작/대기 중 ({pending.Count}개): {(pending.Count > 0 ? string.Join(", ", pending) : "없음")}");
         }
@@ -120,7 +183,7 @@ namespace Scotoma.EditorScripts
 
             bool inBuild = false;
             int buildIdx = -1;
-            EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
+            EditorBuildSettingsScene[] scenes = ResolveEffectiveBuildScenes(out string sceneListSource, out _);
             for (int i = 0; i < scenes.Length; i++)
             {
                 if (scenes[i].path == Floor2ScenePath && scenes[i].enabled)
@@ -134,8 +197,8 @@ namespace Scotoma.EditorScripts
             if (fileExists)
             {
                 sb.AppendLine(inBuild
-                    ? $"[PASS] Build Settings 등록됨 (Index {buildIdx})"
-                    : "[WARN] Build Settings 미등록 — 메뉴 'Scotoma/Scenes/Sync Build Settings'를 실행하세요.");
+                    ? $"[PASS] 빌드 씬 목록 등록됨 (Index {buildIdx}, 대상: {sceneListSource})"
+                    : $"[WARN] 빌드 씬 목록 미등록 (대상: {sceneListSource}) — 메뉴 'Scotoma/Scenes/Sync Build Settings'를 실행하세요.");
             }
 
             Scene active = SceneManager.GetActiveScene();
