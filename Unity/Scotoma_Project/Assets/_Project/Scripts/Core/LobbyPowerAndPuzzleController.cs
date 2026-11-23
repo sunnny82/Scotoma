@@ -71,12 +71,9 @@ namespace Scotoma.Core
         private Camera cachedPlayerCamera;
         private BasementMapTraversal basementTraversal;
         private NextAreaElevator lobbyElevator;
-        private Transform stairLowerFlight;
-        private Transform stairLowerRamp;
-        private Vector3 stairLowerFlightInitialPos;
-        private Quaternion stairLowerFlightInitialRot;
-        private Vector3 stairLowerRampInitialPos;
-        private Quaternion stairLowerRampInitialRot;
+        private BoxCollider stairLowerRamp;
+        private BasementStairCollapseEffect stairCollapseEffect;
+        private bool wasPastStairLanding;
 
         private Transform staffGateLeaf;
         private Vector3 staffGateLeafOpenPos;
@@ -196,7 +193,7 @@ namespace Scotoma.Core
 
             if (saved.HasBasementStairCollapsed)
             {
-                TriggerStairCollapse();
+                ApplyStairCollapse(false);
             }
 
             ApplyPowerStateToEnvironment(saved.PowerState, true);
@@ -355,22 +352,18 @@ namespace Scotoma.Core
                 receptionKeycardPosition = new Vector3(b.center.x, b.max.y + 0.012f, b.center.z);
             }
 
-            // 1. 지하 철계단 하부 구간 캐싱 (붕괴 연출 및 복원용)
+            // 1. 지하 철계단 하부의 이동 경사로와 붕괴 연출 연결
             GameObject stairsRoot = GameObject.Find("Lobby_Basement_Stairs");
             if (stairsRoot != null)
             {
-                stairLowerFlight = stairsRoot.transform.Find("Steel_Stair_Lower_Flight");
-                stairLowerRamp = stairsRoot.transform.Find("Stair_Lower_Walk_Ramp");
-
-                if (stairLowerFlight != null)
+                Transform stairs = stairsRoot.transform;
+                Transform flight = stairs.Find("Steel_Stair_Lower_Flight");
+                stairLowerRamp = stairs.Find("Stair_Lower_Walk_Ramp")?.GetComponent<BoxCollider>();
+                Collider floor = stairs.Find("Stairwell_Basement_Floor")?.GetComponent<Collider>();
+                if (flight != null && stairLowerRamp != null && floor != null)
                 {
-                    stairLowerFlightInitialPos = stairLowerFlight.position;
-                    stairLowerFlightInitialRot = stairLowerFlight.rotation;
-                }
-                if (stairLowerRamp != null)
-                {
-                    stairLowerRampInitialPos = stairLowerRamp.position;
-                    stairLowerRampInitialRot = stairLowerRamp.rotation;
+                    stairCollapseEffect = gameObject.AddComponent<BasementStairCollapseEffect>();
+                    stairCollapseEffect.Initialize(flight, stairLowerRamp, stairs, floor.bounds.max.y);
                 }
             }
 
@@ -537,26 +530,28 @@ namespace Scotoma.Core
         {
             if (hasBasementStairCollapsed || player == null) return;
 
-            Vector3 p = player.transform.position;
-            // 플레이어가 철계단을 완전히 벗어나 지하 발전기실 문틀(X=-14.15) 안쪽(X <= -14.55, Y <= -2.8)에 들어선 직후 붕괴
-            // (계단 위에서 붕괴 차단 콜라이더에 끼이는 현상을 원천 방지)
-            if (p.x <= -14.55f && p.y <= -2.8f)
-            {
-                TriggerStairCollapse();
-            }
+            Vector3 position = player.transform.position;
+            stairCollapseEffect?.WarnOnDescent(position);
+            bool passedLanding = HasClearedBasementStairs(position);
+            if (passedLanding && !wasPastStairLanding) TriggerStairCollapse();
+            wasPastStairLanding = passedLanding;
+        }
+
+        private static bool HasClearedBasementStairs(Vector3 position)
+        {
+            // 지하층 문틀 안쪽까지 지나야 경사로가 사라져도 플레이어가 끼지 않는다.
+            return position.x <= -14.55f && position.y <= -2.8f;
         }
 
         public void TriggerStairCollapse()
         {
+            ApplyStairCollapse(true);
+        }
+
+        private void ApplyStairCollapse(bool animate)
+        {
             if (hasBasementStairCollapsed) return;
             hasBasementStairCollapsed = true;
-            FloorTransitionManager.Instance?.RecordBasementStairCollapsed();
-
-            if (stairLowerFlight != null)
-            {
-                stairLowerFlight.position = stairLowerFlightInitialPos + new Vector3(0.0f, -0.82f, -0.25f);
-                stairLowerFlight.rotation = stairLowerFlightInitialRot * Quaternion.Euler(26.0f, 0.0f, -14.0f);
-            }
 
             if (stairLowerRamp != null)
             {
@@ -568,14 +563,10 @@ namespace Scotoma.Core
                 runtimeStairCollapseBlocker.enabled = true;
             }
 
-            if (player != null)
-            {
-                player.TriggerFirstEncounterZoom(0.65f);
-            }
+            stairCollapseEffect?.Collapse(animate);
+            if (!animate) return;
 
-            Vector3 crashPos = stairLowerFlight != null ? stairLowerFlight.position : new Vector3(-13.25f, -2.5f, 12.1f);
-            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.StairCollapse, crashPos, 1.0f, 26.0f, 0.94f, 1.04f);
-
+            FloorTransitionManager.Instance?.RecordBasementStairCollapsed();
             OnBasementStairCollapsed?.Invoke();
         }
 
@@ -1163,6 +1154,7 @@ namespace Scotoma.Core
         public void ResetPuzzleState()
         {
             hasBasementStairCollapsed = false;
+            wasPastStairLanding = player != null && HasClearedBasementStairs(player.transform.position);
             isStaffGateLocked = false;
             gateLeafAnimating = false;
             isEmergencyStairwellUnlocked = false;
@@ -1177,11 +1169,7 @@ namespace Scotoma.Core
             gateLedPulseTimer = 0.0f;
             elevatorLedPulseTimer = 0.0f;
 
-            if (stairLowerFlight != null)
-            {
-                stairLowerFlight.position = stairLowerFlightInitialPos;
-                stairLowerFlight.rotation = stairLowerFlightInitialRot;
-            }
+            stairCollapseEffect?.ResetVisuals();
 
             if (stairLowerRamp != null)
             {
@@ -1246,12 +1234,6 @@ namespace Scotoma.Core
                 {
                     managedFacilityLights[i].intensity = originalLightIntensities[i];
                 }
-            }
-
-            if (stairLowerFlight != null)
-            {
-                stairLowerFlight.position = stairLowerFlightInitialPos;
-                stairLowerFlight.rotation = stairLowerFlightInitialRot;
             }
 
             if (stairLowerRamp != null)
