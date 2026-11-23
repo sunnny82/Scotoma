@@ -173,7 +173,6 @@ namespace Scotoma.Core
             if (runtimeFadeCanvasObj != null) return;
 
             runtimeFadeCanvasObj = new GameObject("Runtime_FloorTransition_FadeCanvas");
-            runtimeFadeCanvasObj.hideFlags = HideFlags.DontSave;
             DontDestroyOnLoad(runtimeFadeCanvasObj);
 
             Canvas canvas = runtimeFadeCanvasObj.AddComponent<Canvas>();
@@ -181,7 +180,6 @@ namespace Scotoma.Core
             canvas.sortingOrder = 500;
 
             GameObject panelObj = new GameObject("Fade_Blackout_Panel");
-            panelObj.hideFlags = HideFlags.DontSave;
             panelObj.transform.SetParent(runtimeFadeCanvasObj.transform, false);
 
             RectTransform rt = panelObj.AddComponent<RectTransform>();

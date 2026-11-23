@@ -39,14 +39,13 @@ namespace Scotoma.Core
             }
 
             GameObject host = new GameObject("Runtime_ClueDocumentBinder");
-            host.hideFlags = HideFlags.DontSave;
             ClueDocumentBinder binder = host.AddComponent<ClueDocumentBinder>();
             binder.BindCluesForScene(name);
         }
 
         private void Awake()
         {
-            if (instance != null && instance != this)
+            if (instance != null && instance != this && instance.gameObject.scene == gameObject.scene)
             {
                 Destroy(gameObject);
                 return;
@@ -104,10 +103,10 @@ namespace Scotoma.Core
 
         private void BindLobby1FClues()
         {
-            // 1. 접수대 위 메모: 1차 정전·지하 발전기·직원 게이트·1층 키카드 안내
+            // 1. 접수대 위 실제 노란 메모패드(office_notepads_yellow_pad): 1차 정전·지하 발전기·직원 게이트·1층 키카드 안내
             BindDocumentToProp(
-                "Paper_Sheet",
-                new Vector3(0.0f, 1.11f, 5.80f),
+                "office_notepads_yellow_pad",
+                new Vector3(-0.35f, 1.12f, 6.90f),
                 new ClueDocumentData
                 {
                     DocumentId = "1F_Security_Blackout_Log",
@@ -317,7 +316,6 @@ namespace Scotoma.Core
             Vector3 worldPos = existingProp != null ? existingProp.transform.position : fallbackPos;
 
             GameObject node = new GameObject("Runtime_Clue_" + data.DocumentId);
-            node.hideFlags = HideFlags.DontSave;
             node.transform.SetParent(transform, false);
             node.transform.position = worldPos + Vector3.up * 0.04f;
             runtimeNodes.Add(node);
@@ -325,12 +323,11 @@ namespace Scotoma.Core
             // 이동을 방해하지 않으면서 PlayerInteractor의 Raycast(QueryTriggerInteraction.Collide)에 정확히 잡히는 트리거 콜라이더
             BoxCollider triggerBox = node.AddComponent<BoxCollider>();
             triggerBox.isTrigger = true;
-            triggerBox.size = new Vector3(0.38f, 0.22f, 0.34f);
+            triggerBox.size = new Vector3(0.32f, 0.20f, 0.30f);
 
             // 어두운 공포 복도에서 읽지 않은 단서 문서를 자연스럽게 알아볼 수 있도록 은은한 미세 광택 부여
             bool alreadyRead = DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.HasReadDocument(data.DocumentId);
             GameObject lightObj = new GameObject("Unread_Clue_Glint");
-            lightObj.hideFlags = HideFlags.DontSave;
             lightObj.transform.SetParent(node.transform, false);
             lightObj.transform.localPosition = new Vector3(0.0f, 0.14f, 0.0f);
 
