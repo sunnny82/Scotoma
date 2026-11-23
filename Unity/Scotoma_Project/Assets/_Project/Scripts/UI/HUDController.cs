@@ -138,6 +138,14 @@ namespace Scotoma.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureRuntimeReticleHUD()
         {
+            EnsureRuntimeReticleForActiveScene();
+        }
+
+        /// <summary>
+        /// 씬 전환 직후에도 새 씬의 플레이어에게 반응형 중앙 조준점(HUDController)과 PlayerInteractor를 보장합니다.
+        /// </summary>
+        public static void EnsureRuntimeReticleForActiveScene()
+        {
             HUDController existing = FindAnyObjectByType<HUDController>();
             if (existing != null)
             {
@@ -735,6 +743,17 @@ namespace Scotoma.UI
                 if (LobbyPowerAndPuzzleController.Instance.TryEvaluateLookTarget(cam, out bool isAvailable))
                 {
                     return isAvailable
+                        ? ReticleState.InteractableAvailable
+                        : ReticleState.InteractableLocked;
+                }
+            }
+
+            // 3. 3층 실험실 및 4층 병동 설비(승강기 문, 비상계단 방화문) 조준 확인
+            if (FloorScenarioController.Instance != null && cam != null)
+            {
+                if (FloorScenarioController.Instance.TryEvaluateLookTarget(cam, out bool floorAvailable))
+                {
+                    return floorAvailable
                         ? ReticleState.InteractableAvailable
                         : ReticleState.InteractableLocked;
                 }

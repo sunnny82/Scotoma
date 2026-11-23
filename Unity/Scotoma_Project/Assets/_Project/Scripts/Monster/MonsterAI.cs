@@ -85,10 +85,12 @@ namespace Scotoma.Monster
         private int currentWaypointIndex = 0;
         private float patrolDirection = 1.0f;
         private float searchBaseYaw = 0.0f;
+        private float catchCooldownTimer = 0.0f;
         private PlayerController playerController;
 
         public event Action OnMonsterDefeated;
         public event Action OnFirstEncounterTriggered;
+        public event Action OnPlayerCaught;
 
         public MonsterState CurrentState => currentState;
         public MonsterVisionZone CurrentVisionZone => currentVisionZone;
@@ -160,6 +162,38 @@ namespace Scotoma.Monster
             ResetMonster(initialSpawnPosition, initialSpawnRotation);
         }
 
+        /// <summary>
+        /// 3F/4F 런타임 시나리오 컨트롤러에서 씬 수정 없이 괴물 순찰 경로·주사기 처치 조건·옥상 열쇠 드롭 대상을 구성합니다.
+        /// </summary>
+        public void ConfigureRuntime(
+            Transform targetPlayer,
+            GazeDetector detector,
+            Transform[] waypoints,
+            bool allowSyringe,
+            bool requireSyringe,
+            GameObject rooftopKey,
+            MonsterState initialState = MonsterState.Patrolling)
+        {
+            playerTarget = targetPlayer;
+            gazeDetector = detector;
+            playerController = targetPlayer != null ? targetPlayer.GetComponent<PlayerController>() : null;
+            patrolWaypoints = waypoints;
+            canBeInjectedWithSyringe = allowSyringe;
+            requirePlayerHasSyringeFlag = requireSyringe;
+            rooftopKeyObject = rooftopKey;
+            initialSpawnPosition = transform.position;
+            initialSpawnRotation = transform.rotation;
+            lastKnownPlayerPosition = transform.position;
+            currentWaypointIndex = 0;
+            currentState = initialState;
+            catchCooldownTimer = 0.0f;
+
+            if (gazeDetector != null)
+            {
+                gazeDetector.MonsterTarget = transform;
+            }
+        }
+
         private void Awake()
         {
             initialSpawnPosition = transform.position;
@@ -226,6 +260,11 @@ namespace Scotoma.Monster
 
         private void Update()
         {
+            if (catchCooldownTimer > 0.0f)
+            {
+                catchCooldownTimer = Mathf.Max(0.0f, catchCooldownTimer - Time.deltaTime);
+            }
+
             if (currentState == MonsterState.Defeated)
             {
                 return;
@@ -499,9 +538,18 @@ namespace Scotoma.Monster
             currentState = MonsterState.Defeated;
             hasDroppedRooftopKey = true;
 
+            // 처치 시 괴물 본체를 바닥으로 쓰러뜨리고 콜라이더를 비활성화해 드롭된 옥상 열쇠 회수를 방해하지 않도록 처리
+            transform.rotation = Quaternion.Euler(86.0f, transform.eulerAngles.y, 0.0f);
+            transform.position = new Vector3(transform.position.x, 0.25f, transform.position.z);
+            Collider monsterCol = GetComponent<Collider>();
+            if (monsterCol != null)
+            {
+                monsterCol.enabled = false;
+            }
+
             if (rooftopKeyObject != null)
             {
-                rooftopKeyObject.transform.position = transform.position + transform.forward * 0.6f + Vector3.up * 0.2f;
+                rooftopKeyObject.transform.position = new Vector3(transform.position.x, 0.24f, transform.position.z) + transform.up * 0.55f;
                 rooftopKeyObject.SetActive(true);
             }
 
@@ -556,6 +604,10 @@ namespace Scotoma.Monster
             float dz = monsterPos.z - playerPos.z;
             if ((dx * dx + dz * dz) <= (attackDistance * attackDistance))
             {
+                if (catchCooldownTimer > 0.0f) return;
+                catchCooldownTimer = 1.5f;
+
+                OnPlayerCaught?.Invoke();
                 if (GameManager.Instance != null)
                 {
                     GameManager.Instance.TriggerGameOver();
@@ -579,7 +631,14 @@ namespace Scotoma.Monster
             currentFocusTimer = 0.0f;
             currentWaypointIndex = 0;
             patrolDirection = 1.0f;
+            catchCooldownTimer = 0.0f;
             hasDroppedRooftopKey = false;
+
+            Collider monsterCol = GetComponent<Collider>();
+            if (monsterCol != null)
+            {
+                monsterCol.enabled = true;
+            }
 
             if (rooftopKeyObject != null)
             {

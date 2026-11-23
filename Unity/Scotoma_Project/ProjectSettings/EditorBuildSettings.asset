@@ -6,6 +6,15 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/Entrance_Lobby.unity
+    guid: 9c679e132a1c6b14283e545b46f63599
+  - enabled: 1
+    path: Assets/_Project/Scenes/Floor3_ExperimentLab.unity
+    guid: 51f208a84ef5ef746938552f8b318d09
+  - enabled: 1
+    path: Assets/_Project/Scenes/Floor4_PatientWard.unity
+    guid: 80e3428a83c0b154da26ed1d1262b94b
+  - enabled: 1
     path: Assets/_Project/Scenes/Main.unity
     guid: de10dddd5b7163240ac9ec61a9babbc3
   m_configObjects:
