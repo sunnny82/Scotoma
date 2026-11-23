@@ -17,9 +17,11 @@ namespace Scotoma.EditorScripts
     /// </summary>
     public static class FloorSceneRegistryTools
     {
-        private static readonly string[] CanonicalStoryScenes =
+        internal const string MainScenePath = "Assets/_Project/Scenes/Main.unity";
+
+        internal static readonly string[] CanonicalStoryScenes =
         {
-            "Assets/_Project/Scenes/Main.unity",
+            MainScenePath,
             "Assets/_Project/Scenes/Entrance_Lobby.unity",
             "Assets/_Project/Scenes/Floor2_ResearchLab.unity",
             "Assets/_Project/Scenes/Floor3_ExperimentLab.unity",
@@ -29,8 +31,9 @@ namespace Scotoma.EditorScripts
 
         private const string Floor2ScenePath = "Assets/_Project/Scenes/Floor2_ResearchLab.unity";
 
-        private static bool SceneAssetExists(string assetRelativePath)
+        internal static bool SceneAssetExists(string assetRelativePath)
         {
+            if (string.IsNullOrWhiteSpace(assetRelativePath)) return false;
             string fullPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetRelativePath));
             return File.Exists(fullPath);
         }
