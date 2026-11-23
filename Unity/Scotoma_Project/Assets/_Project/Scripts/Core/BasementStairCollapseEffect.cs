@@ -80,7 +80,6 @@ namespace Scotoma.Core
                 // Batched rails are steel boxes. Keep the authored renderer until the effect starts.
                 GameObject rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 rail.name = "Runtime_Collapse_" + part.name;
-                rail.hideFlags = HideFlags.DontSave;
                 rail.layer = part.gameObject.layer;
                 moving = rail.transform;
                 moving.SetParent(transform, false);
@@ -261,7 +260,7 @@ namespace Scotoma.Core
             dustMaterial.SetOverrideTag("RenderType", "Transparent");
             dustMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
 
-            GameObject emitter = new GameObject("Runtime_Stair_Impact_Dust") { hideFlags = HideFlags.DontSave };
+            GameObject emitter = new GameObject("Runtime_Stair_Impact_Dust");
             emitter.SetActive(false);
             emitter.transform.SetParent(transform, false);
             emitter.transform.position = new Vector3(pivot.x + fallenOffset.x, impactPoint.y + .10f, pivot.z + fallenOffset.z);

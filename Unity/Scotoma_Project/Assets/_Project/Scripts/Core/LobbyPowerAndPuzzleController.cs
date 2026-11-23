@@ -135,8 +135,8 @@ namespace Scotoma.Core
         /// </summary>
         public static void EnsureForActiveScene()
         {
+            if (instance != null) return;
             Scene activeScene = SceneManager.GetActiveScene();
-            if (instance != null && instance.gameObject.scene == activeScene) return;
 
             bool isLobbyStructurePresent = GameObject.Find("Lobby_Staff_Checkpoint") != null ||
                                            GameObject.Find("Electrical_Hub_16x14m") != null ||
@@ -144,9 +144,9 @@ namespace Scotoma.Core
 
             if (!isLobbyStructurePresent) return;
 
+            // The controller and its runtime colliders must unload with the lobby scene.
             GameObject host = new GameObject("Lobby_PowerAndPuzzle_RuntimeController");
-            host.hideFlags = HideFlags.DontSave;
-            instance = host.AddComponent<LobbyPowerAndPuzzleController>();
+            host.AddComponent<LobbyPowerAndPuzzleController>();
         }
 
         private void Awake()
@@ -415,7 +415,6 @@ namespace Scotoma.Core
             // (원본 Gate_Leaf_Open은 Static Batching 플래그가 켜져 있어 런타임 이동 시 시각 메시가 고정되므로,
             //  씬 파일을 수정하지 않고 별도 동적 차단바를 생성해 투명 벽 현상을 방지)
             GameObject gateBlockerObj = new GameObject("Runtime_StaffGate_LockCollider");
-            gateBlockerObj.hideFlags = HideFlags.DontSave;
             gateBlockerObj.transform.SetParent(transform, false);
             gateBlockerObj.transform.position = new Vector3(5.6f, 1.1f, 10.0f);
             runtimeGateBlocker = gateBlockerObj.AddComponent<BoxCollider>();
@@ -424,7 +423,6 @@ namespace Scotoma.Core
 
             GameObject barrierVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             barrierVisualObj.name = "Runtime_StaffGate_SecurityBarrier";
-            barrierVisualObj.hideFlags = HideFlags.DontSave;
             barrierVisualObj.transform.SetParent(transform, false);
             barrierVisualObj.transform.position = new Vector3(5.6f, 0.92f, 10.0f);
             barrierVisualObj.transform.localScale = new Vector3(0.01f, 0.08f, 0.08f);
@@ -453,7 +451,6 @@ namespace Scotoma.Core
 
             // 2. 지하 계단 붕괴 시 계단 역진입을 막는 런타임 콜라이더
             GameObject stairBlockerObj = new GameObject("Runtime_CollapsedStair_Collider");
-            stairBlockerObj.hideFlags = HideFlags.DontSave;
             stairBlockerObj.transform.SetParent(transform, false);
             stairBlockerObj.transform.position = new Vector3(-13.25f, -2.1f, 12.1f);
             runtimeStairCollapseBlocker = stairBlockerObj.AddComponent<BoxCollider>();
@@ -475,7 +472,6 @@ namespace Scotoma.Core
             {
                 GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 cardObj.name = "Keycard_1F_LobbyAndElevator";
-                cardObj.hideFlags = HideFlags.DontSave;
                 cardObj.transform.SetParent(transform, false);
                 cardObj.transform.position = receptionKeycardPosition;
                 cardObj.transform.localScale = new Vector3(0.18f, 0.015f, 0.12f);
@@ -510,7 +506,6 @@ namespace Scotoma.Core
         private Light CreateDiegeticLed(string name, Vector3 position, Color initialColor)
         {
             GameObject ledObj = new GameObject(name);
-            ledObj.hideFlags = HideFlags.DontSave;
             ledObj.transform.SetParent(transform, false);
             ledObj.transform.position = position;
 
