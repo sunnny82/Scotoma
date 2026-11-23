@@ -26,6 +26,8 @@ namespace Scotoma.UI
 
         private CanvasGroup rootCanvasGroup;
         private GameObject panelRoot;
+        private RectTransform cardRectTransform;
+        private LayoutElement bodyLayoutElement;
         private Text stampText;
         private Text titleText;
         private Text metaText;
@@ -212,6 +214,17 @@ namespace Scotoma.UI
                 }
             }
 
+            // 도식 유무에 따라 문서 카드 높이를 동적 최적화하여 도식 없는 메모 하단의 빈 공백 제거
+            if (cardRectTransform != null)
+            {
+                float targetCardHeight = showDiagram ? 900.0f : 620.0f;
+                cardRectTransform.sizeDelta = new Vector2(880.0f, targetCardHeight);
+            }
+            if (bodyLayoutElement != null)
+            {
+                bodyLayoutElement.preferredHeight = showDiagram ? 290.0f : 310.0f;
+            }
+
             if (footerText != null)
             {
                 footerText.text = "[E / ESC / 우클릭] 문서 닫기";
@@ -296,14 +309,11 @@ namespace Scotoma.UI
             runtimeTitleFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 30);
             runtimeBodyFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 22);
             Font fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (runtimeTitleFont != null) runtimeTitleFont.hideFlags = HideFlags.DontSave;
-            if (runtimeBodyFont != null) runtimeBodyFont.hideFlags = HideFlags.DontSave;
 
             Font titleFont = runtimeTitleFont != null ? runtimeTitleFont : fallbackFont;
             Font bodyFont = runtimeBodyFont != null ? runtimeBodyFont : fallbackFont;
 
             panelRoot = new GameObject("DocumentReader_Backdrop");
-            panelRoot.hideFlags = HideFlags.DontSave;
             panelRoot.transform.SetParent(transform, false);
             RectTransform backdropRt = panelRoot.AddComponent<RectTransform>();
             backdropRt.anchorMin = Vector2.zero;
@@ -320,16 +330,15 @@ namespace Scotoma.UI
             dimImg.color = new Color(0.03f, 0.04f, 0.05f, 0.78f);
             dimImg.raycastTarget = false;
 
-            // 기밀 문서 페이퍼 카드 (중앙 860×900)
+            // 기밀 문서 페이퍼 카드 (도식 유무에 따라 높이 동적 조정: 620px / 900px)
             GameObject cardObj = new GameObject("Dossier_PaperCard");
-            cardObj.hideFlags = HideFlags.DontSave;
             cardObj.transform.SetParent(panelRoot.transform, false);
-            RectTransform cardRt = cardObj.AddComponent<RectTransform>();
-            cardRt.anchorMin = new Vector2(0.5f, 0.5f);
-            cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRt.pivot = new Vector2(0.5f, 0.5f);
-            cardRt.anchoredPosition = Vector2.zero;
-            cardRt.sizeDelta = new Vector2(880.0f, 890.0f);
+            cardRectTransform = cardObj.AddComponent<RectTransform>();
+            cardRectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRectTransform.pivot = new Vector2(0.5f, 0.5f);
+            cardRectTransform.anchoredPosition = Vector2.zero;
+            cardRectTransform.sizeDelta = new Vector2(880.0f, 620.0f);
 
             Image cardBg = cardObj.AddComponent<Image>();
             cardBg.color = new Color(0.90f, 0.88f, 0.82f, 0.98f);
@@ -359,7 +368,6 @@ namespace Scotoma.UI
 
             // 4. 구분선
             GameObject divider = new GameObject("HeaderDivider");
-            divider.hideFlags = HideFlags.DontSave;
             divider.transform.SetParent(cardObj.transform, false);
             Image divImg = divider.AddComponent<Image>();
             divImg.color = new Color(0.24f, 0.27f, 0.30f, 0.55f);
@@ -370,10 +378,10 @@ namespace Scotoma.UI
 
             // 5. 임상 도식 영역 (Scotoma Vision Diagram 전용 — 도식 없는 문서는 자동 숨김)
             diagramSectionRoot = new GameObject("DiagramSection");
-            diagramSectionRoot.hideFlags = HideFlags.DontSave;
             diagramSectionRoot.transform.SetParent(cardObj.transform, false);
             VerticalLayoutGroup diagLayout = diagramSectionRoot.AddComponent<VerticalLayoutGroup>();
-            diagLayout.spacing = 6.0f;
+            diagLayout.padding = new RectOffset(0, 0, 4, 14);
+            diagLayout.spacing = 8.0f;
             diagLayout.childAlignment = TextAnchor.MiddleCenter;
             diagLayout.childControlWidth = true;
             diagLayout.childControlHeight = true;
@@ -381,7 +389,6 @@ namespace Scotoma.UI
             diagLayout.childForceExpandHeight = false;
 
             GameObject rawObj = new GameObject("ScotomaDiagram_RawImage");
-            rawObj.hideFlags = HideFlags.DontSave;
             rawObj.transform.SetParent(diagramSectionRoot.transform, false);
             diagramImage = rawObj.AddComponent<RawImage>();
             diagramImage.raycastTarget = false;
@@ -389,14 +396,14 @@ namespace Scotoma.UI
             rawLe.preferredWidth = 560.0f;
             rawLe.preferredHeight = 260.0f;
 
-            diagramCaptionText = CreateStyledText(diagramSectionRoot.transform, "DiagramCaption", bodyFont, 16, FontStyle.Bold, new Color(0.20f, 0.26f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 26.0f);
+            diagramCaptionText = CreateStyledText(diagramSectionRoot.transform, "DiagramCaption", bodyFont, 16, FontStyle.Bold, new Color(0.20f, 0.26f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 28.0f);
             diagramSectionRoot.SetActive(false);
 
             // 6. 본문 텍스트
-            bodyText = CreateStyledText(cardObj.transform, "BodyText", bodyFont, 21, FontStyle.Normal, new Color(0.12f, 0.14f, 0.17f, 1.0f), TextAnchor.UpperLeft, 360.0f);
+            bodyText = CreateStyledText(cardObj.transform, "BodyText", bodyFont, 21, FontStyle.Normal, new Color(0.12f, 0.14f, 0.17f, 1.0f), TextAnchor.UpperLeft, 310.0f);
             bodyText.lineSpacing = 1.32f;
-            LayoutElement bodyLe = bodyText.GetComponent<LayoutElement>();
-            bodyLe.flexibleHeight = 1.0f;
+            bodyLayoutElement = bodyText.GetComponent<LayoutElement>();
+            bodyLayoutElement.flexibleHeight = 1.0f;
 
             // 7. 하단 닫기 안내 바
             footerText = CreateStyledText(cardObj.transform, "FooterHint", bodyFont, 18, FontStyle.Bold, new Color(0.30f, 0.34f, 0.38f, 0.92f), TextAnchor.MiddleRight, 30.0f);
@@ -407,7 +414,6 @@ namespace Scotoma.UI
         private static Text CreateStyledText(Transform parent, string name, Font font, int fontSize, FontStyle style, Color color, TextAnchor alignment, float preferredHeight)
         {
             GameObject go = new GameObject(name);
-            go.hideFlags = HideFlags.DontSave;
             go.transform.SetParent(parent, false);
 
             Text txt = go.AddComponent<Text>();
@@ -438,7 +444,6 @@ namespace Scotoma.UI
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 name = "Runtime_Scotoma_VisionDiagram",
-                hideFlags = HideFlags.DontSave,
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear
             };
