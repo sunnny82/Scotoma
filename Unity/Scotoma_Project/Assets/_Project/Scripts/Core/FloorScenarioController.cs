@@ -417,15 +417,11 @@ namespace Scotoma.Core
         {
             if (player == null) return;
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
 
             if (Input.GetKeyDown(KeyCode.R) && !isRespawning)
             {
-                TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
-                player.SetMutationStageByFloor((int)activeFloor, false);
-                if (runtimeMonster != null && !runtimeMonster.IsDefeated)
-                {
-                    runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
-                }
+                RestartCurrentFloorCheckpoint();
                 return;
             }
 
@@ -439,6 +435,17 @@ namespace Scotoma.Core
             if (Input.GetKeyDown(KeyCode.E))
             {
                 HandleFloorPortalInteraction();
+            }
+        }
+
+        public void RestartCurrentFloorCheckpoint()
+        {
+            if (player == null || isRespawning) return;
+            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            player.SetMutationStageByFloor((int)activeFloor, false);
+            if (runtimeMonster != null && !runtimeMonster.IsDefeated)
+            {
+                runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
             }
         }
 

@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Scotoma.Audio;
+using Scotoma.Core;
 using Scotoma.Gaze;
 
 namespace Scotoma.Player
@@ -46,6 +47,7 @@ namespace Scotoma.Player
         [Header("Mouse Look Settings")]
         [SerializeField] private Transform cameraTransform;
         [SerializeField] private float mouseSensitivity = 2.0f;
+        [SerializeField] private bool invertY = false;
         [SerializeField] private float minPitch = -85.0f;
         [SerializeField] private float maxPitch = 85.0f;
 
@@ -239,10 +241,32 @@ namespace Scotoma.Player
             InitializeRuntimeDizzinessVolume();
         }
 
+        private void OnEnable()
+        {
+            ScotomaUserSettings.OnSettingsChanged += ApplyUserSettings;
+        }
+
+        private void OnDisable()
+        {
+            ScotomaUserSettings.OnSettingsChanged -= ApplyUserSettings;
+        }
+
         private void Start()
         {
+            ApplyUserSettings();
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
+        }
+
+        public void ApplyUserSettings()
+        {
+            mouseSensitivity = ScotomaUserSettings.MouseSensitivity;
+            invertY = ScotomaUserSettings.InvertY;
+            defaultFOV = ScotomaUserSettings.FieldOfView;
+            if (playerCamera != null && currentDizzinessIntensity <= 0.05f && firstEncounterZoomTimer <= 0.0f)
+            {
+                playerCamera.fieldOfView = defaultFOV;
+            }
         }
 
         private void OnDestroy()
@@ -346,7 +370,7 @@ namespace Scotoma.Player
 
             transform.Rotate(Vector3.up * mouseX);
 
-            pitch -= mouseY;
+            pitch += invertY ? mouseY : -mouseY;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
         }
 
