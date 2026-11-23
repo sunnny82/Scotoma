@@ -266,7 +266,6 @@ namespace Scotoma.Audio
         private AudioSource CreateLoopOr2DSource(string childName, bool loop, float spatialBlend)
         {
             GameObject go = new GameObject(childName);
-            go.hideFlags = HideFlags.DontSave;
             go.transform.SetParent(transform, false);
 
             AudioSource src = go.AddComponent<AudioSource>();
@@ -280,7 +279,6 @@ namespace Scotoma.Audio
         private AudioSource CreatePooledSpatialSource()
         {
             GameObject go = new GameObject("Pooled_3D_AudioSource");
-            go.hideFlags = HideFlags.DontSave;
             go.transform.SetParent(transform, false);
 
             AudioSource src = go.AddComponent<AudioSource>();
@@ -526,7 +524,6 @@ namespace Scotoma.Audio
         private AudioClip CreateFallbackClip(string clipName, float[] samples)
         {
             AudioClip clip = AudioClip.Create(clipName, samples.Length, 1, SynthSampleRate, false);
-            clip.hideFlags = HideFlags.DontSave;
             clip.SetData(samples, 0);
             generatedFallbackClips.Add(clip);
             return clip;

@@ -95,6 +95,8 @@ namespace Scotoma.Core
         private Light elevatorCallLedLight;
         private Light generatorStatusLedLight;
         private Light emergencyStairLedLight;
+        private Light blackoutReceptionWashLight;
+        private Light blackoutBasementGuideLight;
         private float gateLedPulseTimer = 0.0f;
         private float elevatorLedPulseTimer = 0.0f;
         private bool gateLedLastSuccess = false;
@@ -148,13 +150,12 @@ namespace Scotoma.Core
             if (!isLobbyStructurePresent) return;
 
             GameObject host = new GameObject("Lobby_PowerAndPuzzle_RuntimeController");
-            host.hideFlags = HideFlags.DontSave;
             instance = host.AddComponent<LobbyPowerAndPuzzleController>();
         }
 
         private void Awake()
         {
-            if (instance != null && instance != this)
+            if (instance != null && instance != this && instance.gameObject.scene == gameObject.scene)
             {
                 Destroy(gameObject);
                 return;
@@ -422,7 +423,6 @@ namespace Scotoma.Core
             // (원본 Gate_Leaf_Open은 Static Batching 플래그가 켜져 있어 런타임 이동 시 시각 메시가 고정되므로,
             //  씬 파일을 수정하지 않고 별도 동적 차단바를 생성해 투명 벽 현상을 방지)
             GameObject gateBlockerObj = new GameObject("Runtime_StaffGate_LockCollider");
-            gateBlockerObj.hideFlags = HideFlags.DontSave;
             gateBlockerObj.transform.SetParent(transform, false);
             gateBlockerObj.transform.position = new Vector3(5.6f, 1.1f, 10.0f);
             runtimeGateBlocker = gateBlockerObj.AddComponent<BoxCollider>();
@@ -431,7 +431,6 @@ namespace Scotoma.Core
 
             GameObject barrierVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             barrierVisualObj.name = "Runtime_StaffGate_SecurityBarrier";
-            barrierVisualObj.hideFlags = HideFlags.DontSave;
             barrierVisualObj.transform.SetParent(transform, false);
             barrierVisualObj.transform.position = new Vector3(5.6f, 0.92f, 10.0f);
             barrierVisualObj.transform.localScale = new Vector3(0.01f, 0.08f, 0.08f);
@@ -446,8 +445,7 @@ namespace Scotoma.Core
                 {
                     runtimeGateBarrierMaterial = new Material(urpLit)
                     {
-                        name = "Runtime_M_StaffGate_SecurityBar",
-                        hideFlags = HideFlags.DontSave
+                        name = "Runtime_M_StaffGate_SecurityBar"
                     };
                     runtimeGateBarrierMaterial.SetColor("_BaseColor", new Color(0.18f, 0.20f, 0.22f));
                     runtimeGateBarrierMaterial.EnableKeyword("_EMISSION");
@@ -460,14 +458,13 @@ namespace Scotoma.Core
 
             // 2. 지하 계단 붕괴 시 계단 역진입을 막는 런타임 콜라이더
             GameObject stairBlockerObj = new GameObject("Runtime_CollapsedStair_Collider");
-            stairBlockerObj.hideFlags = HideFlags.DontSave;
             stairBlockerObj.transform.SetParent(transform, false);
             stairBlockerObj.transform.position = new Vector3(-13.25f, -2.1f, 12.1f);
             runtimeStairCollapseBlocker = stairBlockerObj.AddComponent<BoxCollider>();
             runtimeStairCollapseBlocker.size = new Vector3(1.8f, 2.4f, 2.4f);
             runtimeStairCollapseBlocker.enabled = false;
 
-            // 3. 다이에제틱 단말기 LED 표시등 (직원 게이트 / 엘리베이터 호출 버튼 / 지하 발전기)
+            // 3. 다이에제틱 단말기 LED 표시등 및 1차 정전 시인성 유도등
             gateReaderLedLight = CreateDiegeticLed("Runtime_GateReader_LED", new Vector3(5.05f, 1.08f, 9.72f), Color.clear);
             Vector3 elevLedPos = lobbyElevator != null && lobbyElevator.CallButton != null
                 ? lobbyElevator.CallButton.position + new Vector3(0.0f, 0.08f, -0.06f)
@@ -476,13 +473,21 @@ namespace Scotoma.Core
             generatorStatusLedLight = CreateDiegeticLed("Runtime_Generator_LED", new Vector3(-22.3f, -1.95f, 14.65f), new Color(1.0f, 0.2f, 0.1f));
             emergencyStairLedLight = CreateDiegeticLed("Runtime_EastEmergencyStair_LED", eastEmergencyStairCenter + new Vector3(-0.15f, 0.15f, 0.0f), Color.clear);
 
+            // 1차 정전 중 접수대 상판(1F 키카드·단서 메모)과 서쪽 지하 계단 방향을 은은하게 유도하는 비상 간접등
+            blackoutReceptionWashLight = CreateDiegeticLed("Runtime_Blackout_ReceptionWash", new Vector3(-0.15f, 1.85f, 6.45f), new Color(0.85f, 0.90f, 0.95f));
+            blackoutReceptionWashLight.range = 3.4f;
+            blackoutReceptionWashLight.intensity = 0.65f;
+
+            blackoutBasementGuideLight = CreateDiegeticLed("Runtime_Blackout_BasementGuide", new Vector3(-9.5f, 2.15f, 14.2f), new Color(1.0f, 0.42f, 0.14f));
+            blackoutBasementGuideLight.range = 5.5f;
+            blackoutBasementGuideLight.intensity = 1.15f;
+
             // 4. 1층 로비 키카드 (접수대 상판 위 런타임 스폰 — 직원 게이트 & 2층 엘리베이터 겸용)
             Keycard existingKeycard = FindAnyObjectByType<Keycard>();
             if (existingKeycard == null)
             {
                 GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 cardObj.name = "Keycard_1F_LobbyAndElevator";
-                cardObj.hideFlags = HideFlags.DontSave;
                 cardObj.transform.SetParent(transform, false);
                 cardObj.transform.position = receptionKeycardPosition;
                 cardObj.transform.localScale = new Vector3(0.18f, 0.015f, 0.12f);
@@ -495,8 +500,7 @@ namespace Scotoma.Core
                     {
                         runtimeKeycardMaterial = new Material(urpLit)
                         {
-                            name = "Runtime_M_Keycard_1F",
-                            hideFlags = HideFlags.DontSave
+                            name = "Runtime_M_Keycard_1F"
                         };
                         runtimeKeycardMaterial.SetColor("_BaseColor", new Color(0.15f, 0.85f, 0.95f));
                         runtimeKeycardMaterial.EnableKeyword("_EMISSION");
@@ -517,7 +521,6 @@ namespace Scotoma.Core
         private Light CreateDiegeticLed(string name, Vector3 position, Color initialColor)
         {
             GameObject ledObj = new GameObject(name);
-            ledObj.hideFlags = HideFlags.DontSave;
             ledObj.transform.SetParent(transform, false);
             ledObj.transform.position = position;
 
@@ -978,12 +981,15 @@ namespace Scotoma.Core
             // 고도별 구역 조기 분기: 지하실 / 천장 덕트 / 1층 로비 판정 비용 최소화
             if (playerY < -1.8f)
             {
-                // 지하 발전기 / 주분전반 정밀 조준 확인 (실제 설비 전면 폭 기준 0.52m 반경)
+                // 지하 발전기 2대(EN2500 전면 조작부 Z=14.05) / 소형 분전함 / 대형 주분전반(Shield Metall rust) 다중 정밀 조준 확인
                 if (currentPowerState == FacilityPowerState.InitialBlackout)
                 {
-                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.35f, 14.65f), 2.2f, 0.52f, 0.92f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.35f, 14.65f), 2.2f, 0.52f, 0.92f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.1f, 15.6f), 2.2f, 0.52f, 0.92f))
+                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 14.05f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 14.05f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 15.25f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 15.25f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.20f, 15.60f), 2.35f, 0.56f, 0.90f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-24.85f, -1.85f, 15.05f), 2.50f, 0.68f, 0.90f))
                     {
                         isAvailableToUse = true;
                         return LobbyLookTarget.BasementGenerator;
@@ -1133,6 +1139,15 @@ namespace Scotoma.Core
                 {
                     l.intensity = originalLightIntensities[i] * intensityFactor;
                 }
+            }
+
+            if (blackoutReceptionWashLight != null)
+            {
+                blackoutReceptionWashLight.intensity = newState == FacilityPowerState.InitialBlackout ? 0.65f : 0.0f;
+            }
+            if (blackoutBasementGuideLight != null)
+            {
+                blackoutBasementGuideLight.intensity = newState == FacilityPowerState.InitialBlackout ? 1.15f : 0.0f;
             }
 
             if (elevatorCallLedLight != null)

@@ -99,14 +99,13 @@ namespace Scotoma.Core
             }
 
             GameObject host = new GameObject("Runtime_FloorScenarioController");
-            host.hideFlags = HideFlags.DontSave;
             FloorScenarioController ctrl = host.AddComponent<FloorScenarioController>();
             ctrl.InitializeForFloor(detectedFloor);
         }
 
         private void Awake()
         {
-            if (instance != null && instance != this)
+            if (instance != null && instance != this && instance.gameObject.scene == gameObject.scene)
             {
                 Destroy(gameObject);
                 return;
@@ -197,14 +196,12 @@ namespace Scotoma.Core
             if (interactor == null)
             {
                 interactor = player.gameObject.AddComponent<PlayerInteractor>();
-                interactor.hideFlags = HideFlags.DontSave;
             }
 
             gazeDetector = player.GetComponentInChildren<GazeDetector>();
             if (gazeDetector == null)
             {
                 gazeDetector = player.gameObject.AddComponent<GazeDetector>();
-                gazeDetector.hideFlags = HideFlags.DontSave;
             }
             gazeDetector.PlayerCamera = playerCamera;
             player.GazeDetector = gazeDetector;
@@ -276,13 +273,20 @@ namespace Scotoma.Core
             monsterSpawnPosition.y = 0.0f;
             monsterSpawnRotation = Quaternion.Euler(0.0f, 180.0f, 0.0f);
 
+            // 3층 직각 복도 교차점 기반 순찰 루프 (대각선 벽 관통 방지: 중앙복도 X=0 <-> 서측 우회로 X=-11, Z=6/19)
+            float lowerZ = FindMarkerPosition("West_Bypass_Lower", new Vector3(-6.75f, 0.0f, 6.0f)).z;
+            float spineX = FindMarkerPosition("West_Bypass_Spine", new Vector3(-11.0f, 0.0f, 12.5f)).x;
+            float upperZ = FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f)).z;
+            float mainX = monsterSpawnPosition.x;
+
             Transform[] waypoints3F = CreatePatrolWaypoints(new[]
             {
                 monsterSpawnPosition,
-                FindMarkerPosition("Main_Corridor", new Vector3(0.0f, 0.0f, 14.0f)),
-                FindMarkerPosition("West_Bypass_Lower", new Vector3(-6.75f, 0.0f, 6.0f)),
-                FindMarkerPosition("West_Bypass_Spine", new Vector3(-11.0f, 0.0f, 12.5f)),
-                FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f))
+                new Vector3(mainX, 0.0f, upperZ),
+                new Vector3(mainX, 0.0f, lowerZ),
+                new Vector3(spineX, 0.0f, lowerZ),
+                new Vector3(spineX, 0.0f, upperZ),
+                new Vector3(mainX, 0.0f, upperZ)
             });
 
             runtimeMonster = SpawnRuntimeMonster(monsterSpawnPosition, monsterSpawnRotation, waypoints3F, false, true, null);
@@ -798,7 +802,6 @@ namespace Scotoma.Core
             GameObject rooftopKeyObj)
         {
             GameObject monsterRoot = new GameObject("Runtime_Scotoma_Monster");
-            monsterRoot.hideFlags = HideFlags.DontSave;
             monsterRoot.transform.position = spawnPos;
             monsterRoot.transform.rotation = spawnRot;
             runtimeObjects.Add(monsterRoot);
@@ -808,26 +811,43 @@ namespace Scotoma.Core
             bodyCol.radius = 0.38f;
             bodyCol.height = 2.05f;
 
-            // 어두운 복도에서도 괴물의 방향과 '양옆으로 돌출된 안구 / 정면 맹점' 특성을 직관적으로 읽을 수 있는 런타임 실루엣
-            Material fleshMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Body", new Color(0.11f, 0.10f, 0.12f), Color.black, 0.15f);
-            Material eyeGlowMat = CreateRuntimeLitMaterial("Runtime_M_Monster_SideEyes", new Color(0.95f, 0.88f, 0.65f), new Color(1.4f, 0.32f, 0.14f), 0.75f);
-            Material blindBridgeMat = CreateRuntimeLitMaterial("Runtime_M_Monster_FrontBlind", new Color(0.04f, 0.04f, 0.05f), Color.black, 0.05f);
+            // 접지된 다리, 구부정한 상체, 길게 늘어진 팔, 그리고 양옆으로 비정상 돌출된 발광 안구를 갖춘
+            // 기형적 변이체 실루엣(어두운 복도에서 공포감과 정면 맹점 구조를 동시에 전달)
+            Material fleshMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Body", new Color(0.13f, 0.11f, 0.13f), Color.black, 0.18f);
+            Material boneMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Joints", new Color(0.20f, 0.17f, 0.18f), Color.black, 0.25f);
+            Material eyeGlowMat = CreateRuntimeLitMaterial("Runtime_M_Monster_SideEyes", new Color(0.98f, 0.86f, 0.62f), new Color(1.55f, 0.30f, 0.12f), 0.80f);
+            Material blindBridgeMat = CreateRuntimeLitMaterial("Runtime_M_Monster_FrontBlind", new Color(0.04f, 0.04f, 0.05f), Color.black, 0.06f);
 
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Torso", new Vector3(0.0f, 1.02f, 0.0f), new Vector3(0.50f, 0.82f, 0.34f), Quaternion.identity, fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0.0f, 1.84f, 0.06f), new Vector3(0.32f, 0.36f, 0.30f), Quaternion.identity, fleshMat);
-            // 정면 중앙은 어두운 맹점(눈 없음)으로 비워두고, 좌(-X)/우(+X) 양옆 관자놀이로 비정상적으로 돌출된 발광 안구 배치
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Front_Blind_Bridge", new Vector3(0.0f, 1.84f, 0.19f), new Vector3(0.14f, 0.10f, 0.06f), Quaternion.identity, blindBridgeMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Protruding_Eye", new Vector3(-0.18f, 1.86f, 0.05f), new Vector3(0.10f, 0.09f, 0.11f), Quaternion.identity, eyeGlowMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Protruding_Eye", new Vector3(0.18f, 1.86f, 0.05f), new Vector3(0.10f, 0.09f, 0.11f), Quaternion.identity, eyeGlowMat);
-            // 긴 팔 실루엣
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_Arm", new Vector3(-0.34f, 1.00f, 0.08f), new Vector3(0.13f, 0.56f, 0.13f), Quaternion.Euler(12.0f, 0.0f, 8.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_Arm", new Vector3(0.34f, 1.00f, 0.08f), new Vector3(0.13f, 0.56f, 0.13f), Quaternion.Euler(12.0f, 0.0f, -8.0f), fleshMat);
+            // 접지된 양다리 (바닥 y=0에서 골반까지 자연스럽게 이어짐)
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_Leg", new Vector3(-0.15f, 0.48f, -0.02f), new Vector3(0.16f, 0.50f, 0.17f), Quaternion.Euler(4.0f, 0.0f, 2.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_Leg", new Vector3(0.15f, 0.48f, 0.02f), new Vector3(0.16f, 0.50f, 0.17f), Quaternion.Euler(-4.0f, 0.0f, -2.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Left_Foot", new Vector3(-0.15f, 0.04f, 0.06f), new Vector3(0.14f, 0.08f, 0.28f), Quaternion.identity, boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Right_Foot", new Vector3(0.15f, 0.04f, 0.06f), new Vector3(0.14f, 0.08f, 0.28f), Quaternion.identity, boneMat);
+
+            // 구부정한 골반·흉곽·척추(전방 기울기)
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Pelvis_Torso", new Vector3(0.0f, 1.16f, 0.04f), new Vector3(0.42f, 0.44f, 0.28f), Quaternion.Euler(14.0f, 0.0f, 0.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Hunched_Shoulders", new Vector3(0.0f, 1.54f, 0.10f), new Vector3(0.56f, 0.30f, 0.34f), Quaternion.Euler(18.0f, 0.0f, 0.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Neck", new Vector3(0.0f, 1.69f, 0.16f), new Vector3(0.14f, 0.16f, 0.14f), Quaternion.Euler(28.0f, 0.0f, 0.0f), boneMat);
+
+            // 두개골 + 정면 맹점(눈 없는 어두운 안면) + 측두부 양옆 돌출 안구
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0.0f, 1.84f, 0.22f), new Vector3(0.30f, 0.34f, 0.32f), Quaternion.Euler(12.0f, 0.0f, 0.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Front_Blind_Bridge", new Vector3(0.0f, 1.84f, 0.36f), new Vector3(0.15f, 0.11f, 0.06f), Quaternion.identity, blindBridgeMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Eye_Socket", new Vector3(-0.15f, 1.85f, 0.20f), new Vector3(0.12f, 0.11f, 0.13f), Quaternion.identity, boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Eye_Socket", new Vector3(0.15f, 1.85f, 0.20f), new Vector3(0.12f, 0.11f, 0.13f), Quaternion.identity, boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Protruding_Eye", new Vector3(-0.20f, 1.85f, 0.20f), new Vector3(0.095f, 0.085f, 0.105f), Quaternion.identity, eyeGlowMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Protruding_Eye", new Vector3(0.20f, 1.85f, 0.20f), new Vector3(0.095f, 0.085f, 0.105f), Quaternion.identity, eyeGlowMat);
+
+            // 길고 기형적으로 아래로 늘어진 상완/전완 (포식자 자세)
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_UpperArm", new Vector3(-0.30f, 1.28f, 0.12f), new Vector3(0.11f, 0.30f, 0.11f), Quaternion.Euler(14.0f, 0.0f, 6.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_ForeArm", new Vector3(-0.32f, 0.80f, 0.22f), new Vector3(0.095f, 0.32f, 0.095f), Quaternion.Euler(-18.0f, 0.0f, 3.0f), boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_UpperArm", new Vector3(0.30f, 1.28f, 0.12f), new Vector3(0.11f, 0.30f, 0.11f), Quaternion.Euler(14.0f, 0.0f, -6.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_ForeArm", new Vector3(0.32f, 0.80f, 0.22f), new Vector3(0.095f, 0.32f, 0.095f), Quaternion.Euler(-18.0f, 0.0f, -3.0f), boneMat);
 
             // 어둠 속 실루엣 판별용 미세 측면 적색 광원 (그림자 없음)
-            Light auraLight = CreateDiegeticLed("Monster_Eye_Glow", spawnPos + Vector3.up * 1.85f, new Color(1.0f, 0.25f, 0.12f));
+            Light auraLight = CreateDiegeticLed("Monster_Eye_Glow", spawnPos + new Vector3(0.0f, 1.85f, 0.20f), new Color(1.0f, 0.25f, 0.12f));
             auraLight.transform.SetParent(monsterRoot.transform, true);
             auraLight.range = 2.6f;
-            auraLight.intensity = 0.75f;
+            auraLight.intensity = 0.72f;
 
             MonsterAI ai = monsterRoot.AddComponent<MonsterAI>();
             ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
@@ -840,7 +860,6 @@ namespace Scotoma.Core
         {
             GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cardObj.name = objectName;
-            cardObj.hideFlags = HideFlags.DontSave;
             cardObj.transform.position = worldPos;
             cardObj.transform.localScale = new Vector3(0.20f, 0.022f, 0.14f);
             runtimeObjects.Add(cardObj);
@@ -868,7 +887,6 @@ namespace Scotoma.Core
 
             GameObject pickupObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             pickupObj.name = "Runtime_Necrosis_Syringe_Pickup";
-            pickupObj.hideFlags = HideFlags.DontSave;
             pickupObj.transform.position = syringePos + Vector3.up * 0.04f;
             pickupObj.transform.rotation = Quaternion.Euler(0.0f, 35.0f, 82.0f);
             pickupObj.transform.localScale = new Vector3(0.06f, 0.14f, 0.06f);
@@ -896,7 +914,6 @@ namespace Scotoma.Core
             for (int i = 0; i < points.Length; i++)
             {
                 GameObject wpObj = new GameObject("Runtime_PatrolWP_" + i);
-                wpObj.hideFlags = HideFlags.DontSave;
                 wpObj.transform.SetParent(transform, false);
                 wpObj.transform.position = new Vector3(points[i].x, 0.0f, points[i].z);
                 result[i] = wpObj.transform;
@@ -908,7 +925,6 @@ namespace Scotoma.Core
         {
             GameObject part = GameObject.CreatePrimitive(type);
             part.name = name;
-            part.hideFlags = HideFlags.DontSave;
             Collider col = part.GetComponent<Collider>();
             if (col != null) Destroy(col);
 
@@ -929,8 +945,7 @@ namespace Scotoma.Core
             if (urpLit == null) urpLit = Shader.Find("Standard");
             Material mat = new Material(urpLit)
             {
-                name = matName,
-                hideFlags = HideFlags.DontSave
+                name = matName
             };
             mat.SetColor("_BaseColor", baseColor);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
@@ -946,7 +961,6 @@ namespace Scotoma.Core
         private Light CreateDiegeticLed(string ledName, Vector3 position, Color initialColor)
         {
             GameObject ledObj = new GameObject(ledName);
-            ledObj.hideFlags = HideFlags.DontSave;
             ledObj.transform.SetParent(transform, false);
             ledObj.transform.position = position;
 

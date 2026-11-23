@@ -542,16 +542,18 @@ namespace Scotoma.Player
         {
             Vector3 p = transform.position;
 
-            // 천장 환풍구 덕트 내부 또는 지하 철계단실은 금속 바닥 발소리 우선 적용
-            if (p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f))
+            // Entrance_Lobby 전용 좌표 보정: 천장 환풍구 덕트/지하 철계단실(금속) 및 1층 현관 입구 매트
+            if (gameObject.scene.name == "Entrance_Lobby")
             {
-                return ScotomaSfxId.FootstepMetal;
-            }
+                if (p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f))
+                {
+                    return ScotomaSfxId.FootstepMetal;
+                }
 
-            // 1층 현관 입구 매트 영역(Entry_Mat) 위에서는 푹신한 매트 발소리 적용
-            if (Mathf.Abs(p.y) < 0.25f && Mathf.Abs(p.x) <= 3.0f && p.z >= -3.3f && p.z <= -0.6f)
-            {
-                return ScotomaSfxId.FootstepMat;
+                if (Mathf.Abs(p.y) < 0.25f && Mathf.Abs(p.x) <= 3.0f && p.z >= -3.3f && p.z <= -0.6f)
+                {
+                    return ScotomaSfxId.FootstepMat;
+                }
             }
 
             switch (cachedGroundSurface)
@@ -996,7 +998,6 @@ namespace Scotoma.Player
             if (!Application.isPlaying || runtimeDizzinessVolume != null) return;
 
             runtimeVolumeObject = new GameObject("Player_Runtime_MutationVolume");
-            runtimeVolumeObject.hideFlags = HideFlags.DontSave;
             runtimeVolumeObject.transform.SetParent(transform, false);
 
             runtimeDizzinessVolume = runtimeVolumeObject.AddComponent<Volume>();
@@ -1006,7 +1007,6 @@ namespace Scotoma.Player
 
             runtimeDizzinessProfile = ScriptableObject.CreateInstance<VolumeProfile>();
             runtimeDizzinessProfile.name = "Runtime_MutationDizziness_Profile";
-            runtimeDizzinessProfile.hideFlags = HideFlags.DontSave;
 
             // 1. 검붉은 핏줄/호흡곤란 비네트 (Vignette)
             runtimeVignette = runtimeDizzinessProfile.Add<Vignette>(true);

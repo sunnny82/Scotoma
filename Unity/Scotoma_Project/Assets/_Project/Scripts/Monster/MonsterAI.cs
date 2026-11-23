@@ -54,8 +54,8 @@ namespace Scotoma.Monster
         [Header("4F Climax: Necrosis Syringe & Rooftop Key")]
         [SerializeField] private bool canBeInjectedWithSyringe = true;   // 괴사 약물 주사 처치 허용 여부
         [SerializeField] private bool requirePlayerHasSyringeFlag = false;
-        [SerializeField] private float syringeInjectRange = 2.45f;       // 정면 맹점에서 주사 가능한 최대 거리 (근접 1.5m보다 넓음)
-        [SerializeField] private float syringeHoldDuration = 0.45f;      // 주사기 주입 홀드 시간
+        [SerializeField] private float syringeInjectRange = 2.65f;       // 정면 맹점에서 주사 가능한 최대 거리 (PlayerInteractor 2.35m + 반경 0.38m 정합)
+        [SerializeField] private float syringeHoldDuration = 0.25f;      // 주사기 주입 홀드 시간 (접근 중 부당한 즉사 방지 밸런스)
         [SerializeField] private GameObject rooftopKeyObject;            // 처치 시 활성화/드롭할 옥상 열쇠 오브젝트
         [SerializeField] private bool hasDroppedRooftopKey = false;
 
@@ -86,6 +86,7 @@ namespace Scotoma.Monster
         private float patrolDirection = 1.0f;
         private float searchBaseYaw = 0.0f;
         private float catchCooldownTimer = 0.0f;
+        private float walkCyclePhase = 0.0f;
         private PlayerController playerController;
 
         public event Action OnMonsterDefeated;
@@ -467,7 +468,9 @@ namespace Scotoma.Monster
                 }
             }
 
-            MoveAndRotateTowards(targetPoint, patrolSpeed);
+            Vector3 navTarget = GetNavigationTarget(transform.position, targetPoint);
+            navTarget.y = transform.position.y;
+            MoveAndRotateTowards(navTarget, patrolSpeed);
         }
 
         private void ExecuteChase()
@@ -498,14 +501,51 @@ namespace Scotoma.Monster
             Vector3 currentPos = transform.position;
             Vector3 diff = targetPos - currentPos;
             diff.y = 0.0f;
+            float dist = diff.magnitude;
 
-            if (diff.sqrMagnitude > 0.002f)
+            if (dist > 0.045f)
             {
-                Quaternion targetRot = Quaternion.LookRotation(diff.normalized, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
-            }
+                Vector3 dir = diff / dist;
+                float stepDist = Mathf.Min(dist, speed * Time.deltaTime);
 
-            transform.position = Vector3.MoveTowards(currentPos, targetPos, speed * Time.deltaTime);
+                // 이동 직전 벽/기둥 충돌을 사전에 차단하고 접촉면 따라 슬라이딩 (순찰·추격 공통 벽 관통 방지)
+                Vector3 probeOrigin = currentPos + Vector3.up * 0.95f;
+                if (Physics.SphereCast(probeOrigin, 0.36f, dir, out RaycastHit hit, stepDist + 0.20f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    Transform ht = hit.transform;
+                    if (ht != transform && !ht.IsChildOf(transform) &&
+                        (playerTarget == null || (ht != playerTarget && !ht.IsChildOf(playerTarget))) &&
+                        !ht.TryGetComponent<Keycard>(out _))
+                    {
+                        Vector3 slide = Vector3.ProjectOnPlane(dir, hit.normal);
+                        slide.y = 0.0f;
+                        if (slide.sqrMagnitude > 0.01f)
+                        {
+                            dir = slide.normalized;
+                            stepDist *= 0.85f;
+                        }
+                        else
+                        {
+                            stepDist = 0.0f;
+                        }
+                    }
+                }
+
+                if (stepDist > 0.0001f)
+                {
+                    // 기괴한 보행 흔들림(Procedural Gait Sway)으로 정적인 캡슐 느낌 해소
+                    walkCyclePhase += Time.deltaTime * (speed * 2.6f);
+                    float gaitRoll = Mathf.Sin(walkCyclePhase) * 3.4f;
+                    float gaitPitch = Mathf.Abs(Mathf.Cos(walkCyclePhase)) * 2.2f;
+                    Quaternion lookRot = Quaternion.LookRotation(dir, Vector3.up);
+                    Quaternion targetRot = lookRot * Quaternion.Euler(gaitPitch, 0.0f, gaitRoll);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+
+                    Vector3 nextPos = currentPos + dir * stepDist;
+                    nextPos.y = initialSpawnPosition.y;
+                    transform.position = nextPos;
+                }
+            }
         }
 
         /// <summary>
