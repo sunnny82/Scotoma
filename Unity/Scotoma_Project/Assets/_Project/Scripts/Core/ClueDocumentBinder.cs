@@ -31,6 +31,7 @@ namespace Scotoma.Core
 
             string name = activeScene.name;
             if (name != "Entrance_Lobby" &&
+                name != "Floor2_ResearchLab" &&
                 name != "Map_Blockout_A" &&
                 name != "Floor3_ExperimentLab" &&
                 name != "Floor4_PatientWard")
@@ -89,8 +90,11 @@ namespace Scotoma.Core
                 case "Entrance_Lobby":
                     BindLobby1FClues();
                     break;
+                case "Floor2_ResearchLab":
+                    BindResearchLab2FClues(false);
+                    break;
                 case "Map_Blockout_A":
-                    BindResearchLab2FClues();
+                    BindResearchLab2FClues(true);
                     break;
                 case "Floor3_ExperimentLab":
                     BindExperimentLab3FClues();
@@ -145,10 +149,11 @@ namespace Scotoma.Core
                 });
         }
 
-        private void BindResearchLab2FClues()
+        private void BindResearchLab2FClues(bool useBlockoutFallbackCoords)
         {
-            BindDocumentToProp(
-                "Hall_Duty_Log",
+            BindDocumentToFirstProp(
+                new[] { "Clue_2F_Vision_Report", "Hall_Duty_Log", "Research_Desk_Log", "Office_Binder" },
+                useBlockoutFallbackCoords,
                 new Vector3(-4.85f, 1.06f, 13.31f),
                 new ClueDocumentData
                 {
@@ -166,8 +171,9 @@ namespace Scotoma.Core
                     DiagramType = ClueDiagramType.ScotomaVisionDiagram
                 });
 
-            BindDocumentToProp(
-                "Observation_Logbook",
+            BindDocumentToFirstProp(
+                new[] { "Clue_2F_Necrosis_Protocol", "Observation_Logbook", "Analysis_Report", "Lab_Clipboard" },
+                useBlockoutFallbackCoords,
                 new Vector3(5.39f, 0.80f, 34.50f),
                 new ClueDocumentData
                 {
@@ -310,11 +316,61 @@ namespace Scotoma.Core
                 });
         }
 
+        private void BindDocumentToFirstProp(string[] candidatePropNames, bool allowFallbackCoord, Vector3 fallbackPos, ClueDocumentData data)
+        {
+            if (HasExistingClueWithId(data.DocumentId)) return;
+
+            GameObject foundProp = null;
+            if (candidatePropNames != null)
+            {
+                for (int i = 0; i < candidatePropNames.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(candidatePropNames[i])) continue;
+                    foundProp = GameObject.Find(candidatePropNames[i]);
+                    if (foundProp != null) break;
+                }
+            }
+
+            if (foundProp != null)
+            {
+                SpawnClueNodeAt(foundProp.transform.position, data);
+                return;
+            }
+
+            if (allowFallbackCoord)
+            {
+                SpawnClueNodeAt(fallbackPos, data);
+            }
+            else
+            {
+                Debug.Log($"[ClueDocumentBinder] 2층 단서 '{data.DocumentId}' 마커({string.Join(" / ", candidatePropNames)})를 찾지 못해 스폰을 생략했습니다. Scotoma/Scenes/Create Floor2 Gameplay Marker Stubs로 마커를 배치하세요.");
+            }
+        }
+
+        private static bool HasExistingClueWithId(string documentId)
+        {
+            if (string.IsNullOrEmpty(documentId)) return false;
+            ClueDocument[] existing = FindObjectsByType<ClueDocument>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null && existing[i].Data.DocumentId == documentId)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void BindDocumentToProp(string propName, Vector3 fallbackPos, ClueDocumentData data)
         {
+            if (HasExistingClueWithId(data.DocumentId)) return;
             GameObject existingProp = !string.IsNullOrEmpty(propName) ? GameObject.Find(propName) : null;
             Vector3 worldPos = existingProp != null ? existingProp.transform.position : fallbackPos;
+            SpawnClueNodeAt(worldPos, data);
+        }
 
+        private void SpawnClueNodeAt(Vector3 worldPos, ClueDocumentData data)
+        {
             GameObject node = new GameObject("Runtime_Clue_" + data.DocumentId);
             node.transform.SetParent(transform, false);
             node.transform.position = worldPos + Vector3.up * 0.04f;
