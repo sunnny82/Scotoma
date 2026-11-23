@@ -295,6 +295,7 @@ namespace Scotoma.Core
         {
             if (player == null) return;
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
 
             if (Input.GetKeyDown(KeyCode.R))
             {
