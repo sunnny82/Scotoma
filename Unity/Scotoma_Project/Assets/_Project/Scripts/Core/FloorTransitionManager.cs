@@ -7,6 +7,10 @@ using Scotoma.Audio;
 using Scotoma.Interaction;
 using Scotoma.Monster;
 using Scotoma.Player;
+using Scotoma.UI;
+#if UNITY_EDITOR
+using UnityEditor.SceneManagement;
+#endif
 
 namespace Scotoma.Core
 {
@@ -95,6 +99,7 @@ namespace Scotoma.Core
         [SerializeField] private float fadeDuration = 0.45f;
 
         private bool isTransitioning = false;
+        private bool lastArrivalViaStairwell = false;
         private CanvasGroup runtimeFadeGroup;
         private GameObject runtimeFadeCanvasObj;
         private Coroutine activeTransitionCoroutine;
@@ -106,6 +111,7 @@ namespace Scotoma.Core
         public RunProgressState Progress => progress;
         public FacilityFloor CurrentFloor => progress.CurrentFloor;
         public bool IsTransitioning => isTransitioning;
+        public bool LastArrivalViaStairwell => lastArrivalViaStairwell;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureFloorTransitionManager()
@@ -196,7 +202,81 @@ namespace Scotoma.Core
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            HUDController.EnsureRuntimeReticleForActiveScene();
+            LobbyPowerAndPuzzleController.EnsureForActiveScene();
+            FloorScenarioController.EnsureForActiveScene();
             ApplyPersistentStateToActiveScene();
+        }
+
+        /// <summary>
+        /// 에디터에서 3F/4F 씬을 직접 열어 Play할 때 층 상태·전력 상태를 즉시 정합합니다.
+        /// </summary>
+        public void SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor floor)
+        {
+            progress.CurrentFloor = floor;
+            if (floor >= FacilityFloor.ResearchLab2F && progress.PowerState == FacilityPowerState.InitialBlackout)
+            {
+                progress.PowerState = FacilityPowerState.PowerRestored;
+                progress.HasLobby1FKeycard = true;
+                progress.HasBasementStairCollapsed = true;
+                progress.IsStaffGateUnlockedAfterPower = true;
+            }
+            if (floor >= FacilityFloor.ExperimentLab3F)
+            {
+                progress.HasFloor2To3FKeycard = true;
+            }
+            if (floor >= FacilityFloor.PatientWard4F)
+            {
+                progress.HasFloor3To4FKeycard = true;
+            }
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordCheckedLockedRooftopDoor()
+        {
+            progress.HasCheckedLockedRooftopDoor = true;
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        /// <summary>
+        /// 옥상 헬기장 씬 미제작 단계에서 4층 비상계단 방화문 + 옥상 열쇠 보유 시 최종 탈출 엔딩을 실행합니다.
+        /// </summary>
+        public void TriggerDirectRooftopEscapeFromStairwell()
+        {
+            if (isTransitioning || !progress.HasRooftopEscapeKey) return;
+            StartCoroutine(DirectRooftopEscapeRoutine());
+        }
+
+        private IEnumerator DirectRooftopEscapeRoutine()
+        {
+            isTransitioning = true;
+            PlayerController currentPlayer = FindAnyObjectByType<PlayerController>();
+            if (currentPlayer != null)
+            {
+                currentPlayer.CanMove = false;
+            }
+
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalGranted, 0.95f, 0.98f, 1.04f);
+            yield return FadeOverlay(0.0f, 1.0f, 0.85f);
+
+            progress.CurrentFloor = FacilityFloor.RooftopHelipad;
+            progress.HasEscapedRooftop = true;
+            OnProgressChanged?.Invoke(progress);
+            OnRooftopEscapeEndingTriggered?.Invoke();
+
+            HUDController.Instance?.ShowMonologue("옥상 헬기장 문을 열었다... 드디어 유전자 조작 연구소에서 탈출했다! (CLEAR)", 8.0f);
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.TriggerVictory();
+            }
+
+            isTransitioning = false;
+        }
+
+        public IEnumerator PlayExternalFade(float from, float to, float duration)
+        {
+            yield return FadeOverlay(from, to, duration);
         }
 
         /// <summary>
@@ -394,8 +474,32 @@ namespace Scotoma.Core
         }
 
         /// <summary>
+        /// 대상 층의 Unity 씬이 Build Settings(또는 에디터 프로젝트 경로)에 실제 존재하는지 판별합니다.
+        /// </summary>
+        public bool HasSceneAvailable(FacilityFloor floor)
+        {
+            string sceneName = GetSceneNameForFloor(floor);
+            if (string.IsNullOrWhiteSpace(sceneName)) return false;
+
+            if (Application.CanStreamedLevelBeLoaded(sceneName))
+            {
+                return true;
+            }
+
+#if UNITY_EDITOR
+            string editorScenePath = "Assets/_Project/Scenes/" + sceneName + ".unity";
+            if (System.IO.File.Exists(editorScenePath))
+            {
+                return true;
+            }
+#endif
+            return false;
+        }
+
+        /// <summary>
         /// 현재 층에서 스토리 흐름상 다음 엘리베이터 목적지 층을 자동 계산해 이동을 시도합니다.
-        /// (1F -> 2F -> 3F -> 4F -> [정문 출입증 획득 시] 1F 하강)
+        /// (1F -> 2F -> 3F -> 4F -> [정문 출입증 획득 시] 1F 하강;
+        ///  2층 씬이 아직 미제작인 경우 1F에서 곧바로 3F 실험실로 브리지 전환)
         /// </summary>
         public bool TryTravelToNextElevatorDestination()
         {
@@ -403,7 +507,20 @@ namespace Scotoma.Core
             switch (progress.CurrentFloor)
             {
                 case FacilityFloor.Lobby1F:
-                    next = FacilityFloor.ResearchLab2F;
+                    if (HasSceneAvailable(FacilityFloor.ResearchLab2F))
+                    {
+                        next = FacilityFloor.ResearchLab2F;
+                    }
+                    else if (HasSceneAvailable(FacilityFloor.ExperimentLab3F) && progress.HasLobby1FKeycard)
+                    {
+                        // 2층 연구실 씬 미제작 단계: 1F 키카드 인증 후 3층 임상 실험실 씬으로 자동 브리지
+                        progress.HasFloor2To3FKeycard = true;
+                        next = FacilityFloor.ExperimentLab3F;
+                    }
+                    else
+                    {
+                        next = FacilityFloor.ResearchLab2F;
+                    }
                     break;
                 case FacilityFloor.ResearchLab2F:
                     next = FacilityFloor.ExperimentLab3F;
@@ -450,14 +567,16 @@ namespace Scotoma.Core
             // 1. 암전 페이드 아웃
             yield return FadeOverlay(0.0f, 1.0f, fadeDuration);
 
-            // 2. 층 상태 갱신 및 대상 씬이 Build Settings에 등록되어 있으면 로드
+            // 2. 층 상태 갱신 및 대상 씬이 Build Settings(또는 에디터 경로)에 존재하면 실제 씬 로드
             progress.CurrentFloor = targetFloor;
-            string targetSceneName = GetSceneNameForFloor(targetFloor);
-            bool shouldLoadScene = !string.IsNullOrWhiteSpace(targetSceneName) &&
-                                   SceneManager.GetActiveScene().name != targetSceneName &&
-                                   Application.CanStreamedLevelBeLoaded(targetSceneName);
+            lastArrivalViaStairwell = !viaElevator;
 
-            if (shouldLoadScene)
+            string targetSceneName = GetSceneNameForFloor(targetFloor);
+            bool differentScene = !string.IsNullOrWhiteSpace(targetSceneName) &&
+                                  SceneManager.GetActiveScene().name != targetSceneName;
+            bool inBuildSettings = differentScene && Application.CanStreamedLevelBeLoaded(targetSceneName);
+
+            if (inBuildSettings)
             {
                 AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(targetSceneName);
                 while (asyncLoad != null && !asyncLoad.isDone)
@@ -465,6 +584,18 @@ namespace Scotoma.Core
                     yield return null;
                 }
             }
+#if UNITY_EDITOR
+            else if (differentScene && System.IO.File.Exists("Assets/_Project/Scenes/" + targetSceneName + ".unity"))
+            {
+                AsyncOperation editorLoad = EditorSceneManager.LoadSceneAsyncInPlayMode(
+                    "Assets/_Project/Scenes/" + targetSceneName + ".unity",
+                    new LoadSceneParameters(LoadSceneMode.Single));
+                while (editorLoad != null && !editorLoad.isDone)
+                {
+                    yield return null;
+                }
+            }
+#endif
             else
             {
                 // 상위 층 씬 미제작/미등록 단계에서는 현재 씬을 유지한 채 층 상태 및 변이 단계만 즉시 동기화
