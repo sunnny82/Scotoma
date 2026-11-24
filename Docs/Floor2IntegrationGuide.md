@@ -43,12 +43,12 @@ Scotoma → Scenes → Create Floor2 Gameplay Marker Stubs
 ### 3단계: Build Settings 동기화 및 검증
 Unity 상단 메뉴에서 아래 항목을 차례로 실행합니다:
 1. **`Scotoma → Scenes → Sync Build Settings (Main -> 1F -> 2F -> 3F -> 4F -> RF)`**
-   - `EditorBuildSettings.asset`에 스토리 순서대로 2층 씬을 자동 등록합니다.
+   - `EditorBuildSettings.asset`에 스토리 순서대로 2층 씬을 자동 등록합니다. (Unity 6 `BuildProfile`에서 `Override Global Scene List`가 켜져 있으면 활성 프로필의 커스텀 씬 목록도 함께 동기화합니다.)
 2. **`Scotoma → Scenes → Validate Floor2 Integration`**
    - 콘솔에 `[PASS]` / `[WARN]` / `[FAIL]` 체크리스트가 출력됩니다.
 3. **`Scotoma → Scenes → Validate Build Settings (Pre-Build Check)`** *(선택 — 빌드 시에도 자동 실행)*
-   - 빌드 직전 자동 가드(`BuildSceneValidationGuard`, `IPreprocessBuildWithReport`)를 미리 실행해 누락·비활성·깨진 씬 여부를 점검합니다.
-   - 2층 씬 파일이 프로젝트에 존재하는데 Build Settings 등록을 깜빡한 채 플레이어 빌드를 시도하면, 빌드가 자동으로 차단(`BuildFailedException`)되어 `.exe` 빌드에서 2층이 건너뛰어지는 실수를 원천 방지합니다.
+   - 빌드 직전 자동 가드(`BuildSceneValidationGuard`, `IPreprocessBuildWithReport`)를 미리 실행해 글로벌 `EditorBuildSettings` 또는 활성 Unity 6 `BuildProfile`의 커스텀 씬 오버라이드 목록을 대상으로 누락·비활성·깨진 씬 여부를 점검합니다.
+   - 2층 씬 파일이 프로젝트에 존재하는데 Build Settings(또는 활성 `BuildProfile`) 등록을 깜빡한 채 플레이어 빌드를 시도하면, 빌드가 자동으로 차단(`BuildFailedException`)되어 `.exe` 빌드에서 2층이 건너뛰어지는 실수를 원천 방지합니다.
 
 ---
 
