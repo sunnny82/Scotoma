@@ -27,7 +27,7 @@ namespace Scotoma.UI
             VictoryEnding = 4
         }
 
-        private const int TotalClueCount = 10;
+        private const int TotalClueCount = 11;
 
         private static PauseAndOptionsUI instance;
         public static PauseAndOptionsUI Instance => instance;
@@ -190,7 +190,8 @@ namespace Scotoma.UI
 
         private void Update()
         {
-            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame)
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
+                BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
             {
                 return;
             }
@@ -230,7 +231,7 @@ namespace Scotoma.UI
 
         public void TogglePause()
         {
-            if (DocumentReaderUI.IsReading || mode == OverlayMode.VictoryEnding) return;
+            if (DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || mode == OverlayMode.VictoryEnding) return;
             if (isOpen)
             {
                 ResumeGame();

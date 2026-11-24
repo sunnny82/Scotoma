@@ -131,6 +131,7 @@ namespace Scotoma.Player
         {
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
+            if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (Input.GetKeyDown(KeyCode.R))
             {

@@ -17,6 +17,7 @@ namespace Scotoma.Core
 
         private readonly List<GameObject> runtimeNodes = new List<GameObject>(12);
         private readonly List<ClueDocument> boundDocuments = new List<ClueDocument>(12);
+        private readonly List<Material> runtimeMaterials = new List<Material>(4);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void BootstrapOnInitialLoad()
@@ -70,6 +71,15 @@ namespace Scotoma.Core
             }
             runtimeNodes.Clear();
             boundDocuments.Clear();
+
+            for (int i = 0; i < runtimeMaterials.Count; i++)
+            {
+                if (runtimeMaterials[i] != null)
+                {
+                    Destroy(runtimeMaterials[i]);
+                }
+            }
+            runtimeMaterials.Clear();
         }
 
         public void ResetAllBoundDocuments()
@@ -147,6 +157,30 @@ namespace Scotoma.Core
                         "   예비 열쇠는 4층 격리실 보안 주임이 직접 관리한다.",
                     DiagramType = ClueDiagramType.None
                 });
+
+            // 3. 지하 1층 전기실 중앙 공구함 상판 위 배전 복구 지침서 (1차 정전 주분전반 5스위치 부하 밸런싱 퍼즐 단서)
+            BindDocumentToSurfaceProp(
+                new[] { "Electrical_Tool_Chest", "Electrical_Maintenance_Shelf", "Hub_Fuse_Worktop" },
+                new Vector3(0.0f, 0.008f, 0.0f),
+                new Vector3(-22.30f, -1.88f, 10.63f),
+                new ClueDocumentData
+                {
+                    DocumentId = "B1_Electrical_Breaker_Manual",
+                    ClassificationStamp = "FACILITY MAINTENANCE // B1 ELECTRICAL HUB",
+                    Title = "지하 1층 비상 주분전반 복구 지침서",
+                    MetadataLine = "문서번호: SC-EL-01  |  위치: 지하 1층 전기실 정비 구역",
+                    BodyText =
+                        "1차 정전 발생 시 중앙 기계실의 휴대용 발전기 2대는 서쪽 벽 대형 [비상 주분전반]의\n" +
+                        "차단기 출력이 정격 부하에 정확히 동기화되어야 자동 기동된다.\n\n" +
+                        "1. 비상 발전기 정격 허용 부하는 정확히 [60 kW]이다.\n" +
+                        "   60 kW를 초과하면 과부하 보호 릴레이가 작동해 모든 차단기가 즉시 트립(초기화)된다.\n\n" +
+                        "2. 건물 복구 및 상층부 이동을 위해 [SW-01 비상 조명(+15 kW)]과\n" +
+                        "   [SW-03 중앙 승강기(+25 kW)] 두 필수 회로는 반드시 투입해야 한다.\n\n" +
+                        "3. 남은 정격 여유분(20 kW)에 맞는 보조 회로를 조합해 정확히 60 kW를 맞출 것.\n" +
+                        "   ※ 주의: 냉각수 펌프(+35 kW)는 고부하 설비이므로 비상 복구 시 함께 투입하면 과부하가 발생한다.",
+                    DiagramType = ClueDiagramType.None
+                },
+                true);
         }
 
         private void BindResearchLab2FClues(bool useBlockoutFallbackCoords)
@@ -366,15 +400,75 @@ namespace Scotoma.Core
             if (HasExistingClueWithId(data.DocumentId)) return;
             GameObject existingProp = !string.IsNullOrEmpty(propName) ? GameObject.Find(propName) : null;
             Vector3 worldPos = existingProp != null ? existingProp.transform.position : fallbackPos;
-            SpawnClueNodeAt(worldPos, data);
+            SpawnClueNodeAt(worldPos, data, false);
         }
 
-        private void SpawnClueNodeAt(Vector3 worldPos, ClueDocumentData data)
+        private void BindDocumentToSurfaceProp(
+            string[] candidatePropNames,
+            Vector3 topSurfaceOffset,
+            Vector3 fallbackPos,
+            ClueDocumentData data,
+            bool spawnPaperVisual)
+        {
+            if (HasExistingClueWithId(data.DocumentId)) return;
+
+            GameObject foundProp = null;
+            if (candidatePropNames != null)
+            {
+                for (int i = 0; i < candidatePropNames.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(candidatePropNames[i])) continue;
+                    foundProp = GameObject.Find(candidatePropNames[i]);
+                    if (foundProp != null) break;
+                }
+            }
+
+            Vector3 worldPos = fallbackPos;
+            if (foundProp != null)
+            {
+                Renderer[] propRends = foundProp.GetComponentsInChildren<Renderer>(true);
+                bool hasBounds = false;
+                Bounds b = new Bounds();
+                for (int i = 0; i < propRends.Length; i++)
+                {
+                    if (propRends[i] == null) continue;
+                    if (!hasBounds)
+                    {
+                        b = propRends[i].bounds;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        b.Encapsulate(propRends[i].bounds);
+                    }
+                }
+
+                if (hasBounds)
+                {
+                    float clampedOffsetX = Mathf.Clamp(topSurfaceOffset.x, -b.extents.x * 0.72f, b.extents.x * 0.72f);
+                    float clampedOffsetZ = Mathf.Clamp(topSurfaceOffset.z, -b.extents.z * 0.65f, b.extents.z * 0.65f);
+                    worldPos = new Vector3(b.center.x + clampedOffsetX, b.max.y + topSurfaceOffset.y, b.center.z + clampedOffsetZ);
+                }
+                else
+                {
+                    worldPos = foundProp.transform.position + topSurfaceOffset;
+                }
+            }
+
+            SpawnClueNodeAt(worldPos, data, spawnPaperVisual);
+        }
+
+        private void SpawnClueNodeAt(Vector3 worldPos, ClueDocumentData data, bool spawnPaperVisual = false)
         {
             GameObject node = new GameObject("Runtime_Clue_" + data.DocumentId);
             node.transform.SetParent(transform, false);
-            node.transform.position = worldPos + Vector3.up * 0.04f;
+            node.transform.position = worldPos + (spawnPaperVisual ? Vector3.zero : Vector3.up * 0.04f);
             runtimeNodes.Add(node);
+
+            if (spawnPaperVisual)
+            {
+                SpawnRuntimePaperVisual(node.transform);
+            }
 
             // 이동을 방해하지 않으면서 PlayerInteractor의 Raycast(QueryTriggerInteraction.Collide)에 정확히 잡히는 트리거 콜라이더
             BoxCollider triggerBox = node.AddComponent<BoxCollider>();
@@ -398,6 +492,53 @@ namespace Scotoma.Core
             ClueDocument clue = node.AddComponent<ClueDocument>();
             clue.Configure(data, glintLight);
             boundDocuments.Add(clue);
+        }
+
+        private void SpawnRuntimePaperVisual(Transform parent)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit == null) return;
+
+            GameObject sheetObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sheetObj.name = "Runtime_Manual_Sheet";
+            sheetObj.transform.SetParent(parent, false);
+            sheetObj.transform.localPosition = new Vector3(0.0f, 0.006f, 0.0f);
+            sheetObj.transform.localRotation = Quaternion.Euler(0.0f, 12.0f, 0.0f);
+            sheetObj.transform.localScale = new Vector3(0.22f, 0.008f, 0.29f);
+            if (sheetObj.TryGetComponent<Collider>(out Collider sheetCol))
+            {
+                Destroy(sheetCol);
+            }
+
+            Material paperMat = new Material(urpLit) { name = "Runtime_M_ClueManualPaper" };
+            paperMat.SetColor("_BaseColor", new Color(0.86f, 0.83f, 0.74f));
+            paperMat.SetFloat("_Smoothness", 0.12f);
+            paperMat.EnableKeyword("_EMISSION");
+            paperMat.SetColor("_EmissionColor", new Color(0.08f, 0.07f, 0.05f));
+            runtimeMaterials.Add(paperMat);
+            if (sheetObj.TryGetComponent<Renderer>(out Renderer sheetRend))
+            {
+                sheetRend.sharedMaterial = paperMat;
+            }
+
+            GameObject headerBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            headerBar.name = "Runtime_Manual_HeaderStripe";
+            headerBar.transform.SetParent(sheetObj.transform, false);
+            headerBar.transform.localPosition = new Vector3(0.0f, 0.56f, 0.34f);
+            headerBar.transform.localScale = new Vector3(0.82f, 0.18f, 0.14f);
+            if (headerBar.TryGetComponent<Collider>(out Collider barCol))
+            {
+                Destroy(barCol);
+            }
+
+            Material stripeMat = new Material(urpLit) { name = "Runtime_M_ClueManualStripe" };
+            stripeMat.SetColor("_BaseColor", new Color(0.76f, 0.28f, 0.14f));
+            stripeMat.SetFloat("_Smoothness", 0.18f);
+            runtimeMaterials.Add(stripeMat);
+            if (headerBar.TryGetComponent<Renderer>(out Renderer barRend))
+            {
+                barRend.sharedMaterial = stripeMat;
+            }
         }
     }
 }

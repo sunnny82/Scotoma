@@ -78,6 +78,7 @@ namespace Scotoma.Player
         {
             if (!DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                 !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
+                !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
                 Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
             {
                 if (Input.GetKeyDown(KeyCode.R))
