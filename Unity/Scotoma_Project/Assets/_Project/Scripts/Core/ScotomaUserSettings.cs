@@ -37,8 +37,16 @@ namespace Scotoma.Core
         {
             if (initialized) return;
             initialized = true;
-            mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefMouseSensitivity, DefaultMouseSensitivity), MinMouseSensitivity, MaxMouseSensitivity);
-            fieldOfView = Mathf.Clamp(PlayerPrefs.GetFloat(PrefFieldOfView, DefaultFieldOfView), MinFieldOfView, MaxFieldOfView);
+            mouseSensitivity = ScotomaSaveSystem.SanitizeFloat(
+                PlayerPrefs.GetFloat(PrefMouseSensitivity, DefaultMouseSensitivity),
+                MinMouseSensitivity,
+                MaxMouseSensitivity,
+                DefaultMouseSensitivity);
+            fieldOfView = ScotomaSaveSystem.SanitizeFloat(
+                PlayerPrefs.GetFloat(PrefFieldOfView, DefaultFieldOfView),
+                MinFieldOfView,
+                MaxFieldOfView,
+                DefaultFieldOfView);
             invertY = PlayerPrefs.GetInt(PrefInvertY, 0) != 0;
         }
 
@@ -52,7 +60,7 @@ namespace Scotoma.Core
             set
             {
                 EnsureLoaded();
-                float clamped = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+                float clamped = ScotomaSaveSystem.SanitizeFloat(value, MinMouseSensitivity, MaxMouseSensitivity, DefaultMouseSensitivity);
                 if (Mathf.Abs(clamped - mouseSensitivity) < 0.001f) return;
                 mouseSensitivity = clamped;
                 PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
@@ -70,7 +78,7 @@ namespace Scotoma.Core
             set
             {
                 EnsureLoaded();
-                float clamped = Mathf.Clamp(value, MinFieldOfView, MaxFieldOfView);
+                float clamped = ScotomaSaveSystem.SanitizeFloat(value, MinFieldOfView, MaxFieldOfView, DefaultFieldOfView);
                 if (Mathf.Abs(clamped - fieldOfView) < 0.05f) return;
                 fieldOfView = clamped;
                 PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
@@ -97,10 +105,12 @@ namespace Scotoma.Core
 
         public static float MasterVolume
         {
-            get => ScotomaAudioManager.Instance != null ? ScotomaAudioManager.Instance.MasterVolume : PlayerPrefs.GetFloat("Scotoma_MasterVolume", DefaultMasterVolume);
+            get => ScotomaAudioManager.Instance != null
+                ? ScotomaAudioManager.Instance.MasterVolume
+                : ScotomaSaveSystem.SanitizeFloat(PlayerPrefs.GetFloat("Scotoma_MasterVolume", DefaultMasterVolume), 0.0f, 1.0f, DefaultMasterVolume);
             set
             {
-                float clamped = Mathf.Clamp01(value);
+                float clamped = ScotomaSaveSystem.SanitizeFloat(value, 0.0f, 1.0f, DefaultMasterVolume);
                 if (ScotomaAudioManager.Instance != null)
                 {
                     ScotomaAudioManager.Instance.MasterVolume = clamped;
@@ -115,10 +125,12 @@ namespace Scotoma.Core
 
         public static float SfxVolume
         {
-            get => ScotomaAudioManager.Instance != null ? ScotomaAudioManager.Instance.SfxVolume : PlayerPrefs.GetFloat("Scotoma_SfxVolume", DefaultSfxVolume);
+            get => ScotomaAudioManager.Instance != null
+                ? ScotomaAudioManager.Instance.SfxVolume
+                : ScotomaSaveSystem.SanitizeFloat(PlayerPrefs.GetFloat("Scotoma_SfxVolume", DefaultSfxVolume), 0.0f, 1.0f, DefaultSfxVolume);
             set
             {
-                float clamped = Mathf.Clamp01(value);
+                float clamped = ScotomaSaveSystem.SanitizeFloat(value, 0.0f, 1.0f, DefaultSfxVolume);
                 if (ScotomaAudioManager.Instance != null)
                 {
                     ScotomaAudioManager.Instance.SfxVolume = clamped;
@@ -133,10 +145,12 @@ namespace Scotoma.Core
 
         public static float AmbienceVolume
         {
-            get => ScotomaAudioManager.Instance != null ? ScotomaAudioManager.Instance.AmbienceVolume : PlayerPrefs.GetFloat("Scotoma_AmbienceVolume", DefaultAmbienceVolume);
+            get => ScotomaAudioManager.Instance != null
+                ? ScotomaAudioManager.Instance.AmbienceVolume
+                : ScotomaSaveSystem.SanitizeFloat(PlayerPrefs.GetFloat("Scotoma_AmbienceVolume", DefaultAmbienceVolume), 0.0f, 1.0f, DefaultAmbienceVolume);
             set
             {
-                float clamped = Mathf.Clamp01(value);
+                float clamped = ScotomaSaveSystem.SanitizeFloat(value, 0.0f, 1.0f, DefaultAmbienceVolume);
                 if (ScotomaAudioManager.Instance != null)
                 {
                     ScotomaAudioManager.Instance.AmbienceVolume = clamped;

@@ -1,10 +1,16 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Text;
 using Scotoma.Audio;
 using Scotoma.Core;
+using Scotoma.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+using UnityEngine.InputSystem.UI;
+#endif
 
 namespace Scotoma.UI
 {
@@ -23,24 +29,70 @@ namespace Scotoma.UI
         [SerializeField] private CanvasGroup blackout;
 
         private GameObject previousSelection;
+        private Button runtimeContinueButton;
+        private ScrollRect runtimeDialogScrollRect;
         private bool loading;
+
+        public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
 
         private void Start()
         {
             Time.timeScale = 1.0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            EnsureCompatibleEventSystemInputModule();
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+            BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
             ScotomaAudioManager.Instance?.ResetAudioState();
-            if (firstButton != null) firstButton.Select();
+
+            EnsureScrollableDialogBody();
+            SetupContinueButtonIfCheckpointExists();
+
+            if (runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf)
+            {
+                runtimeContinueButton.Select();
+            }
+            else if (firstButton != null)
+            {
+                firstButton.Select();
+            }
         }
 
         private void Update()
         {
-            recordLamp.canvasRenderer.SetAlpha(0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 2.4f));
-            if (!loading && dialog.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+            if (recordLamp != null && recordLamp.canvasRenderer != null)
+            {
+                recordLamp.canvasRenderer.SetAlpha(0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 2.4f));
+            }
+            if (!loading && dialog != null && dialog.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+            {
                 CloseDialog();
+            }
+        }
+
+        public void ContinueGame()
+        {
+            if (loading) return;
+            if (!ScotomaSaveSystem.HasValidCheckpoint())
+            {
+                RefreshContinueButtonVisibility();
+                return;
+            }
+
+            loading = true;
+            ScotomaUserSettings.Save();
+            if (blackout != null) blackout.blocksRaycasts = true;
+            if (navigation != null) navigation.SetActive(false);
+
+            if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.ContinueFromSavedCheckpoint())
+            {
+                return;
+            }
+
+            loading = false;
+            if (blackout != null) blackout.blocksRaycasts = false;
+            if (navigation != null) navigation.SetActive(true);
         }
 
         public void NewGame()
@@ -53,6 +105,7 @@ namespace Scotoma.UI
         private IEnumerator EnterLobby()
         {
             ScotomaUserSettings.Save();
+            ScotomaSaveSystem.DeleteCheckpoint();
             if (blackout != null) blackout.blocksRaycasts = true;
             if (navigation != null) navigation.SetActive(false);
             FloorTransitionManager.Instance?.ResetFullRun();
@@ -66,20 +119,161 @@ namespace Scotoma.UI
 
         public void OpenArchive()
         {
-            DocumentReaderUI reader = DocumentReaderUI.Instance;
-            if (reader != null && reader.CollectedClues != null && reader.CollectedClues.Count > 0)
+            List<ClueDocumentData> archiveClues = CollectMergedArchiveClues();
+            if (archiveClues.Count > 0)
             {
-                var sb = new System.Text.StringBuilder();
-                sb.AppendLine($"수집된 연구소 단서  ({reader.CollectedClues.Count} / 10)\n");
-                for (int i = 0; i < reader.CollectedClues.Count; i++)
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine($"수집된 연구소 단서  ({archiveClues.Count} / {ClueDocumentBinder.TotalClueCount})\n");
+                for (int i = 0; i < archiveClues.Count; i++)
                 {
-                    sb.AppendLine($"{i + 1:00}. {reader.CollectedClues[i].Title}");
+                    sb.AppendLine($"{i + 1:00}. {archiveClues[i].Title}");
                 }
                 ShowDialog("격리 기록", sb.ToString().TrimEnd(), false, false);
                 return;
             }
 
             ShowDialog("격리 기록", "열람 예시   /   사건 기록 01\n\n정전 직후, 연구동의 모든 출입문이 잠겼다.\n복도 끝 관찰실에서 아직 빛이 새어 나온다.", false, false);
+        }
+
+        private static List<ClueDocumentData> CollectMergedArchiveClues()
+        {
+            List<ClueDocumentData> result = new List<ClueDocumentData>(16);
+            HashSet<string> seen = new HashSet<string>();
+
+            if (ScotomaSaveSystem.TryLoadGlobalClueArchive(result))
+            {
+                for (int i = 0; i < result.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(result[i].DocumentId))
+                    {
+                        seen.Add(result[i].DocumentId);
+                    }
+                }
+            }
+
+            DocumentReaderUI reader = DocumentReaderUI.Instance;
+            if (reader != null && reader.CollectedClues != null)
+            {
+                for (int i = 0; i < reader.CollectedClues.Count; i++)
+                {
+                    ClueDocumentData clue = reader.CollectedClues[i];
+                    if (string.IsNullOrEmpty(clue.DocumentId)) continue;
+                    if (seen.Add(clue.DocumentId))
+                    {
+                        result.Add(clue);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private void SetupContinueButtonIfCheckpointExists()
+        {
+            if (firstButton == null || firstButton.transform.parent == null) return;
+
+            if (runtimeContinueButton == null)
+            {
+                GameObject cloneObj = Instantiate(firstButton.gameObject, firstButton.transform.parent);
+                cloneObj.name = "Btn_ContinueGame_Runtime";
+                cloneObj.transform.SetSiblingIndex(0);
+
+                runtimeContinueButton = cloneObj.GetComponent<Button>();
+                if (runtimeContinueButton != null)
+                {
+                    runtimeContinueButton.onClick = new Button.ButtonClickedEvent();
+                    runtimeContinueButton.onClick.AddListener(ContinueGame);
+                }
+            }
+
+            RefreshContinueButtonVisibility();
+        }
+
+        public void RefreshContinueButtonVisibility()
+        {
+            if (runtimeContinueButton == null) return;
+
+            if (ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData saved))
+            {
+                runtimeContinueButton.gameObject.SetActive(true);
+                Text btnLabel = runtimeContinueButton.GetComponentInChildren<Text>(true);
+                if (btnLabel != null)
+                {
+                    btnLabel.text = "이어하기  (" + ScotomaSaveSystem.FormatCheckpointSummary(saved) + ")";
+                }
+            }
+            else
+            {
+                runtimeContinueButton.gameObject.SetActive(false);
+            }
+        }
+
+        private void EnsureScrollableDialogBody()
+        {
+            if (dialogBody == null || runtimeDialogScrollRect != null) return;
+
+            RectTransform bodyRt = dialogBody.rectTransform;
+            Transform originalParent = bodyRt.parent;
+            if (originalParent == null) return;
+
+            int siblingIdx = bodyRt.GetSiblingIndex();
+
+            GameObject viewportObj = new GameObject("DialogBody_ScrollViewport");
+            viewportObj.transform.SetParent(originalParent, false);
+            viewportObj.transform.SetSiblingIndex(siblingIdx);
+
+            RectTransform vpRt = viewportObj.AddComponent<RectTransform>();
+            vpRt.anchorMin = bodyRt.anchorMin;
+            vpRt.anchorMax = bodyRt.anchorMax;
+            vpRt.pivot = bodyRt.pivot;
+            vpRt.anchoredPosition = bodyRt.anchoredPosition;
+            vpRt.sizeDelta = bodyRt.sizeDelta;
+
+            viewportObj.AddComponent<RectMask2D>();
+            Image vpImg = viewportObj.AddComponent<Image>();
+            vpImg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
+            vpImg.raycastTarget = true;
+
+            bodyRt.SetParent(viewportObj.transform, false);
+            bodyRt.anchorMin = new Vector2(0.0f, 1.0f);
+            bodyRt.anchorMax = new Vector2(1.0f, 1.0f);
+            bodyRt.pivot = new Vector2(0.5f, 1.0f);
+            bodyRt.anchoredPosition = Vector2.zero;
+            bodyRt.sizeDelta = new Vector2(0.0f, vpRt.sizeDelta.y);
+
+            dialogBody.verticalOverflow = VerticalWrapMode.Overflow;
+            ContentSizeFitter fitter = dialogBody.gameObject.GetComponent<ContentSizeFitter>();
+            if (fitter == null)
+            {
+                fitter = dialogBody.gameObject.AddComponent<ContentSizeFitter>();
+            }
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            runtimeDialogScrollRect = viewportObj.AddComponent<ScrollRect>();
+            runtimeDialogScrollRect.viewport = vpRt;
+            runtimeDialogScrollRect.content = bodyRt;
+            runtimeDialogScrollRect.horizontal = false;
+            runtimeDialogScrollRect.vertical = true;
+            runtimeDialogScrollRect.movementType = ScrollRect.MovementType.Clamped;
+            runtimeDialogScrollRect.scrollSensitivity = 24.0f;
+        }
+
+        private static void EnsureCompatibleEventSystemInputModule()
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
+            if (es == null) return;
+            StandaloneInputModule legacy = es.GetComponent<StandaloneInputModule>();
+            if (legacy != null)
+            {
+                Destroy(legacy);
+            }
+            if (es.GetComponent<InputSystemUIInputModule>() == null)
+            {
+                es.gameObject.AddComponent<InputSystemUIInputModule>();
+            }
+#endif
         }
 
         public void OpenSettings()
@@ -103,6 +297,7 @@ namespace Scotoma.UI
             if (quitConfirmation != null) quitConfirmation.gameObject.SetActive(quit);
             if (navigation != null) navigation.SetActive(false);
             if (dialog != null) dialog.SetActive(true);
+            if (runtimeDialogScrollRect != null) runtimeDialogScrollRect.verticalNormalizedPosition = 1.0f;
             if (backButton != null) backButton.Select();
         }
 
