@@ -64,6 +64,8 @@ namespace Scotoma.Core
         private bool waitingForFirstEncounter = false;
         private float firstEncounterDelayTimer = 0.0f;
         private bool isRespawning = false;
+        private Coroutine delayedMonologueCoroutine;
+        private Coroutine deathSequenceCoroutine;
 
         private readonly List<Material> runtimeMaterials = new List<Material>(8);
         private readonly List<GameObject> runtimeObjects = new List<GameObject>(16);
@@ -137,6 +139,17 @@ namespace Scotoma.Core
 
         private void OnDestroy()
         {
+            if (delayedMonologueCoroutine != null)
+            {
+                StopCoroutine(delayedMonologueCoroutine);
+                delayedMonologueCoroutine = null;
+            }
+            if (deathSequenceCoroutine != null)
+            {
+                StopCoroutine(deathSequenceCoroutine);
+                deathSequenceCoroutine = null;
+            }
+
             if (instance == this)
             {
                 instance = null;
@@ -472,7 +485,7 @@ namespace Scotoma.Core
             string entryLine = (viaStair || progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
                 ? "2차 정전 상태야... 비상계단을 따라 위층으로 계속 올라가야 해."
                 : "2층 연구원 업무실이다. 실험 기록에서 단서를 찾고 3층행 보안 키카드를 확보하자.";
-            StartCoroutine(ShowDelayedMonologue(entryLine, 0.45f, 5.0f));
+            QueueDelayedMonologue(entryLine, 0.45f, 5.0f);
         }
 
         private void HandleNextAreaElevatorDeparted()
@@ -586,11 +599,11 @@ namespace Scotoma.Core
                 runtimeMonster.enabled = false;
                 waitingForFirstEncounter = true;
                 firstEncounterDelayTimer = 1.05f;
-                StartCoroutine(ShowDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 내 변이를 멈출 괴사 약물과 4층행 키카드를 찾아야 해.", 0.35f, 5.2f));
+                QueueDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 내 변이를 멈출 괴사 약물과 4층행 키카드를 찾아야 해.", 0.35f, 5.2f);
             }
             else
             {
-                StartCoroutine(ShowDelayedMonologue("3층 임상 실험실이다. 괴물의 양옆 시야를 피해 이동해야 해.", 0.4f, 4.2f));
+                QueueDelayedMonologue("3층 임상 실험실이다. 괴물의 양옆 시야를 피해 이동해야 해.", 0.4f, 4.2f);
             }
         }
 
@@ -692,11 +705,11 @@ namespace Scotoma.Core
                 string line = progress.HasNecrosisSyringe
                     ? $"2차 정전이라 어둡지만 [F] 손전등을 켜면 괴물 측면 시야에 더 멀리서 들켜. 정면 사각지대(±{blindDeg}°)에서 [E]로 주사해 처치하자!"
                     : "격리실 괴물을 쓰러뜨려 옥상 열쇠를 얻어야 해. 먼저 간호 스테이션 카운터에서 괴사 약물 주사기부터 챙기자.";
-                StartCoroutine(ShowDelayedMonologue(line, 0.45f, 5.8f));
+                QueueDelayedMonologue(line, 0.45f, 5.8f);
             }
             else
             {
-                StartCoroutine(ShowDelayedMonologue("숨이 막히고 어지러워... 오래 달릴 수 없어. 간호기록실에서 1층 정문 관리자 마스터 패스를 찾아 내려가자.", 0.45f, 5.6f));
+                QueueDelayedMonologue("숨이 막히고 어지러워... 오래 달릴 수 없어. 간호기록실에서 1층 정문 관리자 마스터 패스를 찾아 내려가자.", 0.45f, 5.6f);
             }
         }
 
@@ -1091,7 +1104,11 @@ namespace Scotoma.Core
         private void HandlePlayerCaught()
         {
             if (isRespawning) return;
-            StartCoroutine(FloorPlayerDeathSequenceRoutine());
+            if (deathSequenceCoroutine != null)
+            {
+                StopCoroutine(deathSequenceCoroutine);
+            }
+            deathSequenceCoroutine = StartCoroutine(FloorPlayerDeathSequenceRoutine());
         }
 
         /// <summary>
@@ -1118,7 +1135,7 @@ namespace Scotoma.Core
             }
             else
             {
-                yield return new WaitForSecondsRealtime(0.42f);
+                yield return WaitUnscaledSeconds(0.42f);
             }
 
             ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
@@ -1138,13 +1155,17 @@ namespace Scotoma.Core
             }
             else
             {
-                StartCoroutine(FloorCheckpointResumeAfterGameOverRoutine());
+                deathSequenceCoroutine = StartCoroutine(FloorCheckpointResumeAfterGameOverRoutine());
             }
         }
 
         private void HandleGameOverRetrySelected()
         {
-            StartCoroutine(FloorCheckpointResumeAfterGameOverRoutine());
+            if (deathSequenceCoroutine != null)
+            {
+                StopCoroutine(deathSequenceCoroutine);
+            }
+            deathSequenceCoroutine = StartCoroutine(FloorCheckpointResumeAfterGameOverRoutine());
         }
 
         /// <summary>
@@ -1175,7 +1196,7 @@ namespace Scotoma.Core
             }
             else
             {
-                yield return new WaitForSecondsRealtime(0.20f);
+                yield return WaitUnscaledSeconds(0.20f);
             }
 
             if (player != null)
@@ -1185,12 +1206,33 @@ namespace Scotoma.Core
 
             HUDController.Instance?.ShowMonologue("측면 시야를 피하고 괴물의 정면 사각지대(±20°)나 엄폐물을 활용하자.", 4.6f);
             isRespawning = false;
+            deathSequenceCoroutine = null;
+        }
+
+        private void QueueDelayedMonologue(string line, float delay, float duration)
+        {
+            if (delayedMonologueCoroutine != null)
+            {
+                StopCoroutine(delayedMonologueCoroutine);
+            }
+            delayedMonologueCoroutine = StartCoroutine(ShowDelayedMonologue(line, delay, duration));
         }
 
         private IEnumerator ShowDelayedMonologue(string line, float delay, float duration)
         {
-            yield return new WaitForSecondsRealtime(delay);
+            yield return WaitUnscaledSeconds(delay);
             HUDController.Instance?.ShowMonologue(line, duration);
+            delayedMonologueCoroutine = null;
+        }
+
+        private static IEnumerator WaitUnscaledSeconds(float seconds)
+        {
+            float elapsed = 0.0f;
+            while (elapsed < seconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
         }
 
         #endregion
@@ -1324,9 +1366,7 @@ namespace Scotoma.Core
 
         private Material CreateRuntimeLitMaterial(string matName, Color baseColor, Color emissionColor, float smoothness)
         {
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit == null) urpLit = Shader.Find("Standard");
-            Material mat = new Material(urpLit)
+            Material mat = new Material(ScotomaPropFactory.ResolveLitShader())
             {
                 name = matName
             };

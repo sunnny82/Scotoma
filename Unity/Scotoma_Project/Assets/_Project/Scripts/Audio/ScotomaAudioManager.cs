@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
+using Scotoma.UI;
 
 namespace Scotoma.Audio
 {
@@ -91,6 +92,7 @@ namespace Scotoma.Audio
         private readonly AudioSource[] oneShot2DSources = new AudioSource[TwoDOneShotPoolSize];
         private int next2DSourceIndex = 0;
         private AudioSource uiAndPlayer2DSource;
+        private AudioSource uiIgnorePauseSource;
         private AudioSource blackoutAmbienceSource;
         private AudioSource poweredAmbienceSource;
         private AudioSource heartbeatSource;
@@ -106,7 +108,10 @@ namespace Scotoma.Audio
         private float targetHeartbeatIntensity = 0.0f;
         private float targetTinnitusIntensity = 0.0f;
         private bool isEmergencyBlackout = false;
+        private bool isWorldAudioPaused = false;
         private bool disposed = false;
+
+        public bool IsWorldAudioPaused => isWorldAudioPaused;
 
         private struct ActiveSpatialEntry
         {
@@ -186,6 +191,11 @@ namespace Scotoma.Audio
         private void OnDestroy()
         {
             disposed = true;
+            if (isWorldAudioPaused)
+            {
+                AudioListener.pause = false;
+                isWorldAudioPaused = false;
+            }
             if (instance == this)
             {
                 instance = null;
@@ -205,6 +215,18 @@ namespace Scotoma.Audio
 
         private void Update()
         {
+            // 일시정지·문서 열람·창 포커스 이탈 시 AudioListener.pause를 연동해 고주파 이명음과 앰비언스를 정지(G2-09)
+            bool shouldPauseWorldAudio = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || !Application.isFocused;
+            if (shouldPauseWorldAudio != isWorldAudioPaused)
+            {
+                isWorldAudioPaused = shouldPauseWorldAudio;
+                AudioListener.pause = isWorldAudioPaused;
+            }
+            if (isWorldAudioPaused)
+            {
+                return;
+            }
+
             float dt = Time.unscaledDeltaTime;
 
             // 1. 3D 공간 AudioSource 풀 반환 처리 (역순 순회, GC 0바이트)
@@ -253,6 +275,11 @@ namespace Scotoma.Audio
                 oneShot2DSources[i] = src2D;
             }
             uiAndPlayer2DSource = oneShot2DSources[0];
+
+            // 일시정지·문서 열람 중에도 종이 넘김·단말 클릭 피드백만 정상 출력하는 전용 UI 2D 채널 (G2-09)
+            uiIgnorePauseSource = CreateLoopOr2DSource("Audio_2D_UI_IgnorePause", false, 0.0f);
+            uiIgnorePauseSource.volume = 1.0f;
+            uiIgnorePauseSource.ignoreListenerPause = true;
 
             blackoutAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Blackout", true, 0.0f);
             poweredAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Powered", true, 0.0f);
@@ -370,7 +397,7 @@ namespace Scotoma.Audio
         }
 
         /// <summary>
-        /// 2D 플레이어/UI 효과음을 즉시 재생합니다 (GC 0바이트, 다중 채널 라운드로빈으로 동시 재생 피치 간섭 차단).
+        /// 2D 플레이어/UI 효과음을 즉시 재생합니다 (GC 0바이트, 다중 채널 라운드로빈 및 일시정지 중 UI 채널 분리).
         /// </summary>
         public void PlaySfx2D(ScotomaSfxId sfxId, float volumeScale = 1.0f, float pitchMin = 0.96f, float pitchMax = 1.04f)
         {
@@ -382,9 +409,27 @@ namespace Scotoma.Audio
             float finalVol = Mathf.Clamp01(volumeScale * sfxVolume * masterVolume);
             if (finalVol <= 0.001f) return;
 
-            AudioSource src = oneShot2DSources[next2DSourceIndex];
-            next2DSourceIndex = (next2DSourceIndex + 1) % TwoDOneShotPoolSize;
-            if (src == null) src = uiAndPlayer2DSource;
+            bool isUiSafeSfx = sfxId == ScotomaSfxId.PaperRustle ||
+                               sfxId == ScotomaSfxId.TerminalGranted ||
+                               sfxId == ScotomaSfxId.TerminalDenied ||
+                               sfxId == ScotomaSfxId.BreakerToggle ||
+                               sfxId == ScotomaSfxId.BreakerTrip;
+
+            AudioSource src;
+            if (isUiSafeSfx && uiIgnorePauseSource != null)
+            {
+                src = uiIgnorePauseSource;
+            }
+            else if (isWorldAudioPaused)
+            {
+                return;
+            }
+            else
+            {
+                src = oneShot2DSources[next2DSourceIndex];
+                next2DSourceIndex = (next2DSourceIndex + 1) % TwoDOneShotPoolSize;
+                if (src == null) src = uiAndPlayer2DSource;
+            }
 
             src.volume = 1.0f;
             src.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);

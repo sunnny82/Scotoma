@@ -199,7 +199,6 @@ namespace Scotoma.Player
             float t = Mathf.SmoothStep(0, 1, opening);
             leftDoor.position = leftClosed + Vector3.left * (openingDistance * t);
             rightDoor.position = rightClosed + Vector3.right * (openingDistance * t);
-            Physics.SyncTransforms();
         }
 
         public void ResetDoors()
@@ -208,6 +207,7 @@ namespace Scotoma.Player
             targetOpen = InDoorway();
             opening = targetOpen ? 1 : 0;
             ApplyDoors();
+            Physics.SyncTransforms();
         }
 
         private void OnDisable()
