@@ -11,10 +11,22 @@ namespace Scotoma.Interaction
     /// </summary>
     public static class ScotomaPropFactory
     {
-        private static Shader ResolveLitShader()
+        private static Shader cachedLitShader;
+
+        /// <summary>
+        /// URP Lit 셰이더를 정적 캐싱하여 런타임 반복 Shader.Find 탐색 비용을 제거합니다.
+        /// </summary>
+        public static Shader ResolveLitShader()
         {
-            Shader s = Shader.Find("Universal Render Pipeline/Lit");
-            return s != null ? s : Shader.Find("Standard");
+            if (cachedLitShader == null)
+            {
+                cachedLitShader = Shader.Find("Universal Render Pipeline/Lit");
+                if (cachedLitShader == null)
+                {
+                    cachedLitShader = Shader.Find("Standard");
+                }
+            }
+            return cachedLitShader;
         }
 
         private static Material CreateLitMaterial(

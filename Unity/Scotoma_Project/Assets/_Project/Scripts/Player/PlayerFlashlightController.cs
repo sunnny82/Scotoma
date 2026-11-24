@@ -318,8 +318,7 @@ namespace Scotoma.Player
             root.transform.localRotation = Quaternion.Euler(4.0f, -8.0f, 0.0f);
             viewModelRoot = root.transform;
 
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit == null) urpLit = Shader.Find("Standard");
+            Shader urpLit = Scotoma.Interaction.ScotomaPropFactory.ResolveLitShader();
 
             bodyMaterial = CreateMat(urpLit, "Runtime_M_Flashlight_Body", new Color(0.11f, 0.12f, 0.13f), 0.72f, 0.42f, Color.black);
             gripMaterial = CreateMat(urpLit, "Runtime_M_Flashlight_Grip", new Color(0.06f, 0.06f, 0.07f), 0.10f, 0.18f, Color.black);
