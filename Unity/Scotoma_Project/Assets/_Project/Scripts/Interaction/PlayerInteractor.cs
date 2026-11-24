@@ -77,7 +77,9 @@ namespace Scotoma.Interaction
 
         private void Update()
         {
-            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame)
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
+                PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame ||
+                BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
             {
                 ClearTarget();
                 return;

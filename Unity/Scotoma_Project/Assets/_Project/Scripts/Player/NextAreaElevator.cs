@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using Scotoma.Audio;
+using Scotoma.UI;
 
 namespace Scotoma.Player
 {
@@ -75,7 +76,10 @@ namespace Scotoma.Player
 
         private void Update()
         {
-            if (Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
+            if (!DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
+                !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
+                !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
+                Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
             {
                 if (Input.GetKeyDown(KeyCode.R))
                 {

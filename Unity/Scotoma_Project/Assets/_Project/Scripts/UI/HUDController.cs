@@ -146,8 +146,14 @@ namespace Scotoma.UI
         /// </summary>
         public static void EnsureRuntimeReticleForActiveScene()
         {
+            UnityEngine.SceneManagement.Scene activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (runtimeInstance != null && runtimeInstance.gameObject.scene == activeScene)
+            {
+                return;
+            }
+
             HUDController existing = FindAnyObjectByType<HUDController>();
-            if (existing != null)
+            if (existing != null && existing.gameObject.scene == activeScene)
             {
                 runtimeInstance = existing;
                 return;
@@ -161,11 +167,9 @@ namespace Scotoma.UI
             if (interactor == null)
             {
                 interactor = foundPlayer.gameObject.AddComponent<PlayerInteractor>();
-                interactor.hideFlags = HideFlags.DontSave;
             }
 
             GameObject canvasObj = new GameObject("Runtime_ImmersiveReticle_Canvas");
-            canvasObj.hideFlags = HideFlags.DontSave;
 
             Canvas canvas = canvasObj.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -194,7 +198,6 @@ namespace Scotoma.UI
                 if (playerInteractor == null && Application.isPlaying)
                 {
                     playerInteractor = player.gameObject.AddComponent<PlayerInteractor>();
-                    playerInteractor.hideFlags = HideFlags.DontSave;
                 }
             }
 
@@ -345,7 +348,6 @@ namespace Scotoma.UI
             if (crosshairDot == null)
             {
                 GameObject dotObj = new GameObject("Reticle_CenterDot");
-                dotObj.hideFlags = HideFlags.DontSave;
                 dotObj.transform.SetParent(parentTransform, false);
                 dotRectTransform = dotObj.AddComponent<RectTransform>();
                 dotRectTransform.anchorMin = new Vector2(0.5f, 0.5f);
@@ -372,7 +374,6 @@ namespace Scotoma.UI
             if (reticleOuterRing == null)
             {
                 GameObject ringObj = new GameObject("Reticle_OuterInteractionRing");
-                ringObj.hideFlags = HideFlags.DontSave;
                 ringObj.transform.SetParent(crosshairDot.transform.parent, false);
                 ringRectTransform = ringObj.AddComponent<RectTransform>();
                 ringRectTransform.anchorMin = new Vector2(0.5f, 0.5f);
@@ -452,7 +453,6 @@ namespace Scotoma.UI
 
             Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
             GameObject subtitleObj = new GameObject("Runtime_Monologue_Subtitle");
-            subtitleObj.hideFlags = HideFlags.DontSave;
             subtitleObj.transform.SetParent(parentTransform, false);
 
             RectTransform rt = subtitleObj.AddComponent<RectTransform>();
@@ -482,7 +482,6 @@ namespace Scotoma.UI
                 27);
             if (runtimeMonologueFont != null)
             {
-                runtimeMonologueFont.hideFlags = HideFlags.DontSave;
                 runtimeMonologueText.font = runtimeMonologueFont;
             }
             else
@@ -567,7 +566,6 @@ namespace Scotoma.UI
             Texture2D tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
             {
                 name = "Runtime_Reticle_Tex",
-                hideFlags = HideFlags.DontSave,
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear
             };
@@ -618,7 +616,6 @@ namespace Scotoma.UI
             tex.Apply(false, true);
 
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, resolution, resolution), new Vector2(0.5f, 0.5f), 100.0f);
-            sprite.hideFlags = HideFlags.DontSave;
             return sprite;
         }
 
@@ -632,7 +629,10 @@ namespace Scotoma.UI
 
             UpdateReticleScreenScaleIfNeeded();
 
-            bool showReticle = Cursor.lockState == CursorLockMode.Locked && !DocumentReaderUI.IsReading;
+            bool showReticle = Cursor.lockState == CursorLockMode.Locked &&
+                               !DocumentReaderUI.IsReading &&
+                               !PauseAndOptionsUI.IsOpen &&
+                               !BreakerPuzzleUI.IsOpen;
             if (crosshairDot.gameObject.activeSelf != showReticle)
             {
                 crosshairDot.gameObject.SetActive(showReticle);
