@@ -308,7 +308,6 @@ namespace Scotoma.UI
             targetAlpha = 1.0f;
             rootCanvasGroup.alpha = 0.05f;
 
-            HUDController.Instance?.ClearMonologue();
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PaperRustle, 0.78f, 0.94f, 1.04f);
         }
 

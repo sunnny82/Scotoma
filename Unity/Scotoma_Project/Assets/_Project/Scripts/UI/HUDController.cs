@@ -101,18 +101,36 @@ namespace Scotoma.UI
         private Sprite runtimeDotSprite;
         private Sprite runtimeRingSprite;
 
-        // 1줄 시네마틱 독백 자막 UI (No-HUD 몰입형, GC 0바이트 상태 머신)
+        // 시네마틱 독백 자막 큐 UI (No-HUD 몰입형, 덮어쓰기 차단 + 글자 수 비례 유지 시간 + 백플레이트)
+        private struct MonologueEntry
+        {
+            public string Line;
+            public float HoldDuration;
+        }
+
+        private GameObject runtimeMonologueContainer;
+        private Image runtimeMonologueBackplate;
+        private Sprite runtimeMonologueBackplateSprite;
         private Text runtimeMonologueText;
         private CanvasGroup runtimeMonologueGroup;
         private Font runtimeMonologueFont;
         private Text runtimeContextPromptText;
         private CanvasGroup runtimeContextPromptGroup;
         private string lastRuntimeContextPrompt = string.Empty;
+        private readonly System.Collections.Generic.Queue<MonologueEntry> monologueQueue = new System.Collections.Generic.Queue<MonologueEntry>(8);
+        private string currentMonologueLine = string.Empty;
+        private string lastQueuedMonologueLine = string.Empty;
         private float monologueElapsed = 0.0f;
         private float monologueHoldDuration = 4.8f;
         private bool monologueActive = false;
-        private const float MonologueFadeInSeconds = 0.55f;
-        private const float MonologueFadeOutSeconds = 0.85f;
+        private const int MaxQueuedMonologues = 5;
+        private const float MonologueFadeInSeconds = 0.40f;
+        private const float MonologueFadeOutSeconds = 0.70f;
+
+        public bool IsMonologueActive => monologueActive;
+        public string CurrentMonologueText => currentMonologueLine;
+        public int QueuedMonologueCount => monologueQueue.Count;
+        public float CurrentMonologueHoldDuration => monologueHoldDuration;
 
         // 레거시 GC 최적화 캐시 변수
         private int lastDisplayedStrain = -1;
@@ -257,6 +275,12 @@ namespace Scotoma.UI
             {
                 if (runtimeRingSprite.texture != null) Destroy(runtimeRingSprite.texture);
                 Destroy(runtimeRingSprite);
+            }
+
+            if (runtimeMonologueBackplateSprite != null)
+            {
+                if (runtimeMonologueBackplateSprite.texture != null) Destroy(runtimeMonologueBackplateSprite.texture);
+                Destroy(runtimeMonologueBackplateSprite);
             }
 
             if (runtimeMonologueFont != null)
@@ -450,41 +474,58 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// No-HUD 몰입감을 해치지 않도록 화면 하단 중앙에 영화 자막 형태의 1줄 독백 텍스트를 런타임 생성합니다.
+        /// No-HUD 몰입감을 해치지 않으면서 밝은 바닥·조명 위에서도 선명하게 읽히는
+        /// 소프트 그라데이션 백플레이트 기반 하단 영화 자막 컨테이너를 런타임 생성합니다.
         /// </summary>
         private void InitializeRuntimeMonologueSubtitle()
         {
             if (!Application.isPlaying || runtimeMonologueText != null) return;
 
             Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
-            GameObject subtitleObj = new GameObject("Runtime_Monologue_Subtitle");
-            subtitleObj.transform.SetParent(parentTransform, false);
+            runtimeMonologueContainer = new GameObject("Runtime_Monologue_Subtitle");
+            runtimeMonologueContainer.transform.SetParent(parentTransform, false);
 
-            RectTransform rt = subtitleObj.AddComponent<RectTransform>();
+            RectTransform rt = runtimeMonologueContainer.AddComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.0f);
             rt.anchorMax = new Vector2(0.5f, 0.0f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0.0f, 88.0f);
-            rt.sizeDelta = new Vector2(1480.0f, 64.0f);
+            rt.anchoredPosition = new Vector2(0.0f, 92.0f);
+            rt.sizeDelta = new Vector2(1380.0f, 96.0f);
 
-            runtimeMonologueGroup = subtitleObj.AddComponent<CanvasGroup>();
+            runtimeMonologueGroup = runtimeMonologueContainer.AddComponent<CanvasGroup>();
             runtimeMonologueGroup.alpha = 0.0f;
             runtimeMonologueGroup.blocksRaycasts = false;
             runtimeMonologueGroup.interactable = false;
 
-            runtimeMonologueText = subtitleObj.AddComponent<Text>();
+            // 좌우·상하 가장자리가 부드럽게 사라지는 소프트 그라데이션 백플레이트
+            runtimeMonologueBackplateSprite = CreateSoftSubtitleBackplateSprite(128, 32);
+            runtimeMonologueBackplate = runtimeMonologueContainer.AddComponent<Image>();
+            runtimeMonologueBackplate.sprite = runtimeMonologueBackplateSprite;
+            runtimeMonologueBackplate.color = Color.white;
+            runtimeMonologueBackplate.raycastTarget = false;
+
+            GameObject textObj = new GameObject("SubtitleText");
+            textObj.transform.SetParent(runtimeMonologueContainer.transform, false);
+            RectTransform textRt = textObj.AddComponent<RectTransform>();
+            textRt.anchorMin = Vector2.zero;
+            textRt.anchorMax = Vector2.one;
+            textRt.offsetMin = new Vector2(64.0f, 10.0f);
+            textRt.offsetMax = new Vector2(-64.0f, -10.0f);
+
+            runtimeMonologueText = textObj.AddComponent<Text>();
             runtimeMonologueText.raycastTarget = false;
             runtimeMonologueText.alignment = TextAnchor.MiddleCenter;
-            runtimeMonologueText.fontSize = 27;
+            runtimeMonologueText.fontSize = 26;
             runtimeMonologueText.fontStyle = FontStyle.Normal;
-            runtimeMonologueText.color = new Color(0.93f, 0.95f, 0.96f, 1.0f);
+            runtimeMonologueText.lineSpacing = 1.22f;
+            runtimeMonologueText.color = new Color(0.95f, 0.96f, 0.94f, 1.0f);
             runtimeMonologueText.horizontalOverflow = HorizontalWrapMode.Wrap;
             runtimeMonologueText.verticalOverflow = VerticalWrapMode.Overflow;
             runtimeMonologueText.text = string.Empty;
 
             runtimeMonologueFont = Font.CreateDynamicFontFromOSFont(
                 new[] { "Malgun Gothic", "맑은 고딕", "AppleGothic", "NanumGothic", "Arial" },
-                27);
+                26);
             if (runtimeMonologueFont != null)
             {
                 runtimeMonologueText.font = runtimeMonologueFont;
@@ -494,11 +535,39 @@ namespace Scotoma.UI
                 runtimeMonologueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             }
 
-            Shadow shadow = subtitleObj.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.85f);
-            shadow.effectDistance = new Vector2(1.5f, -1.5f);
+            Shadow shadow = textObj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.92f);
+            shadow.effectDistance = new Vector2(1.6f, -1.6f);
 
-            subtitleObj.SetActive(false);
+            runtimeMonologueContainer.SetActive(false);
+        }
+
+        private static Sprite CreateSoftSubtitleBackplateSprite(int width, int height)
+        {
+            Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "Runtime_Subtitle_Backplate_Tex",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            Color32[] px = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                float ny = (y + 0.5f) / height;
+                float edgeY = Mathf.Min(ny, 1.0f - ny) * 2.0f;
+                float alphaY = Mathf.SmoothStep(0.0f, 1.0f, Mathf.Clamp01(edgeY / 0.45f));
+                for (int x = 0; x < width; x++)
+                {
+                    float nx = (x + 0.5f) / width;
+                    float edgeX = Mathf.Min(nx, 1.0f - nx) * 2.0f;
+                    float alphaX = Mathf.SmoothStep(0.0f, 1.0f, Mathf.Clamp01(edgeX / 0.28f));
+                    byte a = (byte)Mathf.RoundToInt(alphaX * alphaY * 0.72f * 255.0f);
+                    px[y * width + x] = new Color32(6, 9, 11, a);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100.0f);
         }
 
         /// <summary>
@@ -596,9 +665,10 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// 화면 하단 중앙에 1줄 시네마틱 독백 자막을 페이드인 → 유지 → 페이드아웃으로 출력합니다.
+        /// 화면 하단 중앙에 시네마틱 독백 자막을 큐(Queue) 순차 재생으로 출력합니다.
+        /// 글자 수에 비례해 충분한 판독 유지 시간을 자동 보장하며, interruptCurrent=true 시 긴급 자막을 즉시 전환합니다.
         /// </summary>
-        public void ShowMonologue(string line, float holdDuration = 4.8f)
+        public void ShowMonologue(string line, float holdDuration = 4.8f, bool interruptCurrent = false)
         {
             if (string.IsNullOrEmpty(line)) return;
 
@@ -606,38 +676,94 @@ namespace Scotoma.UI
             {
                 InitializeRuntimeMonologueSubtitle();
             }
-            if (runtimeMonologueText == null || runtimeMonologueGroup == null) return;
+            if (runtimeMonologueText == null || runtimeMonologueGroup == null || runtimeMonologueContainer == null) return;
 
+            float autoReadingDuration = Mathf.Clamp(2.8f + line.Length * 0.078f, 4.0f, 8.2f);
+            float resolvedDuration = Mathf.Max(holdDuration, autoReadingDuration);
+
+            if (interruptCurrent)
+            {
+                monologueQueue.Clear();
+                lastQueuedMonologueLine = string.Empty;
+                StartMonologueEntry(line, resolvedDuration);
+                return;
+            }
+
+            // 동일 문구 연속 중복 방지
+            if (monologueActive && string.Equals(currentMonologueLine, line, System.StringComparison.Ordinal))
+            {
+                return;
+            }
+            if (monologueQueue.Count > 0 && string.Equals(lastQueuedMonologueLine, line, System.StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!monologueActive)
+            {
+                StartMonologueEntry(line, resolvedDuration);
+                return;
+            }
+
+            while (monologueQueue.Count >= MaxQueuedMonologues)
+            {
+                monologueQueue.Dequeue();
+            }
+            monologueQueue.Enqueue(new MonologueEntry { Line = line, HoldDuration = resolvedDuration });
+            lastQueuedMonologueLine = line;
+        }
+
+        private void StartMonologueEntry(string line, float holdDuration)
+        {
+            currentMonologueLine = line;
             runtimeMonologueText.text = line;
-            runtimeMonologueText.gameObject.SetActive(true);
+            runtimeMonologueContainer.SetActive(true);
             runtimeMonologueGroup.alpha = 0.0f;
-            monologueHoldDuration = Mathf.Max(1.0f, holdDuration);
+            monologueHoldDuration = Mathf.Max(2.0f, holdDuration);
             monologueElapsed = 0.0f;
             monologueActive = true;
         }
 
         /// <summary>
-        /// 출력 중인 독백 자막을 즉시 숨깁니다.
+        /// 출력 중이거나 대기 중인 모든 독백 자막을 즉시 숨깁니다.
         /// </summary>
         public void ClearMonologue()
         {
             monologueActive = false;
             monologueElapsed = 0.0f;
+            currentMonologueLine = string.Empty;
+            lastQueuedMonologueLine = string.Empty;
+            monologueQueue.Clear();
             if (runtimeMonologueGroup != null)
             {
                 runtimeMonologueGroup.alpha = 0.0f;
             }
-            if (runtimeMonologueText != null && runtimeMonologueText.gameObject.activeSelf)
+            if (runtimeMonologueContainer != null && runtimeMonologueContainer.activeSelf)
             {
-                runtimeMonologueText.gameObject.SetActive(false);
+                runtimeMonologueContainer.SetActive(false);
             }
         }
 
         private void UpdateMonologueFade()
         {
-            if (!monologueActive || runtimeMonologueGroup == null) return;
+            if (!monologueActive || runtimeMonologueGroup == null || runtimeMonologueContainer == null) return;
 
-            monologueElapsed += Time.unscaledDeltaTime;
+            // 일시정지·문서 열람·분전반 퍼즐 중에는 자막을 숨기고 타이머를 일시 정지해 닫은 뒤 이어서 읽을 수 있게 보존
+            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen;
+            if (overlayBlocking)
+            {
+                if (runtimeMonologueContainer.activeSelf)
+                {
+                    runtimeMonologueContainer.SetActive(false);
+                }
+                return;
+            }
+            if (!runtimeMonologueContainer.activeSelf)
+            {
+                runtimeMonologueContainer.SetActive(true);
+            }
+
+            monologueElapsed += Time.deltaTime;
             float fadeOutStart = MonologueFadeInSeconds + monologueHoldDuration;
             float totalDuration = fadeOutStart + MonologueFadeOutSeconds;
 
@@ -653,6 +779,15 @@ namespace Scotoma.UI
             {
                 float t = (monologueElapsed - fadeOutStart) / MonologueFadeOutSeconds;
                 runtimeMonologueGroup.alpha = 1.0f - Mathf.Clamp01(t);
+            }
+            else if (monologueQueue.Count > 0)
+            {
+                MonologueEntry next = monologueQueue.Dequeue();
+                if (monologueQueue.Count == 0)
+                {
+                    lastQueuedMonologueLine = string.Empty;
+                }
+                StartMonologueEntry(next.Line, next.HoldDuration);
             }
             else
             {

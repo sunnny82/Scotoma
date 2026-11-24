@@ -406,7 +406,6 @@ namespace Scotoma.UI
             targetAlpha = 1.0f;
             rootCanvasGroup.alpha = 0.08f;
 
-            HUDController.Instance?.ClearMonologue();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.BreakerToggle, worldPanelAnchor, 0.55f, 14.0f, 0.86f, 0.94f);
             EvaluateAndRefresh(false);
         }
