@@ -21,6 +21,7 @@ namespace Scotoma.Core
         private const string PrefFpsCap = "Scotoma_FpsCap";
         private const string PrefQualityLevel = "Scotoma_QualityLevel";
         private const string PrefBrightness = "Scotoma_BrightnessExposure";
+        private const string PrefDifficulty = "Scotoma_DifficultyLevel";
 
         public const float DefaultMouseSensitivity = 2.0f;
         public const float MinMouseSensitivity = 0.4f;
@@ -51,6 +52,7 @@ namespace Scotoma.Core
         private static int targetFpsCap = 0;
         private static int qualityLevel = 0;
         private static float brightnessExposure = DefaultBrightnessExposure;
+        private static ScotomaDifficultyLevel difficulty = ScotomaDifficultyLevel.Standard;
         private static Vector2Int[] cachedResolutions;
 
         public static event Action OnSettingsChanged;
@@ -102,6 +104,9 @@ namespace Scotoma.Core
                 MinBrightnessExposure,
                 MaxBrightnessExposure,
                 DefaultBrightnessExposure);
+
+            difficulty = ScotomaDifficulty.Normalize(
+                PlayerPrefs.GetInt(PrefDifficulty, (int)ScotomaDifficultyLevel.Standard));
         }
 
         public static float MouseSensitivity
@@ -305,6 +310,23 @@ namespace Scotoma.Core
             }
         }
 
+        public static ScotomaDifficultyLevel Difficulty
+        {
+            get { EnsureLoaded(); return difficulty; }
+            set
+            {
+                EnsureLoaded();
+                ScotomaDifficultyLevel normalized = ScotomaDifficulty.Normalize((int)value);
+                if (difficulty == normalized) return;
+                difficulty = normalized;
+                PlayerPrefs.SetInt(PrefDifficulty, (int)difficulty);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static ScotomaDifficultyProfile CurrentDifficultyProfile =>
+            ScotomaDifficulty.GetProfile(Difficulty);
+
         public static Vector2Int[] GetAvailableResolutions()
         {
             if (cachedResolutions != null && cachedResolutions.Length > 0)
@@ -408,6 +430,7 @@ namespace Scotoma.Core
             targetFpsCap = 0;
             qualityLevel = Mathf.Max(0, QualitySettings.names.Length - 1);
             brightnessExposure = DefaultBrightnessExposure;
+            difficulty = ScotomaDifficultyLevel.Standard;
 
             PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
             PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
@@ -419,6 +442,7 @@ namespace Scotoma.Core
             PlayerPrefs.SetInt(PrefFpsCap, 0);
             PlayerPrefs.SetInt(PrefQualityLevel, qualityLevel);
             PlayerPrefs.SetFloat(PrefBrightness, brightnessExposure);
+            PlayerPrefs.SetInt(PrefDifficulty, (int)difficulty);
 
             if (ScotomaAudioManager.Instance != null)
             {

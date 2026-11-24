@@ -126,6 +126,10 @@ namespace Scotoma.Player
         private float mutationTransitionTimer = 0.0f;
         private float firstEncounterZoomTimer = 0.0f;
         private float postBlinkStaggerTimer = 0.0f;
+        private bool isInjured = false;
+        private float injuryRemainingTimer = 0.0f;
+        private float injuryDurationTotal = 18.0f;
+        private float injuryFlashTimer = 0.0f;
         private Coroutine activeBlinkCoroutine;
         private WaitForSeconds cachedActiveBlinkWait;
         private WaitForSeconds cachedForcedBlinkWait;
@@ -154,6 +158,8 @@ namespace Scotoma.Player
         public float SprintFatigueNormalized => sprintFatigueNormalized;
         public float CurrentDizzinessIntensity => currentDizzinessIntensity;
         public float DizzinessRemaining => dizzinessTimer;
+        public bool IsInjured => isInjured;
+        public float InjuryRemaining => injuryRemainingTimer;
 
         // 기존 호환 프로퍼티
         public float EyeStrain => currentEyeStrain;
@@ -265,6 +271,9 @@ namespace Scotoma.Player
             mouseSensitivity = ScotomaUserSettings.MouseSensitivity;
             invertY = ScotomaUserSettings.InvertY;
             defaultFOV = ScotomaUserSettings.FieldOfView;
+            ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
+            maxShortSprintDuration = diff.ShortSprintDuration4F;
+            dizzinessPenaltyDuration = diff.DizzinessPenaltyDuration4F;
             if (playerCamera != null && currentDizzinessIntensity <= 0.05f && firstEncounterZoomTimer <= 0.0f)
             {
                 playerCamera.fieldOfView = defaultFOV;
@@ -361,6 +370,50 @@ namespace Scotoma.Player
         public void TriggerFirstEncounterZoom(float duration = 1.6f)
         {
             firstEncounterZoomTimer = Mathf.Max(firstEncounterZoomTimer, duration);
+        }
+
+        /// <summary>
+        /// 탐색/표준 난이도에서 변이체 1회 피격 시 즉사 대신 부상 유예 상태로 전환합니다.
+        /// 이미 부상 중이거나 악몽 난이도(recoverySeconds <= 0)라면 false를 반환해 사망 처리합니다.
+        /// </summary>
+        public bool TrySurviveMonsterHit(Vector3 monsterWorldPos, float recoverySeconds)
+        {
+            if (recoverySeconds <= 0.01f || isInjured)
+            {
+                return false;
+            }
+
+            isInjured = true;
+            injuryDurationTotal = Mathf.Max(4.0f, recoverySeconds);
+            injuryRemainingTimer = injuryDurationTotal;
+            injuryFlashTimer = 1.15f;
+            firstEncounterZoomTimer = Mathf.Max(firstEncounterZoomTimer, 0.55f);
+
+            if (characterController != null && characterController.enabled)
+            {
+                Vector3 away = transform.position - monsterWorldPos;
+                away.y = 0.0f;
+                if (away.sqrMagnitude < 0.001f)
+                {
+                    away = -transform.forward;
+                    away.y = 0.0f;
+                }
+                if (away.sqrMagnitude > 0.001f)
+                {
+                    characterController.Move(away.normalized * 0.90f);
+                }
+            }
+
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.78f, 0.86f);
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LegStiffnessGrunt, 0.88f, 0.86f, 0.96f);
+            return true;
+        }
+
+        public void ClearInjuryState()
+        {
+            isInjured = false;
+            injuryRemainingTimer = 0.0f;
+            injuryFlashTimer = 0.0f;
         }
 
         /// <summary>
@@ -767,6 +820,21 @@ namespace Scotoma.Player
                 firstEncounterZoomTimer = Mathf.Max(0.0f, firstEncounterZoomTimer - Time.deltaTime);
             }
 
+            if (injuryFlashTimer > 0.0f)
+            {
+                injuryFlashTimer = Mathf.Max(0.0f, injuryFlashTimer - Time.deltaTime);
+            }
+
+            if (isInjured)
+            {
+                injuryRemainingTimer = Mathf.Max(0.0f, injuryRemainingTimer - Time.deltaTime);
+                if (injuryRemainingTimer <= 0.0f)
+                {
+                    isInjured = false;
+                    HUDController.Instance?.ShowMonologue("호흡이 가라앉았다... 간신히 위기를 넘겼어.", 3.2f);
+                }
+            }
+
             if (mutationStage == PlayerMutationStage.Stage2_ShortSprintFatigue)
             {
                 if (isDizzyExhausted)
@@ -904,11 +972,18 @@ namespace Scotoma.Player
                 targetDizziness = Mathf.Max(targetDizziness, transitionRatio * 0.75f);
             }
 
-            // 괴물 좌우 측면 시야(±20°~160°) 노출 경계 접근 시 No-HUD 시각적 압박 반영
+            // 괴물 좌우 측면 시야 노출 경계 접근 및 1회 피격 부상 유예 상태 시 No-HUD 시각 압박 반영
             float sideExposure = gazeDetector != null ? gazeDetector.SideExposureDanger : 0.0f;
             if (sideExposure > 0.01f)
             {
                 targetDizziness = Mathf.Max(targetDizziness, sideExposure * 0.65f);
+            }
+
+            if (isInjured)
+            {
+                float remainNorm = injuryDurationTotal > 0.01f ? Mathf.Clamp01(injuryRemainingTimer / injuryDurationTotal) : 0.0f;
+                float flashBoost = Mathf.Clamp01(injuryFlashTimer / 1.15f) * 0.45f;
+                targetDizziness = Mathf.Max(targetDizziness, Mathf.Clamp01(0.42f + remainNorm * 0.34f + flashBoost));
             }
 
             currentDizzinessIntensity = Mathf.MoveTowards(currentDizzinessIntensity, targetDizziness, Time.deltaTime * 3.5f);
@@ -1195,6 +1270,9 @@ namespace Scotoma.Player
             legStiffnessTimer = 0.0f;
             mutationTransitionTimer = 0.0f;
             firstEncounterZoomTimer = 0.0f;
+            isInjured = false;
+            injuryRemainingTimer = 0.0f;
+            injuryFlashTimer = 0.0f;
             headBobTimer = 0.0f;
             footstepTimer = 0.12f;
 
