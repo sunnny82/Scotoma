@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Scotoma.Audio;
@@ -29,7 +31,8 @@ namespace Scotoma.UI
             Options = 2,
             Archive = 3,
             VictoryEnding = 4,
-            GameOver = 5
+            GameOver = 5,
+            Credits = 6
         }
 
         private const int TotalClueCount = ClueDocumentBinder.TotalClueCount;
@@ -56,6 +59,18 @@ namespace Scotoma.UI
         private GameObject archivePanel;
         private GameObject victoryPanel;
         private GameObject gameOverPanel;
+        private GameObject creditsPanel;
+        private ScrollRect creditsScrollRect;
+        private ScrollRect optionsScrollRect;
+
+        private bool standaloneFromTitle = false;
+        private Action onStandaloneClosedCallback;
+
+        // 전역 감마/밝기 보정용 경량 런타임 Volume (G3-02, 기본 0 EV 시 비활성화)
+        private GameObject brightnessVolumeObj;
+        private Volume brightnessVolume;
+        private VolumeProfile brightnessProfile;
+        private ColorAdjustments brightnessColorAdjustments;
 
         private Text pauseStatusText;
         private Text archiveButtonLabel;
@@ -74,6 +89,13 @@ namespace Scotoma.UI
         private Slider fovSlider;
         private Text fovValueText;
         private Text invertYButtonText;
+        private Text resolutionButtonText;
+        private Text windowModeButtonText;
+        private Text vsyncButtonText;
+        private Text fpsCapButtonText;
+        private Text qualityButtonText;
+        private Slider brightnessSlider;
+        private Text brightnessValueText;
 
         private Text victoryStatsText;
         private Text gameOverReasonText;
@@ -81,6 +103,8 @@ namespace Scotoma.UI
         private Action onGameOverRetryCallback;
 
         public bool IsGameOver => mode == OverlayMode.GameOver;
+        public bool IsCreditsOpen => mode == OverlayMode.Credits;
+        public bool IsOptionsOpen => mode == OverlayMode.Options;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BootstrapBeforeSceneLoad()
@@ -116,17 +140,21 @@ namespace Scotoma.UI
             instance = this;
             DontDestroyOnLoad(gameObject);
             BuildOverlayCanvas();
+            InitializeRuntimeBrightnessVolume();
+            ApplyBrightnessExposure();
         }
 
         private void OnEnable()
         {
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            ScotomaUserSettings.OnSettingsChanged += ApplyBrightnessExposure;
             SubscribeTransitionEvents();
         }
 
         private void OnDisable()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+            ScotomaUserSettings.OnSettingsChanged -= ApplyBrightnessExposure;
             if (FloorTransitionManager.Instance != null)
             {
                 FloorTransitionManager.Instance.OnRooftopEscapeEndingTriggered -= HandleRooftopEscapeEnding;
@@ -193,6 +221,18 @@ namespace Scotoma.UI
                 Destroy(bodyFont);
                 bodyFont = null;
             }
+
+            if (brightnessProfile != null)
+            {
+                Destroy(brightnessProfile);
+                brightnessProfile = null;
+            }
+            if (brightnessVolumeObj != null)
+            {
+                Destroy(brightnessVolumeObj);
+                brightnessVolumeObj = null;
+                brightnessVolume = null;
+            }
         }
 
         private void SubscribeTransitionEvents()
@@ -255,11 +295,9 @@ namespace Scotoma.UI
                     return;
                 }
 
-                if (mode == OverlayMode.Options || mode == OverlayMode.Archive)
+                if (mode == OverlayMode.Options || mode == OverlayMode.Archive || mode == OverlayMode.Credits)
                 {
-                    ScotomaUserSettings.Save();
-                    SetOverlayMode(OverlayMode.PauseMain);
-                    PlayUiClick(0.95f);
+                    CloseSubPanel();
                     return;
                 }
 
@@ -326,6 +364,7 @@ namespace Scotoma.UI
 
             RefreshOptionControlsFromSettings();
             SetOverlayMode(OverlayMode.Options);
+            if (optionsScrollRect != null) optionsScrollRect.verticalNormalizedPosition = 1.0f;
             PlayUiClick(1.04f);
         }
 
@@ -339,6 +378,67 @@ namespace Scotoma.UI
             RebuildArchiveList();
             SetOverlayMode(OverlayMode.Archive);
             PlayUiClick(1.04f);
+        }
+
+        public void OpenCreditsTab()
+        {
+            if (!isOpen)
+            {
+                OpenPauseMenu();
+            }
+
+            SetOverlayMode(OverlayMode.Credits);
+            if (creditsScrollRect != null) creditsScrollRect.verticalNormalizedPosition = 1.0f;
+            PlayUiClick(1.04f);
+        }
+
+        /// <summary>
+        /// 타이틀 메뉴(Main.unity)에서 게임 시작 전 전체 PC 디스플레이·그래픽·음량·조작 옵션을 열람할 때 사용합니다(G3-02).
+        /// </summary>
+        public void OpenStandaloneOptions(Action onClosed)
+        {
+            EnsureEventSystemExists();
+            standaloneFromTitle = true;
+            onStandaloneClosedCallback = onClosed;
+            isOpen = true;
+            RefreshOptionControlsFromSettings();
+            SetOverlayMode(OverlayMode.Options);
+            if (optionsScrollRect != null) optionsScrollRect.verticalNormalizedPosition = 1.0f;
+            PlayUiClick(1.04f);
+        }
+
+        /// <summary>
+        /// 타이틀 메뉴(Main.unity)에서 CC BY 4.0 / SIL OFL 1.1 크레딧 및 라이선스 고지 화면을 열람할 때 사용합니다(G6-02).
+        /// </summary>
+        public void OpenStandaloneCredits(Action onClosed)
+        {
+            EnsureEventSystemExists();
+            standaloneFromTitle = true;
+            onStandaloneClosedCallback = onClosed;
+            isOpen = true;
+            SetOverlayMode(OverlayMode.Credits);
+            if (creditsScrollRect != null) creditsScrollRect.verticalNormalizedPosition = 1.0f;
+            PlayUiClick(1.04f);
+        }
+
+        private void CloseSubPanel()
+        {
+            ScotomaUserSettings.Save();
+            PlayUiClick(0.95f);
+
+            if (standaloneFromTitle)
+            {
+                Action cb = onStandaloneClosedCallback;
+                standaloneFromTitle = false;
+                onStandaloneClosedCallback = null;
+                isOpen = false;
+                lastClosedFrame = Time.frameCount;
+                SetOverlayMode(OverlayMode.Closed);
+                cb?.Invoke();
+                return;
+            }
+
+            SetOverlayMode(OverlayMode.PauseMain);
         }
 
         public void ResumeGame()
@@ -409,6 +509,8 @@ namespace Scotoma.UI
             }
 
             mode = OverlayMode.Closed;
+            standaloneFromTitle = false;
+            onStandaloneClosedCallback = null;
             onGameOverRetryCallback = null;
             if (backdropRoot != null)
             {
@@ -436,6 +538,7 @@ namespace Scotoma.UI
             if (archivePanel != null) archivePanel.SetActive(nextMode == OverlayMode.Archive);
             if (victoryPanel != null) victoryPanel.SetActive(nextMode == OverlayMode.VictoryEnding);
             if (gameOverPanel != null) gameOverPanel.SetActive(nextMode == OverlayMode.GameOver);
+            if (creditsPanel != null) creditsPanel.SetActive(nextMode == OverlayMode.Credits);
         }
 
         private void ApplyPlayerAndCursorForMenu(bool menuOpened)
@@ -690,6 +793,100 @@ namespace Scotoma.UI
             PlayUiClick(1.02f);
         }
 
+        private void OnCycleResolutionClicked()
+        {
+            Vector2Int[] list = ScotomaUserSettings.GetAvailableResolutions();
+            if (list == null || list.Length == 0) return;
+
+            int curIdx = 0;
+            int curW = ScotomaUserSettings.ResolutionWidth;
+            int curH = ScotomaUserSettings.ResolutionHeight;
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (list[i].x == curW && list[i].y == curH)
+                {
+                    curIdx = i;
+                    break;
+                }
+            }
+
+            Vector2Int next = list[(curIdx + 1) % list.Length];
+            ScotomaUserSettings.SetResolution(next.x, next.y);
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
+        private void OnCycleWindowModeClicked()
+        {
+            FullScreenMode cur = ScotomaUserSettings.WindowMode;
+            FullScreenMode next = cur == FullScreenMode.ExclusiveFullScreen
+                ? FullScreenMode.FullScreenWindow
+                : cur == FullScreenMode.FullScreenWindow
+                    ? FullScreenMode.Windowed
+                    : FullScreenMode.ExclusiveFullScreen;
+            ScotomaUserSettings.WindowMode = next;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
+        private void OnToggleVSyncClicked()
+        {
+            ScotomaUserSettings.VSyncEnabled = !ScotomaUserSettings.VSyncEnabled;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
+        private void OnCycleFpsCapClicked()
+        {
+            int[] presets = ScotomaUserSettings.FpsCapPresets;
+            int curIdx = Array.IndexOf(presets, ScotomaUserSettings.TargetFpsCap);
+            if (curIdx < 0) curIdx = 0;
+            ScotomaUserSettings.TargetFpsCap = presets[(curIdx + 1) % presets.Length];
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
+        private void OnCycleQualityLevelClicked()
+        {
+            string[] names = QualitySettings.names;
+            if (names == null || names.Length == 0) return;
+            ScotomaUserSettings.QualityLevel = (ScotomaUserSettings.QualityLevel + 1) % names.Length;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
+        private void InitializeRuntimeBrightnessVolume()
+        {
+            if (brightnessVolumeObj != null) return;
+
+            brightnessVolumeObj = new GameObject("Scotoma_RuntimeBrightnessVolume");
+            brightnessVolumeObj.transform.SetParent(transform, false);
+            brightnessVolume = brightnessVolumeObj.AddComponent<Volume>();
+            brightnessVolume.isGlobal = true;
+            brightnessVolume.priority = 110.0f;
+            brightnessVolume.weight = 1.0f;
+
+            brightnessProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            brightnessProfile.name = "Runtime_UserBrightness_Profile";
+            brightnessColorAdjustments = brightnessProfile.Add<ColorAdjustments>(true);
+            brightnessColorAdjustments.postExposure.Override(0.0f);
+            brightnessVolume.sharedProfile = brightnessProfile;
+            brightnessVolume.enabled = false;
+        }
+
+        private void ApplyBrightnessExposure()
+        {
+            if (brightnessVolume == null || brightnessColorAdjustments == null) return;
+
+            float ev = ScotomaUserSettings.BrightnessExposure;
+            bool active = Mathf.Abs(ev) >= 0.01f;
+            brightnessVolume.enabled = active;
+            if (active)
+            {
+                brightnessColorAdjustments.postExposure.value = ev;
+            }
+        }
+
         private void RefreshOptionControlsFromSettings()
         {
             suppressSliderCallbacks = true;
@@ -700,6 +897,7 @@ namespace Scotoma.UI
             float sens = ScotomaUserSettings.MouseSensitivity;
             float fov = ScotomaUserSettings.FieldOfView;
             bool invY = ScotomaUserSettings.InvertY;
+            float brightness = ScotomaUserSettings.BrightnessExposure;
 
             if (masterVolumeSlider != null) masterVolumeSlider.value = master;
             if (masterVolumeValueText != null) masterVolumeValueText.text = Mathf.RoundToInt(master * 100.0f) + "%";
@@ -717,6 +915,31 @@ namespace Scotoma.UI
             if (fovValueText != null) fovValueText.text = Mathf.RoundToInt(fov) + "°";
 
             if (invertYButtonText != null) invertYButtonText.text = invY ? "켜짐 (ON)" : "꺼짐 (OFF)";
+
+            if (resolutionButtonText != null)
+            {
+                resolutionButtonText.text = $"{ScotomaUserSettings.ResolutionWidth} × {ScotomaUserSettings.ResolutionHeight}";
+            }
+            if (windowModeButtonText != null)
+            {
+                windowModeButtonText.text = ScotomaUserSettings.GetWindowModeLabel(ScotomaUserSettings.WindowMode);
+            }
+            if (vsyncButtonText != null)
+            {
+                vsyncButtonText.text = ScotomaUserSettings.VSyncEnabled ? "켜짐 (VSync ON)" : "꺼짐 (VSync OFF)";
+            }
+            if (fpsCapButtonText != null)
+            {
+                fpsCapButtonText.text = ScotomaUserSettings.GetFpsCapLabel(ScotomaUserSettings.TargetFpsCap);
+            }
+            if (qualityButtonText != null)
+            {
+                string[] qNames = QualitySettings.names;
+                int qIdx = Mathf.Clamp(ScotomaUserSettings.QualityLevel, 0, Mathf.Max(0, qNames.Length - 1));
+                qualityButtonText.text = qNames.Length > 0 ? qNames[qIdx] : "기본";
+            }
+            if (brightnessSlider != null) brightnessSlider.value = brightness;
+            if (brightnessValueText != null) brightnessValueText.text = (brightness >= 0.0f ? "+" : "") + brightness.ToString("F2") + " EV";
 
             suppressSliderCallbacks = false;
         }
@@ -784,7 +1007,7 @@ namespace Scotoma.UI
             CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             gameObject.AddComponent<GraphicRaycaster>();
 
@@ -811,83 +1034,105 @@ namespace Scotoma.UI
             archivePanel = BuildArchivePanel(backdropRoot.transform, useTitle, useBody);
             victoryPanel = BuildVictoryPanel(backdropRoot.transform, useTitle, useBody);
             gameOverPanel = BuildGameOverPanel(backdropRoot.transform, useTitle, useBody);
+            creditsPanel = BuildCreditsPanel(backdropRoot.transform, useTitle, useBody);
 
             backdropRoot.SetActive(false);
         }
 
         private GameObject BuildPauseMainPanel(Transform parent, Font useTitle, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "PauseMainCard", 560.0f, 650.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
+            GameObject card = CreateCardShell(parent, "PauseMainCard", 560.0f, 700.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
             CreateLabel(card.transform, "PauseStamp", "SCOTOMA // SYSTEM PAUSED", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
             CreateLabel(card.transform, "PauseTitle", "일시정지", useTitle, 32, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 44.0f);
             pauseStatusText = CreateLabel(card.transform, "PauseStatus", "", useBody, 16, FontStyle.Normal, new Color(0.70f, 0.76f, 0.78f, 1.0f), TextAnchor.UpperLeft, 48.0f);
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
-            CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 52.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
-            CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (음량 · 감도 · 시야각)", 48.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
+            CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 50.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
+            CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (화면 · 그래픽 · 음량 · 조작)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
 
-            Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 48.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
+            Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
             archiveButtonLabel = archiveBtn.GetComponentInChildren<Text>();
 
-            CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartCurrentFloorClicked);
-            CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartFromLobbyClicked);
-            CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnReturnToTitleClicked);
-            CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 44.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
+            CreateMenuButton(card.transform, "Btn_Credits", "크레딧 및 라이선스 고지", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 18, OpenCreditsTab);
+            CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartCurrentFloorClicked);
+            CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartFromLobbyClicked);
+            CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 44.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnReturnToTitleClicked);
+            CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 42.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
 
             return card;
         }
 
         private GameObject BuildOptionsPanel(Transform parent, Font useTitle, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "OptionsCard", 680.0f, 670.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
+            GameObject card = CreateCardShell(parent, "OptionsCard", 740.0f, 780.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
             CreateLabel(card.transform, "OptStamp", "SCOTOMA // CONFIGURATION", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            CreateLabel(card.transform, "OptTitle", "환경 설정", useTitle, 30, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 42.0f);
+            CreateLabel(card.transform, "OptTitle", "환경 설정 (디스플레이 · 그래픽 · 오디오 · 조작)", useTitle, 26, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
-            CreateSliderRow(card.transform, "전체 음량", 0.0f, 1.0f, useBody, out masterVolumeSlider, out masterVolumeValueText, v =>
+            Transform scrollContent = CreateScrollableContainer(card.transform, "OptionsScroll", 545.0f, out optionsScrollRect);
+
+            // 1. 디스플레이 · 그래픽 섹션 (G3-02)
+            CreateLabel(scrollContent, "SecDisplay", "[ 디스플레이 · 그래픽 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+
+            CreateCycleRow(scrollContent, "해상도", useBody, "1920 × 1080", out resolutionButtonText, OnCycleResolutionClicked);
+            CreateCycleRow(scrollContent, "화면 모드", useBody, "테두리 없는 창", out windowModeButtonText, OnCycleWindowModeClicked);
+            CreateCycleRow(scrollContent, "수직 동기화 (VSync)", useBody, "켜짐 (VSync ON)", out vsyncButtonText, OnToggleVSyncClicked);
+            CreateCycleRow(scrollContent, "최대 프레임 제한", useBody, "무제한", out fpsCapButtonText, OnCycleFpsCapClicked);
+            CreateCycleRow(scrollContent, "그래픽 품질 프리셋", useBody, "Ultra", out qualityButtonText, OnCycleQualityLevelClicked);
+
+            CreateSliderRow(scrollContent, "감마 / 밝기 보정", ScotomaUserSettings.MinBrightnessExposure, ScotomaUserSettings.MaxBrightnessExposure, useBody, out brightnessSlider, out brightnessValueText, v =>
+            {
+                if (suppressSliderCallbacks) return;
+                ScotomaUserSettings.BrightnessExposure = v;
+                brightnessValueText.text = (v >= 0.0f ? "+" : "") + v.ToString("F2") + " EV";
+            });
+
+            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+
+            // 2. 오디오 섹션
+            CreateLabel(scrollContent, "SecAudio", "[ 오디오 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+
+            CreateSliderRow(scrollContent, "전체 음량", 0.0f, 1.0f, useBody, out masterVolumeSlider, out masterVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.MasterVolume = v;
                 masterVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
 
-            CreateSliderRow(card.transform, "효과음 (SFX)", 0.0f, 1.0f, useBody, out sfxVolumeSlider, out sfxVolumeValueText, v =>
+            CreateSliderRow(scrollContent, "효과음 (SFX)", 0.0f, 1.0f, useBody, out sfxVolumeSlider, out sfxVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.SfxVolume = v;
                 sfxVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
 
-            CreateSliderRow(card.transform, "환경음 · 생체음", 0.0f, 1.0f, useBody, out ambienceVolumeSlider, out ambienceVolumeValueText, v =>
+            CreateSliderRow(scrollContent, "환경음 · 생체음", 0.0f, 1.0f, useBody, out ambienceVolumeSlider, out ambienceVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.AmbienceVolume = v;
                 ambienceVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
 
-            CreateDivider(card.transform, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 
-            CreateSliderRow(card.transform, "마우스 감도", ScotomaUserSettings.MinMouseSensitivity, ScotomaUserSettings.MaxMouseSensitivity, useBody, out sensitivitySlider, out sensitivityValueText, v =>
+            // 3. 조작 섹션
+            CreateLabel(scrollContent, "SecControls", "[ 조작 · 시야 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+
+            CreateSliderRow(scrollContent, "마우스 감도", ScotomaUserSettings.MinMouseSensitivity, ScotomaUserSettings.MaxMouseSensitivity, useBody, out sensitivitySlider, out sensitivityValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.MouseSensitivity = v;
                 sensitivityValueText.text = v.ToString("F1");
             });
 
-            CreateSliderRow(card.transform, "시야각 (FOV)", ScotomaUserSettings.MinFieldOfView, ScotomaUserSettings.MaxFieldOfView, useBody, out fovSlider, out fovValueText, v =>
+            CreateSliderRow(scrollContent, "시야각 (FOV)", ScotomaUserSettings.MinFieldOfView, ScotomaUserSettings.MaxFieldOfView, useBody, out fovSlider, out fovValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.FieldOfView = v;
                 fovValueText.text = Mathf.RoundToInt(v) + "°";
             });
 
-            // Y축 반전 토글 행
-            GameObject toggleRow = CreateHorizontalRow(card.transform, "InvertYRow", 44.0f);
-            CreateRowLabel(toggleRow.transform, "Y축 시점 반전", useBody, 220.0f);
-            Button invBtn = CreateMenuButton(toggleRow.transform, "Btn_InvertY", "꺼짐 (OFF)", 40.0f, new Color(0.14f, 0.18f, 0.22f, 0.96f), new Color(0.22f, 0.36f, 0.38f, 1.0f), TextAnchor.MiddleCenter, 18, OnToggleInvertYClicked);
-            LayoutElement invLe = invBtn.GetComponent<LayoutElement>();
-            invLe.flexibleWidth = 1.0f;
-            invertYButtonText = invBtn.GetComponentInChildren<Text>();
+            CreateCycleRow(scrollContent, "Y축 시점 반전", useBody, "꺼짐 (OFF)", out invertYButtonText, OnToggleInvertYClicked);
 
             CreateDivider(card.transform, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 
@@ -895,15 +1140,97 @@ namespace Scotoma.UI
             Button resetBtn = CreateMenuButton(actionRow.transform, "Btn_ResetOpt", "기본값 복원", 46.0f, new Color(0.18f, 0.14f, 0.14f, 0.96f), new Color(0.34f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnResetOptionsClicked);
             resetBtn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
 
-            Button backBtn = CreateMenuButton(actionRow.transform, "Btn_BackFromOpt", "저장 후 돌아가기 [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 18, () =>
-            {
-                ScotomaUserSettings.Save();
-                SetOverlayMode(OverlayMode.PauseMain);
-                PlayUiClick(0.95f);
-            });
+            Button backBtn = CreateMenuButton(actionRow.transform, "Btn_BackFromOpt", "저장 후 돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 18, CloseSubPanel);
             backBtn.GetComponent<LayoutElement>().flexibleWidth = 1.3f;
 
             return card;
+        }
+
+        private GameObject BuildCreditsPanel(Transform parent, Font useTitle, Font useBody)
+        {
+            GameObject card = CreateCardShell(parent, "CreditsCard", 780.0f, 760.0f, new Color(0.75f, 0.64f, 0.34f, 0.88f));
+            CreateLabel(card.transform, "CredStamp", "SCOTOMA // CREDITS & THIRD-PARTY LICENSES", useBody, 15, FontStyle.Bold, new Color(0.90f, 0.78f, 0.46f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
+            CreateLabel(card.transform, "CredTitle", "크레딧 및 오픈소스 · 에셋 라이선스 고지", useTitle, 28, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 40.0f);
+            CreateDivider(card.transform, new Color(0.50f, 0.44f, 0.28f, 0.55f));
+
+            Transform scrollContent = CreateScrollableContainer(card.transform, "CreditsScroll", 535.0f, out creditsScrollRect);
+            GameObject txtObj = new GameObject("CreditsFullText");
+            txtObj.transform.SetParent(scrollContent, false);
+            Text credText = txtObj.AddComponent<Text>();
+            credText.font = useBody;
+            credText.fontSize = 16;
+            credText.color = new Color(0.86f, 0.90f, 0.90f, 1.0f);
+            credText.alignment = TextAnchor.UpperLeft;
+            credText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            credText.verticalOverflow = VerticalWrapMode.Overflow;
+            credText.lineSpacing = 1.28f;
+            credText.raycastTarget = false;
+            credText.text = ScotomaCreditsCatalog.BuildFullCreditsText();
+
+            ContentSizeFitter textFitter = txtObj.AddComponent<ContentSizeFitter>();
+            textFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            CreateDivider(card.transform, new Color(0.50f, 0.44f, 0.28f, 0.45f));
+            CreateMenuButton(card.transform, "Btn_BackFromCredits", "돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, CloseSubPanel);
+
+            return card;
+        }
+
+        private void CreateCycleRow(Transform parent, string label, Font useBody, string initialValue, out Text valueButtonText, UnityEngine.Events.UnityAction onClick)
+        {
+            GameObject row = CreateHorizontalRow(parent, "CycleRow_" + label, 40.0f);
+            CreateRowLabel(row.transform, label, useBody, 220.0f);
+            Button btn = CreateMenuButton(row.transform, "Btn_" + label, initialValue, 38.0f, new Color(0.13f, 0.17f, 0.21f, 0.96f), new Color(0.20f, 0.34f, 0.36f, 1.0f), TextAnchor.MiddleCenter, 17, onClick);
+            btn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+            valueButtonText = btn.GetComponentInChildren<Text>();
+        }
+
+        private static Transform CreateScrollableContainer(Transform parent, string name, float height, out ScrollRect outScrollRect)
+        {
+            GameObject viewportObj = new GameObject(name + "_Viewport");
+            viewportObj.transform.SetParent(parent, false);
+            RectTransform vpRt = viewportObj.AddComponent<RectTransform>();
+            viewportObj.AddComponent<RectMask2D>();
+            Image vpBg = viewportObj.AddComponent<Image>();
+            vpBg.color = new Color(0.04f, 0.05f, 0.07f, 0.55f);
+            vpBg.raycastTarget = true;
+
+            LayoutElement vpLe = viewportObj.AddComponent<LayoutElement>();
+            vpLe.minHeight = height * 0.7f;
+            vpLe.preferredHeight = height;
+            vpLe.flexibleHeight = 1.0f;
+
+            GameObject contentObj = new GameObject(name + "_Content");
+            contentObj.transform.SetParent(viewportObj.transform, false);
+            RectTransform contentRt = contentObj.AddComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0.0f, 1.0f);
+            contentRt.anchorMax = new Vector2(1.0f, 1.0f);
+            contentRt.pivot = new Vector2(0.5f, 1.0f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = new Vector2(0.0f, height);
+
+            VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 14, 12, 12);
+            vlg.spacing = 10.0f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = contentObj.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            outScrollRect = viewportObj.AddComponent<ScrollRect>();
+            outScrollRect.viewport = vpRt;
+            outScrollRect.content = contentRt;
+            outScrollRect.horizontal = false;
+            outScrollRect.vertical = true;
+            outScrollRect.movementType = ScrollRect.MovementType.Clamped;
+            outScrollRect.scrollSensitivity = 32.0f;
+
+            return contentObj.transform;
         }
 
         private GameObject BuildArchivePanel(Transform parent, Font useTitle, Font useBody)
