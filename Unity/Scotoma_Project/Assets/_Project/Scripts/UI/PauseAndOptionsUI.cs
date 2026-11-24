@@ -651,12 +651,13 @@ namespace Scotoma.UI
         {
             if (ftm == null) return "없음";
             RunProgressState p = ftm.Progress;
-            List<string> list = new List<string>(6);
+            List<string> list = new List<string>(7);
+            if (p.HasBasementDoorKey) list.Add("지하실 열쇠");
             if (p.HasLobby1FKeycard) list.Add("1F 키카드");
             if (p.HasFloor2To3FKeycard) list.Add("3F 키카드");
             if (p.HasFloor3To4FKeycard) list.Add("4F 키카드");
             if (p.HasNecrosisSyringe) list.Add("괴사 주사기");
-            if (p.HasMainEntrancePass) list.Add("정문 출입증");
+            if (p.HasMainEntrancePass) list.Add("정문 마스터 패스");
             if (p.HasRooftopEscapeKey) list.Add("옥상 열쇠");
             return list.Count > 0 ? string.Join(", ", list) : "없음";
         }
