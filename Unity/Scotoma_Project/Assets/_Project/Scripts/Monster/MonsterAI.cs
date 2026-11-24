@@ -56,8 +56,8 @@ namespace Scotoma.Monster
         [Header("4F Climax: Necrosis Syringe & Rooftop Key")]
         [SerializeField] private bool canBeInjectedWithSyringe = true;   // 괴사 약물 주사 처치 허용 여부
         [SerializeField] private bool requirePlayerHasSyringeFlag = false;
-        [SerializeField] private float syringeInjectRange = 2.65f;       // 정면 맹점에서 주사 가능한 최대 거리 (PlayerInteractor 2.35m + 반경 0.38m 정합)
-        [SerializeField] private float syringeHoldDuration = 0.25f;      // 주사기 주입 홀드 시간 (접근 중 부당한 즉사 방지 밸런스)
+        [SerializeField] private float syringeInjectRange = 2.85f;       // 정면 맹점에서 주사 가능한 최대 거리 (난이도 프리셋 연동)
+        [SerializeField] private float syringeHoldDuration = 0.0f;       // 단발 [E] 즉발 주사 (기존 0.25s 홀드 중 즉사 버그 해소)
         [SerializeField] private GameObject rooftopKeyObject;            // 처치 시 활성화/드롭할 옥상 열쇠 오브젝트
         [SerializeField] private bool hasDroppedRooftopKey = false;
 
@@ -92,6 +92,14 @@ namespace Scotoma.Monster
         private PlayerController playerController;
         private Camera cachedPlayerCamera;
         private bool lastCatchWasProximity = false;
+        private bool lastCatchWasAudio = false;
+        private float syringeFrontBlindProximityRadius = 0.85f;
+        private float patrolWaypointPauseSeconds = 1.25f;
+        private float patrolPauseTimer = 0.0f;
+        private float recoilStunTimer = 0.0f;
+        private float sprintHearingRange = 0.0f;
+        private const string SyringeReadyPrompt = "[E] 정면 사각지대 기습: 괴사 약물 주사";
+        private string cachedSyringeAngleHintPrompt = "정면 사각지대(±22°)에서 [E] 괴사 약물 주사";
 
         // 런타임 물리 기반 A* 그리드 내비게이션(G1-02) 및 0-GC 차폐 폴백 버퍼
         private RuntimeFloorNavGrid navGrid;
@@ -106,6 +114,7 @@ namespace Scotoma.Monster
 
         public event Action OnMonsterDefeated;
         public event Action OnFirstEncounterTriggered;
+        public event Action OnPlayerInjured;
         public event Action OnPlayerCaught;
 
         public MonsterState CurrentState => currentState;
@@ -123,6 +132,11 @@ namespace Scotoma.Monster
         public RuntimeFloorNavGrid NavGrid => navGrid;
         public int ActivePathCount => activeNavPath.Count;
         public bool LastCatchWasProximity => lastCatchWasProximity;
+        public bool LastCatchWasAudio => lastCatchWasAudio;
+        public float ActiveFrontBlindHalfAngle => frontBlindHalfAngle;
+        public float EffectiveSyringeInjectRange => syringeInjectRange;
+        public bool IsRecoiling => recoilStunTimer > 0.0f;
+        public bool IsPatrolPaused => patrolPauseTimer > 0.0f;
 
         public bool PlayerHasNecrosisSyringe
         {
@@ -147,11 +161,15 @@ namespace Scotoma.Monster
 
         public string GetInteractPrompt()
         {
-            if (currentState == MonsterState.Defeated)
+            if (currentState == MonsterState.Defeated || !canBeInjectedWithSyringe)
             {
                 return string.Empty;
             }
-            return "[E] 정면 사각지대 기습: 변이 세포 괴사 약물 주사";
+            if (requirePlayerHasSyringeFlag && !playerHasNecrosisSyringe)
+            {
+                return string.Empty;
+            }
+            return CanInteract() ? SyringeReadyPrompt : cachedSyringeAngleHintPrompt;
         }
 
         public bool CanInteract()
@@ -166,7 +184,7 @@ namespace Scotoma.Monster
                 return false;
             }
 
-            // 반드시 괴물의 정면 사각지대(맹점: ±20° 이내)에서 주사 거리(2.45m) 이내로 접근했을 때만 처치 가능
+            // 반드시 괴물의 정면 사각지대(난이도별 ±18°~±28°)에서 주사 가능 거리 이내로 접근했을 때 즉발 처치 가능
             return currentVisionZone == MonsterVisionZone.FrontBlindSpot &&
                    currentDistanceToPlayer <= syringeInjectRange;
         }
@@ -210,9 +228,38 @@ namespace Scotoma.Monster
             currentWaypointIndex = 0;
             currentState = initialState;
             catchCooldownTimer = 0.0f;
+            patrolPauseTimer = 0.0f;
+            recoilStunTimer = 0.0f;
+            lastCatchWasAudio = false;
             activeNavPath.Clear();
             activeNavNodeIndex = 0;
             repathTimer = 0.0f;
+
+            ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
+            RebuildRuntimeNavGrid();
+        }
+
+        /// <summary>
+        /// 현재 난이도 프리셋(탐색/표준/악몽)의 시야 각도·속도·근접 유예·순찰 정지·청각 감지 파라미터를 일원화 적용합니다.
+        /// </summary>
+        public void ApplyDifficultyProfile(ScotomaDifficultyProfile profile)
+        {
+            frontBlindHalfAngle = profile.FrontBlindHalfAngle;
+            rearBlindStartAngle = profile.RearBlindStartAngle;
+            maxSideVisionRange = profile.MaxSideVisionRange;
+            proximityContactRadius = profile.ProximityContactRadius;
+            syringeFrontBlindProximityRadius = profile.SyringeFrontBlindProximityRadius;
+            syringeInjectRange = profile.SyringeInjectRange;
+            detectionReactionDelay = profile.DetectionReactionDelay;
+            patrolSpeed = profile.PatrolSpeed;
+            baseChaseSpeed = profile.BaseChaseSpeed;
+            patrolWaypointPauseSeconds = profile.PatrolWaypointPauseSeconds;
+            chaseMemoryDuration = profile.ChaseMemoryDuration;
+            searchDuration = profile.SearchDuration;
+            reactsToSound = profile.ReactsToSprintAudio;
+            sprintHearingRange = profile.SprintHearingRange;
+            syringeHoldDuration = 0.0f;
+            cachedSyringeAngleHintPrompt = $"정면 사각지대(±{Mathf.RoundToInt(frontBlindHalfAngle)}°)로 접근해 [E] 주사";
 
             if (gazeDetector != null)
             {
@@ -224,7 +271,12 @@ namespace Scotoma.Monster
                     proximityContactRadius);
             }
 
-            RebuildRuntimeNavGrid();
+            ApplyEscalation(currentEscalationLevel);
+        }
+
+        private void HandleUserSettingsChanged()
+        {
+            ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
         }
 
         private void Awake()
@@ -265,16 +317,7 @@ namespace Scotoma.Monster
                 cachedPlayerCamera = Camera.main;
             }
 
-            if (gazeDetector != null)
-            {
-                gazeDetector.ConfigureMonsterVision(
-                    transform,
-                    frontBlindHalfAngle,
-                    rearBlindStartAngle,
-                    maxSideVisionRange,
-                    proximityContactRadius);
-            }
-
+            ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
             ApplyEscalation(0);
         }
 
@@ -297,6 +340,7 @@ namespace Scotoma.Monster
 
         private void OnEnable()
         {
+            ScotomaUserSettings.OnSettingsChanged += HandleUserSettingsChanged;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnKeycardCountChanged += ApplyEscalation;
@@ -306,6 +350,7 @@ namespace Scotoma.Monster
 
         private void OnDisable()
         {
+            ScotomaUserSettings.OnSettingsChanged -= HandleUserSettingsChanged;
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnKeycardCountChanged -= ApplyEscalation;
@@ -329,6 +374,11 @@ namespace Scotoma.Monster
             if (catchCooldownTimer > 0.0f)
             {
                 catchCooldownTimer = Mathf.Max(0.0f, catchCooldownTimer - Time.deltaTime);
+            }
+
+            if (recoilStunTimer > 0.0f)
+            {
+                recoilStunTimer = Mathf.Max(0.0f, recoilStunTimer - Time.deltaTime);
             }
 
             if (repathTimer > 0.0f)
@@ -440,17 +490,40 @@ namespace Scotoma.Monster
 
         private void UpdateAIStateMachine()
         {
+            // 1회 피격 부상 유예 직후 괴물 경직 구간에는 재추격/연속 피격을 차단해 회피 기회를 보장
+            if (recoilStunTimer > 0.0f)
+            {
+                currentState = MonsterState.Searching;
+                sideExposureTimer = 0.0f;
+                return;
+            }
+
+            // 4F에서 괴사 주사기를 보유하고 정면 맹점 내로 접근 중일 때는 근접 즉사 반경을 유예해 공정한 주사 창을 확보
+            bool syringeApproachGrace = canBeInjectedWithSyringe &&
+                                        (!requirePlayerHasSyringeFlag || playerHasNecrosisSyringe) &&
+                                        currentVisionZone == MonsterVisionZone.FrontBlindSpot &&
+                                        currentState != MonsterState.Chasing;
+            float effectiveProximityRadius = syringeApproachGrace ? syringeFrontBlindProximityRadius : proximityContactRadius;
+
             bool isProximityTriggered = (currentVisionZone != MonsterVisionZone.Occluded) &&
-                                        (currentDistanceToPlayer <= proximityContactRadius);
+                                        (currentDistanceToPlayer <= effectiveProximityRadius);
 
             bool isSideVisionExposed = (currentVisionZone == MonsterVisionZone.SideVision) &&
                                        (currentDistanceToPlayer <= maxSideVisionRange);
 
+            bool isSprintAudioHeard = reactsToSound &&
+                                      sprintHearingRange > 0.1f &&
+                                      playerController != null &&
+                                      playerController.IsSprinting &&
+                                      currentDistanceToPlayer <= sprintHearingRange;
+
             if (isProximityTriggered)
             {
-                // 사각지대 여부와 무관하게 일정 거리(1.5m) 이내 근접 접촉 시 즉시 반응 및 추격
+                // 근접 접촉 반경 이내 접근 시 즉시 반응 및 추격
                 lastKnownPlayerPosition = playerTarget.position;
                 chaseMemoryTimer = chaseMemoryDuration;
+                patrolPauseTimer = 0.0f;
+                lastCatchWasAudio = false;
                 currentState = MonsterState.Chasing;
                 return;
             }
@@ -463,6 +536,8 @@ namespace Scotoma.Monster
                 if (sideExposureTimer >= detectionReactionDelay || currentState == MonsterState.Chasing)
                 {
                     chaseMemoryTimer = chaseMemoryDuration;
+                    patrolPauseTimer = 0.0f;
+                    lastCatchWasAudio = false;
                     currentState = MonsterState.Chasing;
                     return;
                 }
@@ -470,6 +545,17 @@ namespace Scotoma.Monster
             else
             {
                 sideExposureTimer = Mathf.Max(0.0f, sideExposureTimer - Time.deltaTime * 2.0f);
+            }
+
+            if (isSprintAudioHeard)
+            {
+                // 악몽 난이도 전용: 달리기 발소리를 감지해 마지막 위치로 추격
+                lastKnownPlayerPosition = playerTarget.position;
+                chaseMemoryTimer = chaseMemoryDuration;
+                patrolPauseTimer = 0.0f;
+                lastCatchWasAudio = true;
+                currentState = MonsterState.Chasing;
+                return;
             }
 
             if (currentState == MonsterState.Chasing)
@@ -519,6 +605,13 @@ namespace Scotoma.Monster
 
         private void ExecutePatrol()
         {
+            // 웨이포인트 도달 후 난이도별 짧은 정지/대기 리듬을 주어 정면 맹점 판독 및 4F 주사 타이밍을 제공
+            if (patrolPauseTimer > 0.0f)
+            {
+                patrolPauseTimer = Mathf.Max(0.0f, patrolPauseTimer - Time.deltaTime);
+                return;
+            }
+
             Vector3 targetPoint;
 
             if (patrolWaypoints != null && patrolWaypoints.Length > 0 && patrolWaypoints[currentWaypointIndex] != null)
@@ -529,8 +622,8 @@ namespace Scotoma.Monster
                 if ((transform.position - targetPoint).sqrMagnitude < 0.1225f)
                 {
                     currentWaypointIndex = (currentWaypointIndex + 1) % patrolWaypoints.Length;
-                    targetPoint = patrolWaypoints[currentWaypointIndex].position;
-                    targetPoint.y = transform.position.y;
+                    patrolPauseTimer = patrolWaypointPauseSeconds;
+                    return;
                 }
             }
             else
@@ -547,8 +640,8 @@ namespace Scotoma.Monster
                 if ((transform.position - targetPoint).sqrMagnitude < 0.1225f)
                 {
                     patrolDirection *= -1.0f;
-                    targetPoint = initialSpawnPosition + fwd * (defaultPatrolRadius * patrolDirection);
-                    targetPoint.y = transform.position.y;
+                    patrolPauseTimer = patrolWaypointPauseSeconds;
+                    return;
                 }
             }
 
@@ -785,7 +878,7 @@ namespace Scotoma.Monster
 
         private void CheckPlayerContact()
         {
-            if (currentState == MonsterState.Defeated) return;
+            if (currentState == MonsterState.Defeated || recoilStunTimer > 0.0f) return;
 
             Vector3 monsterPos = transform.position;
             Vector3 playerPos = playerTarget.position;
@@ -797,10 +890,29 @@ namespace Scotoma.Monster
             if ((dx * dx + dz * dz) <= (attackDistance * attackDistance))
             {
                 if (catchCooldownTimer > 0.0f) return;
+
+                // 탐색/표준 난이도: 1회 접촉 시 즉사 대신 부상 유예 + 괴물 경직으로 반격/이탈 기회 부여
+                ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
+                if (diff.MaxPlayerHitsBeforeDeath >= 2 &&
+                    playerController != null &&
+                    playerController.TrySurviveMonsterHit(transform.position, diff.InjuryRecoverySeconds))
+                {
+                    float grace = Mathf.Max(1.5f, diff.InjuryStaggerGraceSeconds);
+                    catchCooldownTimer = grace;
+                    recoilStunTimer = grace;
+                    chaseMemoryTimer = 0.0f;
+                    currentState = MonsterState.Searching;
+                    searchTimer = searchDuration;
+                    searchBaseYaw = transform.eulerAngles.y;
+                    OnPlayerInjured?.Invoke();
+                    return;
+                }
+
                 catchCooldownTimer = 1.5f;
 
-                lastCatchWasProximity = (currentVisionZone != MonsterVisionZone.SideVision) ||
-                                        (currentDistanceToPlayer <= proximityContactRadius && sideExposureTimer < detectionReactionDelay);
+                lastCatchWasProximity = !lastCatchWasAudio &&
+                                        ((currentVisionZone != MonsterVisionZone.SideVision) ||
+                                        (currentDistanceToPlayer <= proximityContactRadius && sideExposureTimer < detectionReactionDelay));
 
                 // 단일 사망 상태 머신 보장: 시나리오 컨트롤러(OnPlayerCaught 구독자)가 있으면
                 // 레거시 GameManager.TriggerGameOver()를 중복 호출하지 않아 이중 상태 충돌을 차단
@@ -814,10 +926,13 @@ namespace Scotoma.Monster
                 }
                 else
                 {
+                    int blindDeg = Mathf.RoundToInt(frontBlindHalfAngle);
                     PauseAndOptionsUI.EnsureInstance()?.ShowGameOver(
-                        lastCatchWasProximity
-                            ? "변이체와 너무 가까이 접촉(1.5m 이내)해 포착되었습니다.\n사각지대 안에서도 적정 거리를 유지하세요."
-                            : "변이체의 측면 시야(±20°~160°)에 노출되어 포착되었습니다.\n정면 중앙 맹점(±20°)이나 엄폐물 뒤 웅크리기를 활용하세요.",
+                        lastCatchWasAudio
+                            ? "달리기 발소리가 변이체에게 포착되었습니다(악몽 난이도).\n근접 구간에서는 걷기나 웅크리기로 이동하세요."
+                            : lastCatchWasProximity
+                                ? $"변이체와 너무 가까이 접촉({proximityContactRadius:F1}m 이내)해 포착되었습니다.\n사각지대 안에서도 적정 거리를 유지하세요."
+                                : $"변이체의 측면 시야(±{blindDeg}°~{Mathf.RoundToInt(rearBlindStartAngle)}°)에 노출되어 포착되었습니다.\n정면 중앙 맹점(±{blindDeg}°)이나 엄폐물 뒤 웅크리기를 활용하세요.",
                         null);
                 }
             }
@@ -845,9 +960,12 @@ namespace Scotoma.Monster
             currentFocusTimer = 0.0f;
             currentWaypointIndex = 0;
             patrolDirection = 1.0f;
+            patrolPauseTimer = 0.0f;
+            recoilStunTimer = 0.0f;
             catchCooldownTimer = 0.0f;
             hasDroppedRooftopKey = false;
             lastCatchWasProximity = false;
+            lastCatchWasAudio = false;
 
             Collider monsterCol = GetComponent<Collider>();
             if (monsterCol != null)
@@ -860,6 +978,7 @@ namespace Scotoma.Monster
                 rooftopKeyObject.SetActive(false);
             }
 
+            ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
             ApplyEscalation(0);
         }
 
