@@ -133,11 +133,15 @@ namespace Scotoma.Player
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
-            if (Input.GetKeyDown(KeyCode.R))
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Input.GetKeyDown(KeyCode.R) &&
+                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
             {
                 ResetTraversal();
                 return;
             }
+#endif
 
             if (isClimbingLadder)
             {

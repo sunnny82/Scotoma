@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,7 +25,8 @@ namespace Scotoma.UI
             PauseMain = 1,
             Options = 2,
             Archive = 3,
-            VictoryEnding = 4
+            VictoryEnding = 4,
+            GameOver = 5
         }
 
         private const int TotalClueCount = 11;
@@ -50,6 +52,7 @@ namespace Scotoma.UI
         private GameObject optionsPanel;
         private GameObject archivePanel;
         private GameObject victoryPanel;
+        private GameObject gameOverPanel;
 
         private Text pauseStatusText;
         private Text archiveButtonLabel;
@@ -70,6 +73,11 @@ namespace Scotoma.UI
         private Text invertYButtonText;
 
         private Text victoryStatsText;
+        private Text gameOverReasonText;
+        private Text gameOverStatsText;
+        private Action onGameOverRetryCallback;
+
+        public bool IsGameOver => mode == OverlayMode.GameOver;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BootstrapBeforeSceneLoad()
@@ -203,7 +211,7 @@ namespace Scotoma.UI
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (mode == OverlayMode.VictoryEnding)
+                if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver)
                 {
                     return;
                 }
@@ -231,7 +239,7 @@ namespace Scotoma.UI
 
         public void TogglePause()
         {
-            if (DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || mode == OverlayMode.VictoryEnding) return;
+            if (DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver) return;
             if (isOpen)
             {
                 ResumeGame();
@@ -245,7 +253,7 @@ namespace Scotoma.UI
         public void OpenPauseMenu()
         {
             if (!IsGameplayScene()) return;
-            if (mode == OverlayMode.VictoryEnding) return;
+            if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver) return;
 
             EnsureEventSystemExists();
 
@@ -309,13 +317,39 @@ namespace Scotoma.UI
         {
             EnsureEventSystemExists();
             DocumentReaderUI.Instance?.ForceCloseImmediate();
+            BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
 
+            onGameOverRetryCallback = null;
             isOpen = true;
             previousTimeScale = 1.0f;
             Time.timeScale = 0.0f;
             ApplyPlayerAndCursorForMenu(true);
             RefreshVictorySummary();
             SetOverlayMode(OverlayMode.VictoryEnding);
+        }
+
+        /// <summary>
+        /// 괴물에게 포착되어 사망했을 때 전용 GameOver 오버레이를 표시하고
+        /// 사망 사유와 체크포인트 재도전 / 타이틀 복귀 선택지를 제공합니다.
+        /// </summary>
+        public void ShowGameOver(string causeOfDeath, Action onRetryCheckpoint)
+        {
+            EnsureEventSystemExists();
+            DocumentReaderUI.Instance?.ForceCloseImmediate();
+            BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+
+            onGameOverRetryCallback = onRetryCheckpoint;
+            isOpen = true;
+            previousTimeScale = 1.0f;
+            Time.timeScale = 0.0f;
+            ApplyPlayerAndCursorForMenu(true);
+            RefreshGameOverSummary(causeOfDeath);
+            SetOverlayMode(OverlayMode.GameOver);
+        }
+
+        public void TriggerGameOverRetry()
+        {
+            OnGameOverRetryClicked();
         }
 
         public void ForceCloseImmediate(bool relockCursor = false)
@@ -328,6 +362,7 @@ namespace Scotoma.UI
             }
 
             mode = OverlayMode.Closed;
+            onGameOverRetryCallback = null;
             if (backdropRoot != null)
             {
                 backdropRoot.SetActive(false);
@@ -353,6 +388,7 @@ namespace Scotoma.UI
             if (optionsPanel != null) optionsPanel.SetActive(nextMode == OverlayMode.Options);
             if (archivePanel != null) archivePanel.SetActive(nextMode == OverlayMode.Archive);
             if (victoryPanel != null) victoryPanel.SetActive(nextMode == OverlayMode.VictoryEnding);
+            if (gameOverPanel != null) gameOverPanel.SetActive(nextMode == OverlayMode.GameOver);
         }
 
         private void ApplyPlayerAndCursorForMenu(bool menuOpened)
@@ -421,6 +457,29 @@ namespace Scotoma.UI
             }
         }
 
+        private void RefreshGameOverSummary(string causeOfDeath)
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            int readCount = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.ReadDocumentCount : 0;
+            string floorLabel = ResolveCurrentFloorLabel();
+            string timeLabel = FormatTime(ftm != null ? ftm.RunElapsedSeconds : Time.timeSinceLevelLoad);
+
+            if (gameOverReasonText != null)
+            {
+                gameOverReasonText.text = string.IsNullOrEmpty(causeOfDeath)
+                    ? "변이체의 시야에 포착되었습니다.\n정면 사각지대(±20°)와 엄폐물을 활용해 다시 도전하세요."
+                    : causeOfDeath;
+            }
+
+            if (gameOverStatsText != null)
+            {
+                gameOverStatsText.text =
+                    $"위치:  {floorLabel}\n" +
+                    $"경과 시간:  {timeLabel}   |   수집 단서:  {readCount} / {TotalClueCount}\n" +
+                    "※ 체크포인트 재도전 시 획득한 키카드와 단서 기록은 유지됩니다.";
+            }
+        }
+
         private static string ResolveCurrentFloorLabel()
         {
             string sceneName = SceneManager.GetActiveScene().name;
@@ -458,6 +517,33 @@ namespace Scotoma.UI
         }
 
         #region Menu Actions
+
+        private void OnGameOverRetryClicked()
+        {
+            PlayUiClick(0.98f);
+            Action retryCallback = onGameOverRetryCallback;
+            onGameOverRetryCallback = null;
+
+            ForceCloseImmediate(true);
+
+            if (retryCallback != null)
+            {
+                retryCallback.Invoke();
+                return;
+            }
+
+            if (FloorScenarioController.Instance != null)
+            {
+                FloorScenarioController.Instance.RestartCurrentFloorCheckpoint();
+                return;
+            }
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ResetRun();
+                GameManager.Instance.StartGame();
+            }
+        }
 
         private void OnRestartCurrentFloorClicked()
         {
@@ -670,6 +756,7 @@ namespace Scotoma.UI
             optionsPanel = BuildOptionsPanel(backdropRoot.transform, useTitle, useBody);
             archivePanel = BuildArchivePanel(backdropRoot.transform, useTitle, useBody);
             victoryPanel = BuildVictoryPanel(backdropRoot.transform, useTitle, useBody);
+            gameOverPanel = BuildGameOverPanel(backdropRoot.transform, useTitle, useBody);
 
             backdropRoot.SetActive(false);
         }
@@ -808,6 +895,23 @@ namespace Scotoma.UI
             CreateMenuButton(card.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 50.0f, new Color(0.14f, 0.36f, 0.35f, 0.98f), new Color(0.20f, 0.52f, 0.50f, 1.0f), TextAnchor.MiddleCenter, 19, OnRestartFromLobbyClicked);
             CreateMenuButton(card.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 48.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, OnReturnToTitleClicked);
             CreateMenuButton(card.transform, "Btn_VicQuit", "게임 종료", 44.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
+
+            return card;
+        }
+
+        private GameObject BuildGameOverPanel(Transform parent, Font useTitle, Font useBody)
+        {
+            GameObject card = CreateCardShell(parent, "GameOverCard", 660.0f, 540.0f, new Color(0.86f, 0.20f, 0.18f, 0.94f));
+            CreateLabel(card.transform, "GoStamp", "SIGNAL LOST // SUBJECT TERMINATED", useBody, 16, FontStyle.Bold, new Color(0.96f, 0.34f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 24.0f);
+            CreateLabel(card.transform, "GoTitle", "변이체에게 포착됨", useTitle, 38, FontStyle.Bold, new Color(0.98f, 0.94f, 0.94f, 1.0f), TextAnchor.MiddleCenter, 54.0f);
+            CreateDivider(card.transform, new Color(0.76f, 0.22f, 0.20f, 0.68f));
+
+            gameOverReasonText = CreateLabel(card.transform, "GoReason", "", useBody, 19, FontStyle.Normal, new Color(0.90f, 0.86f, 0.86f, 1.0f), TextAnchor.MiddleCenter, 72.0f);
+            gameOverStatsText = CreateLabel(card.transform, "GoStats", "", useBody, 17, FontStyle.Bold, new Color(0.68f, 0.82f, 0.86f, 1.0f), TextAnchor.MiddleCenter, 88.0f);
+
+            CreateMenuButton(card.transform, "Btn_GoRetry", "현재 층 체크포인트에서 재도전", 52.0f, new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(0.68f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 20, OnGameOverRetryClicked);
+            CreateMenuButton(card.transform, "Btn_GoTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, OnReturnToTitleClicked);
+            CreateMenuButton(card.transform, "Btn_GoQuit", "게임 종료", 44.0f, new Color(0.18f, 0.10f, 0.10f, 0.96f), new Color(0.36f, 0.14f, 0.14f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
 
             return card;
         }
