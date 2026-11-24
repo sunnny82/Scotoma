@@ -75,6 +75,9 @@ namespace Scotoma.Core
         private BoxCollider stairLowerRamp;
         private BasementStairCollapseEffect stairCollapseEffect;
         private bool wasPastStairLanding;
+        private Transform emergencyStairEntryHinge;
+        private Quaternion emergencyStairEntryClosedRotation;
+        private Transform emergencyStairExit;
 
         private Transform staffGateLeaf;
         private Vector3 staffGateLeafOpenPos;
@@ -194,6 +197,7 @@ namespace Scotoma.Core
             hasMainEntrancePass = saved.HasMainEntrancePass;
             hasRooftopEscapeKey = saved.HasRooftopEscapeKey;
             isEmergencyStairwellUnlocked = saved.IsEmergencyStairwellUnlocked;
+            SyncEmergencyStairEntry();
 
             if (hasLobby1FKeycard && runtimeLobbyKeycard != null)
             {
@@ -393,6 +397,18 @@ namespace Scotoma.Core
                 }
             }
 
+            GameObject emergencyStairwell = GameObject.Find("Lobby_Emergency_Stairwell");
+            if (emergencyStairwell != null)
+            {
+                emergencyStairEntryHinge = emergencyStairwell.transform.Find("Entry_Door_Hinge");
+                if (emergencyStairEntryHinge != null)
+                    emergencyStairEntryClosedRotation = emergencyStairEntryHinge.localRotation;
+
+                emergencyStairExit = emergencyStairwell.transform.Find("Upper_Stair_Exit_Interact");
+                if (emergencyStairExit != null)
+                    eastEmergencyStairCenter = emergencyStairExit.position;
+            }
+
             // 1. 지하 철계단 하부의 이동 경사로와 붕괴 연출 연결
             GameObject stairsRoot = GameObject.Find("Lobby_Basement_Stairs");
             if (stairsRoot != null)
@@ -510,7 +526,8 @@ namespace Scotoma.Core
             breakerSparkFlashLight = CreateDiegeticLed("Runtime_BreakerPanel_SparkLight", mainBreakerPanelCenter + new Vector3(0.38f, 0.05f, 0.0f), Color.clear);
             breakerSparkFlashLight.range = 3.2f;
             breakerSparkFlashLight.intensity = 0.0f;
-            emergencyStairLedLight = CreateDiegeticLed("Runtime_EastEmergencyStair_LED", eastEmergencyStairCenter + new Vector3(-0.15f, 0.15f, 0.0f), Color.clear);
+            Vector3 indicatorOffset = emergencyStairExit != null ? Vector3.right : Vector3.left;
+            emergencyStairLedLight = CreateDiegeticLed("Runtime_EastEmergencyStair_LED", eastEmergencyStairCenter + (indicatorOffset + Vector3.up) * 0.15f, Color.clear);
 
             // 1차 정전 중 접수대 상판(1F 키카드·단서 메모)과 서쪽 지하 계단 방향을 은은하게 유도하는 비상 간접등
             blackoutReceptionWashLight = CreateDiegeticLed("Runtime_Blackout_ReceptionWash", new Vector3(-0.15f, 1.85f, 6.45f), new Color(0.85f, 0.90f, 0.95f));
@@ -1085,6 +1102,7 @@ namespace Scotoma.Core
             if (currentPowerState == FacilityPowerState.SecondBlackout_Emergency) return;
 
             isEmergencyStairwellUnlocked = true;
+            SyncEmergencyStairEntry();
             ApplyPowerStateToEnvironment(FacilityPowerState.SecondBlackout_Emergency, false);
             FloorTransitionManager.Instance?.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
 
@@ -1109,6 +1127,14 @@ namespace Scotoma.Core
             HUDController.Instance?.ShowMonologue("전력이 또 끊겼어... 정문도 승강기도 막혔다! 동쪽 홀 비상계단 잠금이 풀렸으니 위로 올라가자!", 5.6f);
 
             OnEmergencyEvacuationProtocolActivated?.Invoke();
+        }
+
+        private void SyncEmergencyStairEntry()
+        {
+            if (emergencyStairEntryHinge == null) return;
+
+            Quaternion swing = isEmergencyStairwellUnlocked ? Quaternion.Euler(0.0f, -94.0f, 0.0f) : Quaternion.identity;
+            emergencyStairEntryHinge.localRotation = emergencyStairEntryClosedRotation * swing;
         }
 
         public void NotifyKeycardCollected(KeycardRole role)
@@ -1194,6 +1220,15 @@ namespace Scotoma.Core
                 return LobbyLookTarget.None;
             }
 
+            // 비상계단 상단은 천장 덕트와 별도 동선이다.
+            if (isEmergencyStairwellUnlocked &&
+                (emergencyStairExit == null || playerPos.x > eastEmergencyStairCenter.x) &&
+                IsAimingAtTarget(camPos, camFwd, eastEmergencyStairCenter, 2.3f, 0.58f, 0.90f))
+            {
+                isAvailableToUse = true;
+                return LobbyLookTarget.EmergencyStairwell1F;
+            }
+
             if (playerY > 4.2f)
             {
                 // 승강기 뒤편 비상 사다리 상단 정밀 조준 확인 (1.45m 거리 정합)
@@ -1262,14 +1297,6 @@ namespace Scotoma.Core
             {
                 isAvailableToUse = hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency;
                 return LobbyLookTarget.MainEntrance;
-            }
-
-            // 5. 2차 정전 이후 개방된 동쪽 홀 지상 비상계단 출입 지점 (원본 씬 미수정, 런타임 LED 연동)
-            if (isEmergencyStairwellUnlocked &&
-                IsAimingAtTarget(camPos, camFwd, eastEmergencyStairCenter, 2.3f, 0.58f, 0.90f))
-            {
-                isAvailableToUse = true;
-                return LobbyLookTarget.EmergencyStairwell1F;
             }
 
             return LobbyLookTarget.None;
@@ -1366,6 +1393,7 @@ namespace Scotoma.Core
             isStaffGateLocked = false;
             gateLeafAnimating = false;
             isEmergencyStairwellUnlocked = false;
+            SyncEmergencyStairEntry();
             currentFloor = 1;
 
             hasLobby1FKeycard = false;
@@ -1451,6 +1479,9 @@ namespace Scotoma.Core
 
         private void RestoreOriginalSceneState()
         {
+            if (emergencyStairEntryHinge != null)
+                emergencyStairEntryHinge.localRotation = emergencyStairEntryClosedRotation;
+
             for (int i = 0; i < managedFacilityLights.Count; i++)
             {
                 if (managedFacilityLights[i] != null)
