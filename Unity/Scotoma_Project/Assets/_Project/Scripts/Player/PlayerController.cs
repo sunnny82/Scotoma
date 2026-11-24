@@ -96,6 +96,7 @@ namespace Scotoma.Player
 
         private CharacterController characterController;
         private BasementMapTraversal basementTraversal;
+        private PlayerFlashlightController flashlightController;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
@@ -247,6 +248,15 @@ namespace Scotoma.Player
             cachedForcedBlinkWait = new WaitForSeconds(forcedBlinkDuration);
 
             InitializeRuntimeDizzinessVolume();
+
+            if (Application.isPlaying)
+            {
+                flashlightController = GetComponent<PlayerFlashlightController>();
+                if (flashlightController == null)
+                {
+                    flashlightController = gameObject.AddComponent<PlayerFlashlightController>();
+                }
+            }
         }
 
         private void OnEnable()

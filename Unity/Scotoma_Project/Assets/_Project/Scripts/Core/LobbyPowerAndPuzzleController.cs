@@ -115,6 +115,26 @@ namespace Scotoma.Core
 
         private readonly List<Light> managedFacilityLights = new List<Light>();
         private readonly List<float> originalLightIntensities = new List<float>();
+        private readonly List<Light> emergencyWallLights = new List<Light>();
+        private readonly List<Color> originalEmergencyColors = new List<Color>();
+        private readonly List<float> originalEmergencyIntensities = new List<float>();
+        private readonly List<Light> ductSafetyLights = new List<Light>();
+        private readonly List<float> originalDuctIntensities = new List<float>();
+        private Light exteriorDuskLight;
+        private float originalExteriorDuskIntensity = 0.3f;
+
+        private bool hasSavedRenderSettings = false;
+        private Color origAmbientSky;
+        private Color origAmbientEquator;
+        private Color origAmbientGround;
+        private float origAmbientIntensity = 1.0f;
+        private float origReflectionIntensity = 1.0f;
+        private Color origFogColor;
+        private float origFogDensity = 0.018f;
+
+        private const float RestoredLightBoost = 1.18f;
+
+        public int ManagedFacilityLightCount => managedFacilityLights.Count;
 
         public event Action<FacilityPowerState> OnPowerStateChanged;
         public event Action OnBasementStairCollapsed;
@@ -444,29 +464,75 @@ namespace Scotoma.Core
                 }
             }
 
-            // 3. 정전/전력 복구 연출 대상 조명 캐싱
+            // 3. 정전/전력 복구 연출 대상 조명 및 전역 환경광(RenderSettings) 전수 캐싱
+            if (!hasSavedRenderSettings)
+            {
+                origAmbientSky = RenderSettings.ambientSkyColor;
+                origAmbientEquator = RenderSettings.ambientEquatorColor;
+                origAmbientGround = RenderSettings.ambientGroundColor;
+                origAmbientIntensity = RenderSettings.ambientIntensity;
+                origReflectionIntensity = RenderSettings.reflectionIntensity;
+                origFogColor = RenderSettings.fogColor;
+                origFogDensity = RenderSettings.fogDensity;
+                hasSavedRenderSettings = true;
+            }
+
             managedFacilityLights.Clear();
             originalLightIntensities.Clear();
+            emergencyWallLights.Clear();
+            originalEmergencyColors.Clear();
+            originalEmergencyIntensities.Clear();
+            ductSafetyLights.Clear();
+            originalDuctIntensities.Clear();
+            exteriorDuskLight = null;
+
             Light[] allLights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
             for (int i = 0; i < allLights.Length; i++)
             {
                 Light l = allLights[i];
-                if (l == null || l.type == LightType.Directional) continue;
-
+                if (l == null) continue;
                 string n = l.name;
-                // 주황색 비상 벽등(Waiting_Wall_Light)과 스파크 조명은 정전 시에도 유지하고, 일반 형광등만 제어
-                if (n.StartsWith("Lobby_Fill_", StringComparison.Ordinal) ||
-                    n.Contains("Reclaimed_Hall_Light") ||
-                    n == "Reception_Light" ||
-                    n == "Reception_Front_Wash" ||
-                    n == "Reception_Backdrop_Wash" ||
-                    n == "Elevators_Light" ||
-                    n == "Facility_Wall_Bounce" ||
-                    n.StartsWith("Hub_Light_", StringComparison.Ordinal))
+
+                if (l.type == LightType.Directional)
                 {
-                    managedFacilityLights.Add(l);
-                    originalLightIntensities.Add(l.intensity);
+                    if (exteriorDuskLight == null)
+                    {
+                        exteriorDuskLight = l;
+                        originalExteriorDuskIntensity = l.intensity;
+                    }
+                    continue;
                 }
+
+                // 런타임 생성 LED·단서 반짝임·손전등·고장 스파크는 시설 일반 조명 제어에서 제외
+                if (n.StartsWith("Runtime_", StringComparison.Ordinal) ||
+                    n.StartsWith("Flashlight_", StringComparison.Ordinal) ||
+                    n == "Unread_Clue_Glint" ||
+                    n.Contains("Electrical_Fault"))
+                {
+                    continue;
+                }
+
+                // 대기실 벽부 비상등: 정전 시 어두운 적주황 비상등으로 전환
+                if (n == "Waiting_Wall_Light")
+                {
+                    emergencyWallLights.Add(l);
+                    originalEmergencyColors.Add(l.color);
+                    originalEmergencyIntensities.Add(l.intensity);
+                    continue;
+                }
+
+                // 천장 복귀 환풍구 내부 미세 안전등: 정전 시 극저조도로 유지
+                if (n.StartsWith("Return_Duct_", StringComparison.Ordinal) ||
+                    n.StartsWith("Rear_Duct_", StringComparison.Ordinal))
+                {
+                    ductSafetyLights.Add(l);
+                    originalDuctIntensities.Add(l.intensity);
+                    continue;
+                }
+
+                // 나머지 모든 로비·상점·계단·지하 미로·전기실·승강기·비상계단 광원 전수 제어 (기존 누락 35개 포함)
+                managedFacilityLights.Add(l);
+                originalLightIntensities.Add(l.intensity);
             }
         }
 
@@ -1016,7 +1082,9 @@ namespace Scotoma.Core
                 Light l = managedFacilityLights[i];
                 if (l != null)
                 {
-                    l.intensity = originalLightIntensities[i] * factor;
+                    bool on = factor > 0.01f;
+                    l.enabled = on;
+                    l.intensity = originalLightIntensities[i] * RestoredLightBoost * factor;
                 }
             }
         }
@@ -1346,28 +1414,91 @@ namespace Scotoma.Core
         {
             currentPowerState = newState;
 
-            float intensityFactor = newState == FacilityPowerState.PowerRestored ? 1.0f : 0.12f;
+            bool isPowered = newState == FacilityPowerState.PowerRestored;
             for (int i = 0; i < managedFacilityLights.Count; i++)
             {
                 Light l = managedFacilityLights[i];
                 if (l != null)
                 {
-                    l.intensity = originalLightIntensities[i] * intensityFactor;
+                    l.enabled = isPowered;
+                    l.intensity = isPowered ? (originalLightIntensities[i] * RestoredLightBoost) : 0.0f;
+                }
+            }
+
+            for (int i = 0; i < emergencyWallLights.Count; i++)
+            {
+                Light l = emergencyWallLights[i];
+                if (l == null) continue;
+                l.enabled = true;
+                if (isPowered)
+                {
+                    l.color = originalEmergencyColors[i];
+                    l.intensity = originalEmergencyIntensities[i];
+                }
+                else
+                {
+                    l.color = newState == FacilityPowerState.SecondBlackout_Emergency
+                        ? new Color(0.95f, 0.14f, 0.08f)
+                        : new Color(0.92f, 0.30f, 0.12f);
+                    l.intensity = 0.50f;
+                }
+            }
+
+            for (int i = 0; i < ductSafetyLights.Count; i++)
+            {
+                Light l = ductSafetyLights[i];
+                if (l == null) continue;
+                l.enabled = true;
+                l.intensity = isPowered ? (originalDuctIntensities[i] * 1.15f) : 0.06f;
+            }
+
+            if (exteriorDuskLight != null)
+            {
+                exteriorDuskLight.intensity = isPowered ? originalExteriorDuskIntensity : 0.04f;
+            }
+
+            if (hasSavedRenderSettings)
+            {
+                if (isPowered)
+                {
+                    RenderSettings.ambientSkyColor = origAmbientSky * 1.12f;
+                    RenderSettings.ambientEquatorColor = origAmbientEquator * 1.12f;
+                    RenderSettings.ambientGroundColor = origAmbientGround * 1.12f;
+                    RenderSettings.ambientIntensity = Mathf.Max(1.0f, origAmbientIntensity);
+                    RenderSettings.reflectionIntensity = origReflectionIntensity;
+                    RenderSettings.fogColor = origFogColor;
+                    RenderSettings.fogDensity = 0.012f;
+                }
+                else
+                {
+                    RenderSettings.ambientSkyColor = new Color(0.022f, 0.032f, 0.044f, 1.0f);
+                    RenderSettings.ambientEquatorColor = new Color(0.015f, 0.022f, 0.029f, 1.0f);
+                    RenderSettings.ambientGroundColor = new Color(0.007f, 0.009f, 0.012f, 1.0f);
+                    RenderSettings.ambientIntensity = 0.22f;
+                    RenderSettings.reflectionIntensity = 0.18f;
+                    RenderSettings.fogColor = new Color(0.005f, 0.009f, 0.014f, 1.0f);
+                    RenderSettings.fogDensity = 0.026f;
                 }
             }
 
             if (blackoutReceptionWashLight != null)
             {
-                blackoutReceptionWashLight.intensity = newState == FacilityPowerState.InitialBlackout ? 0.65f : 0.0f;
+                bool showWash = newState == FacilityPowerState.InitialBlackout;
+                blackoutReceptionWashLight.enabled = showWash;
+                blackoutReceptionWashLight.intensity = showWash ? 0.28f : 0.0f;
             }
             if (blackoutBasementGuideLight != null)
             {
-                blackoutBasementGuideLight.intensity = newState == FacilityPowerState.InitialBlackout ? 1.15f : 0.0f;
+                bool showGuide = newState == FacilityPowerState.InitialBlackout;
+                blackoutBasementGuideLight.enabled = showGuide;
+                blackoutBasementGuideLight.intensity = showGuide ? 0.55f : 0.0f;
             }
+
+            PlayerFlashlightController.ActiveInstance?.SyncForPowerState(newState, !isPowered);
 
             if (elevatorCallLedLight != null)
             {
-                if (newState == FacilityPowerState.PowerRestored)
+                if (isPowered)
                 {
                     elevatorCallLedLight.color = hasLobby1FKeycard
                         ? new Color(0.15f, 1.0f, 0.35f)
@@ -1490,8 +1621,44 @@ namespace Scotoma.Core
             {
                 if (managedFacilityLights[i] != null)
                 {
+                    managedFacilityLights[i].enabled = true;
                     managedFacilityLights[i].intensity = originalLightIntensities[i];
                 }
+            }
+
+            for (int i = 0; i < emergencyWallLights.Count; i++)
+            {
+                if (emergencyWallLights[i] != null)
+                {
+                    emergencyWallLights[i].enabled = true;
+                    emergencyWallLights[i].color = originalEmergencyColors[i];
+                    emergencyWallLights[i].intensity = originalEmergencyIntensities[i];
+                }
+            }
+
+            for (int i = 0; i < ductSafetyLights.Count; i++)
+            {
+                if (ductSafetyLights[i] != null)
+                {
+                    ductSafetyLights[i].enabled = true;
+                    ductSafetyLights[i].intensity = originalDuctIntensities[i];
+                }
+            }
+
+            if (exteriorDuskLight != null)
+            {
+                exteriorDuskLight.intensity = originalExteriorDuskIntensity;
+            }
+
+            if (hasSavedRenderSettings)
+            {
+                RenderSettings.ambientSkyColor = origAmbientSky;
+                RenderSettings.ambientEquatorColor = origAmbientEquator;
+                RenderSettings.ambientGroundColor = origAmbientGround;
+                RenderSettings.ambientIntensity = origAmbientIntensity;
+                RenderSettings.reflectionIntensity = origReflectionIntensity;
+                RenderSettings.fogColor = origFogColor;
+                RenderSettings.fogDensity = origFogDensity;
             }
 
             if (stairLowerRamp != null)
