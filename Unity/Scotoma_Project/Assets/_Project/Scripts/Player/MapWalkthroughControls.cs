@@ -40,6 +40,11 @@ namespace Scotoma.Player
                 return;
             }
 
+            if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
+            {
+                return;
+            }
+
             if (!captured)
             {
                 if (Input.GetMouseButtonDown(0) &&
@@ -54,7 +59,7 @@ namespace Scotoma.Player
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (!hasFocus && !PauseAndOptionsUI.IsOpen && !DocumentReaderUI.IsReading) SetCaptured(false);
+            if (!hasFocus && !PauseAndOptionsUI.IsOpen && !DocumentReaderUI.IsReading && !BreakerPuzzleUI.IsOpen) SetCaptured(false);
         }
 
         private void OnDisable()
