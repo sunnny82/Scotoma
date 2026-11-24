@@ -32,6 +32,11 @@ namespace Scotoma.UI
         private Button runtimeContinueButton;
         private Button runtimeCreditsButton;
         private ScrollRect runtimeDialogScrollRect;
+        private bool hasCachedNavLayoutMetrics;
+        private float cachedNavBaseX;
+        private float cachedNavBaseY;
+        private float cachedNavRowStep = 55.0f;
+        private float cachedNavOriginalHeight;
         private bool loading;
 
         public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
@@ -49,8 +54,10 @@ namespace Scotoma.UI
             ScotomaAudioManager.Instance?.ResetAudioState();
 
             EnsureScrollableDialogBody();
+            CacheNavigationLayoutMetrics();
             SetupContinueButtonIfCheckpointExists();
             SetupCreditsButton();
+            RelayoutNavigationButtons();
 
             if (runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf)
             {
@@ -199,16 +206,14 @@ namespace Scotoma.UI
             if (ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData saved))
             {
                 runtimeContinueButton.gameObject.SetActive(true);
-                Text btnLabel = runtimeContinueButton.GetComponentInChildren<Text>(true);
-                if (btnLabel != null)
-                {
-                    btnLabel.text = "이어하기  (" + ScotomaSaveSystem.FormatCheckpointSummary(saved) + ")";
-                }
+                SetButtonLabelText(runtimeContinueButton.gameObject, "이어하기  (" + ScotomaSaveSystem.FormatCheckpointSummary(saved) + ")");
             }
             else
             {
                 runtimeContinueButton.gameObject.SetActive(false);
             }
+
+            RelayoutNavigationButtons();
         }
 
         private void EnsureScrollableDialogBody()
@@ -325,7 +330,8 @@ namespace Scotoma.UI
             if (firstButton == null || firstButton.transform.parent == null || runtimeCreditsButton != null) return;
 
             Transform parent = firstButton.transform.parent;
-            GameObject cloneObj = Instantiate(firstButton.gameObject, parent);
+            GameObject templateObj = FindSecondaryButtonTemplate(parent);
+            GameObject cloneObj = Instantiate(templateObj, parent);
             cloneObj.name = "Btn_Credits_Runtime";
             int insertIdx = Mathf.Max(0, parent.childCount - 2);
             cloneObj.transform.SetSiblingIndex(insertIdx);
@@ -337,10 +343,116 @@ namespace Scotoma.UI
                 runtimeCreditsButton.onClick.AddListener(OpenCredits);
             }
 
-            Text btnLabel = cloneObj.GetComponentInChildren<Text>(true);
-            if (btnLabel != null)
+            SetButtonLabelText(cloneObj, "크레딧");
+        }
+
+        private GameObject FindSecondaryButtonTemplate(Transform navParent)
+        {
+            if (navParent != null)
             {
-                btnLabel.text = "크레딧";
+                for (int i = 0; i < navParent.childCount; i++)
+                {
+                    Transform child = navParent.GetChild(i);
+                    if (child == null || child.gameObject == firstButton.gameObject) continue;
+                    if (runtimeContinueButton != null && child.gameObject == runtimeContinueButton.gameObject) continue;
+                    if (child.GetComponent<Button>() != null)
+                    {
+                        return child.gameObject;
+                    }
+                }
+            }
+            return firstButton.gameObject;
+        }
+
+        private static void SetButtonLabelText(GameObject buttonObj, string label)
+        {
+            if (buttonObj == null) return;
+            Text[] texts = buttonObj.GetComponentsInChildren<Text>(true);
+            Text fallback = null;
+            for (int i = 0; i < texts.Length; i++)
+            {
+                if (texts[i] == null) continue;
+                if (fallback == null) fallback = texts[i];
+                if (string.Equals(texts[i].name, "Label", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    texts[i].text = label;
+                    return;
+                }
+            }
+
+            if (fallback != null)
+            {
+                fallback.text = label;
+            }
+        }
+
+        private void CacheNavigationLayoutMetrics()
+        {
+            if (hasCachedNavLayoutMetrics || firstButton == null || firstButton.transform.parent == null) return;
+
+            Transform parent = firstButton.transform.parent;
+            RectTransform firstRt = firstButton.GetComponent<RectTransform>();
+            if (firstRt != null)
+            {
+                cachedNavBaseX = firstRt.anchoredPosition.x;
+                cachedNavBaseY = firstRt.anchoredPosition.y;
+                cachedNavRowStep = Mathf.Max(40.0f, firstRt.sizeDelta.y + 1.0f);
+            }
+
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child == null || child == firstButton.transform) continue;
+                RectTransform childRt = child.GetComponent<RectTransform>();
+                if (childRt != null && firstRt != null)
+                {
+                    float deltaY = Mathf.Abs(firstRt.anchoredPosition.y - childRt.anchoredPosition.y);
+                    if (deltaY >= 24.0f)
+                    {
+                        cachedNavRowStep = deltaY;
+                        break;
+                    }
+                }
+            }
+
+            RectTransform parentRt = parent as RectTransform;
+            if (parentRt != null)
+            {
+                cachedNavOriginalHeight = parentRt.sizeDelta.y;
+            }
+
+            hasCachedNavLayoutMetrics = true;
+        }
+
+        /// <summary>
+        /// MainNavigation에 LayoutGroup이 없는 절대 좌표 레이아웃일 때,
+        /// 런타임에 추가된 이어하기/크레딧 버튼이 '새 게임' 버튼과 겹치지 않도록 세로 간격을 재정렬합니다.
+        /// </summary>
+        private void RelayoutNavigationButtons()
+        {
+            if (firstButton == null || firstButton.transform.parent == null) return;
+            Transform parent = firstButton.transform.parent;
+            if (parent.GetComponent<LayoutGroup>() != null) return;
+
+            CacheNavigationLayoutMetrics();
+
+            int visibleIndex = 0;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child == null || !child.gameObject.activeSelf) continue;
+                RectTransform rt = child.GetComponent<RectTransform>();
+                if (rt == null) continue;
+
+                rt.anchoredPosition = new Vector2(cachedNavBaseX, cachedNavBaseY - visibleIndex * cachedNavRowStep);
+                visibleIndex++;
+            }
+
+            RectTransform parentRt = parent as RectTransform;
+            if (parentRt != null && visibleIndex > 0)
+            {
+                float neededHeight = Mathf.Max(cachedNavOriginalHeight, visibleIndex * cachedNavRowStep + 16.0f);
+                parentRt.sizeDelta = new Vector2(parentRt.sizeDelta.x, neededHeight);
             }
         }
 
