@@ -25,8 +25,10 @@ namespace Scotoma.Gaze
     }
 
     /// <summary>
-    /// 괴물의 측면 편향 시야(정면 ±20° 맹점 / 좌우 20°~160° 측면 시야 / 근접 접촉 감지) 및 플레이어-괴물 상대 각도 판정 컴포넌트
+    /// 괴물의 측면 편향 시야(정면 ±20° 맹점 / 좌우 20°~160° 측면 시야 / 근접 접촉 감지) 및 플레이어-괴물 상대 각도 판정 컴포넌트.
+    /// MonsterAI와 HUD/오디오가 공유하는 시야 차폐(LOS)·사각지대 단일 진실 공급원(Single Source of Truth)으로 동작합니다.
     /// </summary>
+    [DefaultExecutionOrder(-50)]
     public class GazeDetector : MonoBehaviour
     {
         // 레거시 호환 상수
@@ -63,6 +65,9 @@ namespace Scotoma.Gaze
         [SerializeField] private float currentDot = 0.0f;
         [SerializeField] private float crossY = 0.0f;
         [SerializeField] private bool isOccluded = false;
+
+        private readonly RaycastHit[] losHitBuffer = new RaycastHit[12];
+        private int lastEvaluatedFrame = -1;
 
         // 신규 프로퍼티 (괴물 기준 시야 및 근접 판정)
         public MonsterVisionZone CurrentMonsterZone => currentMonsterZone;
@@ -128,6 +133,33 @@ namespace Scotoma.Gaze
 
         private void Update()
         {
+            EnsureEvaluatedThisFrame();
+        }
+
+        /// <summary>
+        /// MonsterAI와 시야 각도·범위·근접 반경 파라미터를 동기화하여 판정 이원화를 차단합니다.
+        /// </summary>
+        public void ConfigureMonsterVision(
+            Transform targetMonster,
+            float frontBlindAngle,
+            float rearBlindAngle,
+            float sideVisionRange,
+            float proximityRadius)
+        {
+            monsterTarget = targetMonster;
+            frontBlindHalfAngle = Mathf.Clamp(frontBlindAngle, 1.0f, 89.0f);
+            rearBlindStartAngle = Mathf.Clamp(rearBlindAngle, frontBlindHalfAngle + 5.0f, 179.0f);
+            maxSideVisionRange = Mathf.Max(1.0f, sideVisionRange);
+            proximityDetectRadius = Mathf.Max(0.2f, proximityRadius);
+            lastEvaluatedFrame = -1;
+        }
+
+        /// <summary>
+        /// 동일 프레임 중복 Raycast 없이 최신 시선·차폐 판정 결과를 보장합니다.
+        /// </summary>
+        public void EnsureEvaluatedThisFrame()
+        {
+            if (lastEvaluatedFrame == Time.frameCount) return;
             EvaluateGaze();
         }
 
@@ -136,6 +168,7 @@ namespace Scotoma.Gaze
         /// </summary>
         public void EvaluateGaze()
         {
+            lastEvaluatedFrame = Time.frameCount;
             if (playerCamera == null || monsterTarget == null || !monsterTarget.gameObject.activeInHierarchy)
             {
                 currentState = GazeState.Lost;
@@ -181,21 +214,24 @@ namespace Scotoma.Gaze
             currentDot = Vector3.Dot(playerForward, dirPlayerToMonster3D);
             crossY = Vector3.Cross(playerForward, dirPlayerToMonster3D).y;
 
-            // 2. 벽면/기둥 시야 차폐(Line-of-Sight) 판정
+            // 2. 벽면/기둥/책상 시야 차폐(Line-of-Sight) 판정 (플레이어 실제 카메라 눈 높이 기준 → 웅크리기 엄폐 100% 반영)
+            // RaycastNonAlloc으로 전체 충돌체를 검사해 키카드/주사기/자기 콜라이더가 벽 차폐를 가리는 오탐 차단
             isOccluded = false;
             if (checkLineOfSight && dist3D > 0.3f)
             {
                 Vector3 rayOrigin = cameraPos + dirPlayerToMonster3D * 0.15f;
                 float rayDist = dist3D - 0.15f;
-                if (Physics.Raycast(rayOrigin, dirPlayerToMonster3D, out RaycastHit hit, rayDist, ~0, QueryTriggerInteraction.Ignore))
+                int hitCount = Physics.RaycastNonAlloc(rayOrigin, dirPlayerToMonster3D, losHitBuffer, rayDist, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hitCount; i++)
                 {
-                    Transform hitTransform = hit.transform;
-                    if (hitTransform != monsterTarget && !hitTransform.IsChildOf(monsterTarget) &&
-                        hitTransform != transform.root && !hitTransform.IsChildOf(transform.root) &&
-                        !hitTransform.TryGetComponent<Keycard>(out _))
-                    {
-                        isOccluded = true;
-                    }
+                    Transform hitTransform = losHitBuffer[i].transform;
+                    if (hitTransform == null) continue;
+                    if (hitTransform == monsterTarget || hitTransform.IsChildOf(monsterTarget)) continue;
+                    if (hitTransform == transform.root || hitTransform.IsChildOf(transform.root)) continue;
+                    if (hitTransform.TryGetComponent<Keycard>(out _) || hitTransform.TryGetComponent<NecrosisSyringePickup>(out _)) continue;
+
+                    isOccluded = true;
+                    break;
                 }
             }
 
