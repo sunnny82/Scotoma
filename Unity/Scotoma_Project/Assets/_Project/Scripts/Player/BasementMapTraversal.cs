@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Scotoma.Audio;
+using Scotoma.UI;
 
 namespace Scotoma.Player
 {
@@ -128,6 +129,9 @@ namespace Scotoma.Player
 
         private void Update()
         {
+            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
+            if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -746,7 +750,7 @@ namespace Scotoma.Player
         {
             float floorY = returnLadderBottom != null ? (returnLadderBottom.position.y + 0.045f) : 0.06f;
 
-            // 런타임 소형 금속 파편 4개 생성 (충돌체 없음, HideFlags.DontSave)
+            // 런타임 소형 금속 파편 4개 생성 (충돌체 없음)
             CleanupRuntimeDebris();
             Vector3[] debrisVelocities = new Vector3[4];
             Vector3[] debrisAngVel = new Vector3[4];
@@ -754,7 +758,6 @@ namespace Scotoma.Player
             {
                 GameObject shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 shard.name = "Runtime_VentBreak_Debris";
-                shard.hideFlags = HideFlags.DontSave;
                 Collider col = shard.GetComponent<Collider>();
                 if (col != null) Destroy(col);
                 if (cachedHatchMaterial != null && shard.TryGetComponent<Renderer>(out Renderer r))

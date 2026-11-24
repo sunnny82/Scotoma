@@ -14,10 +14,10 @@ using Scotoma.UI;
 namespace Scotoma.Core
 {
     /// <summary>
-    /// 3층 약물 임상 실험실(Floor3_ExperimentLab) 및 4층 피실험자 병동(Floor4_PatientWard)의
-    /// 게임플레이(변이 발동, 괴물 스폰·순찰·첫 조우·정면 맹점 주사 처치, 키카드·출입증·주사기 배치,
-    /// 엘리베이터/비상계단 층간 씬 전환, 피격 시 층별 체크포인트 리스폰)를
-    /// 원본 씬(.unity) 수정 없이 런타임에 자동 바인딩하는 시나리오 컨트롤러입니다.
+    /// 2층 연구원 업무실(Floor2_ResearchLab), 3층 약물 임상 실험실(Floor3_ExperimentLab),
+    /// 4층 피실험자 병동(Floor4_PatientWard)의 게임플레이(층별 변이 발동, 2F 단서·3F 키카드,
+    /// 3F/4F 괴물 스폰·순찰·첫 조우·정면 맹점 주사 처치, 엘리베이터/비상계단 층간 씬 전환,
+    /// 체크포인트 리스폰)를 원본 씬(.unity) 수정 없이 런타임에 자동 바인딩하는 시나리오 컨트롤러입니다.
     /// </summary>
     public sealed class FloorScenarioController : MonoBehaviour
     {
@@ -41,6 +41,9 @@ namespace Scotoma.Core
         private Keycard floorObjectiveKeycard;
         private Keycard runtimeRooftopKey;
         private NecrosisSyringePickup runtimeSyringePickup;
+        private NextAreaElevator floorNextAreaElevator;
+        private bool hasElevatorPortal = true;
+        private bool hasStairPortal = true;
 
         private Vector3 arrivalSpawnPosition;
         private Quaternion arrivalSpawnRotation = Quaternion.identity;
@@ -73,14 +76,18 @@ namespace Scotoma.Core
         }
 
         /// <summary>
-        /// 현재 활성 씬이 3층(Floor3_ExperimentLab) 또는 4층(Floor4_PatientWard)인 경우
+        /// 현재 활성 씬이 2층(Floor2_ResearchLab), 3층(Floor3_ExperimentLab), 4층(Floor4_PatientWard)인 경우
         /// 런타임 시나리오 컨트롤러를 자동으로 생성·바인딩합니다.
         /// </summary>
         public static void EnsureForActiveScene()
         {
             Scene activeScene = SceneManager.GetActiveScene();
             FacilityFloor detectedFloor;
-            if (activeScene.name == "Floor3_ExperimentLab")
+            if (activeScene.name == "Floor2_ResearchLab")
+            {
+                detectedFloor = FacilityFloor.ResearchLab2F;
+            }
+            else if (activeScene.name == "Floor3_ExperimentLab")
             {
                 detectedFloor = FacilityFloor.ExperimentLab3F;
             }
@@ -99,14 +106,13 @@ namespace Scotoma.Core
             }
 
             GameObject host = new GameObject("Runtime_FloorScenarioController");
-            host.hideFlags = HideFlags.DontSave;
             FloorScenarioController ctrl = host.AddComponent<FloorScenarioController>();
             ctrl.InitializeForFloor(detectedFloor);
         }
 
         private void Awake()
         {
-            if (instance != null && instance != this)
+            if (instance != null && instance != this && instance.gameObject.scene == gameObject.scene)
             {
                 Destroy(gameObject);
                 return;
@@ -142,6 +148,11 @@ namespace Scotoma.Core
                 runtimeSyringePickup.OnSyringeCollected -= HandleSyringeCollected;
             }
 
+            if (floorNextAreaElevator != null)
+            {
+                floorNextAreaElevator.OnElevatorDeparted -= HandleNextAreaElevatorDeparted;
+            }
+
             for (int i = 0; i < runtimeMaterials.Count; i++)
             {
                 if (runtimeMaterials[i] != null)
@@ -170,7 +181,11 @@ namespace Scotoma.Core
 
             SyncStandaloneProgressIfNeeded(floor);
 
-            if (floor == FacilityFloor.ExperimentLab3F)
+            if (floor == FacilityFloor.ResearchLab2F)
+            {
+                SetupFloor2ResearchLab();
+            }
+            else if (floor == FacilityFloor.ExperimentLab3F)
             {
                 SetupFloor3ExperimentLab();
             }
@@ -193,18 +208,21 @@ namespace Scotoma.Core
                 playerCamera = Camera.main;
             }
 
+            if (player.GetComponent<MapWalkthroughControls>() == null && GameManager.Instance == null)
+            {
+                player.gameObject.AddComponent<MapWalkthroughControls>();
+            }
+
             PlayerInteractor interactor = player.GetComponent<PlayerInteractor>();
             if (interactor == null)
             {
                 interactor = player.gameObject.AddComponent<PlayerInteractor>();
-                interactor.hideFlags = HideFlags.DontSave;
             }
 
             gazeDetector = player.GetComponentInChildren<GazeDetector>();
             if (gazeDetector == null)
             {
                 gazeDetector = player.gameObject.AddComponent<GazeDetector>();
-                gazeDetector.hideFlags = HideFlags.DontSave;
             }
             gazeDetector.PlayerCamera = playerCamera;
             player.GazeDetector = gazeDetector;
@@ -223,6 +241,130 @@ namespace Scotoma.Core
                 ftm.SyncCurrentFloorFromDirectSceneLaunch(floor);
             }
         }
+
+        #region 2F Research Lab Setup (Plug-and-Play Auto Binding)
+
+        private void SetupFloor2ResearchLab()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
+
+            bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
+            Transform spawnMarker = viaStair
+                ? FindFirstMarkerTransform("Stair_Arrival_From_1F", "Stair_Arrival_From_2F", "Emergency_Stair_Connection_NotImplemented", "Stair_Arrival_From_Roof")
+                : FindFirstMarkerTransform("Elevator_Arrival_From_1F", "Player_Arrival_Position");
+
+            if (spawnMarker != null)
+            {
+                arrivalSpawnPosition = spawnMarker.position + Vector3.up * 0.05f;
+                arrivalSpawnRotation = Quaternion.Euler(0.0f, spawnMarker.eulerAngles.y, 0.0f);
+                TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            }
+            else
+            {
+                // 2층 씬에 별도 스폰 마커가 아직 없으면 씬에 배치된 플레이어 초기 위치/방향을 그대로 존중
+                arrivalSpawnPosition = player.transform.position;
+                arrivalSpawnRotation = player.transform.rotation;
+            }
+
+            // 2층은 정상 신체 상태 (0단계: 걷기·달리기·점프·웅크리기 모두 가능)
+            player.SetMutationStageByFloor(2, false);
+
+            // 1. 승강기 연동: 씬에 1F 방식의 NextAreaElevator가 있으면 자동 바인딩하고,
+            //    없으면 3F/4F 표준 마커(Elevator_2F_Code / Elevator_2F_Door / Closed_Lift_Door)를 바인딩
+            floorNextAreaElevator = FindAnyObjectByType<NextAreaElevator>();
+            if (floorNextAreaElevator != null)
+            {
+                floorNextAreaElevator.NextAreaId = "Floor3_ExperimentLab";
+                floorNextAreaElevator.BindAccessControl(CanUseCurrentFloorElevator, TriggerElevatorFeedback);
+                floorNextAreaElevator.OnElevatorDeparted -= HandleNextAreaElevatorDeparted;
+                floorNextAreaElevator.OnElevatorDeparted += HandleNextAreaElevatorDeparted;
+
+                if (floorNextAreaElevator.CallButton != null)
+                {
+                    elevatorPortalPosition = floorNextAreaElevator.CallButton.position;
+                    elevatorLedLight = CreateDiegeticLed("Runtime_2F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.14f, 0.06f), Color.red);
+                }
+                hasElevatorPortal = false; // NextAreaElevator가 직접 문/출발 상호작용 처리
+            }
+            else
+            {
+                Transform elevMarker = FindFirstMarkerTransform("Elevator_2F_Code", "Elevator_2F_Door", "Closed_Lift_Door", "Elevator_Door");
+                if (elevMarker != null)
+                {
+                    elevatorPortalPosition = new Vector3(elevMarker.position.x, Mathf.Clamp(elevMarker.position.y, 1.1f, 1.5f), elevMarker.position.z);
+                    elevatorLedLight = CreateDiegeticLed("Runtime_2F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.22f, 0.08f), Color.red);
+                    hasElevatorPortal = true;
+                }
+                else
+                {
+                    // 마커 미배치 시에도 스폰 지점 바로 뒤쪽을 임시 승강기 복귀 포탈로 구성하여 진행 막힘 방지
+                    elevatorPortalPosition = arrivalSpawnPosition - arrivalSpawnRotation * Vector3.forward * 1.35f + Vector3.up * 1.25f;
+                    elevatorLedLight = CreateDiegeticLed("Runtime_2F_Elevator_LED", elevatorPortalPosition + Vector3.up * 0.22f, Color.red);
+                    hasElevatorPortal = true;
+                }
+            }
+
+            // 2. 비상계단 방화문 마커 자동 탐색
+            Transform stairMarker = FindFirstMarkerTransform("Stair_2F_Code", "Stair_Fire_Door", "Stair_Placeholder_Code", "Emergency_Stair_Door");
+            if (stairMarker != null)
+            {
+                stairPortalPosition = new Vector3(stairMarker.position.x, Mathf.Clamp(stairMarker.position.y, 1.1f, 1.5f), stairMarker.position.z);
+                stairLedLight = CreateDiegeticLed("Runtime_2F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.22f, 0.08f), Color.red);
+                hasStairPortal = true;
+            }
+            else
+            {
+                hasStairPortal = false;
+            }
+
+            // 3. 3층행 보안 키카드 자동 바인딩 (씬에 수동 배치된 Keycard가 있으면 그대로 활용, 없으면 마커 위치에 런타임 스폰)
+            if (!progress.HasFloor2To3FKeycard)
+            {
+                Keycard existing2FKey = FindExistingKeycardByRole(KeycardRole.Floor2_ToElevator3F);
+                if (existing2FKey != null)
+                {
+                    floorObjectiveKeycard = existing2FKey;
+                    floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
+                }
+                else
+                {
+                    Transform keyMarker = FindFirstMarkerTransform(
+                        "Floor3_Keycard_Position",
+                        "Floor3_Keycard_Position_NotImplemented",
+                        "Keycard_2F_Spawn",
+                        "Keycard_3F_Spawn");
+
+                    Vector3 keyPos = keyMarker != null
+                        ? keyMarker.position
+                        : (arrivalSpawnPosition + arrivalSpawnRotation * Vector3.forward * 4.0f + Vector3.up * 0.95f);
+
+                    floorObjectiveKeycard = SpawnRuntimeKeycard(
+                        "Runtime_Keycard_2F_To_3F",
+                        keyPos,
+                        2,
+                        KeycardRole.Floor2_ToElevator3F,
+                        new Color(0.25f, 0.95f, 0.62f),
+                        new Color(0.10f, 0.58f, 0.35f));
+                    floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
+                }
+            }
+
+            // 4. 2층 진입 독백 (기획서 기준: 괴물 부재 긴장 구간, 진상·사각지대 단서 + 3F 키카드 탐색 유도)
+            string entryLine = (viaStair || progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
+                ? "2차 정전 상태야... 비상계단을 따라 위층으로 계속 올라가야 해."
+                : "2층 연구원 업무실이다. 실험 기록에서 단서를 찾고 3층행 보안 키카드를 확보하자.";
+            StartCoroutine(ShowDelayedMonologue(entryLine, 0.45f, 5.0f));
+        }
+
+        private void HandleNextAreaElevatorDeparted()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null || ftm.IsTransitioning) return;
+            ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F);
+        }
+
+        #endregion
 
         #region 3F Experiment Lab Setup
 
@@ -276,13 +418,20 @@ namespace Scotoma.Core
             monsterSpawnPosition.y = 0.0f;
             monsterSpawnRotation = Quaternion.Euler(0.0f, 180.0f, 0.0f);
 
+            // 3층 직각 복도 교차점 기반 순찰 루프 (대각선 벽 관통 방지: 중앙복도 X=0 <-> 서측 우회로 X=-11, Z=6/19)
+            float lowerZ = FindMarkerPosition("West_Bypass_Lower", new Vector3(-6.75f, 0.0f, 6.0f)).z;
+            float spineX = FindMarkerPosition("West_Bypass_Spine", new Vector3(-11.0f, 0.0f, 12.5f)).x;
+            float upperZ = FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f)).z;
+            float mainX = monsterSpawnPosition.x;
+
             Transform[] waypoints3F = CreatePatrolWaypoints(new[]
             {
                 monsterSpawnPosition,
-                FindMarkerPosition("Main_Corridor", new Vector3(0.0f, 0.0f, 14.0f)),
-                FindMarkerPosition("West_Bypass_Lower", new Vector3(-6.75f, 0.0f, 6.0f)),
-                FindMarkerPosition("West_Bypass_Spine", new Vector3(-11.0f, 0.0f, 12.5f)),
-                FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f))
+                new Vector3(mainX, 0.0f, upperZ),
+                new Vector3(mainX, 0.0f, lowerZ),
+                new Vector3(spineX, 0.0f, lowerZ),
+                new Vector3(spineX, 0.0f, upperZ),
+                new Vector3(mainX, 0.0f, upperZ)
             });
 
             runtimeMonster = SpawnRuntimeMonster(monsterSpawnPosition, monsterSpawnRotation, waypoints3F, false, true, null);
@@ -413,15 +562,11 @@ namespace Scotoma.Core
         {
             if (player == null) return;
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
 
             if (Input.GetKeyDown(KeyCode.R) && !isRespawning)
             {
-                TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
-                player.SetMutationStageByFloor((int)activeFloor, false);
-                if (runtimeMonster != null && !runtimeMonster.IsDefeated)
-                {
-                    runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
-                }
+                RestartCurrentFloorCheckpoint();
                 return;
             }
 
@@ -435,6 +580,17 @@ namespace Scotoma.Core
             if (Input.GetKeyDown(KeyCode.E))
             {
                 HandleFloorPortalInteraction();
+            }
+        }
+
+        public void RestartCurrentFloorCheckpoint()
+        {
+            if (player == null || isRespawning) return;
+            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            player.SetMutationStageByFloor((int)activeFloor, false);
+            if (runtimeMonster != null && !runtimeMonster.IsDefeated)
+            {
+                runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
             }
         }
 
@@ -512,13 +668,13 @@ namespace Scotoma.Core
             Vector3 camPos = cam.transform.position;
             Vector3 camFwd = cam.transform.forward;
 
-            if (IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.3f, 0.58f, 0.90f))
+            if (hasElevatorPortal && IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.3f, 0.58f, 0.90f))
             {
                 isAvailableToUse = CanUseCurrentFloorElevator();
                 return FloorLookTarget.ElevatorDoor;
             }
 
-            if (IsAimingAtTarget(camPos, camFwd, stairPortalPosition, 2.3f, 0.58f, 0.90f))
+            if (hasStairPortal && IsAimingAtTarget(camPos, camFwd, stairPortalPosition, 2.3f, 0.58f, 0.90f))
             {
                 isAvailableToUse = CanUseCurrentFloorEmergencyStair();
                 return FloorLookTarget.EmergencyStairDoor;
@@ -547,6 +703,23 @@ namespace Scotoma.Core
 
         private void HandleElevatorPortalInteract(FloorTransitionManager ftm)
         {
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                if (ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F))
+                {
+                    TriggerElevatorFeedback(true);
+                }
+                else
+                {
+                    TriggerElevatorFeedback(false);
+                    string msg = ftm.Progress.PowerState != FacilityPowerState.PowerRestored
+                        ? "전력이 끊겨 승강기가 작동하지 않아."
+                        : "3층 임상 실험실행 보안 키카드가 필요해. 연구원 업무실과 분석실을 찾아보자.";
+                    HUDController.Instance?.ShowMonologue(msg, 3.8f);
+                }
+                return;
+            }
+
             if (activeFloor == FacilityFloor.ExperimentLab3F)
             {
                 if (ftm.TryTravelByElevator(FacilityFloor.PatientWard4F))
@@ -592,6 +765,16 @@ namespace Scotoma.Core
                 return;
             }
 
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                TriggerStairFeedback(true);
+                FacilityFloor nextUp = ftm.HasSceneAvailable(FacilityFloor.ExperimentLab3F)
+                    ? FacilityFloor.ExperimentLab3F
+                    : FacilityFloor.PatientWard4F;
+                ftm.TryTravelByEmergencyStairwell(nextUp);
+                return;
+            }
+
             if (activeFloor == FacilityFloor.ExperimentLab3F)
             {
                 TriggerStairFeedback(true);
@@ -625,6 +808,11 @@ namespace Scotoma.Core
         {
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null) return false;
+
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                return ftm.CanTravelByElevator(FacilityFloor.ExperimentLab3F);
+            }
 
             if (activeFloor == FacilityFloor.ExperimentLab3F)
             {
@@ -695,7 +883,11 @@ namespace Scotoma.Core
         private void HandleObjectiveKeycardCollected(Keycard card)
         {
             RefreshPortalLedStates();
-            if (card.Role == KeycardRole.Floor3_ToElevator4F)
+            if (card.Role == KeycardRole.Floor2_ToElevator3F)
+            {
+                HUDController.Instance?.ShowMonologue("3층 임상 실험실행 보안 키카드를 얻었다! 엘리베이터로 돌아가 3층으로 올라가자.", 4.6f);
+            }
+            else if (card.Role == KeycardRole.Floor3_ToElevator4F)
             {
                 HUDController.Instance?.ShowMonologue("4층 병동 승강기 키카드를 얻었다! 엘리베이터로 돌아가 4층으로 올라가자.", 4.6f);
             }
@@ -798,7 +990,6 @@ namespace Scotoma.Core
             GameObject rooftopKeyObj)
         {
             GameObject monsterRoot = new GameObject("Runtime_Scotoma_Monster");
-            monsterRoot.hideFlags = HideFlags.DontSave;
             monsterRoot.transform.position = spawnPos;
             monsterRoot.transform.rotation = spawnRot;
             runtimeObjects.Add(monsterRoot);
@@ -808,26 +999,43 @@ namespace Scotoma.Core
             bodyCol.radius = 0.38f;
             bodyCol.height = 2.05f;
 
-            // 어두운 복도에서도 괴물의 방향과 '양옆으로 돌출된 안구 / 정면 맹점' 특성을 직관적으로 읽을 수 있는 런타임 실루엣
-            Material fleshMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Body", new Color(0.11f, 0.10f, 0.12f), Color.black, 0.15f);
-            Material eyeGlowMat = CreateRuntimeLitMaterial("Runtime_M_Monster_SideEyes", new Color(0.95f, 0.88f, 0.65f), new Color(1.4f, 0.32f, 0.14f), 0.75f);
-            Material blindBridgeMat = CreateRuntimeLitMaterial("Runtime_M_Monster_FrontBlind", new Color(0.04f, 0.04f, 0.05f), Color.black, 0.05f);
+            // 접지된 다리, 구부정한 상체, 길게 늘어진 팔, 그리고 양옆으로 비정상 돌출된 발광 안구를 갖춘
+            // 기형적 변이체 실루엣(어두운 복도에서 공포감과 정면 맹점 구조를 동시에 전달)
+            Material fleshMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Body", new Color(0.13f, 0.11f, 0.13f), Color.black, 0.18f);
+            Material boneMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Joints", new Color(0.20f, 0.17f, 0.18f), Color.black, 0.25f);
+            Material eyeGlowMat = CreateRuntimeLitMaterial("Runtime_M_Monster_SideEyes", new Color(0.98f, 0.86f, 0.62f), new Color(1.55f, 0.30f, 0.12f), 0.80f);
+            Material blindBridgeMat = CreateRuntimeLitMaterial("Runtime_M_Monster_FrontBlind", new Color(0.04f, 0.04f, 0.05f), Color.black, 0.06f);
 
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Torso", new Vector3(0.0f, 1.02f, 0.0f), new Vector3(0.50f, 0.82f, 0.34f), Quaternion.identity, fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0.0f, 1.84f, 0.06f), new Vector3(0.32f, 0.36f, 0.30f), Quaternion.identity, fleshMat);
-            // 정면 중앙은 어두운 맹점(눈 없음)으로 비워두고, 좌(-X)/우(+X) 양옆 관자놀이로 비정상적으로 돌출된 발광 안구 배치
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Front_Blind_Bridge", new Vector3(0.0f, 1.84f, 0.19f), new Vector3(0.14f, 0.10f, 0.06f), Quaternion.identity, blindBridgeMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Protruding_Eye", new Vector3(-0.18f, 1.86f, 0.05f), new Vector3(0.10f, 0.09f, 0.11f), Quaternion.identity, eyeGlowMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Protruding_Eye", new Vector3(0.18f, 1.86f, 0.05f), new Vector3(0.10f, 0.09f, 0.11f), Quaternion.identity, eyeGlowMat);
-            // 긴 팔 실루엣
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_Arm", new Vector3(-0.34f, 1.00f, 0.08f), new Vector3(0.13f, 0.56f, 0.13f), Quaternion.Euler(12.0f, 0.0f, 8.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_Arm", new Vector3(0.34f, 1.00f, 0.08f), new Vector3(0.13f, 0.56f, 0.13f), Quaternion.Euler(12.0f, 0.0f, -8.0f), fleshMat);
+            // 접지된 양다리 (바닥 y=0에서 골반까지 자연스럽게 이어짐)
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_Leg", new Vector3(-0.15f, 0.48f, -0.02f), new Vector3(0.16f, 0.50f, 0.17f), Quaternion.Euler(4.0f, 0.0f, 2.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_Leg", new Vector3(0.15f, 0.48f, 0.02f), new Vector3(0.16f, 0.50f, 0.17f), Quaternion.Euler(-4.0f, 0.0f, -2.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Left_Foot", new Vector3(-0.15f, 0.04f, 0.06f), new Vector3(0.14f, 0.08f, 0.28f), Quaternion.identity, boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Right_Foot", new Vector3(0.15f, 0.04f, 0.06f), new Vector3(0.14f, 0.08f, 0.28f), Quaternion.identity, boneMat);
+
+            // 구부정한 골반·흉곽·척추(전방 기울기)
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Pelvis_Torso", new Vector3(0.0f, 1.16f, 0.04f), new Vector3(0.42f, 0.44f, 0.28f), Quaternion.Euler(14.0f, 0.0f, 0.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Hunched_Shoulders", new Vector3(0.0f, 1.54f, 0.10f), new Vector3(0.56f, 0.30f, 0.34f), Quaternion.Euler(18.0f, 0.0f, 0.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Neck", new Vector3(0.0f, 1.69f, 0.16f), new Vector3(0.14f, 0.16f, 0.14f), Quaternion.Euler(28.0f, 0.0f, 0.0f), boneMat);
+
+            // 두개골 + 정면 맹점(눈 없는 어두운 안면) + 측두부 양옆 돌출 안구
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0.0f, 1.84f, 0.22f), new Vector3(0.30f, 0.34f, 0.32f), Quaternion.Euler(12.0f, 0.0f, 0.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Front_Blind_Bridge", new Vector3(0.0f, 1.84f, 0.36f), new Vector3(0.15f, 0.11f, 0.06f), Quaternion.identity, blindBridgeMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Eye_Socket", new Vector3(-0.15f, 1.85f, 0.20f), new Vector3(0.12f, 0.11f, 0.13f), Quaternion.identity, boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Eye_Socket", new Vector3(0.15f, 1.85f, 0.20f), new Vector3(0.12f, 0.11f, 0.13f), Quaternion.identity, boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Protruding_Eye", new Vector3(-0.20f, 1.85f, 0.20f), new Vector3(0.095f, 0.085f, 0.105f), Quaternion.identity, eyeGlowMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Protruding_Eye", new Vector3(0.20f, 1.85f, 0.20f), new Vector3(0.095f, 0.085f, 0.105f), Quaternion.identity, eyeGlowMat);
+
+            // 길고 기형적으로 아래로 늘어진 상완/전완 (포식자 자세)
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_UpperArm", new Vector3(-0.30f, 1.28f, 0.12f), new Vector3(0.11f, 0.30f, 0.11f), Quaternion.Euler(14.0f, 0.0f, 6.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_ForeArm", new Vector3(-0.32f, 0.80f, 0.22f), new Vector3(0.095f, 0.32f, 0.095f), Quaternion.Euler(-18.0f, 0.0f, 3.0f), boneMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_UpperArm", new Vector3(0.30f, 1.28f, 0.12f), new Vector3(0.11f, 0.30f, 0.11f), Quaternion.Euler(14.0f, 0.0f, -6.0f), fleshMat);
+            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_ForeArm", new Vector3(0.32f, 0.80f, 0.22f), new Vector3(0.095f, 0.32f, 0.095f), Quaternion.Euler(-18.0f, 0.0f, -3.0f), boneMat);
 
             // 어둠 속 실루엣 판별용 미세 측면 적색 광원 (그림자 없음)
-            Light auraLight = CreateDiegeticLed("Monster_Eye_Glow", spawnPos + Vector3.up * 1.85f, new Color(1.0f, 0.25f, 0.12f));
+            Light auraLight = CreateDiegeticLed("Monster_Eye_Glow", spawnPos + new Vector3(0.0f, 1.85f, 0.20f), new Color(1.0f, 0.25f, 0.12f));
             auraLight.transform.SetParent(monsterRoot.transform, true);
             auraLight.range = 2.6f;
-            auraLight.intensity = 0.75f;
+            auraLight.intensity = 0.72f;
 
             MonsterAI ai = monsterRoot.AddComponent<MonsterAI>();
             ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
@@ -840,7 +1048,6 @@ namespace Scotoma.Core
         {
             GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cardObj.name = objectName;
-            cardObj.hideFlags = HideFlags.DontSave;
             cardObj.transform.position = worldPos;
             cardObj.transform.localScale = new Vector3(0.20f, 0.022f, 0.14f);
             runtimeObjects.Add(cardObj);
@@ -868,7 +1075,6 @@ namespace Scotoma.Core
 
             GameObject pickupObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             pickupObj.name = "Runtime_Necrosis_Syringe_Pickup";
-            pickupObj.hideFlags = HideFlags.DontSave;
             pickupObj.transform.position = syringePos + Vector3.up * 0.04f;
             pickupObj.transform.rotation = Quaternion.Euler(0.0f, 35.0f, 82.0f);
             pickupObj.transform.localScale = new Vector3(0.06f, 0.14f, 0.06f);
@@ -896,7 +1102,6 @@ namespace Scotoma.Core
             for (int i = 0; i < points.Length; i++)
             {
                 GameObject wpObj = new GameObject("Runtime_PatrolWP_" + i);
-                wpObj.hideFlags = HideFlags.DontSave;
                 wpObj.transform.SetParent(transform, false);
                 wpObj.transform.position = new Vector3(points[i].x, 0.0f, points[i].z);
                 result[i] = wpObj.transform;
@@ -908,7 +1113,6 @@ namespace Scotoma.Core
         {
             GameObject part = GameObject.CreatePrimitive(type);
             part.name = name;
-            part.hideFlags = HideFlags.DontSave;
             Collider col = part.GetComponent<Collider>();
             if (col != null) Destroy(col);
 
@@ -929,8 +1133,7 @@ namespace Scotoma.Core
             if (urpLit == null) urpLit = Shader.Find("Standard");
             Material mat = new Material(urpLit)
             {
-                name = matName,
-                hideFlags = HideFlags.DontSave
+                name = matName
             };
             mat.SetColor("_BaseColor", baseColor);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
@@ -946,7 +1149,6 @@ namespace Scotoma.Core
         private Light CreateDiegeticLed(string ledName, Vector3 position, Color initialColor)
         {
             GameObject ledObj = new GameObject(ledName);
-            ledObj.hideFlags = HideFlags.DontSave;
             ledObj.transform.SetParent(transform, false);
             ledObj.transform.position = position;
 
@@ -963,6 +1165,34 @@ namespace Scotoma.Core
         {
             GameObject obj = GameObject.Find(objectName);
             return obj != null ? obj.transform.position : fallback;
+        }
+
+        private static Transform FindFirstMarkerTransform(params string[] candidateNames)
+        {
+            if (candidateNames == null) return null;
+            for (int i = 0; i < candidateNames.Length; i++)
+            {
+                if (string.IsNullOrEmpty(candidateNames[i])) continue;
+                GameObject found = GameObject.Find(candidateNames[i]);
+                if (found != null)
+                {
+                    return found.transform;
+                }
+            }
+            return null;
+        }
+
+        private static Keycard FindExistingKeycardByRole(KeycardRole role)
+        {
+            Keycard[] existing = FindObjectsByType<Keycard>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null && existing[i].Role == role)
+                {
+                    return existing[i];
+                }
+            }
+            return null;
         }
 
         private void TeleportPlayerTo(Vector3 pos, Quaternion rot)

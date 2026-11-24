@@ -35,9 +35,13 @@ namespace Scotoma.Player
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame)
             {
-                SetCaptured(false);
+                return;
+            }
+
+            if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
+            {
                 return;
             }
 
@@ -55,12 +59,17 @@ namespace Scotoma.Player
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (!hasFocus) SetCaptured(false);
+            if (!hasFocus && !PauseAndOptionsUI.IsOpen && !DocumentReaderUI.IsReading && !BreakerPuzzleUI.IsOpen) SetCaptured(false);
         }
 
         private void OnDisable()
         {
             SetCaptured(false);
+        }
+
+        public void SetCapturedExternal(bool value)
+        {
+            SetCaptured(value);
         }
 
         private void SetCaptured(bool value)

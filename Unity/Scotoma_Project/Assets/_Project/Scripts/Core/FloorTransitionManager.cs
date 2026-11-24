@@ -100,6 +100,7 @@ namespace Scotoma.Core
 
         private bool isTransitioning = false;
         private bool lastArrivalViaStairwell = false;
+        private float runElapsedSeconds = 0.0f;
         private CanvasGroup runtimeFadeGroup;
         private GameObject runtimeFadeCanvasObj;
         private Coroutine activeTransitionCoroutine;
@@ -112,6 +113,9 @@ namespace Scotoma.Core
         public FacilityFloor CurrentFloor => progress.CurrentFloor;
         public bool IsTransitioning => isTransitioning;
         public bool LastArrivalViaStairwell => lastArrivalViaStairwell;
+        public float RunElapsedSeconds => runElapsedSeconds;
+        public bool IsFloor2SceneReady => HasSceneAvailable(FacilityFloor.ResearchLab2F);
+        public string GetExpectedSceneName(FacilityFloor floor) => GetSceneNameForFloor(floor);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureFloorTransitionManager()
@@ -154,6 +158,13 @@ namespace Scotoma.Core
             SceneManager.sceneLoaded -= HandleSceneLoaded;
         }
 
+        private void Update()
+        {
+            if (isTransitioning || progress.HasEscapedRooftop) return;
+            if (SceneManager.GetActiveScene().name == "Main") return;
+            runElapsedSeconds += Time.deltaTime;
+        }
+
         private void OnDestroy()
         {
             if (instance == this)
@@ -173,7 +184,6 @@ namespace Scotoma.Core
             if (runtimeFadeCanvasObj != null) return;
 
             runtimeFadeCanvasObj = new GameObject("Runtime_FloorTransition_FadeCanvas");
-            runtimeFadeCanvasObj.hideFlags = HideFlags.DontSave;
             DontDestroyOnLoad(runtimeFadeCanvasObj);
 
             Canvas canvas = runtimeFadeCanvasObj.AddComponent<Canvas>();
@@ -181,7 +191,6 @@ namespace Scotoma.Core
             canvas.sortingOrder = 500;
 
             GameObject panelObj = new GameObject("Fade_Blackout_Panel");
-            panelObj.hideFlags = HideFlags.DontSave;
             panelObj.transform.SetParent(runtimeFadeCanvasObj.transform, false);
 
             RectTransform rt = panelObj.AddComponent<RectTransform>();
@@ -265,7 +274,7 @@ namespace Scotoma.Core
             OnProgressChanged?.Invoke(progress);
             OnRooftopEscapeEndingTriggered?.Invoke();
 
-            HUDController.Instance?.ShowMonologue("옥상 헬기장 문을 열었다... 드디어 유전자 조작 연구소에서 탈출했다! (CLEAR)", 8.0f);
+            PauseAndOptionsUI.EnsureInstance().ShowEscapeEnding();
 
             if (GameManager.Instance != null)
             {
@@ -273,6 +282,63 @@ namespace Scotoma.Core
             }
 
             isTransitioning = false;
+        }
+
+        /// <summary>
+        /// 인게임 일시정지 또는 엔딩 화면에서 1층 로비 새 게임으로 즉시 복귀합니다.
+        /// </summary>
+        public void RestartFromLobby1F()
+        {
+            if (activeTransitionCoroutine != null)
+            {
+                StopCoroutine(activeTransitionCoroutine);
+            }
+            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine(lobby1FSceneName, true));
+        }
+
+        /// <summary>
+        /// 인게임 일시정지 또는 엔딩 화면에서 메인 타이틀(Main 씬)로 깔끔하게 복귀합니다.
+        /// </summary>
+        public void ReturnToTitleMenu()
+        {
+            if (activeTransitionCoroutine != null)
+            {
+                StopCoroutine(activeTransitionCoroutine);
+            }
+            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine("Main", false));
+        }
+
+        private IEnumerator LoadCleanSceneRoutine(string targetScene, bool lockCursorAfterLoad)
+        {
+            isTransitioning = true;
+            DocumentReaderUI.Instance?.ForceCloseImmediate();
+            PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+            Time.timeScale = 1.0f;
+
+            yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
+
+            runElapsedSeconds = 0.0f;
+            lastArrivalViaStairwell = false;
+            progress = RunProgressState.CreateInitial();
+            DocumentReaderUI.Instance?.ResetReadHistory();
+            ScotomaAudioManager.Instance?.ResetAudioState();
+
+            AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(targetScene);
+            while (asyncLoad != null && !asyncLoad.isDone)
+            {
+                yield return null;
+            }
+
+            if (!lockCursorAfterLoad)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
+            yield return FadeOverlay(1.0f, 0.0f, 0.35f);
+
+            isTransitioning = false;
+            activeTransitionCoroutine = null;
         }
 
         public IEnumerator PlayExternalFade(float from, float to, float duration)
@@ -488,14 +554,22 @@ namespace Scotoma.Core
             }
 
 #if UNITY_EDITOR
-            string editorScenePath = "Assets/_Project/Scenes/" + sceneName + ".unity";
-            if (System.IO.File.Exists(editorScenePath))
+            if (HasEditorSceneFile(sceneName))
             {
                 return true;
             }
 #endif
             return false;
         }
+
+#if UNITY_EDITOR
+        private static bool HasEditorSceneFile(string sceneName)
+        {
+            string fullPath = System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.dataPath, "_Project", "Scenes", sceneName + ".unity"));
+            return System.IO.File.Exists(fullPath);
+        }
+#endif
 
         /// <summary>
         /// 현재 층에서 스토리 흐름상 다음 엘리베이터 목적지 층을 자동 계산해 이동을 시도합니다.
@@ -542,6 +616,7 @@ namespace Scotoma.Core
         private void StartFloorTransition(FacilityFloor targetFloor, bool viaElevator)
         {
             DocumentReaderUI.Instance?.ForceCloseImmediate();
+            PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
             if (activeTransitionCoroutine != null)
             {
                 StopCoroutine(activeTransitionCoroutine);
@@ -587,7 +662,7 @@ namespace Scotoma.Core
                 }
             }
 #if UNITY_EDITOR
-            else if (differentScene && System.IO.File.Exists("Assets/_Project/Scenes/" + targetSceneName + ".unity"))
+            else if (differentScene && HasEditorSceneFile(targetSceneName))
             {
                 AsyncOperation editorLoad = EditorSceneManager.LoadSceneAsyncInPlayMode(
                     "Assets/_Project/Scenes/" + targetSceneName + ".unity",
@@ -678,6 +753,7 @@ namespace Scotoma.Core
                 runtimeFadeGroup.alpha = 0.0f;
             }
 
+            runElapsedSeconds = 0.0f;
             progress = RunProgressState.CreateInitial();
             DocumentReaderUI.Instance?.ResetReadHistory();
             ClueDocumentBinder.Instance?.ResetAllBoundDocuments();

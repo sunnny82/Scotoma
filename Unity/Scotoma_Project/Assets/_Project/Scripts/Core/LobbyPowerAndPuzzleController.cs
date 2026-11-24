@@ -57,6 +57,7 @@ namespace Scotoma.Core
             None = 0,
             Keycard1F,
             BasementGenerator,
+            BasementBreakerPanel,
             StaffGate,
             ElevatorCallButton,
             ElevatorCabinDeparture,
@@ -91,9 +92,17 @@ namespace Scotoma.Core
         private Light gateReaderLedLight;
         private Light elevatorCallLedLight;
         private Light generatorStatusLedLight;
+        private Light breakerPanelLedLight;
+        private Light breakerSparkFlashLight;
         private Light emergencyStairLedLight;
+        private Light blackoutReceptionWashLight;
+        private Light blackoutBasementGuideLight;
+        private Vector3 mainBreakerPanelCenter = new Vector3(-24.85f, -1.85f, 15.05f);
         private float gateLedPulseTimer = 0.0f;
         private float elevatorLedPulseTimer = 0.0f;
+        private float breakerGuidePulseTimer = 0.0f;
+        private float breakerSparkTimer = 0.0f;
+        private float powerRestoreFlickerTimer = 0.0f;
         private bool gateLedLastSuccess = false;
         private bool elevatorLedLastSuccess = false;
 
@@ -151,7 +160,7 @@ namespace Scotoma.Core
 
         private void Awake()
         {
-            if (instance != null && instance != this)
+            if (instance != null && instance != this && instance.gameObject.scene == gameObject.scene)
             {
                 Destroy(gameObject);
                 return;
@@ -284,13 +293,22 @@ namespace Scotoma.Core
                 Destroy(runtimeGateBarrierMaterial);
                 runtimeGateBarrierMaterial = null;
             }
+            BreakerPuzzleUI.Instance?.ForceCloseAndReset();
             RestoreOriginalSceneState();
         }
 
         private void Update()
         {
             if (player == null) return;
+
+            UpdateEntryMonologueTimer();
+            UpdateGateLeafAnimation();
+            UpdateDiegeticLedIndicators();
+            UpdatePowerRestoreFlicker();
+
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
+            if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
+            if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
 
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -298,10 +316,7 @@ namespace Scotoma.Core
                 return;
             }
 
-            UpdateEntryMonologueTimer();
             CheckBasementStairCollapseTrigger();
-            UpdateGateLeafAnimation();
-            UpdateDiegeticLedIndicators();
 
             if (!player.CanMove || Cursor.lockState != CursorLockMode.Locked) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -350,6 +365,32 @@ namespace Scotoma.Core
             {
                 Bounds b = topRend.bounds;
                 receptionKeycardPosition = new Vector3(b.center.x, b.max.y + 0.012f, b.center.z);
+            }
+
+            // 0-1. 지하 주분전반(Electrical_Main_Distribution) 실제 경계 기반 중심 좌표 자동 정합
+            GameObject mainBreakerObj = GameObject.Find("Electrical_Main_Distribution");
+            if (mainBreakerObj != null)
+            {
+                Renderer[] panelRends = mainBreakerObj.GetComponentsInChildren<Renderer>(true);
+                bool hasBounds = false;
+                Bounds combined = new Bounds();
+                for (int i = 0; i < panelRends.Length; i++)
+                {
+                    if (panelRends[i] == null) continue;
+                    if (!hasBounds)
+                    {
+                        combined = panelRends[i].bounds;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(panelRends[i].bounds);
+                    }
+                }
+                if (hasBounds)
+                {
+                    mainBreakerPanelCenter = combined.center;
+                }
             }
 
             // 1. 지하 철계단 하부의 이동 경사로와 붕괴 연출 연결
@@ -437,8 +478,7 @@ namespace Scotoma.Core
                 {
                     runtimeGateBarrierMaterial = new Material(urpLit)
                     {
-                        name = "Runtime_M_StaffGate_SecurityBar",
-                        hideFlags = HideFlags.DontSave
+                        name = "Runtime_M_StaffGate_SecurityBar"
                     };
                     runtimeGateBarrierMaterial.SetColor("_BaseColor", new Color(0.18f, 0.20f, 0.22f));
                     runtimeGateBarrierMaterial.EnableKeyword("_EMISSION");
@@ -457,14 +497,29 @@ namespace Scotoma.Core
             runtimeStairCollapseBlocker.size = new Vector3(1.8f, 2.4f, 2.4f);
             runtimeStairCollapseBlocker.enabled = false;
 
-            // 3. 다이에제틱 단말기 LED 표시등 (직원 게이트 / 엘리베이터 호출 버튼 / 지하 발전기)
+            // 3. 다이에제틱 단말기 LED 표시등 및 1차 정전 시인성 유도등
             gateReaderLedLight = CreateDiegeticLed("Runtime_GateReader_LED", new Vector3(5.05f, 1.08f, 9.72f), Color.clear);
             Vector3 elevLedPos = lobbyElevator != null && lobbyElevator.CallButton != null
                 ? lobbyElevator.CallButton.position + new Vector3(0.0f, 0.08f, -0.06f)
                 : new Vector3(2.95f, 1.25f, 15.72f);
             elevatorCallLedLight = CreateDiegeticLed("Runtime_ElevatorCall_LED", elevLedPos, new Color(1.0f, 0.15f, 0.1f));
             generatorStatusLedLight = CreateDiegeticLed("Runtime_Generator_LED", new Vector3(-22.3f, -1.95f, 14.65f), new Color(1.0f, 0.2f, 0.1f));
+            breakerPanelLedLight = CreateDiegeticLed("Runtime_BreakerPanel_LED", mainBreakerPanelCenter + new Vector3(0.32f, 0.18f, 0.0f), new Color(1.0f, 0.22f, 0.12f));
+            breakerPanelLedLight.range = 1.65f;
+            breakerPanelLedLight.intensity = 1.35f;
+            breakerSparkFlashLight = CreateDiegeticLed("Runtime_BreakerPanel_SparkLight", mainBreakerPanelCenter + new Vector3(0.38f, 0.05f, 0.0f), Color.clear);
+            breakerSparkFlashLight.range = 3.2f;
+            breakerSparkFlashLight.intensity = 0.0f;
             emergencyStairLedLight = CreateDiegeticLed("Runtime_EastEmergencyStair_LED", eastEmergencyStairCenter + new Vector3(-0.15f, 0.15f, 0.0f), Color.clear);
+
+            // 1차 정전 중 접수대 상판(1F 키카드·단서 메모)과 서쪽 지하 계단 방향을 은은하게 유도하는 비상 간접등
+            blackoutReceptionWashLight = CreateDiegeticLed("Runtime_Blackout_ReceptionWash", new Vector3(-0.15f, 1.85f, 6.45f), new Color(0.85f, 0.90f, 0.95f));
+            blackoutReceptionWashLight.range = 3.4f;
+            blackoutReceptionWashLight.intensity = 0.65f;
+
+            blackoutBasementGuideLight = CreateDiegeticLed("Runtime_Blackout_BasementGuide", new Vector3(-9.5f, 2.15f, 14.2f), new Color(1.0f, 0.42f, 0.14f));
+            blackoutBasementGuideLight.range = 5.5f;
+            blackoutBasementGuideLight.intensity = 1.15f;
 
             // 4. 1층 로비 키카드 (접수대 상판 위 런타임 스폰 — 직원 게이트 & 2층 엘리베이터 겸용)
             Keycard existingKeycard = FindAnyObjectByType<Keycard>();
@@ -484,8 +539,7 @@ namespace Scotoma.Core
                     {
                         runtimeKeycardMaterial = new Material(urpLit)
                         {
-                            name = "Runtime_M_Keycard_1F",
-                            hideFlags = HideFlags.DontSave
+                            name = "Runtime_M_Keycard_1F"
                         };
                         runtimeKeycardMaterial.SetColor("_BaseColor", new Color(0.15f, 0.85f, 0.95f));
                         runtimeKeycardMaterial.EnableKeyword("_EMISSION");
@@ -596,7 +650,14 @@ namespace Scotoma.Core
                 case LobbyLookTarget.BasementGenerator:
                     if (currentPowerState == FacilityPowerState.InitialBlackout)
                     {
-                        RestoreBasementPower();
+                        NotifyGeneratorRequiresBreakerPuzzle();
+                    }
+                    break;
+
+                case LobbyLookTarget.BasementBreakerPanel:
+                    if (currentPowerState == FacilityPowerState.InitialBlackout)
+                    {
+                        OpenBasementBreakerPuzzle();
                     }
                     break;
 
@@ -625,6 +686,73 @@ namespace Scotoma.Core
         }
 
         /// <summary>
+        /// 1차 정전 상태에서 발전기 본체를 직접 조작 시도할 때 주분전반 차단기 퍼즐로 자연스럽게 시선을 유도합니다.
+        /// </summary>
+        private void NotifyGeneratorRequiresBreakerPuzzle()
+        {
+            breakerGuidePulseTimer = 2.4f;
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, generatorRoomCenter, 0.78f, 18.0f, 0.94f, 1.02f);
+            HUDController.Instance?.ShowMonologue("주분전반 차단기부터 복구해야 비상 발전기가 가동될 것 같아. 서쪽 벽 대형 분전함을 확인하자.", 4.6f);
+        }
+
+        /// <summary>
+        /// 지하 1층 대형 주분전반(Electrical_Main_Distribution) 스위치 부하 밸런싱 퍼즐 UI를 엽니다.
+        /// </summary>
+        public void OpenBasementBreakerPuzzle()
+        {
+            if (currentPowerState != FacilityPowerState.InitialBlackout) return;
+
+            BreakerPuzzleUI puzzleUi = BreakerPuzzleUI.EnsureInstance();
+            if (puzzleUi == null) return;
+
+            puzzleUi.OpenPuzzle(
+                BreakerPuzzleConfig.CreateBasementMainPreset(),
+                mainBreakerPanelCenter,
+                HandleBreakerPuzzleStateChanged,
+                HandleBreakerPuzzleOverloadTripped,
+                HandleBreakerPuzzleSolved);
+        }
+
+        private void HandleBreakerPuzzleStateChanged(int currentLoadKw, bool isOverloaded)
+        {
+            if (breakerPanelLedLight == null) return;
+
+            if (isOverloaded)
+            {
+                breakerPanelLedLight.color = new Color(1.0f, 0.14f, 0.10f);
+                breakerPanelLedLight.intensity = 2.4f;
+            }
+            else if (currentLoadKw > 0)
+            {
+                breakerPanelLedLight.color = new Color(1.0f, 0.62f, 0.14f);
+                breakerPanelLedLight.intensity = 1.65f;
+            }
+            else
+            {
+                breakerPanelLedLight.color = new Color(1.0f, 0.22f, 0.12f);
+                breakerPanelLedLight.intensity = 1.35f;
+            }
+        }
+
+        private void HandleBreakerPuzzleOverloadTripped(int peakLoadKw)
+        {
+            breakerSparkTimer = 0.65f;
+            if (player != null)
+            {
+                player.TriggerFirstEncounterZoom(0.28f);
+            }
+        }
+
+        private void HandleBreakerPuzzleSolved()
+        {
+            if (currentPowerState != FacilityPowerState.InitialBlackout) return;
+
+            RestoreBasementPower();
+            powerRestoreFlickerTimer = 1.15f;
+            HUDController.Instance?.ShowMonologue("전력이 복구됐다! 1층 보안 게이트가 잠겼을 테니 승강기 뒤편 사다리와 환풍구로 올라가자.", 5.2f);
+        }
+
+        /// <summary>
         /// 지하 발전기를 가동하여 건물 전력을 복구합니다.
         /// 엘리베이터가 작동 가능 상태로 전환되며, 동시에 1층 직원 게이트 보안 잠금이 작동합니다.
         /// </summary>
@@ -642,6 +770,12 @@ namespace Scotoma.Core
             {
                 generatorStatusLedLight.color = new Color(0.15f, 1.0f, 0.3f);
                 generatorStatusLedLight.intensity = 1.6f;
+            }
+
+            if (breakerPanelLedLight != null)
+            {
+                breakerPanelLedLight.color = new Color(0.15f, 1.0f, 0.35f);
+                breakerPanelLedLight.intensity = 1.65f;
             }
 
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.GeneratorStartup, generatorRoomCenter, 1.0f, 28.0f, 0.98f, 1.02f);
@@ -804,6 +938,66 @@ namespace Scotoma.Core
                     }
                 }
             }
+
+            // 1차 정전 중 지하 주분전반 유도 LED 맥동 및 과부하 3D 스파크 플래시
+            if (breakerPanelLedLight != null && currentPowerState == FacilityPowerState.InitialBlackout && !BreakerPuzzleUI.IsOpen)
+            {
+                if (breakerGuidePulseTimer > 0.0f)
+                {
+                    breakerGuidePulseTimer = Mathf.Max(0.0f, breakerGuidePulseTimer - Time.unscaledDeltaTime);
+                    float fastPulse = 0.7f + Mathf.PingPong(Time.unscaledTime * 11.0f, 1.8f);
+                    breakerPanelLedLight.color = new Color(1.0f, 0.28f, 0.12f);
+                    breakerPanelLedLight.intensity = fastPulse;
+                }
+                else
+                {
+                    float slowBreath = 1.05f + 0.45f * Mathf.Sin(Time.unscaledTime * 2.6f);
+                    breakerPanelLedLight.color = new Color(1.0f, 0.22f, 0.12f);
+                    breakerPanelLedLight.intensity = slowBreath;
+                }
+            }
+
+            if (breakerSparkFlashLight != null)
+            {
+                if (breakerSparkTimer > 0.0f)
+                {
+                    breakerSparkTimer = Mathf.Max(0.0f, breakerSparkTimer - Time.unscaledDeltaTime);
+                    float jitter = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 68.0f)) * Mathf.Abs(Mathf.Cos(Time.unscaledTime * 43.0f));
+                    breakerSparkFlashLight.color = new Color(0.68f, 0.88f, 1.0f);
+                    breakerSparkFlashLight.intensity = jitter * 4.2f * (breakerSparkTimer / 0.65f);
+                }
+                else if (breakerSparkFlashLight.intensity > 0.001f)
+                {
+                    breakerSparkFlashLight.intensity = 0.0f;
+                }
+            }
+        }
+
+        private void UpdatePowerRestoreFlicker()
+        {
+            if (powerRestoreFlickerTimer <= 0.0f) return;
+
+            powerRestoreFlickerTimer = Mathf.Max(0.0f, powerRestoreFlickerTimer - Time.unscaledDeltaTime);
+            float factor = 1.0f;
+            if (powerRestoreFlickerTimer > 0.0f)
+            {
+                float progress = 1.0f - (powerRestoreFlickerTimer / 1.15f);
+                if (progress < 0.18f) factor = 0.25f;
+                else if (progress < 0.30f) factor = 0.92f;
+                else if (progress < 0.44f) factor = 0.18f;
+                else if (progress < 0.62f) factor = 0.85f;
+                else if (progress < 0.72f) factor = 0.42f;
+                else factor = 1.0f;
+            }
+
+            for (int i = 0; i < managedFacilityLights.Count; i++)
+            {
+                Light l = managedFacilityLights[i];
+                if (l != null)
+                {
+                    l.intensity = originalLightIntensities[i] * factor;
+                }
+            }
         }
 
         /// <summary>
@@ -964,14 +1158,24 @@ namespace Scotoma.Core
             // 고도별 구역 조기 분기: 지하실 / 천장 덕트 / 1층 로비 판정 비용 최소화
             if (playerY < -1.8f)
             {
-                // 지하 발전기 / 주분전반 정밀 조준 확인 (실제 설비 전면 폭 기준 0.52m 반경)
                 if (currentPowerState == FacilityPowerState.InitialBlackout)
                 {
-                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.35f, 14.65f), 2.2f, 0.52f, 0.92f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.35f, 14.65f), 2.2f, 0.52f, 0.92f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.1f, 15.6f), 2.2f, 0.52f, 0.92f))
+                    // 1. 대형 주분전반(Electrical_Main_Distribution): 스위치 부하 밸런싱 퍼즐 실행 대상
+                    if (IsAimingAtTarget(camPos, camFwd, mainBreakerPanelCenter, 2.65f, 0.72f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-24.85f, -1.85f, 15.05f), 2.65f, 0.72f, 0.88f))
                     {
                         isAvailableToUse = true;
+                        return LobbyLookTarget.BasementBreakerPanel;
+                    }
+
+                    // 2. 지하 발전기 2대(EN2500) / 소형 제어함: 주분전반 복구 전에는 잠금(주황/적색 조준점 + 안내 독백)
+                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 14.05f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 14.05f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 15.25f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 15.25f), 2.45f, 0.65f, 0.88f) ||
+                        IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.20f, 15.60f), 2.35f, 0.56f, 0.90f))
+                    {
+                        isAvailableToUse = false;
                         return LobbyLookTarget.BasementGenerator;
                     }
                 }
@@ -1121,6 +1325,15 @@ namespace Scotoma.Core
                 }
             }
 
+            if (blackoutReceptionWashLight != null)
+            {
+                blackoutReceptionWashLight.intensity = newState == FacilityPowerState.InitialBlackout ? 0.65f : 0.0f;
+            }
+            if (blackoutBasementGuideLight != null)
+            {
+                blackoutBasementGuideLight.intensity = newState == FacilityPowerState.InitialBlackout ? 1.15f : 0.0f;
+            }
+
             if (elevatorCallLedLight != null)
             {
                 if (newState == FacilityPowerState.PowerRestored)
@@ -1163,6 +1376,10 @@ namespace Scotoma.Core
 
             gateLedPulseTimer = 0.0f;
             elevatorLedPulseTimer = 0.0f;
+            breakerGuidePulseTimer = 0.0f;
+            breakerSparkTimer = 0.0f;
+            powerRestoreFlickerTimer = 0.0f;
+            BreakerPuzzleUI.Instance?.ForceCloseAndReset();
 
             stairCollapseEffect?.ResetVisuals();
 
@@ -1202,6 +1419,17 @@ namespace Scotoma.Core
             {
                 generatorStatusLedLight.color = new Color(1.0f, 0.2f, 0.1f);
                 generatorStatusLedLight.intensity = 1.2f;
+            }
+
+            if (breakerPanelLedLight != null)
+            {
+                breakerPanelLedLight.color = new Color(1.0f, 0.22f, 0.12f);
+                breakerPanelLedLight.intensity = 1.35f;
+            }
+
+            if (breakerSparkFlashLight != null)
+            {
+                breakerSparkFlashLight.intensity = 0.0f;
             }
 
             if (gateReaderLedLight != null)

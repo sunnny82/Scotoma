@@ -31,7 +31,9 @@ namespace Scotoma.Audio
         BumpMetal = 18,
         BumpGlass = 19,
         BumpFurniture = 20,
-        PaperRustle = 21
+        PaperRustle = 21,
+        BreakerToggle = 22,
+        BreakerTrip = 23
     }
 
     /// <summary>
@@ -45,7 +47,7 @@ namespace Scotoma.Audio
         private const string PrefSfxVolume = "Scotoma_SfxVolume";
         private const string PrefAmbienceVolume = "Scotoma_AmbienceVolume";
         private const int SynthSampleRate = 22050;
-        private const int SfxCount = 22;
+        private const int SfxCount = 24;
         private const int TwoDOneShotPoolSize = 4;
 
         private static ScotomaAudioManager instance;
@@ -83,6 +85,8 @@ namespace Scotoma.Audio
         [SerializeField] private AudioClip electricSparkClip;
         [SerializeField] private AudioClip firstEncounterStingerClip;
         [SerializeField] private AudioClip syringeInjectDefeatClip;
+        [SerializeField] private AudioClip breakerToggleClip;
+        [SerializeField] private AudioClip breakerTripClip;
 
         private readonly AudioSource[] oneShot2DSources = new AudioSource[TwoDOneShotPoolSize];
         private int next2DSourceIndex = 0;
@@ -266,7 +270,6 @@ namespace Scotoma.Audio
         private AudioSource CreateLoopOr2DSource(string childName, bool loop, float spatialBlend)
         {
             GameObject go = new GameObject(childName);
-            go.hideFlags = HideFlags.DontSave;
             go.transform.SetParent(transform, false);
 
             AudioSource src = go.AddComponent<AudioSource>();
@@ -280,7 +283,6 @@ namespace Scotoma.Audio
         private AudioSource CreatePooledSpatialSource()
         {
             GameObject go = new GameObject("Pooled_3D_AudioSource");
-            go.hideFlags = HideFlags.DontSave;
             go.transform.SetParent(transform, false);
 
             AudioSource src = go.AddComponent<AudioSource>();
@@ -521,12 +523,13 @@ namespace Scotoma.Audio
             resolvedSfxClips[(int)ScotomaSfxId.ElectricSpark] = electricSparkClip != null ? electricSparkClip : SynthesizeElectricSpark("Fallback_Electric_Spark");
             resolvedSfxClips[(int)ScotomaSfxId.FirstEncounterStinger] = firstEncounterStingerClip != null ? firstEncounterStingerClip : SynthesizeEncounterStinger("Fallback_Encounter_Stinger");
             resolvedSfxClips[(int)ScotomaSfxId.SyringeInjectDefeat] = syringeInjectDefeatClip != null ? syringeInjectDefeatClip : SynthesizeSyringeDefeat("Fallback_Syringe_Defeat");
+            resolvedSfxClips[(int)ScotomaSfxId.BreakerToggle] = breakerToggleClip != null ? breakerToggleClip : SynthesizeBreakerToggle("Fallback_Breaker_Toggle");
+            resolvedSfxClips[(int)ScotomaSfxId.BreakerTrip] = breakerTripClip != null ? breakerTripClip : SynthesizeBreakerTrip("Fallback_Breaker_Trip");
         }
 
         private AudioClip CreateFallbackClip(string clipName, float[] samples)
         {
             AudioClip clip = AudioClip.Create(clipName, samples.Length, 1, SynthSampleRate, false);
-            clip.hideFlags = HideFlags.DontSave;
             clip.SetData(samples, 0);
             generatedFallbackClips.Add(clip);
             return clip;
@@ -957,6 +960,82 @@ namespace Scotoma.Audio
                     ? Mathf.Sin(2.0f * Mathf.PI * Mathf.Lerp(145.0f, 36.0f, (t - 0.22f) / 0.73f) * t) * Mathf.Exp(-(t - 0.22f) * 3.2f) * 0.75f
                     : 0.0f;
                 data[i] = Mathf.Clamp(hiss + fallDrop + lp * 0.25f * Mathf.Exp(-t * 2.5f), -0.95f, 0.95f);
+            }
+            return CreateFallbackClip(name, data);
+        }
+
+        /// <summary>
+        /// 산업용 차단기 레버를 올리거나 내릴 때의 묵직한 2단 기계식 "철컥" 효과음 합성
+        /// </summary>
+        private AudioClip SynthesizeBreakerToggle(string name)
+        {
+            const float duration = 0.095f;
+            int count = Mathf.RoundToInt(duration * SynthSampleRate);
+            float[] data = new float[count];
+            uint seed = 0x51A7B201u;
+            float lp = 0.0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SynthSampleRate;
+                float n = NextNoise(ref seed);
+                lp += (n - lp) * 0.36f;
+
+                // 1단: 레버 걸쇠 접촉 클릭 (0 ~ 25ms)
+                float click1Env = Mathf.Exp(-t * 140.0f);
+                float click1 = (Mathf.Sin(2.0f * Mathf.PI * 420.0f * t) * 0.55f + lp * 0.65f) * click1Env;
+
+                // 2단: 스프링 스냅 고정 철컥 (26ms 이후)
+                float t2 = t - 0.026f;
+                float click2 = 0.0f;
+                if (t2 >= 0.0f)
+                {
+                    float click2Env = Mathf.Exp(-t2 * 72.0f);
+                    float metalBody = Mathf.Sin(2.0f * Mathf.PI * 215.0f * t2) * 0.55f +
+                                      Mathf.Sin(2.0f * Mathf.PI * 780.0f * t2) * 0.28f +
+                                      lp * 0.50f;
+                    click2 = metalBody * click2Env;
+                }
+
+                data[i] = Mathf.Clamp((click1 * 0.72f + click2 * 0.92f) * 0.85f, -0.95f, 0.95f);
+            }
+            return CreateFallbackClip(name, data);
+        }
+
+        /// <summary>
+        /// 정격 부하 초과 시 주 차단기 릴레이가 튕기며 전체 차단되는 과부하 트립 효과음 합성
+        /// </summary>
+        private AudioClip SynthesizeBreakerTrip(string name)
+        {
+            const float duration = 0.30f;
+            int count = Mathf.RoundToInt(duration * SynthSampleRate);
+            float[] data = new float[count];
+            uint seed = 0x9933DEADu;
+            float lp = 0.0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SynthSampleRate;
+                float n = NextNoise(ref seed);
+                lp += (n - lp) * 0.28f;
+
+                // 짧은 전기 아크 버즈 (0 ~ 75ms)
+                float buzzEnv = t < 0.085f ? Mathf.Exp(-t * 18.0f) : 0.0f;
+                float buzz = (Mathf.Sin(2.0f * Mathf.PI * 120.0f * t) * 0.45f + n * 0.55f) * buzzEnv;
+
+                // 무거운 차단기 전체 드롭 충격음 (55ms 이후)
+                float tDrop = t - 0.055f;
+                float clunk = 0.0f;
+                if (tDrop >= 0.0f)
+                {
+                    float dropEnv = Mathf.Exp(-tDrop * 22.0f);
+                    float metallicDrop = Mathf.Sin(2.0f * Mathf.PI * 105.0f * tDrop) * 0.65f +
+                                         Mathf.Sin(2.0f * Mathf.PI * 265.0f * tDrop) * 0.32f +
+                                         lp * 0.75f;
+                    clunk = metallicDrop * dropEnv;
+                }
+
+                data[i] = Mathf.Clamp((buzz * 0.65f + clunk * 0.90f) * 0.88f, -0.95f, 0.95f);
             }
             return CreateFallbackClip(name, data);
         }
