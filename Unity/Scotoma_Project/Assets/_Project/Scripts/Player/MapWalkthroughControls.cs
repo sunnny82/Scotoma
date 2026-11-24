@@ -53,8 +53,12 @@ namespace Scotoma.Player
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.R))
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Input.GetKeyDown(KeyCode.R) &&
+                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
                 player.ResetPlayer(spawnPosition, spawnRotation);
+#endif
         }
 
         private void OnApplicationFocus(bool hasFocus)
