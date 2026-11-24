@@ -283,11 +283,7 @@ namespace Scotoma.UI
                 Destroy(runtimeMonologueBackplateSprite);
             }
 
-            if (runtimeMonologueFont != null)
-            {
-                Destroy(runtimeMonologueFont);
-                runtimeMonologueFont = null;
-            }
+            runtimeMonologueFont = null;
         }
 
         private void OnEnable()
@@ -523,17 +519,8 @@ namespace Scotoma.UI
             runtimeMonologueText.verticalOverflow = VerticalWrapMode.Overflow;
             runtimeMonologueText.text = string.Empty;
 
-            runtimeMonologueFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Malgun Gothic", "맑은 고딕", "AppleGothic", "NanumGothic", "Arial" },
-                26);
-            if (runtimeMonologueFont != null)
-            {
-                runtimeMonologueText.font = runtimeMonologueFont;
-            }
-            else
-            {
-                runtimeMonologueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
+            runtimeMonologueFont = ScotomaUiTheme.GetTerminalFont(false);
+            runtimeMonologueText.font = runtimeMonologueFont;
 
             Shadow shadow = textObj.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.92f);
@@ -602,9 +589,7 @@ namespace Scotoma.UI
             runtimeContextPromptText.color = availableReticleColor;
             runtimeContextPromptText.horizontalOverflow = HorizontalWrapMode.Wrap;
             runtimeContextPromptText.verticalOverflow = VerticalWrapMode.Overflow;
-            runtimeContextPromptText.font = runtimeMonologueFont != null
-                ? runtimeMonologueFont
-                : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            runtimeContextPromptText.font = ScotomaUiTheme.GetTerminalFont(true);
             runtimeContextPromptText.text = string.Empty;
 
             Shadow shadow = promptObj.AddComponent<Shadow>();
