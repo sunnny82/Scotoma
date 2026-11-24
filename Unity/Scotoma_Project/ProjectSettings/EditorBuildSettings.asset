@@ -12,6 +12,9 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Entrance_Lobby.unity
     guid: 9c679e132a1c6b14283e545b46f63599
   - enabled: 1
+    path: Assets/_Project/Scenes/Floor2_ResearchLab.unity
+    guid: 6debe9d47d32b764394ed615327b30d4
+  - enabled: 1
     path: Assets/_Project/Scenes/Floor3_ExperimentLab.unity
     guid: 51f208a84ef5ef746938552f8b318d09
   - enabled: 1
