@@ -98,6 +98,8 @@ namespace Scotoma.Monster
         private float patrolPauseTimer = 0.0f;
         private float recoilStunTimer = 0.0f;
         private float sprintHearingRange = 0.0f;
+        private float baseMaxSideVisionRange = 17.5f;
+        private float baseDetectionReactionDelay = 0.24f;
         private const string SyringeReadyPrompt = "[E] 정면 사각지대 기습: 괴사 약물 주사";
         private string cachedSyringeAngleHintPrompt = "정면 사각지대(±22°)에서 [E] 괴사 약물 주사";
 
@@ -134,7 +136,9 @@ namespace Scotoma.Monster
         public bool LastCatchWasProximity => lastCatchWasProximity;
         public bool LastCatchWasAudio => lastCatchWasAudio;
         public float ActiveFrontBlindHalfAngle => frontBlindHalfAngle;
+        public float EffectiveSideVisionRange => maxSideVisionRange;
         public float EffectiveSyringeInjectRange => syringeInjectRange;
+        public bool IsPlayerFlashlightExposing => PlayerFlashlightController.IsAnyFlashlightOn;
         public bool IsRecoiling => recoilStunTimer > 0.0f;
         public bool IsPatrolPaused => patrolPauseTimer > 0.0f;
 
@@ -246,11 +250,13 @@ namespace Scotoma.Monster
         {
             frontBlindHalfAngle = profile.FrontBlindHalfAngle;
             rearBlindStartAngle = profile.RearBlindStartAngle;
-            maxSideVisionRange = profile.MaxSideVisionRange;
+            baseMaxSideVisionRange = profile.MaxSideVisionRange;
+            maxSideVisionRange = baseMaxSideVisionRange;
             proximityContactRadius = profile.ProximityContactRadius;
             syringeFrontBlindProximityRadius = profile.SyringeFrontBlindProximityRadius;
             syringeInjectRange = profile.SyringeInjectRange;
-            detectionReactionDelay = profile.DetectionReactionDelay;
+            baseDetectionReactionDelay = profile.DetectionReactionDelay;
+            detectionReactionDelay = baseDetectionReactionDelay;
             patrolSpeed = profile.PatrolSpeed;
             baseChaseSpeed = profile.BaseChaseSpeed;
             patrolWaypointPauseSeconds = profile.PatrolWaypointPauseSeconds;
@@ -410,8 +416,17 @@ namespace Scotoma.Monster
         /// </summary>
         private void EvaluateLateralVisionAndProximity()
         {
+            // 손전등 점등/소등 및 2차 정전 어둠 은신 보정(GC 0바이트)
+            bool flashlightOn = PlayerFlashlightController.IsAnyFlashlightOn;
+            bool isSecondBlackout = FloorTransitionManager.Instance != null &&
+                                    FloorTransitionManager.Instance.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
+            float visionScale = flashlightOn ? 1.38f : (isSecondBlackout ? 0.72f : 1.0f);
+            maxSideVisionRange = baseMaxSideVisionRange * visionScale;
+            detectionReactionDelay = flashlightOn ? (baseDetectionReactionDelay * 0.78f) : baseDetectionReactionDelay;
+
             if (gazeDetector != null && gazeDetector.MonsterTarget == transform)
             {
+                gazeDetector.SetDynamicSideVisionRange(maxSideVisionRange);
                 gazeDetector.EnsureEvaluatedThisFrame();
                 currentDistanceToPlayer = gazeDetector.DistanceToMonster;
                 currentAngleToPlayer = gazeDetector.MonsterToPlayerAngle;

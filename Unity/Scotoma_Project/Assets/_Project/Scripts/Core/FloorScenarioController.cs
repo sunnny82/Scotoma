@@ -67,6 +67,18 @@ namespace Scotoma.Core
 
         private readonly List<Material> runtimeMaterials = new List<Material>(8);
         private readonly List<GameObject> runtimeObjects = new List<GameObject>(16);
+        private readonly List<Light> upperFacilityLights = new List<Light>(32);
+        private readonly List<float> upperOriginalLightIntensities = new List<float>(32);
+        private readonly List<bool> upperOriginalLightEnabled = new List<bool>(32);
+        private bool hasSavedUpperRenderSettings = false;
+        private Color upperOrigSky;
+        private Color upperOrigEquator;
+        private Color upperOrigGround;
+        private Color upperOrigAmbientLight;
+        private float upperOrigAmbientIntensity = 1.0f;
+        private float upperOrigReflectionIntensity = 1.0f;
+        private Color upperOrigFogColor;
+        private float upperOrigFogDensity = 0.012f;
 
         public FacilityFloor ActiveFloor => activeFloor;
         public MonsterAI ActiveMonster => runtimeMonster;
@@ -173,6 +185,7 @@ namespace Scotoma.Core
                 }
             }
             runtimeObjects.Clear();
+            RestoreUpperFloorLighting();
         }
 
         private void InitializeForFloor(FacilityFloor floor)
@@ -198,6 +211,100 @@ namespace Scotoma.Core
             }
 
             RefreshPortalLedStates();
+            ApplyUpperFloorPowerLighting();
+        }
+
+        private void ApplyUpperFloorPowerLighting()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            FacilityPowerState powerState = ftm != null ? ftm.Progress.PowerState : FacilityPowerState.PowerRestored;
+            bool isSecondBlackout = powerState == FacilityPowerState.SecondBlackout_Emergency;
+
+            if (!hasSavedUpperRenderSettings)
+            {
+                upperOrigSky = RenderSettings.ambientSkyColor;
+                upperOrigEquator = RenderSettings.ambientEquatorColor;
+                upperOrigGround = RenderSettings.ambientGroundColor;
+                upperOrigAmbientLight = RenderSettings.ambientLight;
+                upperOrigAmbientIntensity = RenderSettings.ambientIntensity;
+                upperOrigReflectionIntensity = RenderSettings.reflectionIntensity;
+                upperOrigFogColor = RenderSettings.fogColor;
+                upperOrigFogDensity = RenderSettings.fogDensity;
+                hasSavedUpperRenderSettings = true;
+            }
+
+            if (upperFacilityLights.Count == 0)
+            {
+                Light[] sceneLights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+                for (int i = 0; i < sceneLights.Length; i++)
+                {
+                    Light l = sceneLights[i];
+                    if (l == null) continue;
+                    string n = l.name;
+                    if (n.StartsWith("Runtime_", StringComparison.Ordinal) ||
+                        n.StartsWith("Flashlight_", StringComparison.Ordinal) ||
+                        n == "Unread_Clue_Glint" ||
+                        n == "Monster_Eye_Glow")
+                    {
+                        continue;
+                    }
+                    upperFacilityLights.Add(l);
+                    upperOriginalLightIntensities.Add(l.intensity);
+                    upperOriginalLightEnabled.Add(l.enabled);
+                }
+            }
+
+            if (isSecondBlackout)
+            {
+                for (int i = 0; i < upperFacilityLights.Count; i++)
+                {
+                    Light l = upperFacilityLights[i];
+                    if (l == null) continue;
+                    bool keepDimEmergency = l.name.Contains("Emergency") || l.name.Contains("Stair");
+                    l.enabled = keepDimEmergency;
+                    l.intensity = keepDimEmergency ? (upperOriginalLightIntensities[i] * 0.16f) : 0.0f;
+                }
+
+                RenderSettings.ambientSkyColor = new Color(0.025f, 0.020f, 0.024f, 1.0f);
+                RenderSettings.ambientEquatorColor = new Color(0.016f, 0.014f, 0.018f, 1.0f);
+                RenderSettings.ambientGroundColor = new Color(0.008f, 0.007f, 0.009f, 1.0f);
+                RenderSettings.ambientLight = new Color(0.022f, 0.018f, 0.022f, 1.0f);
+                RenderSettings.ambientIntensity = 0.22f;
+                RenderSettings.reflectionIntensity = 0.20f;
+                RenderSettings.fogColor = new Color(0.008f, 0.006f, 0.009f, 1.0f);
+                RenderSettings.fogDensity = 0.024f;
+                PlayerFlashlightController.ActiveInstance?.SyncForPowerState(powerState, true);
+            }
+            else
+            {
+                PlayerFlashlightController.ActiveInstance?.SyncForPowerState(powerState, false);
+            }
+        }
+
+        private void RestoreUpperFloorLighting()
+        {
+            for (int i = 0; i < upperFacilityLights.Count; i++)
+            {
+                Light l = upperFacilityLights[i];
+                if (l == null) continue;
+                l.enabled = upperOriginalLightEnabled[i];
+                l.intensity = upperOriginalLightIntensities[i];
+            }
+            upperFacilityLights.Clear();
+            upperOriginalLightIntensities.Clear();
+            upperOriginalLightEnabled.Clear();
+
+            if (hasSavedUpperRenderSettings)
+            {
+                RenderSettings.ambientSkyColor = upperOrigSky;
+                RenderSettings.ambientEquatorColor = upperOrigEquator;
+                RenderSettings.ambientGroundColor = upperOrigGround;
+                RenderSettings.ambientLight = upperOrigAmbientLight;
+                RenderSettings.ambientIntensity = upperOrigAmbientIntensity;
+                RenderSettings.reflectionIntensity = upperOrigReflectionIntensity;
+                RenderSettings.fogColor = upperOrigFogColor;
+                RenderSettings.fogDensity = upperOrigFogDensity;
+            }
         }
 
         private void EnsureCoreManagersAndPlayer()
