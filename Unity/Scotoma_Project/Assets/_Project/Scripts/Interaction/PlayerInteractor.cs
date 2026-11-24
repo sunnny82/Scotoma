@@ -16,8 +16,8 @@ namespace Scotoma.Interaction
         [SerializeField] private PlayerController playerController;
 
         [Header("Interaction Settings")]
-        [SerializeField] private float interactRange = 2.3f;
-        [SerializeField] private float proximityProbeRange = 2.5f;
+        [SerializeField] private float interactRange = 2.65f;
+        [SerializeField] private float proximityProbeRange = 2.85f;
         [SerializeField] private LayerMask interactLayerMask = ~0;
         [SerializeField] private KeyCode interactKey = KeyCode.E;
 
@@ -54,10 +54,10 @@ namespace Scotoma.Interaction
         {
             playerRoot = transform.root;
 
-            // 기존 씬에 직렬화된 과도하게 긴 구버전 상호작용 거리(3.5m 등)를 씬 수정 없이 자연스러운 팔 뻗는 거리(2.3m)로 자동 보정
-            if (interactRange > 2.6f)
+            // 기존 씬에 직렬화된 과도하게 긴 구버전 상호작용 거리(3.5m 등)를 씬 수정 없이 자연스러운 거리(2.65m)로 자동 보정
+            if (interactRange > 3.2f)
             {
-                interactRange = 2.3f;
+                interactRange = 2.65f;
             }
 
             if (playerController == null)

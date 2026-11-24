@@ -96,6 +96,8 @@ namespace Scotoma.UI
         private Text qualityButtonText;
         private Slider brightnessSlider;
         private Text brightnessValueText;
+        private Text difficultyButtonText;
+        private Text difficultySummaryText;
 
         private Text victoryStatsText;
         private Text gameOverReasonText;
@@ -587,9 +589,10 @@ namespace Scotoma.UI
             string timeLabel = FormatTime(ftm != null ? ftm.RunElapsedSeconds : Time.timeSinceLevelLoad);
 
             string items = BuildInventorySummary(ftm);
+            string diffTag = ScotomaUserSettings.CurrentDifficultyProfile.ShortTag;
             if (pauseStatusText != null)
             {
-                pauseStatusText.text = $"{floorLabel}  |  경과 {timeLabel}  |  단서 {readCount}/{TotalClueCount}\n보유 장비: {items}";
+                pauseStatusText.text = $"{floorLabel}  |  난이도: {diffTag}  |  경과 {timeLabel}  |  단서 {readCount}/{TotalClueCount}\n보유 장비: {items}";
             }
 
             if (archiveButtonLabel != null)
@@ -607,8 +610,9 @@ namespace Scotoma.UI
 
             if (victoryStatsText != null)
             {
+                string diffName = ScotomaUserSettings.CurrentDifficultyProfile.DisplayName;
                 victoryStatsText.text =
-                    $"탈출 소요 시간:  {timeLabel}\n" +
+                    $"난이도:  {diffName}   |   탈출 소요 시간:  {timeLabel}\n" +
                     $"수집한 연구 단서:  {readCount} / {TotalClueCount}\n" +
                     $"격리실 선행 변이체 처치:  {(monsterDefeated ? "완료 (NC-7 괴사 주사)" : "우회 탈출")}";
             }
@@ -630,8 +634,9 @@ namespace Scotoma.UI
 
             if (gameOverStatsText != null)
             {
+                string diffTag = ScotomaUserSettings.CurrentDifficultyProfile.ShortTag;
                 gameOverStatsText.text =
-                    $"위치:  {floorLabel}\n" +
+                    $"위치:  {floorLabel}   |   난이도:  {diffTag}\n" +
                     $"경과 시간:  {timeLabel}   |   수집 단서:  {readCount} / {TotalClueCount}\n" +
                     "※ 체크포인트 재도전 시 획득한 키카드와 단서 기록은 유지됩니다.";
             }
@@ -855,6 +860,13 @@ namespace Scotoma.UI
             PlayUiClick(1.04f);
         }
 
+        private void OnCycleDifficultyClicked()
+        {
+            ScotomaUserSettings.Difficulty = ScotomaDifficulty.Next(ScotomaUserSettings.Difficulty);
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
         private void InitializeRuntimeBrightnessVolume()
         {
             if (brightnessVolumeObj != null) return;
@@ -940,6 +952,10 @@ namespace Scotoma.UI
             }
             if (brightnessSlider != null) brightnessSlider.value = brightness;
             if (brightnessValueText != null) brightnessValueText.text = (brightness >= 0.0f ? "+" : "") + brightness.ToString("F2") + " EV";
+
+            ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
+            if (difficultyButtonText != null) difficultyButtonText.text = diff.DisplayName;
+            if (difficultySummaryText != null) difficultySummaryText.text = diff.SummaryText;
 
             suppressSliderCallbacks = false;
         }
@@ -1070,6 +1086,13 @@ namespace Scotoma.UI
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
             Transform scrollContent = CreateScrollableContainer(card.transform, "OptionsScroll", 545.0f, out optionsScrollRect);
+
+            // 0. 게임플레이 · 난이도 프리셋 섹션 (#12)
+            CreateLabel(scrollContent, "SecGameplay", "[ 게임플레이 · 난이도 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            CreateCycleRow(scrollContent, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
+            difficultySummaryText = CreateLabel(scrollContent, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+
+            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 
             // 1. 디스플레이 · 그래픽 섹션 (G3-02)
             CreateLabel(scrollContent, "SecDisplay", "[ 디스플레이 · 그래픽 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);

@@ -6,7 +6,7 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **최종 갱신 기준** | `2026-11-24` (`main` `0a64efa` 기준 — 1차 P0 핵심 수정 4회, 1~4F 수직 코어·지하 계단 붕괴 병합 `9fd5cd2`, 타이틀 메뉴 버튼 레이아웃 수정 `0a64efa` 반영) |
+| **최종 갱신 기준** | `2026-11-24` (`feat/difficulty-and-syringe-rework` 기준 — 12개 실플레이 교차 검증 반영, Track 0 기획서 v2.0 현행화, Track 1-1 `#7` 4F 괴사 주사기 즉발 처치 및 `#12` 3단계 난이도·1회 부상 유예·악몽 청각 감지 구현) |
 | **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 26개, 설치 도구: `Tools/` 10개) |
 | **실측 엔진 및 파이프라인** | Unity `6000.6.0f1 (f7f8ed4d1e24)` (`ProjectSettings/ProjectVersion.txt:1–2`), Universal Render Pipeline `17.6.0` (`Packages/manifest.json:7`), UGUI `2.6.0`, Input System `1.19.0` |
 | **목표 플랫폼 및 출시 기준** | PC(Windows) / Steam 정식 상용 출시 (유료 풀프라이스 또는 상업 인디 호러 패키지 기준) |
@@ -21,7 +21,7 @@
 
 ### 2.1. 실측 코드·에셋 현황 요약
 - **스크립트 구성 (`Assets/_Project/Scripts/`)**:
-  - 런타임 C# 스크립트 **29개** (`Core` 8, `Player` 4, `UI` 6, `Interaction` 6, `Monster` 2, `Gaze` 1, `Audio` 1, `Utils` 1), 에디터 C# 스크립트 **47개**, 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
+  - 런타임 C# 스크립트 **30개** (`Core` 9, `Player` 4, `UI` 6, `Interaction` 6, `Monster` 2, `Gaze` 1, `Audio` 1, `Utils` 1), 에디터 C# 스크립트 **47개**, 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
   - **모듈 경계 / 테스트 / 입력 / 오디오 인프라**: `.asmdef`/`.asmref` **0개**, EditMode/PlayMode 테스트 **0개**, `.inputactions` **0개**, `Assets/_Project/Audio/` 내 오디오 파일 **0개**(`.gitkeep` 1개만 존재), 프로젝트 전체 `.mixer`(`AudioMixer`) **0개**.
 - **씬 및 에셋 구성 (`Assets/`)**:
   - `_Project/Scenes/*.unity` **6개**: `Main.unity`, `Entrance_Lobby.unity`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity` (4개 빌드 등록), `Map_Blockout_A.unity`, `Map_Work.unity` (2개 미등록 개발용 씬). 이 외 서드파티 데모 씬 5개(`Dnk_Dev/HospitalHorrorPack/Map_Hosp1.unity`, `GasStation` 데모 3종, `ElectricalShield/Scene/Scene.unity`) 존재.
@@ -29,9 +29,10 @@
   - `_Project/Prefabs/*.prefab` **47개**: 소품·탈출 덕트·사다리 프리팹 위주이며, `Player`/`Monster`/`Keycard`/`Door` 핵심 게임플레이 프리팹은 여전히 부재합니다.
 
 ### 2.2. 이미 구현 및 검증 완료된 핵심 기능 (현행 기준선)
-1. **시선 역학·사각지대 AI 및 런타임 A* 길찾기 (`GazeDetector.cs`, `MonsterAI.cs`, `RuntimeFloorNavGrid.cs`)**:
-   - `GazeDetector` 단일 진실 공급원(SSOT) 기반 괴물 **정면 중앙 맹점(`±20°`)**, **좌우 측면 초광각 시야(`±20°~±160°`)**, **후방 사각지대(`>160°`)**, **근접 접촉 감지(`1.5m`)** 및 웅크리기 카메라 높이 연동 시선 차폐(LOS) 판정이 일원화되어 있습니다.
-   - `RuntimeFloorNavGrid` 0-GC 2D 격자 A* + String-Pulling + 끼임 복구 경로 탐색이 `MonsterAI` 순찰/추격/수색에 연동되어 있으며, 4F 정면 사각지대 `[E]` 홀드 주사 처치 및 옥상 열쇠 드롭이 구현되어 있습니다.
+1. **시선 역학·사각지대 AI·3단계 난이도·4F 즉발 주사 처치 및 런타임 A* 길찾기 (`ScotomaDifficulty.cs`, `GazeDetector.cs`, `MonsterAI.cs`, `RuntimeFloorNavGrid.cs`, `PlayerInteractor.cs`, `HUDController.cs`)**:
+   - `GazeDetector` 단일 진실 공급원(SSOT) 기반 괴물 **정면 중앙 맹점(`±18°~±28°`)**, **좌우 측면 초광각 시야**, **후방 사각지대**, **근접 접촉 감지** 및 웅크리기 카메라 높이 연동 시선 차폐(LOS) 판정이 일원화되어 있습니다.
+   - `ScotomaDifficulty` 3단계 프리셋(**탐색 / 표준 / 악몽**)이 옵션 UI(`PauseAndOptionsUI`)·`ScotomaUserSettings`·`MonsterAI`·`PlayerController`에 실시간 연동되어 1회 부상 유예(탐색·표준), 악몽 달리기 청각 감지(`12m`), 웨이포인트 순찰 정지 리듬을 지원합니다.
+   - 4F 클라이맥스 주사 처치가 **단발 `[E]` 즉발**, 정면 사각지대 주사 접근 근접 유예(`0.75~1.0m`), 사거리 확장(`2.65~3.10m`), 조준점 하단 최소 컨텍스트 프롬프트(`Runtime_Context_Prompt`)로 정상화되었으며, `RuntimeFloorNavGrid` 0-GC A* 경로 탐색과 연동됩니다.
 2. **1F 로비 & B1 발전기실 퍼즐·계단 붕괴·수직 코어 (`LobbyPowerAndPuzzleController.cs`, `BasementStairCollapseEffect.cs`, `BreakerPuzzleUI.cs`, `BasementMapTraversal.cs`, `NextAreaElevator.cs`)**:
    - 1차 정전 → 지하 철계단 진입 시 `BasementStairCollapseEffect` 붕괴 연출 → 5스위치 `60 kW` 정격 부하 밸런싱 분전반 퍼즐(`BreakerPuzzleUI`, 과부하 트립·3D 스파크·지하 배전 복구 지침서 단서 바인딩) → 전력 복구·직원 게이트 잠금 → 수동 사다리·천장 환풍구 파손 복귀 → 1F 키카드 인증 및 승강기 탑승이 구현되어 있습니다.
    - 1F 지하계단 맞은편 비상계단실(`Lobby_Emergency_Stairwell`) 및 3·4F `BindUpperFloorCore()`(`NextAreaElevator`, `Upper_Emergency_Stair_Exit`, `Emergency_Fire_Door_Hinge`, `Stairwell_Arrival`) 연동과 4F 정문 출입증 기반 2차 정전 비상 프로토콜이 구현되어 있습니다.
@@ -72,38 +73,44 @@
 
 | 상용화 점검 영역 | 전문가 주 관점 | P0 (출시 차단) | P1 (상용 품질) | P2 (고도화·운영) | 합계 |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 1 | 3 | 1 | **5** |
-| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 3 | 5 | 1 | **9** |
-| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 2 | 4 | 1 | **7** |
+| **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 2 | 4 | 1 | **7** |
+| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 4 | 6 | 1 | **11** |
+| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 2 | 6 | 1 | **9** |
 | **영역 4. 기술 아키텍처·입력·저장·성능 최적화** | 시스템 아키텍트·성능 | 1 | 4 | 1 | **6** |
 | **영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인** | 성능·QA/안정성·운영 | 2 | 2 | 1 | **5** |
 | **영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비** | 보안/컴플라이언스·비즈니스 | 2 | 2 | 1 | **5** |
-| **잔여 총계** | — | **11** | **20** | **6** | **37** |
+| **잔여 총계** | — | **13** | **24** | **6** | **43** |
 
 ### 4.2. 전체 잔여·신규 식별 항목 인덱스
 
 | ID | 영역 | 등급 | 구분 | 항목명 | 핵심 근거 파일 |
 | :--- | :---: | :---: | :---: | :--- | :--- |
-| `G1-01` | 1 | **P0** | 잔여 | 2층(`Floor2_ResearchLab`)·옥상(`Rooftop_Helipad`) 정규 씬 미제작 및 강제 스킵 | `EditorBuildSettings.asset`, `FloorTransitionManager.cs`, `Map_Blockout_A.unity` |
-| `G1-06` | 1 | **P1** | 잔여 | 초반 3분 온보딩·조작 튜토리얼 부족 및 No-HUD 프롬프트 비노출 | `HUDController.cs`, `FloorScenarioController.cs` |
+| `G1-01` | 1 | **P0** | 잔여 | 2층(`Floor2_ResearchLab`)·옥상(`Rooftop_Helipad`) 정규 씬 미제작 및 1F→3F 강제 스킵 (`#6`) | `EditorBuildSettings.asset`, `FloorTransitionManager.cs`, `Map_Blockout_A.unity` |
+| `G1-10` | 1 | **P0** | **신규** | 지하실 주분전함(`Electrical_Main_Distribution`)과 발전기(`Hub_Generator`) 공간 겹침 (`#4`) | `Entrance_Lobby.unity`, `LobbyPowerAndPuzzleController.cs` |
+| `G1-06` | 1 | **P1** | 잔여(축소) | 초반 3분 조작 튜토리얼·온보딩 가이드 보강 (`Runtime_Context_Prompt`는 반영 완료) | `HUDController.cs`, `LobbyPowerAndPuzzleController.cs` |
 | `G1-07` | 1 | **P1** | 잔여(축소) | 4개 씬 직렬화 `MapWalkthroughControls` 및 미사용 레거시(`GameManager`/`BlastHatch`) 제거 | `Entrance_Lobby`·`Map_Blockout_A`·`Floor3`·`Floor4.unity`, `GameManager.cs`, `BlastHatch.cs` |
-| `G1-09` | 1 | **P1** | **신규** | 1~4F 신규 승강기·비상계단 수직 코어 및 지하 계단 붕괴 E2E 동선·NavGrid/Occlusion 통합 검증 | `Entrance_Lobby`·`Floor3`·`Floor4.unity`, `FloorScenarioController.cs`, `RuntimeFloorNavGrid.cs`, `BasementStairCollapseEffect.cs` |
-| `G1-08` | 1 | **P2** | 잔여 | 난이도 모드·멀티 엔딩·수집 보상 등 리플레이성 확장 | `PauseAndOptionsUI.cs`, `FloorTransitionManager.cs` |
+| `G1-09` | 1 | **P1** | 잔여 | 1~4F 신규 승강기·비상계단 수직 코어 및 지하 계단 붕괴 E2E 동선·NavGrid/Occlusion 통합 검증 | `Entrance_Lobby`·`Floor3`·`Floor4.unity`, `FloorScenarioController.cs`, `RuntimeFloorNavGrid.cs`, `BasementStairCollapseEffect.cs` |
+| `G1-11` | 1 | **P1** | **신규** | 로비→지하실 입구 물리 잠금 문 추가 및 1F 상점 구역 가이드 탐색 열쇠 동선 (`#10`) | `Entrance_Lobby.unity`, `LobbyPowerAndPuzzleController.cs`, `FloorTransitionManager.cs` |
+| `G1-08` | 1 | **P2** | 잔여(축소) | 멀티 엔딩·수집 보상·타임어택 리플레이성 확장 *(3단계 난이도 프리셋 완료)* | `PauseAndOptionsUI.cs`, `FloorTransitionManager.cs` |
 | `G2-01` | 2 | **P0** | 잔여 | `MedicalTrolley.prefab` 파손 참조 (3F·4F 각 3개 인스턴스 및 `M_MedicalTrolley.mat` 텍스처 누락) | `MedicalTrolley.prefab`, `M_MedicalTrolley.mat`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity` |
 | `G2-02` | 2 | **P0** | 잔여 | 괴물 3D 모델·리깅·애니메이터 부재 (17개 프리미티브 조합) | `FloorScenarioController.cs`, `Floor3_ExperimentLab.unity` |
 | `G2-03` | 2 | **P0** | 잔여 | 자체 오디오 클립 0개(22kHz 모노 합성음 의존) 및 `AudioMixer` 부재 | `Assets/_Project/Audio/`, `ScotomaAudioManager.cs`, `AudioManager.asset` |
+| `G2-11` | 2 | **P0** | **신규** | 1F 정전 제어 누락 광원 35개·Ambient 명암 대비 결함 수정 및 `[F]` 무한 손전등·괴물 시야 연동 (`#8·#9`) | `Entrance_Lobby.unity`, `LobbyPowerAndPuzzleController.cs`, `PlayerController.cs`, `MonsterAI.cs` |
 | `G2-04` | 2 | **P1** | 잔여 | 좌/우 방향성(`CrossY`) 스테레오 괴물 청각 피드백 미연동 | `GazeDetector.cs`, `ScotomaAudioManager.cs` |
-| `G2-05` | 2 | **P1** | 잔여 | 키카드·주사기 프리미티브 대체 및 핵심 게임플레이 프리팹 부재 | `FloorScenarioController.cs`, `LobbyPowerAndPuzzleController.cs`, `Prefabs/` |
+| `G2-05` | 2 | **P1** | 잔여 | 분위기 이질 에셋(네온 큐브 키카드·형광 캡슐 주사기·차단바) 교체 및 `Syringe.prefab`·핵심 프리팹 구축 (`#3`) | `FloorScenarioController.cs`, `LobbyPowerAndPuzzleController.cs`, `Prefabs/` |
 | `G2-06` | 2 | **P1** | 잔여 | URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간 | `UniversalRendererData.asset`, `Floor4_PatientWard.unity`, `ProjectSettings.asset` |
 | `G2-07` | 2 | **P1** | 잔여 | 발소리 재질 분류의 씬 이름·하드코딩 좌표 박스 의존 | `PlayerController.cs` |
 | `G2-09` | 2 | **P1** | 잔여 | 일시정지·문서 열람·포커스 이탈 시 `AudioListener.pause` 미연동 (이명·앰비언스 상시 재생) | `ScotomaAudioManager.cs`, `PauseAndOptionsUI.cs`, `DocumentReaderUI.cs` |
+| `G2-10` | 2 | **P1** | **신규** | 1F 정문 물리 출입증 리더기 패드 에셋 및 생체 변이 스캔 적/녹 LED 연출 추가 (`#5`) | `Entrance_Lobby.unity`, `LobbyPowerAndPuzzleController.cs`, `Prefabs/` |
 | `G2-08` | 2 | **P2** | 잔여 | 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출 | `PlayerController.cs`, `NecrosisSyringePickup.cs` |
 | `G3-01` | 3 | **P0** | 잔여 | OS 동적 폰트(`Malgun Gothic`→`LegacyRuntime.ttf`) 및 28KB 서브셋 글리프 깨짐 위험 | `HUDController.cs`, `PauseAndOptionsUI.cs`, `ScotomaTerminal.ttf` |
 | `G3-02` | 3 | **P0** | 잔여(축소) | `QualitySettings` 0~4등급 URP Asset `null`, 창 크기 조절(`resizableWindow: 0`) 및 다중 모니터 선택 부재 | `QualitySettings.asset`, `ProjectSettings.asset`, `ScotomaUserSettings.cs`, `PauseAndOptionsUI.cs` |
 | `G3-04` | 3 | **P1** | 잔여 | 다국어 로컬라이제이션 시스템 부재 (`com.unity.localization` 없음, 한국어 하드코딩) | `Packages/manifest.json`, UI/Core 스크립트 전반 |
 | `G3-05` | 3 | **P1** | 잔여(갱신) | 인게임 종료·타이틀 복귀·재시작 및 타이틀 `새 게임` 체크포인트 덮어쓰기 확인 팝업 부재 | `PauseAndOptionsUI.cs`, `TitleMenuController.cs` |
 | `G3-06` | 3 | **P1** | 잔여(축소) | 접근성 옵션(환경음 자막 CC·색각 보정·4F 현기증/색수차·렌즈 왜곡 완화 토글) 부재 | `PlayerController.cs`, `ScotomaUserSettings.cs`, `PauseAndOptionsUI.cs` |
-| `G3-08` | 3 | **P1** | **신규** | `MainNavigation` 정식 `VerticalLayoutGroup` 전환 및 신규 UI 다중 해상도·패드 포커스 전수 검수 | `Main.unity`, `TitleMenuController.cs`, `BreakerPuzzleUI.cs`, `PauseAndOptionsUI.cs` |
+| `G3-08` | 3 | **P1** | 잔여 | `MainNavigation` 정식 `VerticalLayoutGroup` 전환 및 신규 UI 다중 해상도·패드 포커스 전수 검수 | `Main.unity`, `TitleMenuController.cs`, `BreakerPuzzleUI.cs`, `PauseAndOptionsUI.cs` |
+| `G3-09` | 3 | **P1** | **신규** | 프로시저럴 단색(AI형) UI를 공포 톤 에이징 문서·임상 CRT 격리 단말 스타일로 전면 개편 (`#1`) | `DocumentReaderUI.cs`, `PauseAndOptionsUI.cs`, `BreakerPuzzleUI.cs` |
+| `G3-10` | 3 | **P1** | **신규** | 자막 큐(Queue)·글자 수 비례 유지 시간·백플레이트 및 개연성 이벤트 자막 전면 보강 (`#2·#11`) | `HUDController.cs`, `LobbyPowerAndPuzzleController.cs`, `FloorScenarioController.cs` |
 | `G3-07` | 3 | **P2** | 잔여 | 추가 언어 확장(JP/ZH), TMP SDF 통합 및 커스텀 공포 커서 | `ProjectSettings.asset`, `Assets/_Project/UI/` |
 | `G4-02` | 4 | **P0** | 잔여 | `.inputactions` 0개 및 레거시 `UnityEngine.Input.*` 12개 스크립트 전면 의존 | `Packages/manifest.json`, `ProjectSettings.asset`, 12개 런타임 `.cs` |
 | `G4-04` | 4 | **P1** | 잔여 | `GameManager.Instance` 매 프레임 씬 스캔 및 `SyncTransforms`/미추적 코루틴 부채 | `GameManager.cs`, `MonsterAI.cs`, `NextAreaElevator.cs`, `FloorScenarioController.cs` |
@@ -160,10 +167,20 @@
 - **분류 사유 (P1)**: 대규모 레벨 구조 변경 직후 코어 AI 길찾기·세이브/리스폰·오클루전 경계가 맞물리는 지점에서 엣지케이스 끼임이나 시야 컬링 결함이 발생하기 쉽습니다.
 - **권장 조치**: `1F(정전·붕괴·분전반·사다리/덕트) → 2F → 3F(승강기·괴물 추격·비상계단) → 4F(주사 처치·정문 출입증) → 1F(2차 정전·비상계단 상승)` 풀 런 플레이테스트를 수행해 `RuntimeFloorNavGrid` 경계·문 콜라이더·스폰 방향·Occlusion을 미세 보정합니다.
 
-#### [G1-08] `P2` — 리플레이성·난이도 모드·멀티 엔딩 및 수집 보상
-- **현황 및 검증 근거**: `PauseAndOptionsUI.cs`는 단일 탈출 엔딩 패널(`VictoryCard`)만 제공하며, 단서 100% 수집 보상·난이도 선택·타임어택/클리어 특전 모드가 없습니다.
+#### [G1-10] `P0` *(신규)* — 지하실 주분전함(`Electrical_Main_Distribution`)과 발전기(`Hub_Generator`) 공간 겹침 (`#4`)
+- **현황 및 검증 근거**: `Entrance_Lobby.unity`에서 `Electrical_Main_Distribution` `(-24.99, -1.77, 14.77)`이 서쪽 발전기 `Hub_Generator` `(-23.49, -3.15, 14.65)` 및 콘크리트 패드(`X=-24.44~-22.54`)와 물리적으로 겹쳐 있으며, `LobbyPowerAndPuzzleController.cs:1195`에 구좌표 폴백이 하드코딩되어 있습니다.
+- **분류 사유 (P0)**: 플레이어가 분전반 문짝/발전기 메쉬 관통을 직접 목격하고 상호작용 동선이 방해받는 레벨 결함입니다.
+- **권장 조치**: 씬 수정 승인(Track 2) 시 `Electrical_Main_Distribution`을 발전기와 겹치지 않는 원래 위치/여유 벽면으로 이동하고 `LobbyPowerAndPuzzleController.cs` 하드코딩 폴백을 제거합니다.
+
+#### [G1-11] `P1` *(신규)* — 로비→지하실 입구 물리 잠금 문 추가 및 1F 상점 구역 가이드 탐색 열쇠 동선 (`#10`)
+- **현황 및 검증 근거**: 1F 편의점(`Shop_Floor_8x10m`)은 수백 개 소품이 배치되어 있으나 게임플레이상 방문 이유가 0%인 죽은 공간이며, 지하실 입구(`Electrical_Door_Open`)는 상시 개방 상태입니다.
+- **분류 사유 (P1)**: 정전 중 물리 열쇠로 지하실 문을 열고 전력 복구 후 전자 키카드를 쓰는 개연성과 상점 구역 탐색 가치를 확보해야 합니다.
+- **권장 조치**: 지하실 입구를 물리 열쇠 잠금 문으로 전환하고 문 앞 안내·자막 기반의 '가이드된 탐색'으로 1F 상점 구역에 물리 열쇠를 배치합니다(Track 1-5 코드/프리팹 → Track 2 씬 영구 배치).
+
+#### [G1-08] `P2` *(축소)* — 멀티 엔딩·수집 보상·타임어택 리플레이성 확장
+- **현황 및 검증 근거**: 3단계 난이도 프리셋(`탐색 / 표준 / 악몽`)은 Track 1-1에서 구현 완료되었습니다. `PauseAndOptionsUI.cs`는 단일 탈출 엔딩 패널(`VictoryCard`)만 제공하며 단서 100% 수집 보상·클리어 랭크는 미구현 상태입니다.
 - **분류 사유 (P2)**: 단일 플레이타임 이후 Steam 리텐션과 2회차 도전 동기를 높이는 확장 요소입니다.
-- **권장 조치**: 단서 100% 수집 진엔딩 분기, 나이트메어 난이도, 클리어 타임 랭크 및 도전과제 연동을 P2 마일스톤으로 추가합니다.
+- **권장 조치**: 단서 100% 수집 진엔딩 분기, 클리어 타임 랭크 및 도전과제 연동을 P2 마일스톤으로 추가합니다.
 
 ---
 
@@ -213,6 +230,16 @@
 - **현황 및 검증 근거**: 전체 런타임 스크립트에서 `AudioListener.pause` 호출이 `0`건이며, `ScotomaAudioManager.Update()`가 `Time.unscaledDeltaTime`으로 동작해 일시정지·문서 열람·Alt-Tab 중에도 `3,650 Hz` 이명음과 앰비언스가 계속 재생됩니다.
 - **분류 사유 (P1)**: 일시정지나 창 전환 중 고주파 이명음이 지속되어 청각 피로와 상용 UX 결함을 유발합니다.
 - **권장 조치**: 일시정지·문서 열람·포커스 이탈 시 `AudioListener.pause = true`를 연동하고, UI 클릭·종이 넘김 전용 `AudioSource`에만 `ignoreListenerPause = true`를 설정합니다.
+
+#### [G2-11] `P0` *(신규)* — 1F 정전 제어 누락 광원 35개·Ambient 명암 대비 결함 수정 및 `[F]` 무한 손전등·괴물 시야 연동 (`#8·#9`)
+- **현황 및 검증 근거**: `Entrance_Lobby.unity` 활성 광원 62개 중 `LobbyPowerAndPuzzleController.cs`가 제어하는 광원은 27개뿐이며, 나머지 **35개**(`Waiting_Overhead_Pool 24×2`, `Shop_Ceiling_Light ×4`, `Maze_Ceiling_Light ×6`, `Electrical_Ceiling_Light 4.0` 등)와 밝은 `RenderSettings` Ambient(`Intensity 1.0`)가 정전 중에도 100% 유지되어 정전/복구 명암 대비가 무너져 있습니다.
+- **분류 사유 (P0)**: 호러 도입부의 정전 공포와 전력 복구 성취감을 모두 무너뜨리는 핵심 시각 결함입니다.
+- **권장 조치**: 누락 광원 35개와 Ambient/Reflection을 정전 상태 머신에 편입하고, `[F]` 토글 무한 손전등(1·2차 정전 공통, 점등 시 괴물 측면 시야 감지 거리 확장)을 구현합니다(Track 1-2).
+
+#### [G2-10] `P1` *(신규)* — 1F 정문 물리 출입증 리더기 패드 에셋 및 생체 변이 스캔 적/녹 LED 연출 추가 (`#5`)
+- **현황 및 검증 근거**: `LobbyPowerAndPuzzleController.cs:1300`에서 1F 정문 상호작용이 유리문 허공 중심 `(0, 1.0, -3.8)`을 조준해야 반응하며, 물리 리더기 모델과 상태 LED가 모두 부재합니다.
+- **분류 사유 (P1)**: 후반부 4F 마스터 패스 태그 → 생체 변이 감염 감지 2차 정전 시퀀스의 직관적 어포던스(Affordance) 확보를 위해 필수입니다.
+- **권장 조치**: 물리 카드 리더기 패드 프리팹과 생체 스캔 적/녹 LED를 제작·배치합니다(Track 1-5 → Track 2).
 
 #### [G2-08] `P2` — 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출
 - **현황 및 검증 근거**: 주사기 처치·키카드 인증·환풍구 파손 등 모든 액션이 1인칭 팔/아이템 메쉬 없이 카메라 흔들림으로만 표현됩니다.
@@ -264,6 +291,16 @@
   - 최근 신규 구현된 `BreakerPuzzleUI`(5스위치 분전반)와 확장된 `PauseAndOptionsUI`(스크롤 옵션·크레딧·GameOver) 역시 키보드/게임패드 전용 포커스 순회 및 소형/초광폭 해상도 전수 검증이 필요합니다.
 - **분류 사유 (P1)**: 씬 레이아웃 구조가 코드 좌표 보정에 의존하면 다국어·해상도 변경 시 재발 위험이 크며, 신규 UI의 패드/키보드 접근성 완결성을 보장해야 합니다.
 - **권장 조치**: `Main.unity` `MainNavigation`에 정식 `VerticalLayoutGroup`을 도입(또는 씬/코드 일원화)하고, `1280×720`, `1280×800`, `1920×1080`, `2560×1080`, `3840×1080`에서 타이틀·분전반·옵션·크레딧·GameOver UI를 전수 검증합니다.
+
+#### [G3-09] `P1` *(신규)* — 프로시저럴 단색(AI형) UI를 공포 톤 에이징 문서·임상 CRT 격리 단말 스타일로 전면 개편 (`#1`)
+- **현황 및 검증 근거**: `DocumentReaderUI.cs`, `PauseAndOptionsUI.cs`, `BreakerPuzzleUI.cs`가 단색 사각형 + 단순 `Outline` + OS `Malgun Gothic` 조합으로 구성되어 호러 톤과 이질적이며 AI 생성/프로토타입 인상을 줍니다.
+- **분류 사유 (P1)**: `G3-01`(번들 내장 폰트 전환)과 함께 해결하지 않으면 상용 패키지 첫인상과 몰입도가 크게 저하됩니다.
+- **권장 조치**: 번들 내장 한국어 폰트(명조/타자체 + 단말 고딕) 도입과 함께 에이징 임상 서류(종이 노이즈·얼룩·기밀 도장) 및 `Main.unity`와 통일된 CRT 격리 단말 테마로 개편합니다(Track 1-4).
+
+#### [G3-10] `P1` *(신규)* — 자막 큐(Queue)·글자 수 비례 유지 시간·백플레이트 및 개연성 이벤트 자막 전면 보강 (`#2·#11`)
+- **현황 및 검증 근거**: `HUDController.ShowMonologue()`에 큐가 없어 연속 이벤트(예: 3F 진입 독백 `4.4초` → `1.05초` 만에 첫 조우 독백 덮어쓰기) 시 앞 문장이 즉시 소실되며, 하단 배경 백플레이트가 없어 밝은 바닥에서 가독성이 떨어집니다.
+- **분류 사유 (P1)**: 확정된 '오염체 격리 프로토콜 + 자가 변이 저지' 서사와 상황별 지침을 플레이어가 놓치지 않고 인지하도록 하는 핵심 UX 요건입니다.
+- **권장 조치**: 자막 큐, 글자 수 비례 자동 유지 시간, 소프트 그라데이션 백플레이트를 구현하고 층별·상황별 대사를 전면 보강합니다(Track 1-3).
 
 #### [G3-07] `P2` — 추가 언어 확장(JP/ZH) 및 커스텀 공포 커서 적용
 - **현황 및 검증 근거**: `ProjectSettings.asset:17` `defaultCursor: {fileID: 0}`이며 `ja`/`zh-Hans` 번역 테이블이 없습니다.
