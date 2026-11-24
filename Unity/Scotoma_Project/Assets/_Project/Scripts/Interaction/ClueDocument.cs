@@ -57,7 +57,7 @@ namespace Scotoma.Interaction
 
         public bool CanInteract()
         {
-            return !DocumentReaderUI.IsReading;
+            return !DocumentReaderUI.IsReading && !BreakerPuzzleUI.IsOpen;
         }
 
         public string GetInteractPrompt()
@@ -71,7 +71,7 @@ namespace Scotoma.Interaction
 
         public void OnInteractComplete()
         {
-            if (DocumentReaderUI.IsReading) return;
+            if (DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen) return;
 
             DocumentReaderUI reader = DocumentReaderUI.EnsureInstance();
             if (reader == null) return;
