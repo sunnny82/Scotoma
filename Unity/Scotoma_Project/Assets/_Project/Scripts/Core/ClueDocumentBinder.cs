@@ -12,6 +12,8 @@ namespace Scotoma.Core
     /// </summary>
     public sealed class ClueDocumentBinder : MonoBehaviour
     {
+        public const int TotalClueCount = 11;
+
         private static ClueDocumentBinder instance;
         public static ClueDocumentBinder Instance => instance;
 

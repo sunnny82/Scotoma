@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Scotoma.Audio;
+using Scotoma.Core;
 using Scotoma.Interaction;
 using Scotoma.Player;
 
@@ -25,9 +27,11 @@ namespace Scotoma.UI
         public static int LastClosedFrame => lastClosedFrame;
 
         private CanvasGroup rootCanvasGroup;
+        private Canvas rootCanvas;
         private GameObject panelRoot;
         private RectTransform cardRectTransform;
         private LayoutElement bodyLayoutElement;
+        private ScrollRect bodyScrollRect;
         private Text stampText;
         private Text titleText;
         private Text metaText;
@@ -164,6 +168,26 @@ namespace Scotoma.UI
             ForceCloseImmediate();
         }
 
+        /// <summary>
+        /// 세이브 파일에서 현재 런의 단서 열람 이력을 복원합니다(G4-01 이어하기 연동).
+        /// </summary>
+        public void RestoreReadHistory(IReadOnlyList<ClueDocumentData> savedClues)
+        {
+            readDocumentIds.Clear();
+            collectedClues.Clear();
+            if (savedClues == null) return;
+
+            for (int i = 0; i < savedClues.Count; i++)
+            {
+                ClueDocumentData clue = savedClues[i];
+                if (string.IsNullOrEmpty(clue.DocumentId)) continue;
+                if (readDocumentIds.Add(clue.DocumentId))
+                {
+                    collectedClues.Add(clue);
+                }
+            }
+        }
+
         public void OpenDocument(ClueDocumentData data)
         {
             if (panelRoot == null)
@@ -171,9 +195,15 @@ namespace Scotoma.UI
                 BuildRuntimeReaderCanvas();
             }
 
-            if (!string.IsNullOrEmpty(data.DocumentId) && readDocumentIds.Add(data.DocumentId))
+            bool isNewlyDiscovered = !string.IsNullOrEmpty(data.DocumentId) && readDocumentIds.Add(data.DocumentId);
+            if (isNewlyDiscovered)
             {
                 collectedClues.Add(data);
+                ScotomaSaveSystem.SaveGlobalClueArchive(collectedClues);
+                if (SceneManager.GetActiveScene().name != "Main")
+                {
+                    FloorTransitionManager.Instance?.SaveCurrentCheckpoint();
+                }
             }
 
             if (stampText != null)
@@ -218,15 +248,25 @@ namespace Scotoma.UI
                 }
             }
 
-            // 도식 유무에 따라 문서 카드 높이를 동적 최적화하여 도식 없는 메모 하단의 빈 공백 제거
+            // 도식 유무 및 현재 캔버스 논리 높이(32:9 울트라와이드 포함)에 따라 카드 높이를 동적 클램핑하여 상하단 잘림 차단
             if (cardRectTransform != null)
             {
-                float targetCardHeight = showDiagram ? 900.0f : 620.0f;
-                cardRectTransform.sizeDelta = new Vector2(880.0f, targetCardHeight);
+                float desiredCardHeight = showDiagram ? 880.0f : 620.0f;
+                float availableHeight = 1000.0f;
+                if (rootCanvas != null && rootCanvas.pixelRect.height > 10.0f && rootCanvas.scaleFactor > 0.01f)
+                {
+                    availableHeight = (rootCanvas.pixelRect.height / rootCanvas.scaleFactor) - 72.0f;
+                }
+                float clampedHeight = Mathf.Clamp(desiredCardHeight, 440.0f, Mathf.Max(480.0f, availableHeight));
+                cardRectTransform.sizeDelta = new Vector2(880.0f, clampedHeight);
             }
             if (bodyLayoutElement != null)
             {
-                bodyLayoutElement.preferredHeight = showDiagram ? 290.0f : 310.0f;
+                bodyLayoutElement.preferredHeight = showDiagram ? 260.0f : 310.0f;
+            }
+            if (bodyScrollRect != null)
+            {
+                bodyScrollRect.verticalNormalizedPosition = 1.0f;
             }
 
             if (footerText != null)
@@ -263,6 +303,8 @@ namespace Scotoma.UI
             isReading = true;
             openedFrame = Time.frameCount;
             panelRoot.SetActive(true);
+            rootCanvasGroup.blocksRaycasts = true;
+            rootCanvasGroup.interactable = true;
             targetAlpha = 1.0f;
             rootCanvasGroup.alpha = 0.05f;
 
@@ -277,6 +319,11 @@ namespace Scotoma.UI
             isReading = false;
             lastClosedFrame = Time.frameCount;
             targetAlpha = 0.0f;
+            if (rootCanvasGroup != null)
+            {
+                rootCanvasGroup.blocksRaycasts = false;
+                rootCanvasGroup.interactable = false;
+            }
 
             // 일시정지 아카이브에서 열어본 경우 일시정지(Time.timeScale = 0) 상태를 그대로 유지하고 아카이브로 복귀
             if (!openedFromPauseMenu && !PauseAndOptionsUI.IsOpen)
@@ -306,6 +353,8 @@ namespace Scotoma.UI
             if (rootCanvasGroup != null)
             {
                 rootCanvasGroup.alpha = 0.0f;
+                rootCanvasGroup.blocksRaycasts = false;
+                rootCanvasGroup.interactable = false;
             }
             if (panelRoot != null)
             {
@@ -315,14 +364,16 @@ namespace Scotoma.UI
 
         private void BuildRuntimeReaderCanvas()
         {
-            Canvas canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 650;
+            rootCanvas = gameObject.AddComponent<Canvas>();
+            rootCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            rootCanvas.sortingOrder = 650;
 
             CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+            gameObject.AddComponent<GraphicRaycaster>();
 
             string[] fontCandidates = { "Malgun Gothic", "맑은 고딕", "AppleGothic", "NanumGothic", "Arial" };
             runtimeTitleFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 30);
@@ -347,7 +398,7 @@ namespace Scotoma.UI
 
             Image dimImg = panelRoot.AddComponent<Image>();
             dimImg.color = new Color(0.03f, 0.04f, 0.05f, 0.78f);
-            dimImg.raycastTarget = false;
+            dimImg.raycastTarget = true;
 
             // 기밀 문서 페이퍼 카드 (도식 유무에 따라 높이 동적 조정: 620px / 900px)
             GameObject cardObj = new GameObject("Dossier_PaperCard");
@@ -418,11 +469,51 @@ namespace Scotoma.UI
             diagramCaptionText = CreateStyledText(diagramSectionRoot.transform, "DiagramCaption", bodyFont, 16, FontStyle.Bold, new Color(0.20f, 0.26f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 28.0f);
             diagramSectionRoot.SetActive(false);
 
-            // 6. 본문 텍스트
-            bodyText = CreateStyledText(cardObj.transform, "BodyText", bodyFont, 21, FontStyle.Normal, new Color(0.12f, 0.14f, 0.17f, 1.0f), TextAnchor.UpperLeft, 310.0f);
-            bodyText.lineSpacing = 1.32f;
-            bodyLayoutElement = bodyText.GetComponent<LayoutElement>();
+            // 6. 본문 텍스트 (32:9 울트라와이드·장문 문서에서도 절대 잘리지 않도록 ScrollRect + RectMask2D 래핑)
+            GameObject scrollObj = new GameObject("BodyScrollViewport");
+            scrollObj.transform.SetParent(cardObj.transform, false);
+            RectTransform scrollRt = scrollObj.AddComponent<RectTransform>();
+            scrollObj.AddComponent<RectMask2D>();
+            Image scrollBg = scrollObj.AddComponent<Image>();
+            scrollBg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
+            scrollBg.raycastTarget = true;
+
+            bodyLayoutElement = scrollObj.AddComponent<LayoutElement>();
+            bodyLayoutElement.minHeight = 140.0f;
+            bodyLayoutElement.preferredHeight = 310.0f;
             bodyLayoutElement.flexibleHeight = 1.0f;
+
+            GameObject contentObj = new GameObject("BodyScrollContent");
+            contentObj.transform.SetParent(scrollObj.transform, false);
+            RectTransform contentRt = contentObj.AddComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0.0f, 1.0f);
+            contentRt.anchorMax = new Vector2(1.0f, 1.0f);
+            contentRt.pivot = new Vector2(0.5f, 1.0f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = new Vector2(0.0f, 310.0f);
+
+            ContentSizeFitter contentFitter = contentObj.AddComponent<ContentSizeFitter>();
+            contentFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            contentFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            bodyText = contentObj.AddComponent<Text>();
+            bodyText.font = bodyFont;
+            bodyText.fontSize = 21;
+            bodyText.fontStyle = FontStyle.Normal;
+            bodyText.color = new Color(0.12f, 0.14f, 0.17f, 1.0f);
+            bodyText.alignment = TextAnchor.UpperLeft;
+            bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            bodyText.verticalOverflow = VerticalWrapMode.Overflow;
+            bodyText.lineSpacing = 1.32f;
+            bodyText.raycastTarget = false;
+
+            bodyScrollRect = scrollObj.AddComponent<ScrollRect>();
+            bodyScrollRect.viewport = scrollRt;
+            bodyScrollRect.content = contentRt;
+            bodyScrollRect.horizontal = false;
+            bodyScrollRect.vertical = true;
+            bodyScrollRect.movementType = ScrollRect.MovementType.Clamped;
+            bodyScrollRect.scrollSensitivity = 28.0f;
 
             // 7. 하단 닫기 안내 바
             footerText = CreateStyledText(cardObj.transform, "FooterHint", bodyFont, 18, FontStyle.Bold, new Color(0.30f, 0.34f, 0.38f, 0.92f), TextAnchor.MiddleRight, 30.0f);

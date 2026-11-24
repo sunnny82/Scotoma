@@ -1082,20 +1082,17 @@ namespace Scotoma.UI
 
         public void OnClickStart()
         {
-            if (EventSystem.current != null && !EventSystem.current.IsPointerOverGameObject()) return;
             GameManager.Instance?.StartGame();
         }
 
         public void OnClickRestart()
         {
-            if (EventSystem.current != null && !EventSystem.current.IsPointerOverGameObject()) return;
             GameManager.Instance?.ResetRun();
             GameManager.Instance?.StartGame();
         }
 
         public void OnClickResume()
         {
-            if (EventSystem.current != null && !EventSystem.current.IsPointerOverGameObject()) return;
             GameManager.Instance?.ChangeState(GameState.Playing);
         }
     }

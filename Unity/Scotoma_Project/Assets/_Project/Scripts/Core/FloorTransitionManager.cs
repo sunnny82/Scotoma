@@ -245,7 +245,108 @@ namespace Scotoma.Core
         public void RecordCheckedLockedRooftopDoor()
         {
             progress.HasCheckedLockedRooftopDoor = true;
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
+        }
+
+        /// <summary>
+        /// 현재 런의 층·전력·인벤토리·단서 진행도를 디스크 JSON 체크포인트로 원자적 저장합니다(G4-01).
+        /// </summary>
+        public void SaveCurrentCheckpoint()
+        {
+            if (progress.HasEscapedRooftop) return;
+            if (SceneManager.GetActiveScene().name == "Main") return;
+
+            var clues = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.CollectedClues : null;
+            ScotomaSaveSystem.SaveCheckpoint(progress, runElapsedSeconds, lastArrivalViaStairwell, clues);
+            if (clues != null && clues.Count > 0)
+            {
+                ScotomaSaveSystem.SaveGlobalClueArchive(clues);
+            }
+        }
+
+        /// <summary>
+        /// 저장된 체크포인트(JSON)에서 이어하기를 시작합니다(G4-01).
+        /// </summary>
+        public bool ContinueFromSavedCheckpoint()
+        {
+            if (isTransitioning) return false;
+            if (!ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData saveData))
+            {
+                return false;
+            }
+
+            if (activeTransitionCoroutine != null)
+            {
+                StopCoroutine(activeTransitionCoroutine);
+            }
+            activeTransitionCoroutine = StartCoroutine(ContinueSavedRunRoutine(saveData));
+            return true;
+        }
+
+        private IEnumerator ContinueSavedRunRoutine(CheckpointSaveData saveData)
+        {
+            isTransitioning = true;
+            DocumentReaderUI.Instance?.ForceCloseImmediate();
+            PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+            BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+            Time.timeScale = 1.0f;
+
+            yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
+
+            progress = saveData.Progress;
+            runElapsedSeconds = saveData.RunElapsedSeconds;
+            lastArrivalViaStairwell = saveData.LastArrivalViaStairwell;
+
+            DocumentReaderUI.EnsureInstance()?.RestoreReadHistory(saveData.CollectedClues);
+            ScotomaAudioManager.Instance?.ResetAudioState();
+
+            FacilityFloor targetFloor = progress.CurrentFloor;
+            if (targetFloor == FacilityFloor.ResearchLab2F && !HasSceneAvailable(FacilityFloor.ResearchLab2F))
+            {
+                targetFloor = FacilityFloor.ExperimentLab3F;
+                progress.CurrentFloor = targetFloor;
+            }
+            else if (targetFloor == FacilityFloor.RooftopHelipad && !HasSceneAvailable(FacilityFloor.RooftopHelipad))
+            {
+                targetFloor = FacilityFloor.PatientWard4F;
+                progress.CurrentFloor = targetFloor;
+            }
+
+            string targetSceneName = GetSceneNameForFloor(targetFloor);
+            if (string.IsNullOrWhiteSpace(targetSceneName) || !HasSceneAvailable(targetFloor))
+            {
+                targetSceneName = lobby1FSceneName;
+                progress.CurrentFloor = FacilityFloor.Lobby1F;
+            }
+
+            bool inBuildSettings = Application.CanStreamedLevelBeLoaded(targetSceneName);
+            if (inBuildSettings)
+            {
+                AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(targetSceneName);
+                while (asyncLoad != null && !asyncLoad.isDone)
+                {
+                    yield return null;
+                }
+            }
+#if UNITY_EDITOR
+            else if (HasEditorSceneFile(targetSceneName))
+            {
+                AsyncOperation editorLoad = EditorSceneManager.LoadSceneAsyncInPlayMode(
+                    "Assets/_Project/Scenes/" + targetSceneName + ".unity",
+                    new LoadSceneParameters(LoadSceneMode.Single));
+                while (editorLoad != null && !editorLoad.isDone)
+                {
+                    yield return null;
+                }
+            }
+#endif
+
+            OnProgressChanged?.Invoke(progress);
+            yield return FadeOverlay(1.0f, 0.0f, 0.35f);
+
+            isTransitioning = false;
+            activeTransitionCoroutine = null;
         }
 
         /// <summary>
@@ -271,6 +372,11 @@ namespace Scotoma.Core
 
             progress.CurrentFloor = FacilityFloor.RooftopHelipad;
             progress.HasEscapedRooftop = true;
+            if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
+            {
+                ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);
+            }
+            ScotomaSaveSystem.DeleteCheckpoint();
             OnProgressChanged?.Invoke(progress);
             OnRooftopEscapeEndingTriggered?.Invoke();
 
@@ -293,11 +399,13 @@ namespace Scotoma.Core
             {
                 StopCoroutine(activeTransitionCoroutine);
             }
-            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine(lobby1FSceneName, true));
+            ScotomaSaveSystem.DeleteCheckpoint();
+            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine(lobby1FSceneName, true, true));
         }
 
         /// <summary>
         /// 인게임 일시정지 또는 엔딩 화면에서 메인 타이틀(Main 씬)로 깔끔하게 복귀합니다.
+        /// 복귀 전 현재 진행도와 전역 단서 아카이브를 보존하여 타이틀에서 '이어하기' 및 '격리 기록' 열람이 가능합니다.
         /// </summary>
         public void ReturnToTitleMenu()
         {
@@ -305,14 +413,20 @@ namespace Scotoma.Core
             {
                 StopCoroutine(activeTransitionCoroutine);
             }
-            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine("Main", false));
+            SaveCurrentCheckpoint();
+            if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
+            {
+                ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);
+            }
+            activeTransitionCoroutine = StartCoroutine(LoadCleanSceneRoutine("Main", false, false));
         }
 
-        private IEnumerator LoadCleanSceneRoutine(string targetScene, bool lockCursorAfterLoad)
+        private IEnumerator LoadCleanSceneRoutine(string targetScene, bool lockCursorAfterLoad, bool resetReadHistory)
         {
             isTransitioning = true;
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+            BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
             Time.timeScale = 1.0f;
 
             yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
@@ -320,7 +434,10 @@ namespace Scotoma.Core
             runElapsedSeconds = 0.0f;
             lastArrivalViaStairwell = false;
             progress = RunProgressState.CreateInitial();
-            DocumentReaderUI.Instance?.ResetReadHistory();
+            if (resetReadHistory)
+            {
+                DocumentReaderUI.Instance?.ResetReadHistory();
+            }
             ScotomaAudioManager.Instance?.ResetAudioState();
 
             AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(targetScene);
@@ -393,6 +510,7 @@ namespace Scotoma.Core
                     progress.HasRooftopEscapeKey = true;
                     break;
             }
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
@@ -404,6 +522,7 @@ namespace Scotoma.Core
             {
                 monster.PlayerHasNecrosisSyringe = true;
             }
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
@@ -414,30 +533,35 @@ namespace Scotoma.Core
             {
                 progress.IsEmergencyStairwellUnlocked = true;
             }
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
         public void RecordBasementStairCollapsed()
         {
             progress.HasBasementStairCollapsed = true;
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
         public void RecordStaffGateUnlocked()
         {
             progress.IsStaffGateUnlockedAfterPower = true;
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
         public void RecordFirstEncounterSeen()
         {
             progress.HasSeenFirstEncounter3F = true;
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
         public void RecordMonsterDefeated()
         {
             progress.IsMonsterDefeated = true;
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
 
@@ -452,11 +576,17 @@ namespace Scotoma.Core
             {
                 progress.HasCheckedLockedRooftopDoor = true;
                 ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalDenied, 0.85f);
+                SaveCurrentCheckpoint();
                 OnProgressChanged?.Invoke(progress);
                 return false;
             }
 
             progress.HasEscapedRooftop = true;
+            if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
+            {
+                ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);
+            }
+            ScotomaSaveSystem.DeleteCheckpoint();
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalGranted, 0.90f);
             OnProgressChanged?.Invoke(progress);
             OnRooftopEscapeEndingTriggered?.Invoke();
@@ -683,6 +813,7 @@ namespace Scotoma.Core
                 }
             }
 
+            SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
             OnFloorTransitionCompleted?.Invoke(previousFloor, targetFloor);
 
