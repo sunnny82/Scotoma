@@ -67,6 +67,7 @@ namespace Scotoma.Core
 
         private readonly List<Material> runtimeMaterials = new List<Material>(8);
         private readonly List<GameObject> runtimeObjects = new List<GameObject>(16);
+        private readonly List<UnityEngine.Object> runtimePropDisposables = new List<UnityEngine.Object>(24);
         private readonly List<Light> upperFacilityLights = new List<Light>(32);
         private readonly List<float> upperOriginalLightIntensities = new List<float>(32);
         private readonly List<bool> upperOriginalLightEnabled = new List<bool>(32);
@@ -185,6 +186,15 @@ namespace Scotoma.Core
                 }
             }
             runtimeObjects.Clear();
+
+            for (int i = 0; i < runtimePropDisposables.Count; i++)
+            {
+                if (runtimePropDisposables[i] != null)
+                {
+                    Destroy(runtimePropDisposables[i]);
+                }
+            }
+            runtimePropDisposables.Clear();
             RestoreUpperFloorLighting();
         }
 
@@ -244,6 +254,7 @@ namespace Scotoma.Core
                     if (n.StartsWith("Runtime_", StringComparison.Ordinal) ||
                         n.StartsWith("Flashlight_", StringComparison.Ordinal) ||
                         n == "Unread_Clue_Glint" ||
+                        n == "Prop_SubtleGlint" ||
                         n == "Monster_Eye_Glow")
                     {
                         continue;
@@ -1252,22 +1263,10 @@ namespace Scotoma.Core
 
         private Keycard SpawnRuntimeKeycard(string objectName, Vector3 worldPos, int id, KeycardRole role, Color baseColor, Color emissionColor)
         {
-            GameObject cardObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cardObj.name = objectName;
-            cardObj.transform.position = worldPos;
-            cardObj.transform.localScale = new Vector3(0.20f, 0.022f, 0.14f);
+            GameObject cardObj = role == KeycardRole.Rooftop_EscapeKey
+                ? ScotomaPropFactory.CreateMechanicalKeyObject(objectName, worldPos, true, runtimePropDisposables)
+                : ScotomaPropFactory.CreateSecurityKeycardObject(objectName, worldPos, role, runtimePropDisposables);
             runtimeObjects.Add(cardObj);
-
-            Material mat = CreateRuntimeLitMaterial("Runtime_M_" + objectName, baseColor, emissionColor, 0.55f);
-            if (cardObj.TryGetComponent<Renderer>(out Renderer r))
-            {
-                r.sharedMaterial = mat;
-            }
-
-            Light glow = CreateDiegeticLed(objectName + "_Glow", worldPos + Vector3.up * 0.12f, baseColor);
-            glow.transform.SetParent(cardObj.transform, true);
-            glow.range = 1.15f;
-            glow.intensity = 1.1f;
 
             Keycard keycard = cardObj.AddComponent<Keycard>();
             keycard.Configure(id, role, 0.0f);
@@ -1279,23 +1278,13 @@ namespace Scotoma.Core
             GameObject existingObj = !string.IsNullOrEmpty(existingObjectName) ? GameObject.Find(existingObjectName) : null;
             Vector3 syringePos = existingObj != null ? existingObj.transform.position : fallbackPosition;
 
-            GameObject pickupObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            pickupObj.name = "Runtime_Necrosis_Syringe_Pickup";
-            pickupObj.transform.position = syringePos + Vector3.up * 0.04f;
-            pickupObj.transform.rotation = Quaternion.Euler(0.0f, 35.0f, 82.0f);
-            pickupObj.transform.localScale = new Vector3(0.06f, 0.14f, 0.06f);
+            GameObject pickupObj = ScotomaPropFactory.CreateClinicalSyringeObject(
+                "Runtime_Necrosis_Syringe_Pickup",
+                syringePos,
+                existingObj,
+                runtimePropDisposables,
+                out Light bioGlow);
             runtimeObjects.Add(pickupObj);
-
-            Material syringeMat = CreateRuntimeLitMaterial("Runtime_M_NecrosisSyringe", new Color(0.18f, 0.95f, 0.45f), new Color(0.12f, 0.80f, 0.35f), 0.7f);
-            if (pickupObj.TryGetComponent<Renderer>(out Renderer rend))
-            {
-                rend.sharedMaterial = syringeMat;
-            }
-
-            Light bioGlow = CreateDiegeticLed("Runtime_Syringe_BioGlow", syringePos + Vector3.up * 0.16f, new Color(0.20f, 1.0f, 0.45f));
-            bioGlow.transform.SetParent(pickupObj.transform, true);
-            bioGlow.range = 1.3f;
-            bioGlow.intensity = 1.15f;
 
             runtimeSyringePickup = pickupObj.AddComponent<NecrosisSyringePickup>();
             runtimeSyringePickup.Configure(bioGlow, 0.0f);

@@ -12,8 +12,9 @@ namespace Scotoma.Interaction
         Lobby1F_GateAndElevator2F = 1, // 1층 로비 획득: 전력 복구 후 직원 게이트 통과 + 2층 엘리베이터 작동 겸용
         Floor2_ToElevator3F = 2,       // 2층 연구실 획득: 3층행 엘리베이터 키카드
         Floor3_ToElevator4F = 3,       // 3층 실험실 획득: 4층행 엘리베이터 키카드
-        Floor4_MainEntrancePass = 4,   // 4층 병실 획득: 1층 정문 출입증 (정문 인증 시도 시 2차 정전 발생)
-        Rooftop_EscapeKey = 5          // 4층 괴물 처치 후 획득: 옥상 헬기장 탈출 열쇠
+        Floor4_MainEntrancePass = 4,   // 4층 병실 획득: 1층 정문 관리자 마스터 패스 (인증 시 2차 정전 발생)
+        Rooftop_EscapeKey = 5,         // 4층 괴물 처치 후 획득: 옥상 헬기장 탈출 열쇠
+        Lobby1F_BasementDoorKey = 6    // 1층 상점 구역 획득: 지하 전기실 입구 물리 열쇠
     }
 
     /// <summary>
@@ -24,8 +25,8 @@ namespace Scotoma.Interaction
         [Header("Keycard Settings")]
         [SerializeField] private int keycardId = 1;
         [SerializeField] private KeycardRole keycardRole = KeycardRole.Lobby1F_GateAndElevator2F;
-        [SerializeField] private float holdDuration = 0.6f;
-        [SerializeField] private float rotateSpeed = 45.0f;
+        [SerializeField] private float holdDuration = 0.0f;
+        [SerializeField] private float rotateSpeed = 0.0f;
 
         [Header("State (Read-Only)")]
         [SerializeField] private bool isCollected = false;
@@ -65,7 +66,7 @@ namespace Scotoma.Interaction
 
         private void SyncRoleFromId()
         {
-            if (keycardId >= 1 && keycardId <= 5)
+            if (keycardId >= 1 && keycardId <= 6)
             {
                 keycardRole = (KeycardRole)keycardId;
             }
@@ -76,7 +77,7 @@ namespace Scotoma.Interaction
             switch (keycardRole)
             {
                 case KeycardRole.Lobby1F_GateAndElevator2F:
-                    cachedPrompt = "[E] 1층 보안 키카드 회수 (직원 게이트 & 2층 승강기 겸용)";
+                    cachedPrompt = "[E] 1층 보안 키카드 회수 (직원 게이트 & 2층 승강기)";
                     break;
                 case KeycardRole.Floor2_ToElevator3F:
                     cachedPrompt = "[E] 3층 실험실 승강기 키카드 회수";
@@ -85,10 +86,13 @@ namespace Scotoma.Interaction
                     cachedPrompt = "[E] 4층 병실 승강기 키카드 회수";
                     break;
                 case KeycardRole.Floor4_MainEntrancePass:
-                    cachedPrompt = "[E] 1층 로비 정문 출입증 회수";
+                    cachedPrompt = "[E] 1층 정문 관리자 마스터 패스 회수";
                     break;
                 case KeycardRole.Rooftop_EscapeKey:
                     cachedPrompt = "[E] 옥상 헬기장 비상 열쇠 회수";
+                    break;
+                case KeycardRole.Lobby1F_BasementDoorKey:
+                    cachedPrompt = "[E] 지하 전기실 물리 열쇠 회수";
                     break;
                 default:
                     cachedPrompt = $"[E] 보안 키카드 #{keycardId} 회수";
@@ -98,7 +102,7 @@ namespace Scotoma.Interaction
 
         private void Update()
         {
-            if (isCollected) return;
+            if (isCollected || rotateSpeed <= 0.001f) return;
 
             transform.Rotate(Vector3.up, rotateSpeed * Time.deltaTime, Space.World);
         }
