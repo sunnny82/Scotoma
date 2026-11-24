@@ -42,6 +42,8 @@ namespace Scotoma.Core
         private Keycard runtimeRooftopKey;
         private NecrosisSyringePickup runtimeSyringePickup;
         private NextAreaElevator floorNextAreaElevator;
+        private Transform emergencyStairEntry;
+        private Quaternion emergencyStairOpenRotation;
         private bool hasElevatorPortal = true;
         private bool hasStairPortal = true;
 
@@ -361,7 +363,30 @@ namespace Scotoma.Core
         {
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null || ftm.IsTransitioning) return;
-            ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F);
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+                ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F);
+            else
+                HandleElevatorPortalInteract(ftm);
+        }
+
+        private void BindUpperFloorCore()
+        {
+            floorNextAreaElevator = FindAnyObjectByType<NextAreaElevator>();
+            if (floorNextAreaElevator != null)
+            {
+                floorNextAreaElevator.BindAccessControl(CanUseCurrentFloorElevator, TriggerElevatorFeedback);
+                floorNextAreaElevator.OnElevatorDeparted += HandleNextAreaElevatorDeparted;
+                hasElevatorPortal = false;
+                if (floorNextAreaElevator.CallButton != null)
+                    elevatorPortalPosition = floorNextAreaElevator.CallButton.position;
+            }
+
+            Transform stairExit = FindFirstMarkerTransform("Upper_Emergency_Stair_Exit");
+            if (stairExit != null)
+                stairPortalPosition = stairExit.position;
+            emergencyStairEntry = FindFirstMarkerTransform("Emergency_Fire_Door_Hinge");
+            if (emergencyStairEntry != null)
+                emergencyStairOpenRotation = emergencyStairEntry.localRotation;
         }
 
         #endregion
@@ -374,10 +399,11 @@ namespace Scotoma.Core
             RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
 
             bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
-            arrivalSpawnPosition = viaStair
+            Transform stairArrival = viaStair ? FindFirstMarkerTransform("Stairwell_Arrival") : null;
+            arrivalSpawnPosition = stairArrival != null ? stairArrival.position : viaStair
                 ? FindMarkerPosition("Emergency_Stair_Connection_NotImplemented", new Vector3(11.5f, 0.05f, 1.5f)) + Vector3.up * 0.05f
                 : FindMarkerPosition("Player_Arrival_Position", new Vector3(0.0f, 0.05f, 1.5f));
-            arrivalSpawnRotation = Quaternion.identity;
+            arrivalSpawnRotation = stairArrival != null ? stairArrival.rotation : Quaternion.identity;
             TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
 
             // 1차 유전자 변이 발현 (점프 불가)
@@ -389,6 +415,7 @@ namespace Scotoma.Core
 
             Vector3 stairMarker = FindMarkerPosition("Stair_Placeholder_Code", new Vector3(11.5f, 1.35f, 0.12f));
             stairPortalPosition = new Vector3(stairMarker.x, 1.25f, stairMarker.z + 0.14f);
+            BindUpperFloorCore();
 
             elevatorLedLight = CreateDiegeticLed("Runtime_3F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.18f, 0.08f), Color.red);
             stairLedLight = CreateDiegeticLed("Runtime_3F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.18f, 0.08f), Color.red);
@@ -461,10 +488,11 @@ namespace Scotoma.Core
             RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
 
             bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
-            arrivalSpawnPosition = viaStair
+            Transform stairArrival = viaStair ? FindFirstMarkerTransform("Stairwell_Arrival") : null;
+            arrivalSpawnPosition = stairArrival != null ? stairArrival.position : viaStair
                 ? FindMarkerPosition("Stair_Arrival_From_Roof", new Vector3(11.5f, 0.05f, 1.5f))
                 : FindMarkerPosition("Elevator_Arrival_From_3F", new Vector3(0.0f, 0.05f, 1.5f));
-            arrivalSpawnRotation = Quaternion.identity;
+            arrivalSpawnRotation = stairArrival != null ? stairArrival.rotation : Quaternion.identity;
             TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
 
             // 2차 유전자 변이 발현 (점프 불가 + 단거리 달리기 직후 현기증/호흡곤란)
@@ -476,6 +504,7 @@ namespace Scotoma.Core
 
             Vector3 stairDoor = FindMarkerPosition("Stair_Fire_Door", new Vector3(11.5f, 1.13f, 0.14f));
             stairPortalPosition = new Vector3(stairDoor.x, 1.25f, stairDoor.z + 0.16f);
+            BindUpperFloorCore();
 
             elevatorLedLight = CreateDiegeticLed("Runtime_4F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.18f, 0.10f), Color.red);
             stairLedLight = CreateDiegeticLed("Runtime_4F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.18f, 0.10f), Color.red);
@@ -668,6 +697,15 @@ namespace Scotoma.Core
             Vector3 camPos = cam.transform.position;
             Vector3 camFwd = cam.transform.forward;
 
+            if (floorNextAreaElevator != null &&
+                ((floorNextAreaElevator.IsOpen && floorNextAreaElevator.IsPlayerInsideCabin) ||
+                 (floorNextAreaElevator.CallButton != null &&
+                  IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 1.9f, 0.22f, 0.94f))))
+            {
+                isAvailableToUse = CanUseCurrentFloorElevator();
+                return FloorLookTarget.ElevatorDoor;
+            }
+
             if (hasElevatorPortal && IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.3f, 0.58f, 0.90f))
             {
                 isAvailableToUse = CanUseCurrentFloorElevator();
@@ -693,7 +731,8 @@ namespace Scotoma.Core
 
             if (target == FloorLookTarget.ElevatorDoor)
             {
-                HandleElevatorPortalInteract(ftm);
+                if (floorNextAreaElevator == null)
+                    HandleElevatorPortalInteract(ftm);
             }
             else if (target == FloorLookTarget.EmergencyStairDoor)
             {
@@ -861,6 +900,10 @@ namespace Scotoma.Core
 
         private void RefreshPortalLedStates()
         {
+            bool stairAvailable = CanUseCurrentFloorEmergencyStair();
+            if (emergencyStairEntry != null)
+                emergencyStairEntry.localRotation = stairAvailable ? emergencyStairOpenRotation : Quaternion.identity;
+
             if (elevatorLedLight != null)
             {
                 bool avail = CanUseCurrentFloorElevator();
@@ -870,9 +913,8 @@ namespace Scotoma.Core
 
             if (stairLedLight != null)
             {
-                bool avail = CanUseCurrentFloorEmergencyStair();
-                stairLedLight.color = avail ? new Color(0.15f, 1.0f, 0.35f) : new Color(1.0f, 0.16f, 0.12f);
-                stairLedLight.intensity = avail ? 1.45f : 0.75f;
+                stairLedLight.color = stairAvailable ? new Color(0.15f, 1.0f, 0.35f) : new Color(1.0f, 0.16f, 0.12f);
+                stairLedLight.intensity = stairAvailable ? 1.45f : 0.75f;
             }
         }
 
