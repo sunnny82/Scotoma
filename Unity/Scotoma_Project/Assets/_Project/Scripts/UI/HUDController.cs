@@ -105,6 +105,9 @@ namespace Scotoma.UI
         private Text runtimeMonologueText;
         private CanvasGroup runtimeMonologueGroup;
         private Font runtimeMonologueFont;
+        private Text runtimeContextPromptText;
+        private CanvasGroup runtimeContextPromptGroup;
+        private string lastRuntimeContextPrompt = string.Empty;
         private float monologueElapsed = 0.0f;
         private float monologueHoldDuration = 4.8f;
         private bool monologueActive = false;
@@ -219,6 +222,7 @@ namespace Scotoma.UI
             currentDotDiameter = idleDotSize * aspectReticleScale;
             InitializeAdaptiveReticleGraphics();
             InitializeRuntimeMonologueSubtitle();
+            InitializeRuntimeContextPrompt();
             ApplyImmersiveNoHudVisibility();
         }
 
@@ -294,6 +298,7 @@ namespace Scotoma.UI
             if (player == null) return;
 
             UpdateAdaptiveCenterReticle();
+            UpdateRuntimeContextPrompt();
             UpdateMonologueFade();
 
             if (!useImmersiveNoHud)
@@ -494,6 +499,100 @@ namespace Scotoma.UI
             shadow.effectDistance = new Vector2(1.5f, -1.5f);
 
             subtitleObj.SetActive(false);
+        }
+
+        /// <summary>
+        /// No-HUD 몰입감을 해치지 않으면서 핵심 상호작용([E] 정면 사각지대 주사·키카드·단서 등)을
+        /// 조준점 바로 아래에 1줄로 직관적으로 안내하는 최소 컨텍스트 프롬프트를 생성합니다.
+        /// </summary>
+        private void InitializeRuntimeContextPrompt()
+        {
+            if (!Application.isPlaying || runtimeContextPromptText != null) return;
+
+            Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
+            GameObject promptObj = new GameObject("Runtime_Context_Prompt");
+            promptObj.transform.SetParent(parentTransform, false);
+
+            RectTransform rt = promptObj.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0.0f, -56.0f);
+            rt.sizeDelta = new Vector2(680.0f, 36.0f);
+
+            runtimeContextPromptGroup = promptObj.AddComponent<CanvasGroup>();
+            runtimeContextPromptGroup.alpha = 0.0f;
+            runtimeContextPromptGroup.blocksRaycasts = false;
+            runtimeContextPromptGroup.interactable = false;
+
+            runtimeContextPromptText = promptObj.AddComponent<Text>();
+            runtimeContextPromptText.raycastTarget = false;
+            runtimeContextPromptText.alignment = TextAnchor.MiddleCenter;
+            runtimeContextPromptText.fontSize = 20;
+            runtimeContextPromptText.fontStyle = FontStyle.Bold;
+            runtimeContextPromptText.color = availableReticleColor;
+            runtimeContextPromptText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            runtimeContextPromptText.verticalOverflow = VerticalWrapMode.Overflow;
+            runtimeContextPromptText.font = runtimeMonologueFont != null
+                ? runtimeMonologueFont
+                : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            runtimeContextPromptText.text = string.Empty;
+
+            Shadow shadow = promptObj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.88f);
+            shadow.effectDistance = new Vector2(1.2f, -1.2f);
+
+            promptObj.SetActive(false);
+        }
+
+        private void UpdateRuntimeContextPrompt()
+        {
+            if (runtimeContextPromptText == null || runtimeContextPromptGroup == null) return;
+
+            bool allowPrompt = Cursor.lockState == CursorLockMode.Locked &&
+                               !DocumentReaderUI.IsReading &&
+                               !PauseAndOptionsUI.IsOpen &&
+                               !BreakerPuzzleUI.IsOpen &&
+                               playerInteractor != null &&
+                               playerInteractor.CurrentTarget != null;
+
+            string prompt = string.Empty;
+            bool available = false;
+            if (allowPrompt)
+            {
+                IInteractable target = playerInteractor.CurrentTarget;
+                prompt = target.GetInteractPrompt();
+                available = target.CanInteract();
+            }
+
+            bool hasPrompt = !string.IsNullOrEmpty(prompt);
+            if (!hasPrompt)
+            {
+                if (runtimeContextPromptGroup.alpha > 0.005f)
+                {
+                    runtimeContextPromptGroup.alpha = Mathf.MoveTowards(runtimeContextPromptGroup.alpha, 0.0f, Time.unscaledDeltaTime * 12.0f);
+                }
+                else if (runtimeContextPromptText.gameObject.activeSelf)
+                {
+                    runtimeContextPromptText.gameObject.SetActive(false);
+                    lastRuntimeContextPrompt = string.Empty;
+                }
+                return;
+            }
+
+            if (!runtimeContextPromptText.gameObject.activeSelf)
+            {
+                runtimeContextPromptText.gameObject.SetActive(true);
+            }
+
+            if (!string.Equals(lastRuntimeContextPrompt, prompt, System.StringComparison.Ordinal))
+            {
+                lastRuntimeContextPrompt = prompt;
+                runtimeContextPromptText.text = prompt;
+            }
+
+            runtimeContextPromptText.color = available ? availableReticleColor : lockedReticleColor;
+            runtimeContextPromptGroup.alpha = Mathf.MoveTowards(runtimeContextPromptGroup.alpha, 1.0f, Time.unscaledDeltaTime * 14.0f);
         }
 
         /// <summary>

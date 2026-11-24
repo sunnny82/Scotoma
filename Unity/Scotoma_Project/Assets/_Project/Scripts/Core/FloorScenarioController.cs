@@ -132,6 +132,7 @@ namespace Scotoma.Core
             if (runtimeMonster != null)
             {
                 runtimeMonster.OnPlayerCaught -= HandlePlayerCaught;
+                runtimeMonster.OnPlayerInjured -= HandlePlayerInjured;
                 runtimeMonster.OnMonsterDefeated -= HandleMonsterDefeated;
             }
 
@@ -569,8 +570,9 @@ namespace Scotoma.Core
             // 상황별 진입 1줄 독백
             if (viaStair || progress.IsEmergencyStairwellUnlocked)
             {
+                int blindDeg = Mathf.RoundToInt(ScotomaUserSettings.CurrentDifficultyProfile.FrontBlindHalfAngle);
                 string line = progress.HasNecrosisSyringe
-                    ? "옥상 열쇠는 격리실 괴물에게 있어... 정면 사각지대(±20°)로 파고들어 괴사 주사기를 찔러야 해."
+                    ? $"옥상 열쇠는 격리실 괴물에게 있어... 정면 사각지대(±{blindDeg}°)에서 [E] 키로 괴사 주사기를 주입해 처치하자."
                     : "격리실 괴물을 쓰러뜨려 옥상 열쇠를 얻어야 해. 먼저 간호 스테이션 쪽에서 괴사 약물 주사기를 찾자.";
                 StartCoroutine(ShowDelayedMonologue(line, 0.45f, 5.4f));
             }
@@ -618,6 +620,7 @@ namespace Scotoma.Core
         {
             if (player == null || isRespawning) return;
             TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            player.ClearInjuryState();
             player.SetMutationStageByFloor((int)activeFloor, false);
             if (runtimeMonster != null && !runtimeMonster.IsDefeated)
             {
@@ -947,7 +950,13 @@ namespace Scotoma.Core
             {
                 runtimeMonster.PlayerHasNecrosisSyringe = true;
             }
-            HUDController.Instance?.ShowMonologue("변이 세포 괴사 약물 주사기를 확보했다. 괴물의 정면 사각지대(±20°)에서 주입하면 처치할 수 있어.", 5.2f);
+            int blindDeg = Mathf.RoundToInt(ScotomaUserSettings.CurrentDifficultyProfile.FrontBlindHalfAngle);
+            HUDController.Instance?.ShowMonologue($"변이 세포 괴사 약물 주사기를 확보했다. 4층 격리실 괴물의 정면 사각지대(±{blindDeg}°)에서 [E] 키로 주입하자.", 5.2f);
+        }
+
+        private void HandlePlayerInjured()
+        {
+            HUDController.Instance?.ShowMonologue("변이체에게 공격받아 부상을 입었어! 호흡이 가라앉기 전에 다시 붙잡히면 끝이야!", 4.8f);
         }
 
         private void HandleMonsterDefeated()
@@ -994,10 +1003,15 @@ namespace Scotoma.Core
                 yield return new WaitForSecondsRealtime(0.42f);
             }
 
+            ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
+            int blindDeg = Mathf.RoundToInt(diff.FrontBlindHalfAngle);
+            bool caughtByAudio = runtimeMonster != null && runtimeMonster.LastCatchWasAudio;
             bool caughtByProximity = runtimeMonster != null && runtimeMonster.LastCatchWasProximity;
-            string causeOfDeath = caughtByProximity
-                ? "변이체와 너무 가까이 접촉(1.5m 이내)하여 포착되었습니다.\n정면 사각지대 안에서도 적정 안전 거리를 유지하세요."
-                : "변이체의 좌우 측면 시야(±20°~160°)에 노출되어 포착되었습니다.\n정면 중앙 사각지대(±20°)나 책상·엄폐물 뒤 웅크리기를 활용하세요.";
+            string causeOfDeath = caughtByAudio
+                ? "달리기 발소리가 변이체에게 포착되었습니다(악몽 난이도).\n근접 구간에서는 걷기나 웅크리기로 이동하세요."
+                : caughtByProximity
+                    ? $"변이체와 너무 가까이 접촉({diff.ProximityContactRadius:F1}m 이내)하여 포착되었습니다.\n정면 사각지대 안에서도 적정 안전 거리를 유지하세요."
+                    : $"변이체의 좌우 측면 시야(±{blindDeg}°~{Mathf.RoundToInt(diff.RearBlindStartAngle)}°)에 노출되어 포착되었습니다.\n정면 중앙 사각지대(±{blindDeg}°)나 책상·엄폐물 뒤 웅크리기를 활용하세요.";
 
             PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
             if (overlay != null)
@@ -1027,6 +1041,7 @@ namespace Scotoma.Core
             if (player != null)
             {
                 player.CanMove = false;
+                player.ClearInjuryState();
                 player.SetMutationStageByFloor((int)activeFloor, false);
             }
 
@@ -1123,6 +1138,7 @@ namespace Scotoma.Core
             MonsterAI ai = monsterRoot.AddComponent<MonsterAI>();
             ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
             ai.OnPlayerCaught += HandlePlayerCaught;
+            ai.OnPlayerInjured += HandlePlayerInjured;
             ai.OnMonsterDefeated += HandleMonsterDefeated;
             return ai;
         }
