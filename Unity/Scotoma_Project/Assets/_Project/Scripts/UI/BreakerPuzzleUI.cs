@@ -208,17 +208,8 @@ namespace Scotoma.UI
                 instance = null;
             }
 
-            if (runtimeTitleFont != null)
-            {
-                Destroy(runtimeTitleFont);
-                runtimeTitleFont = null;
-            }
-
-            if (runtimeBodyFont != null)
-            {
-                Destroy(runtimeBodyFont);
-                runtimeBodyFont = null;
-            }
+            runtimeTitleFont = null;
+            runtimeBodyFont = null;
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode loadMode)
@@ -850,12 +841,10 @@ namespace Scotoma.UI
 
             gameObject.AddComponent<GraphicRaycaster>();
 
-            string[] fontCandidates = { "Malgun Gothic", "맑은 고딕", "AppleGothic", "NanumGothic", "Arial" };
-            runtimeTitleFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 28);
-            runtimeBodyFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 20);
-            Font fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Font titleFont = runtimeTitleFont != null ? runtimeTitleFont : fallbackFont;
-            Font bodyFont = runtimeBodyFont != null ? runtimeBodyFont : fallbackFont;
+            runtimeTitleFont = ScotomaUiTheme.GetTerminalFont(true);
+            runtimeBodyFont = ScotomaUiTheme.GetTerminalFont(false);
+            Font titleFont = runtimeTitleFont;
+            Font bodyFont = runtimeBodyFont;
 
             backdropRoot = new GameObject("BreakerPuzzle_Backdrop");
             backdropRoot.transform.SetParent(transform, false);
@@ -871,9 +860,10 @@ namespace Scotoma.UI
             rootCanvasGroup.interactable = false;
 
             Image dimImg = backdropRoot.AddComponent<Image>();
-            dimImg.color = new Color(0.02f, 0.03f, 0.04f, 0.72f);
+            dimImg.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
+            dimImg.color = Color.white;
 
-            // 산업용 철제 외곽 프레임
+            // 산업용 부식 철제 외곽 프레임
             GameObject outerFrame = new GameObject("BreakerEnclosure_Outer");
             outerFrame.transform.SetParent(backdropRoot.transform, false);
             RectTransform outerRt = outerFrame.AddComponent<RectTransform>();
@@ -882,7 +872,7 @@ namespace Scotoma.UI
             outerRt.pivot = new Vector2(0.5f, 0.5f);
             outerRt.sizeDelta = new Vector2(960.0f, 690.0f);
             panelBorderImage = outerFrame.AddComponent<Image>();
-            panelBorderImage.color = new Color(0.28f, 0.34f, 0.36f, 1.0f);
+            panelBorderImage.color = new Color(0.28f, 0.30f, 0.28f, 1.0f);
 
             GameObject innerPanel = new GameObject("BreakerEnclosure_Inner");
             innerPanel.transform.SetParent(outerFrame.transform, false);
@@ -892,7 +882,9 @@ namespace Scotoma.UI
             innerRt.offsetMin = new Vector2(5.0f, 5.0f);
             innerRt.offsetMax = new Vector2(-5.0f, -5.0f);
             Image innerBg = innerPanel.AddComponent<Image>();
-            innerBg.color = new Color(0.07f, 0.09f, 0.11f, 0.98f);
+            innerBg.sprite = ScotomaUiTheme.GetIndustrialPanelSprite();
+            innerBg.type = Image.Type.Sliced;
+            innerBg.color = Color.white;
 
             VerticalLayoutGroup mainLayout = innerPanel.AddComponent<VerticalLayoutGroup>();
             mainLayout.padding = new RectOffset(34, 34, 26, 24);
@@ -1254,6 +1246,8 @@ namespace Scotoma.UI
             GameObject obj = new GameObject(name);
             obj.transform.SetParent(parent, false);
             Image img = obj.AddComponent<Image>();
+            img.sprite = ScotomaUiTheme.GetHorrorButtonSprite();
+            img.type = Image.Type.Sliced;
             img.color = bgColor;
 
             LayoutElement le = obj.AddComponent<LayoutElement>();
