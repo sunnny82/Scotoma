@@ -155,6 +155,16 @@ namespace Scotoma.Gaze
         }
 
         /// <summary>
+        /// 손전등 점등/소등 및 2차 정전 은신 보정에 따른 측면 시야 최대 감지 거리를 GC 0바이트로 동적 갱신합니다.
+        /// </summary>
+        public void SetDynamicSideVisionRange(float range)
+        {
+            float clamped = Mathf.Max(1.0f, range);
+            if (Mathf.Abs(maxSideVisionRange - clamped) < 0.01f) return;
+            maxSideVisionRange = clamped;
+        }
+
+        /// <summary>
         /// 동일 프레임 중복 Raycast 없이 최신 시선·차폐 판정 결과를 보장합니다.
         /// </summary>
         public void EnsureEvaluatedThisFrame()
