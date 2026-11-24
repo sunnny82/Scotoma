@@ -8,6 +8,9 @@ using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Interaction;
 using Scotoma.Player;
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+using UnityEngine.InputSystem.UI;
+#endif
 
 namespace Scotoma.UI
 {
@@ -29,7 +32,7 @@ namespace Scotoma.UI
             GameOver = 5
         }
 
-        private const int TotalClueCount = 11;
+        private const int TotalClueCount = ClueDocumentBinder.TotalClueCount;
 
         private static PauseAndOptionsUI instance;
         public static PauseAndOptionsUI Instance => instance;
@@ -457,12 +460,19 @@ namespace Scotoma.UI
 
         private static void EnsureEventSystemExists()
         {
-            if (EventSystem.current != null) return;
-            if (FindAnyObjectByType<EventSystem>() != null) return;
-
-            GameObject esObj = new GameObject("Runtime_UI_EventSystem");
-            esObj.AddComponent<EventSystem>();
-            esObj.AddComponent<StandaloneInputModule>();
+            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
+            if (es == null)
+            {
+                GameObject esObj = new GameObject("Runtime_UI_EventSystem");
+                es = esObj.AddComponent<EventSystem>();
+            }
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            StandaloneInputModule legacy = es.GetComponent<StandaloneInputModule>();
+            if (legacy != null) Destroy(legacy);
+            if (es.GetComponent<InputSystemUIInputModule>() == null) es.gameObject.AddComponent<InputSystemUIInputModule>();
+#else
+            if (es.GetComponent<BaseInputModule>() == null) es.gameObject.AddComponent<StandaloneInputModule>();
+#endif
         }
 
         private void RefreshPauseStatusSummary()
@@ -816,7 +826,7 @@ namespace Scotoma.UI
             CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 52.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
             CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (음량 · 감도 · 시야각)", 48.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
 
-            Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", "수집 단서 기록 (0 / 10)", 48.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
+            Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 48.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
             archiveButtonLabel = archiveBtn.GetComponentInChildren<Text>();
 
             CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartCurrentFloorClicked);
