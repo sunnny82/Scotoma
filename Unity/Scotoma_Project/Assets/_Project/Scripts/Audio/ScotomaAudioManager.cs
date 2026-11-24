@@ -232,9 +232,15 @@ namespace Scotoma.Audio
 
         private void LoadSavedVolumes()
         {
-            masterVolume = PlayerPrefs.GetFloat(PrefMasterVolume, masterVolume);
-            sfxVolume = PlayerPrefs.GetFloat(PrefSfxVolume, sfxVolume);
-            ambienceVolume = PlayerPrefs.GetFloat(PrefAmbienceVolume, ambienceVolume);
+            masterVolume = SanitizeVolume(PlayerPrefs.GetFloat(PrefMasterVolume, masterVolume), 0.85f);
+            sfxVolume = SanitizeVolume(PlayerPrefs.GetFloat(PrefSfxVolume, sfxVolume), 0.90f);
+            ambienceVolume = SanitizeVolume(PlayerPrefs.GetFloat(PrefAmbienceVolume, ambienceVolume), 0.65f);
+        }
+
+        private static float SanitizeVolume(float value, float fallback)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value)) return fallback;
+            return Mathf.Clamp01(value);
         }
 
         private void BuildAudioSourcesAndPool()

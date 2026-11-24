@@ -5,6 +5,9 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Scotoma.Audio;
 using Scotoma.Player;
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+using UnityEngine.InputSystem.UI;
+#endif
 
 namespace Scotoma.UI
 {
@@ -820,10 +823,19 @@ namespace Scotoma.UI
 
         private static void EnsureEventSystemExists()
         {
-            if (EventSystem.current != null) return;
-            GameObject esObj = new GameObject("Scotoma_RuntimeEventSystem");
-            esObj.AddComponent<EventSystem>();
-            esObj.AddComponent<StandaloneInputModule>();
+            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
+            if (es == null)
+            {
+                GameObject esObj = new GameObject("Scotoma_RuntimeEventSystem");
+                es = esObj.AddComponent<EventSystem>();
+            }
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            StandaloneInputModule legacy = es.GetComponent<StandaloneInputModule>();
+            if (legacy != null) Destroy(legacy);
+            if (es.GetComponent<InputSystemUIInputModule>() == null) es.gameObject.AddComponent<InputSystemUIInputModule>();
+#else
+            if (es.GetComponent<BaseInputModule>() == null) es.gameObject.AddComponent<StandaloneInputModule>();
+#endif
         }
 
         private void BuildRuntimeCanvas()
