@@ -606,17 +606,26 @@ namespace Scotoma.UI
             bool allowPrompt = Cursor.lockState == CursorLockMode.Locked &&
                                !DocumentReaderUI.IsReading &&
                                !PauseAndOptionsUI.IsOpen &&
-                               !BreakerPuzzleUI.IsOpen &&
-                               playerInteractor != null &&
-                               playerInteractor.CurrentTarget != null;
+                               !BreakerPuzzleUI.IsOpen;
 
             string prompt = string.Empty;
             bool available = false;
             if (allowPrompt)
             {
-                IInteractable target = playerInteractor.CurrentTarget;
-                prompt = target.GetInteractPrompt();
-                available = target.CanInteract();
+                if (playerInteractor != null && playerInteractor.CurrentTarget != null)
+                {
+                    IInteractable target = playerInteractor.CurrentTarget;
+                    prompt = target.GetInteractPrompt();
+                    available = target.CanInteract();
+                }
+                else
+                {
+                    Camera cam = ResolveCachedCamera();
+                    if (LobbyPowerAndPuzzleController.Instance != null && cam != null)
+                    {
+                        LobbyPowerAndPuzzleController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available);
+                    }
+                }
             }
 
             bool hasPrompt = !string.IsNullOrEmpty(prompt);
