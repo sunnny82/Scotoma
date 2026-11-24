@@ -6,14 +6,14 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **최종 갱신 기준** | `2026-11-25` (Track 1 완료 + 프로젝트 파일 정리·런타임 최적화 반영 — 불필요 압축·학사 문서·빈 폴더·임시 파일 정리, `GameManager.Instance` 매 프레임 스캔 제거, `Physics.SyncTransforms`/코루틴/셰이더 캐싱 최적화, `AudioListener.pause` 일시정지 오디오 정지 연동 완료) |
+| **최종 갱신 기준** | `2026-11-25` (Track 1·2 및 최적화·파일 정리 전체 완료 기준 — `#4` 지하실 분전함 겹침 해소, `#6` 2층 정규 씬 `Floor2_ResearchLab.unity` 승격 및 Build Settings 5개 씬 등록, `#5/#10` 정문 출입 패드·지하실 잠금 철문 프리팹 씬 영구 배치, `G3-01` `Main.unity` 22개 텍스트 내장 완성형 폰트 교체 완료) |
 | **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 25개, 설치 도구: `Tools/` 10개) |
 | **실측 엔진 및 파이프라인** | Unity `6000.6.0f1 (f7f8ed4d1e24)` (`ProjectSettings/ProjectVersion.txt:1–2`), Universal Render Pipeline `17.6.0` (`Packages/manifest.json:7`), UGUI `2.6.0`, Input System `1.19.0` |
 | **목표 플랫폼 및 출시 기준** | PC(Windows) / Steam 정식 상용 출시 (유료 풀프라이스 또는 상업 인디 호러 패키지 기준) |
 | **점검 방법론** | `commercial-grade-project-advisor` **5대 프린시펄 전문가 관점**(① 제품 기획·UX/게임성, ② 시스템 아키텍트·테크 리드, ③ 성능·QA/안정성, ④ 보안·컴플라이언스·운영, ⑤ 상용화·비즈니스 전략) 기반 **6대 상용화 필수 영역** 전수 대조 검증 |
-| **검증 방식** | 저장소 내 런타임 C# 스크립트(33개), 에디터 스크립트(47개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(6개), 프리팹(47개), `Docs/`·`THIRD_PARTY_NOTICES.txt` 및 Unity Play Mode 실측 결과 대조 |
+| **검증 방식** | 저장소 내 런타임 C# 스크립트(33개), 에디터 스크립트(47개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(7개), 프리팹(49개), `Docs/`·`THIRD_PARTY_NOTICES.txt` 및 Unity Play Mode 실측 결과 대조 |
 
-> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. 이미 구현 및 Play Mode 검증이 완료된 항목(`G1-02`~`G1-05`, `G2-09`, `G2-11`, `G3-03`, `G3-09`, `G3-10`, `G4-01`, `G4-03`, `G6-02` 등)은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다.
+> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. 이미 구현 및 Play Mode 검증이 완료된 항목(`G1-02`~`G1-05`, `G1-10`, `G1-11`, `G2-09`~`G2-11`, `G3-01`, `G3-03`, `G3-09`, `G3-10`, `G4-01`, `G4-03`, `G6-02` 등)은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다.
 
 ---
 
@@ -24,9 +24,9 @@
   - 런타임 C# 스크립트 **33개** (`Core` 9, `Player` 5, `UI` 7, `Interaction` 7, `Monster` 2, `Gaze` 1, `Audio` 1, `Utils` 1), 에디터 C# 스크립트 **47개**, 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
   - **모듈 경계 / 테스트 / 입력 / 오디오 인프라**: `.asmdef`/`.asmref` **0개**, EditMode/PlayMode 테스트 **0개**, `.inputactions` **0개**, `Assets/_Project/Audio/` 내 오디오 파일 **0개**(`.gitkeep` 1개만 존재), 프로젝트 전체 `.mixer`(`AudioMixer`) **0개**.
 - **씬 및 에셋 구성 (`Assets/`)**:
-  - `_Project/Scenes/*.unity` **6개**: `Main.unity`, `Entrance_Lobby.unity`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity` (4개 빌드 등록), `Map_Blockout_A.unity`, `Map_Work.unity` (2개 미등록 개발용 씬). 이 외 서드파티 데모 씬 5개(`Dnk_Dev/HospitalHorrorPack/Map_Hosp1.unity`, `GasStation` 데모 3종, `ElectricalShield/Scene/Scene.unity`) 존재.
-  - 최근 병합(`9fd5cd2`)으로 1F 비상계단실(`Lobby_Emergency_Stairwell`), 2F `Map_Blockout_A` 승강기·비상계단 전실, 3·4F 승강기·비상계단 수직 코어(`VerticalCore`) 메시 및 Occlusion 데이터가 4개 씬에 반영되었습니다.
-  - `_Project/Prefabs/*.prefab` **47개**: 소품·탈출 덕트·사다리 프리팹 위주이며, `Player`/`Monster`/`Keycard`/`Door` 핵심 게임플레이 프리팹은 여전히 부재합니다.
+  - `_Project/Scenes/*.unity` **7개**: `Main.unity`, `Entrance_Lobby.unity`, `Floor2_ResearchLab.unity`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity` (**5개 빌드 등록**), `Map_Blockout_A.unity`, `Map_Work.unity` (2개 미등록 개발용 씬). 이 외 서드파티 데모 씬 5개(`Dnk_Dev/HospitalHorrorPack/Map_Hosp1.unity`, `GasStation` 데모 3종, `ElectricalShield/Scene/Scene.unity`) 존재.
+  - 최근 병합으로 1F 비상계단실(`Lobby_Emergency_Stairwell`), 2F 정규 씬 `Floor2_ResearchLab.unity` 승격·마커 배치, 1F 주분전함 겹침 해소 및 정문 출입 패드·지하실 잠금 철문 프리팹 영구 배치, 3·4F 수직 코어(`VerticalCore`) 메시가 반영되었습니다.
+  - `_Project/Prefabs/*.prefab` **49개**: 소품·탈출 덕트·사다리 및 신규 로비 보안 프리팹(`MainEntrance_CardReaderPad.prefab`, `Basement_Entrance_Door.prefab`)이 포함되며, `Player`/`Monster`/`Keycard`/`Door` 핵심 게임플레이 정규 프리팹은 잔여 과제입니다.
 
 ### 2.2. 이미 구현 및 검증 완료된 핵심 기능 (현행 기준선)
 1. **시선 역학·사각지대 AI·3단계 난이도·4F 즉발 주사 처치 및 런타임 A* 길찾기 (`ScotomaDifficulty.cs`, `GazeDetector.cs`, `MonsterAI.cs`, `RuntimeFloorNavGrid.cs`, `PlayerInteractor.cs`, `HUDController.cs`)**:
@@ -58,13 +58,18 @@
    - `GameManager.Instance` 매 프레임 `FindAnyObjectByType` 전수 스캔 제거, `BasementMapTraversal.SetCrouched` 동일 상태 조기 반환 및 코루틴 핸들 추적, `NextAreaElevator.ApplyDoors` 매 프레임 `Physics.SyncTransforms` 제거, `FloorScenarioController` 0-GC 비스케일 대기·코루틴 추적, `GazeDetector` 루트 캐싱, `PlayerController` 씬 플래그 캐싱, `ScotomaPropFactory.ResolveLitShader()` 셰이더 정적 캐싱을 적용했습니다.
    - `ScotomaAudioManager`에 `AudioListener.pause` 자동 연동(일시정지·문서 열람·포커스 이탈 시 이명/앰비언스 정지) 및 `ignoreListenerPause = true` 전용 UI 2D 채널을 구축했습니다(`G2-09` 완료).
    - 중복 압축(`KitchenSink.zip`), 학사 문서(`03_중간보고서_양식.docx`), 빈 레거시 최상위 Unity 폴더 4종(`Assets/Materials|Prefabs|Scenes|Scripts`), 로컬 임시 다운로드(`Temp/` ~239 MB) 및 `cmd.log`를 정리했습니다.
+10. **Track 2 씬·프리팹·빌드 정합 완료 (`Floor2_ResearchLab.unity`, `Entrance_Lobby.unity`, `Main.unity`, `EditorBuildSettings.asset`, `Prefabs/Lobby/`)**:
+   - **2층 정규 씬 승격 (`#6`)**: `Map_Blockout_A` 기반으로 `Floor2_ResearchLab.unity`를 승격하고 3개 게임플레이 마커(`Clue_2F_Vision_Report`, `Clue_2F_Necrosis_Protocol`, `Floor3_Keycard_Position`)를 실제 책상 상판에 정밀 배치한 뒤 `EditorBuildSettings.asset`에 5개 스토리 씬(`Main → 1F → 2F → 3F → 4F`)을 등록해 `1F → 3F` 스킵 현상을 완전 해소했습니다(`ValidateFloor2Integration` 10/10 `[PASS]`).
+   - **지하실 분전함 겹침 해소 (`#4` / `G1-10` 완료)**: `Entrance_Lobby.unity`의 `Electrical_Main_Distribution`과 배관·정션박스를 발전기와 겹치지 않는 남서쪽 벽면(`Hub_Core_Side_South`, `(-24.99, -1.77, 10.92)`)으로 이동해 겹침 `0`건을 실측 검증했습니다.
+   - **로비 영구 프리팹 배치 (`#5·#10` / `G1-11·G2-10` 완료)**: `MainEntrance_CardReaderPad.prefab`과 `Basement_Entrance_Door.prefab`(+ 영구 URP 머티리얼/텍스처) 및 `Shop_BasementKey_Anchor`를 `Entrance_Lobby.unity`에 영구 배치하고 `LobbyPowerAndPuzzleController`와 중복 없이 직결했습니다.
+   - **타이틀 폰트 완성형 통일 (`G3-01` 완료)**: `Main.unity`의 22개 `Text` 컴포넌트 전체를 28KB 서브셋 `ScotomaTerminal.ttf`에서 내장 완성형 SIL OFL 1.1 `ScotomaUI_Sans_Regular/Bold.ttf`로 교체해 전 씬 서브셋 폰트 잔존 `0`건을 달성했습니다.
 
 ### 2.3. 기획·문서와 실제 구현 간 주요 드리프트 (Documentation & Design Drift)
 
 | 구분 | 문서 명세 (`AGENTS.md`, 기획서, 가이드) | 실제 프로젝트 구현 상태 |
 | :--- | :--- | :--- |
 | **엔진/렌더러** | `AGENTS.md:15` — `Unity 6000.3.5f2 (3D Core 템플릿)` | `ProjectVersion.txt:1` = `6000.6.0f1`, `Packages/manifest.json:7` = `URP 17.6.0` |
-| **씬 구성** | `AGENTS.md:31` — `Main` 단일 씬 / `Docs/Floor2IntegrationGuide.md` — 6개 스토리 씬 (`Main`→`1F`→`2F`→`3F`→`4F`→`RF`) | `Main.unity`, `1F`, `3F`, `4F`만 빌드 등록. 2F 수직 코어는 `Map_Blockout_A.unity`에 설치됐으나 정규 `Floor2_ResearchLab.unity`·`Rooftop_Helipad.unity`는 **미제작/미등록** |
+| **씬 구성** | `AGENTS.md:31` — `Main` 단일 씬 / `Docs/Floor2IntegrationGuide.md` — 6개 스토리 씬 (`Main`→`1F`→`2F`→`3F`→`4F`→`RF`) | `Main`, `1F`, `2F`(`Floor2_ResearchLab`), `3F`, `4F` **5개 빌드 등록 완료**. 최종 `Rooftop_Helipad.unity` 1개만 **미제작/미등록** |
 | **핵심 메커니즘** | `AGENTS.md:48–60` — 플레이어 시선 억제(`28°~72°`) + `Space` 눈 깜빡임 / `BlastHatch` 3키카드 탈출 | **괴물 정면 사각지대(`±20°`)** 모델로 전면 개편 완료. 단, 미사용 `GameManager.cs`·`BlastHatch.cs` 및 4개 씬 내 직렬화된 `MapWalkthroughControls`가 잔존 |
 | **코어 프리팹/UI** | `AGENTS.md:30,66` — `Player`/`Monster`/`Keycard`/`Door` 프리팹, No-HUD 방향 | 해당 4종 프리팹 부재(`FloorScenarioController`가 런타임 프리미티브 생성), `GameManager`는 모든 씬에서 0회 배치 |
 
@@ -86,35 +91,31 @@
 
 | 상용화 점검 영역 | 전문가 주 관점 | P0 (출시 차단) | P1 (상용 품질) | P2 (고도화·운영) | 합계 |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 2 | 4 | 1 | **7** |
-| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 3 | 5 | 1 | **9** |
-| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 2 | 4 | 1 | **7** |
+| **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 1 | 3 | 1 | **5** |
+| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 3 | 4 | 1 | **8** |
+| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 1 | 4 | 1 | **6** |
 | **영역 4. 기술 아키텍처·입력·저장·성능 최적화** | 시스템 아키텍트·성능 | 1 | 4 | 1 | **6** |
 | **영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인** | 성능·QA/안정성·운영 | 2 | 2 | 1 | **5** |
 | **영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비** | 보안/컴플라이언스·비즈니스 | 2 | 2 | 1 | **5** |
-| **잔여 총계** | — | **12** | **21** | **6** | **39** |
+| **잔여 총계** | — | **10** | **19** | **6** | **35** |
 
 ### 4.2. 전체 잔여·신규 식별 항목 인덱스
 
 | ID | 영역 | 등급 | 구분 | 항목명 | 핵심 근거 파일 |
 | :--- | :---: | :---: | :---: | :--- | :--- |
-| `G1-01` | 1 | **P0** | 잔여 | 2층(`Floor2_ResearchLab`)·옥상(`Rooftop_Helipad`) 정규 씬 미제작 및 1F→3F 강제 스킵 (`#6`) | `EditorBuildSettings.asset`, `FloorTransitionManager.cs`, `Map_Blockout_A.unity` |
-| `G1-10` | 1 | **P0** | **신규** | 지하실 주분전함(`Electrical_Main_Distribution`)과 발전기(`Hub_Generator`) 공간 겹침 (`#4`) | `Entrance_Lobby.unity`, `LobbyPowerAndPuzzleController.cs` |
+| `G1-01` | 1 | **P0** | 잔여(축소) | 옥상 헬기장(`Rooftop_Helipad.unity`) 정규 씬 미제작 *(2F `Floor2_ResearchLab.unity` 승격·빌드 등록 완료)* | `EditorBuildSettings.asset`, `FloorTransitionManager.cs` |
 | `G1-06` | 1 | **P1** | 잔여(축소) | 초반 3분 조작 튜토리얼·온보딩 가이드 보강 (`Runtime_Context_Prompt`는 반영 완료) | `HUDController.cs`, `LobbyPowerAndPuzzleController.cs` |
-| `G1-07` | 1 | **P1** | 잔여(축소) | 4개 씬 직렬화 `MapWalkthroughControls` 및 미사용 레거시(`GameManager`/`BlastHatch`) 제거 | `Entrance_Lobby`·`Map_Blockout_A`·`Floor3`·`Floor4.unity`, `GameManager.cs`, `BlastHatch.cs` |
-| `G1-09` | 1 | **P1** | 잔여 | 1~4F 신규 승강기·비상계단 수직 코어 및 지하 계단 붕괴 E2E 동선·NavGrid/Occlusion 통합 검증 | `Entrance_Lobby`·`Floor3`·`Floor4.unity`, `FloorScenarioController.cs`, `RuntimeFloorNavGrid.cs`, `BasementStairCollapseEffect.cs` |
-| `G1-11` | 1 | **P1** | 잔여(축소) | 로비→지하실 잠금 철문·상점 열쇠 **씬 영구 배치** *(Track 1-5 런타임 동선·세이브 연동 완료)* (`#10`) | `Entrance_Lobby.unity`, `LobbyPowerAndPuzzleController.cs` |
+| `G1-07` | 1 | **P1** | 잔여(축소) | 4개 씬 직렬화 `MapWalkthroughControls` 및 미사용 레거시(`GameManager`/`BlastHatch`) 제거 | `Entrance_Lobby`·`Floor2`·`Floor3`·`Floor4.unity`, `GameManager.cs`, `BlastHatch.cs` |
+| `G1-09` | 1 | **P1** | 잔여 | 1~4F 신규 승강기·비상계단 수직 코어 및 지하 계단 붕괴 E2E 동선·NavGrid/Occlusion 통합 검증 | `Entrance_Lobby`·`Floor2`·`Floor3`·`Floor4.unity`, `FloorScenarioController.cs`, `RuntimeFloorNavGrid.cs`, `BasementStairCollapseEffect.cs` |
 | `G1-08` | 1 | **P2** | 잔여(축소) | 멀티 엔딩·수집 보상·타임어택 리플레이성 확장 *(3단계 난이도 프리셋 완료)* | `PauseAndOptionsUI.cs`, `FloorTransitionManager.cs` |
 | `G2-01` | 2 | **P0** | 잔여 | `MedicalTrolley.prefab` 파손 참조 (3F·4F 각 3개 인스턴스 및 `M_MedicalTrolley.mat` 텍스처 누락) | `MedicalTrolley.prefab`, `M_MedicalTrolley.mat`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity` |
 | `G2-02` | 2 | **P0** | 잔여 | 괴물 3D 모델·리깅·애니메이터 부재 (17개 프리미티브 조합) | `FloorScenarioController.cs`, `Floor3_ExperimentLab.unity` |
 | `G2-03` | 2 | **P0** | 잔여 | 자체 오디오 클립 0개(22kHz 모노 합성음 의존) 및 `AudioMixer` 부재 | `Assets/_Project/Audio/`, `ScotomaAudioManager.cs`, `AudioManager.asset` |
 | `G2-04` | 2 | **P1** | 잔여 | 좌/우 방향성(`CrossY`) 스테레오 괴물 청각 피드백 미연동 | `GazeDetector.cs`, `ScotomaAudioManager.cs` |
-| `G2-05` | 2 | **P1** | 잔여(축소) | 핵심 게임플레이 정규 프리팹(`Player`/`Monster`/`Keycard`/`Door`) 구축 *(네온 소품 교체·3F `Syringe` 재사용은 Track 1-5 완료)* (`#3`) | `Assets/_Project/Prefabs/`, `ScotomaPropFactory.cs` |
+| `G2-05` | 2 | **P1** | 잔여(축소) | 핵심 게임플레이 정규 프리팹(`Player`/`Monster`/`Keycard`/`Door`) 구축 *(네온 소품 교체·3F `Syringe` 재사용·로비 보안 프리팹 2종 완료)* (`#3`) | `Assets/_Project/Prefabs/`, `ScotomaPropFactory.cs` |
 | `G2-06` | 2 | **P1** | 잔여 | URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간 | `UniversalRendererData.asset`, `Floor4_PatientWard.unity`, `ProjectSettings.asset` |
 | `G2-07` | 2 | **P1** | 잔여 | 발소리 재질 분류의 씬 이름·하드코딩 좌표 박스 의존 | `PlayerController.cs` |
-| `G2-10` | 2 | **P1** | 잔여(축소) | 1F 정문 생체·카드 출입 패드 **씬 영구 배치·전용 3D 프리팹화** *(Track 1-5 런타임 스탠드·LED 연동 완료)* (`#5`) | `Entrance_Lobby.unity`, `ScotomaPropFactory.cs`, `Prefabs/` |
 | `G2-08` | 2 | **P2** | 잔여 | 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출 *(전술 손전등 1인칭 뷰모델 반영 완료)* | `PlayerController.cs`, `NecrosisSyringePickup.cs` |
-| `G3-01` | 3 | **P0** | 잔여(축소) | `Main.unity` 22개 `Text`의 28KB 서브셋(`ScotomaTerminal.ttf`) 교체 *(런타임 UI 4종 번들 완성형 폰트 전환 완료)* | `Main.unity`, `ScotomaTerminal.ttf`, `ScotomaUiTheme.cs` |
 | `G3-02` | 3 | **P0** | 잔여(축소) | `QualitySettings` 0~4등급 URP Asset `null`, 창 크기 조절(`resizableWindow: 0`) 및 다중 모니터 선택 부재 | `QualitySettings.asset`, `ProjectSettings.asset`, `ScotomaUserSettings.cs`, `PauseAndOptionsUI.cs` |
 | `G3-04` | 3 | **P1** | 잔여 | 다국어 로컬라이제이션 시스템 부재 (`com.unity.localization` 없음, 한국어 하드코딩) | `Packages/manifest.json`, UI/Core 스크립트 전반 |
 | `G3-05` | 3 | **P1** | 잔여(갱신) | 인게임 종료·타이틀 복귀·재시작 및 타이틀 `새 게임` 체크포인트 덮어쓰기 확인 팝업 부재 | `PauseAndOptionsUI.cs`, `TitleMenuController.cs` |
@@ -144,16 +145,14 @@
 
 ### 영역 1. 게임플레이·콘텐츠·AI·레벨 완결성 *(렌즈: 제품 기획 & UX/게임성 디렉터)*
 
-#### [G1-01] `P0` — 2층 연구원 업무실(`Floor2_ResearchLab.unity`) 및 옥상 헬기장(`Rooftop_Helipad.unity`) 정규 씬 미제작 및 강제 브리지 스킵
+#### [G1-01] `P0` *(축소)* — 옥상 헬기장(`Rooftop_Helipad.unity`) 정규 씬 미제작
 - **현황 및 검증 근거**:
-  - `Docs/GameConcept_Template.md:31–41, 73–104` 및 `Docs/Floor2IntegrationGuide.md:11–21`, `FloorSceneRegistryTools.cs:25–33`는 6개 정규 스토리 씬(`Main` → `Entrance_Lobby` → `Floor2_ResearchLab` → `Floor3_ExperimentLab` → `Floor4_PatientWard` → `Rooftop_Helipad`)을 정의합니다.
-  - 최근 `7cb55c5`에서 2F 블록아웃 씬(`Map_Blockout_A.unity`)에 승강기와 비상계단 전실(VerticalCore)이 설치되었으나, 정규 스토리 씬 `Floor2_ResearchLab.unity`와 `Rooftop_Helipad.unity`는 여전히 미제작·미등록(`ProjectSettings/EditorBuildSettings.asset`에 4개 씬만 등록) 상태입니다.
-  - 이로 인해 `FloorTransitionManager.cs`가 1F 승강기 탑승 시 `HasFloor2To3FKeycard = true`를 강제 부여하고 `1F → 3F`로 스킵하며, 4F 비상계단 방화문 상호작용 시 옥상 씬 없이 `TriggerDirectRooftopEscapeFromStairwell()`로 즉시 엔딩 팝업을 띄웁니다.
-- **분류 사유 (P0)**: 전체 6개 스토리 구역 중 2개 구역(약 33%)이 부재하여 2F 서사·사각지대 학습 구간과 최종 헬기장 탈출 클라이맥스가 생략됩니다.
+  - Track 2에서 `Floor2_ResearchLab.unity` 승격·마커 배치 및 `EditorBuildSettings.asset` 5개 스토리 씬(`Main → Entrance_Lobby → Floor2_ResearchLab → Floor3_ExperimentLab → Floor4_PatientWard`) 등록이 완료되어 `1F → 3F` 강제 스킵 현상은 해소되었습니다.
+  - 그러나 최종 6번째 스토리 씬인 `Rooftop_Helipad.unity`가 아직 미제작 상태여서, 4F 비상계단 방화문 상호작용 시 옥상 씬 없이 `TriggerDirectRooftopEscapeFromStairwell()`로 즉시 엔딩 팝업을 띄웁니다.
+- **분류 사유 (P0)**: 최종 헬기장 탈출 클라이맥스 구역이 부재해 엔딩 공간 연출이 생략됩니다.
 - **권장 조치**:
-  1. 수직 코어가 반영된 `Map_Blockout_A.unity`를 기반으로 2F 인테리어·단서·마커를 완성해 `Floor2_ResearchLab.unity`로 승격하고 `Validate Floor2 Integration` 통과.
-  2. `Rooftop_Helipad.unity` 제작 및 `FloorTransitionManager.TryOpenRooftopHelipadDoor()`를 실제 옥상 탈출 시퀀스에 연결.
-  3. 강제 브리지 스킵 및 `TriggerDirectRooftopEscapeFromStairwell()` 폴백 제거 후 `Scotoma/Scenes/Sync Build Settings`로 6개 씬 등록.
+  1. `Rooftop_Helipad.unity` 제작 및 `FloorTransitionManager.TryOpenRooftopHelipadDoor()`를 실제 옥상 탈출 시퀀스에 연결.
+  2. `TriggerDirectRooftopEscapeFromStairwell()` 폴백 제거 후 `Scotoma/Scenes/Sync Build Settings`로 6개 씬 완결 등록.
 
 #### [G1-06] `P1` — 초반 3분 온보딩·조작 튜토리얼 부족 및 No-HUD 프롬프트 비노출
 - **현황 및 검증 근거**:
@@ -175,16 +174,6 @@
   - 4개 씬 개별 Play Mode 부트스트랩과 바인딩은 오류 0건으로 확인되었으나, ① 3·4F 신설 수직 코어 벽체·방화문(`Emergency_Fire_Door_Hinge`) 개폐에 따른 `RuntimeFloorNavGrid` 장애물 셀 차단/통과 및 괴물 추격·복귀 동선, ② `Stairwell_Arrival` 도착 후 체크포인트 저장·사망 리스폰 위치, ③ 1F 2차 정전 이후 비상계단실 문 개방→상층 출구 진입까지의 풀 체인 실플레이 검증, ④ Occlusion Culling 경계에서 수직 코어 내부 메시 깜빡임(Pop-in) 여부가 미검증 상태입니다.
 - **분류 사유 (P1)**: 대규모 레벨 구조 변경 직후 코어 AI 길찾기·세이브/리스폰·오클루전 경계가 맞물리는 지점에서 엣지케이스 끼임이나 시야 컬링 결함이 발생하기 쉽습니다.
 - **권장 조치**: `1F(정전·붕괴·분전반·사다리/덕트) → 2F → 3F(승강기·괴물 추격·비상계단) → 4F(주사 처치·정문 출입증) → 1F(2차 정전·비상계단 상승)` 풀 런 플레이테스트를 수행해 `RuntimeFloorNavGrid` 경계·문 콜라이더·스폰 방향·Occlusion을 미세 보정합니다.
-
-#### [G1-10] `P0` *(신규)* — 지하실 주분전함(`Electrical_Main_Distribution`)과 발전기(`Hub_Generator`) 공간 겹침 (`#4`)
-- **현황 및 검증 근거**: `Entrance_Lobby.unity`에서 `Electrical_Main_Distribution` `(-24.99, -1.77, 14.77)`이 서쪽 발전기 `Hub_Generator` `(-23.49, -3.15, 14.65)` 및 콘크리트 패드(`X=-24.44~-22.54`)와 물리적으로 겹쳐 있으며, `LobbyPowerAndPuzzleController.cs:1195`에 구좌표 폴백이 하드코딩되어 있습니다.
-- **분류 사유 (P0)**: 플레이어가 분전반 문짝/발전기 메쉬 관통을 직접 목격하고 상호작용 동선이 방해받는 레벨 결함입니다.
-- **권장 조치**: 씬 수정 승인(Track 2) 시 `Electrical_Main_Distribution`을 발전기와 겹치지 않는 원래 위치/여유 벽면으로 이동하고 `LobbyPowerAndPuzzleController.cs` 하드코딩 폴백을 제거합니다.
-
-#### [G1-11] `P1` *(축소)* — 로비→지하실 잠금 철문·상점 열쇠 씬 영구 배치 (`#10`)
-- **현황 및 검증 근거**: Track 1-5에서 `ScotomaPropFactory` 기반 런타임 잠금 철문(`Runtime_BasementEntrance_Door`), 동쪽 편의점 카운터 물리 열쇠(`Keycard_1F_BasementDoorKey`), 잠금 해제 애니메이션·자막 안내·체크포인트 저장 연동이 완료되었습니다. 다만 원본 `Entrance_Lobby.unity`에는 여전히 정적 `Electrical_Door_Open`이 직렬화되어 있어 런타임 비활성화 방식으로 대체 중입니다.
-- **분류 사유 (P1)**: Track 2 씬 작업 시 영구 프리팹/네비게이션/라이트맵과 정합을 맞춰야 유지보수와 조명 품질이 완결됩니다.
-- **권장 조치**: Track 2 씬 수정 승인 시 `Electrical_Door_Open`을 영구 경첩 문 프리팹으로 교체하고 상점 카운터 열쇠 스폰 마커를 씬에 직렬화합니다.
 
 #### [G1-08] `P2` *(축소)* — 멀티 엔딩·수집 보상·타임어택 리플레이성 확장
 - **현황 및 검증 근거**: 3단계 난이도 프리셋(`탐색 / 표준 / 악몽`)은 Track 1-1에서 구현 완료되었습니다. `PauseAndOptionsUI.cs`는 단일 탈출 엔딩 패널(`VictoryCard`)만 제공하며 단서 100% 수집 보상·클리어 랭크는 미구현 상태입니다.
@@ -235,11 +224,6 @@
 - **분류 사유 (P1)**: 2F/옥상 신규 씬 및 수직 코어 추가 시 발소리 재질 오탐이 발생합니다.
 - **권장 조치**: `PhysicsMaterial` 또는 전용 `SurfaceAudioTag` 컴포넌트 매핑 테이블 기반으로 전환합니다.
 
-#### [G2-10] `P1` *(축소)* — 1F 정문 생체·카드 출입 패드 씬 영구 배치 및 전용 3D 프리팹화 (`#5`)
-- **현황 및 검증 근거**: Track 1-5에서 `ScotomaPropFactory.CreateMainEntranceReaderPad()` 기반 스탠드형 생체·카드 출입 패드(`Runtime_MainEntrance_CardReaderPad`, 상태별 적/주황/녹색 LED·생체 스캔 화면·조준 프롬프트)가 런타임 배치·검증되었습니다.
-- **분류 사유 (P1)**: 씬 파일 영구 배치 및 하이폴리/PBR 전용 리더기 3D 모델 프리팹화로 완성도를 마무리할 필요가 있습니다.
-- **권장 조치**: Track 2 씬 수정 승인 시 `Entrance_Lobby.unity` 정문 우측에 전용 출입 패드 프리팹을 영구 배치합니다.
-
 #### [G2-08] `P2` — 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출
 - **현황 및 검증 근거**: 주사기 처치·키카드 인증·환풍구 파손 등 모든 액션이 1인칭 팔/아이템 메쉬 없이 카메라 흔들림으로만 표현됩니다.
 - **분류 사유 (P2)**: 몰입감과 트레일러 비주얼 퀄리티를 끌어올리는 폴라싱 과제입니다.
@@ -248,13 +232,6 @@
 ---
 
 ### 영역 3. UI/UX·설정·접근성·로컬라이제이션 *(렌즈: 제품 기획 & 플랫폼 UX 디렉터)*
-
-#### [G3-01] `P0` *(축소)* — `Main.unity` 22개 `Text`의 28KB 서브셋(`ScotomaTerminal.ttf`) 글리프 깨짐 위험
-- **현황 및 검증 근거**:
-  - Track 1-4에서 `Assets/_Project/Resources/Fonts/`에 SIL OFL 1.1 완성형 한글 정적 폰트 4종(`ScotomaUI_Sans_*`, `ScotomaDoc_Serif_*`)을 내장하고 `HUDController`, `PauseAndOptionsUI`, `DocumentReaderUI`, `BreakerPuzzleUI`의 OS `Malgun Gothic` 의존을 100% 제거했습니다.
-  - 그러나 `Main.unity` 씬에 직렬화된 22개 `Text` 컴포넌트는 아직 28KB 서브셋 `ScotomaTerminal.ttf`를 참조하여, 런타임에 삽입되는 이어하기 요약·단서 제목·크레딧 글리프가 누락될 위험이 남아 있습니다.
-- **분류 사유 (P0)**: 타이틀 화면에서 동적 한글 글리프 누락 시 크로스 환경 UI 판독 불가 위험이 잔존합니다.
-- **권장 조치**: Track 2 씬 수정 승인 시 `Main.unity`의 22개 `Text` 폰트를 내장 완성형 `ScotomaUI_Sans_*` 또는 `TMP_FontAsset`으로 일괄 교체합니다.
 
 #### [G3-02] `P0` *(축소)* — `QualitySettings` 0~4등급 URP Asset 미연결(`null`), 창 크기 조절(`resizableWindow: 0`) 및 다중 모니터 선택 부재
 - **현황 및 검증 근거**:
@@ -399,6 +376,6 @@
 
 | 단계 | 목표 마일스톤 | 핵심 잔여·신규 실행 과제 (대상 ID) | 완료 게이트 (Exit Criteria) |
 | :--- | :--- | :--- | :--- |
-| **Phase 1: 잔여 P0 차단 해소 (12건)** | **6개 씬 완결·지하실 겹침 해소·상용 에셋/오디오·입력/폰트·빌드 재현성 확보** | ① `Map_Blockout_A` 기반 `Floor2_ResearchLab` 완성·`Rooftop_Helipad` 제작 및 지하실 주분전함 겹침 해소(`G1-01`, `G1-10`)<br>② `MedicalTrolley` 6개 인스턴스 복구, 괴물 3D 스킨드 모델/애니메이터, 48kHz 오디오/AudioMixer 구축(`G2-01`~`G2-03`)<br>③ `Main.unity` 서브셋 폰트 교체, `QualitySettings` URP Asset 전 등급 매핑·창 크기/다중 모니터 지원(`G3-01`, `G3-02`)<br>④ New Input System(`.inputactions`) 12개 스크립트 마이그레이션·리바인딩·게임패드 지원(`G4-02`)<br>⑤ 클린 클론 에셋 복원/LFS(`G5-01`), `com.unity.test-framework` + EditMode/PlayMode 자동화 테스트(`G5-02`), `Dnk_Dev` 라이선스 증빙/교체(`G6-01`), `ProjectSettings` 정식 브랜딩(`G6-03`) | 6개 스토리 씬 무결성 통과, 클린 클론 0 에러 빌드, EditMode/PlayMode 회귀 테스트 통과, 법무·메타데이터 P0 **0건** 달성 |
-| **Phase 2: 상용 품질 & 플랫폼 고도화 (P1 21건)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① 1~4F 수직 코어·지하 계단 붕괴 E2E 동선·NavGrid/Occlusion 검증(`G1-09`), 지하실 잠금 문·정문 출입 패드 씬 영구 배치(`G1-11`, `G2-10`), 4개 씬 직렬화 `MapWalkthroughControls`·레거시 제거(`G1-07`), 초반 3분 온보딩(`G1-06`)<br>② 방향성 스테레오 괴물 오디오(`G2-04`), 정식 프리팹·SSAO/Decal·4F 프로브·발소리 재질화(`G2-05`~`G2-07`)<br>③ `com.unity.localization` 영문 현지화(`G3-04`), 종료·`새 게임` 덮어쓰기 확인 모달(`G3-05`), 접근성 토글(`G3-06`), `MainNavigation` `VerticalLayoutGroup` 전환 및 다중 해상도/패드 검수(`G3-08`)<br>④ 씬 마커 레지스트리 전환(`G4-04`), `.asmdef` + IL2CPP(`G4-05`), 셰이더/PSO 웜업(`G4-07`), 세이브 마이그레이션(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), Steamworks SDK·텔레메트리/AI 고지·법무 문서(`G6-04`, `G6-05`) | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
+| **Phase 1: 잔여 P0 차단 해소 (10건)** | **옥상 씬 완결·상용 에셋/오디오·입력/품질·빌드 재현성 확보** | ① `Rooftop_Helipad.unity` 제작 및 6개 씬 완결 등록(`G1-01`)<br>② `MedicalTrolley` 6개 인스턴스 복구, 괴물 3D 스킨드 모델/애니메이터, 48kHz 오디오/AudioMixer 구축(`G2-01`~`G2-03`)<br>③ `QualitySettings` URP Asset 전 등급 매핑·창 크기/다중 모니터 지원(`G3-02`)<br>④ New Input System(`.inputactions`) 12개 스크립트 마이그레이션·리바인딩·게임패드 지원(`G4-02`)<br>⑤ 클린 클론 에셋 복원/LFS(`G5-01`), `com.unity.test-framework` + EditMode/PlayMode 자동화 테스트(`G5-02`), `Dnk_Dev` 라이선스 증빙/교체(`G6-01`), `ProjectSettings` 정식 브랜딩(`G6-03`) | 6개 스토리 씬 무결성 통과, 클린 클론 0 에러 빌드, EditMode/PlayMode 회귀 테스트 통과, 법무·메타데이터 P0 **0건** 달성 |
+| **Phase 2: 상용 품질 & 플랫폼 고도화 (P1 19건)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① 1~4F 수직 코어·지하 계단 붕괴 E2E 동선·NavGrid/Occlusion 검증(`G1-09`), 4개 씬 직렬화 `MapWalkthroughControls`·레거시 제거(`G1-07`), 초반 3분 온보딩(`G1-06`)<br>② 방향성 스테레오 괴물 오디오(`G2-04`), 핵심 정식 프리팹·SSAO/Decal·4F 프로브·발소리 재질화(`G2-05`~`G2-07`)<br>③ `com.unity.localization` 영문 현지화(`G3-04`), 종료·`새 게임` 덮어쓰기 확인 모달(`G3-05`), 접근성 토글(`G3-06`), `MainNavigation` `VerticalLayoutGroup` 전환 및 다중 해상도/패드 검수(`G3-08`)<br>④ 씬 마커 레지스트리 전환(`G4-04`), `.asmdef` + IL2CPP(`G4-05`), 셰이더/PSO 웜업(`G4-07`), 세이브 마이그레이션(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), Steamworks SDK·텔레메트리/AI 고지·법무 문서(`G6-04`, `G6-05`) | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
 | **Phase 3: 출시 확장 & 운영 자동화 (P2 6건)** | **경쟁력 극대화 및 런칭 오퍼레이션 완비** | ① 1인칭 뷰모델/컷신 및 난이도/멀티 엔딩 리플레이 모드(`G1-08`, `G2-08`)<br>② CI/CD 자동 빌드·테스트·SteamPipe 배포(`.github/workflows`)(`G5-05`), Addressables/VRAM 최적화(`G4-06`)<br>③ Steam Deck 1280×800 검증, GRAC 심의, JP/ZH 확장 및 `AGENTS.md`/`README.md` 현행화(`G3-07`, `G6-06`) | Steam Next Fest 데모/정식 런칭, CI 원클릭 릴리즈 체계 가동 |
