@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Gaze;
 using Scotoma.Interaction;
 using Scotoma.Player;
+using Scotoma.UI;
 
 namespace Scotoma.Monster
 {
@@ -88,6 +90,19 @@ namespace Scotoma.Monster
         private float catchCooldownTimer = 0.0f;
         private float walkCyclePhase = 0.0f;
         private PlayerController playerController;
+        private Camera cachedPlayerCamera;
+        private bool lastCatchWasProximity = false;
+
+        // 런타임 물리 기반 A* 그리드 내비게이션(G1-02) 및 0-GC 차폐 폴백 버퍼
+        private RuntimeFloorNavGrid navGrid;
+        private readonly List<Vector3> activeNavPath = new List<Vector3>(32);
+        private readonly RaycastHit[] fallbackLosHits = new RaycastHit[12];
+        private int activeNavNodeIndex = 0;
+        private Vector3 lastNavGoalPosition;
+        private float repathTimer = 0.0f;
+        private Vector3 stuckCheckAnchorPos;
+        private float stuckCheckTimer = 0.0f;
+        private int consecutiveStuckCount = 0;
 
         public event Action OnMonsterDefeated;
         public event Action OnFirstEncounterTriggered;
@@ -105,6 +120,9 @@ namespace Scotoma.Monster
         public float TeleportBehindDistance => teleportBehindDistance;
         public int EscalationLevel => currentEscalationLevel;
         public float FocusNormalized => focusTeleportDelay > 0.001f ? Mathf.Clamp01(currentFocusTimer / focusTeleportDelay) : 0.0f;
+        public RuntimeFloorNavGrid NavGrid => navGrid;
+        public int ActivePathCount => activeNavPath.Count;
+        public bool LastCatchWasProximity => lastCatchWasProximity;
 
         public bool PlayerHasNecrosisSyringe
         {
@@ -178,6 +196,7 @@ namespace Scotoma.Monster
             playerTarget = targetPlayer;
             gazeDetector = detector;
             playerController = targetPlayer != null ? targetPlayer.GetComponent<PlayerController>() : null;
+            cachedPlayerCamera = targetPlayer != null ? targetPlayer.GetComponentInChildren<Camera>() : Camera.main;
             patrolWaypoints = waypoints;
             canBeInjectedWithSyringe = allowSyringe;
             requirePlayerHasSyringeFlag = requireSyringe;
@@ -185,14 +204,27 @@ namespace Scotoma.Monster
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
             lastKnownPlayerPosition = transform.position;
+            stuckCheckAnchorPos = transform.position;
+            stuckCheckTimer = 0.0f;
+            consecutiveStuckCount = 0;
             currentWaypointIndex = 0;
             currentState = initialState;
             catchCooldownTimer = 0.0f;
+            activeNavPath.Clear();
+            activeNavNodeIndex = 0;
+            repathTimer = 0.0f;
 
             if (gazeDetector != null)
             {
-                gazeDetector.MonsterTarget = transform;
+                gazeDetector.ConfigureMonsterVision(
+                    transform,
+                    frontBlindHalfAngle,
+                    rearBlindStartAngle,
+                    maxSideVisionRange,
+                    proximityContactRadius);
             }
+
+            RebuildRuntimeNavGrid();
         }
 
         private void Awake()
@@ -200,6 +232,7 @@ namespace Scotoma.Monster
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
             lastKnownPlayerPosition = transform.position;
+            stuckCheckAnchorPos = transform.position;
 
             if (playerTarget == null)
             {
@@ -225,14 +258,41 @@ namespace Scotoma.Monster
                     gazeDetector = playerTarget.GetComponentInChildren<GazeDetector>();
                 }
                 playerController = playerTarget.GetComponent<PlayerController>();
+                cachedPlayerCamera = playerTarget.GetComponentInChildren<Camera>();
+            }
+            if (cachedPlayerCamera == null)
+            {
+                cachedPlayerCamera = Camera.main;
             }
 
-            if (gazeDetector != null && gazeDetector.MonsterTarget == null)
+            if (gazeDetector != null)
             {
-                gazeDetector.MonsterTarget = transform;
+                gazeDetector.ConfigureMonsterVision(
+                    transform,
+                    frontBlindHalfAngle,
+                    rearBlindStartAngle,
+                    maxSideVisionRange,
+                    proximityContactRadius);
             }
 
             ApplyEscalation(0);
+        }
+
+        private void Start()
+        {
+            if (navGrid == null || !navGrid.IsBuilt)
+            {
+                RebuildRuntimeNavGrid();
+            }
+        }
+
+        public void RebuildRuntimeNavGrid()
+        {
+            navGrid = new RuntimeFloorNavGrid(initialSpawnPosition, 28.0f, 28.0f, 0.42f, 0.30f);
+            navGrid.BuildFromPhysics(transform, playerTarget);
+            activeNavPath.Clear();
+            activeNavNodeIndex = 0;
+            repathTimer = 0.0f;
         }
 
         private void OnEnable()
@@ -261,9 +321,19 @@ namespace Scotoma.Monster
 
         private void Update()
         {
+            if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen)
+            {
+                return;
+            }
+
             if (catchCooldownTimer > 0.0f)
             {
                 catchCooldownTimer = Mathf.Max(0.0f, catchCooldownTimer - Time.deltaTime);
+            }
+
+            if (repathTimer > 0.0f)
+            {
+                repathTimer = Mathf.Max(0.0f, repathTimer - Time.deltaTime);
             }
 
             if (currentState == MonsterState.Defeated)
@@ -285,10 +355,21 @@ namespace Scotoma.Monster
 
         /// <summary>
         /// 괴물 기준 정면 맹점(±20°), 좌우 측면 시야(20°~160°), 후방 사각지대(>160°) 및 근접 접촉(1.5m) 여부를 판정합니다.
+        /// GazeDetector를 단일 진실 공급원(Single Source of Truth)으로 참조하여 웅크리기 엄폐 시 LOS 불일치를 차단합니다.
         /// 청각(발소리 등 소음)에는 일절 반응하지 않습니다.
         /// </summary>
         private void EvaluateLateralVisionAndProximity()
         {
+            if (gazeDetector != null && gazeDetector.MonsterTarget == transform)
+            {
+                gazeDetector.EnsureEvaluatedThisFrame();
+                currentDistanceToPlayer = gazeDetector.DistanceToMonster;
+                currentAngleToPlayer = gazeDetector.MonsterToPlayerAngle;
+                currentVisionZone = gazeDetector.CurrentMonsterZone;
+                return;
+            }
+
+            // 폴백 경로 (GazeDetector 미연결 단위 테스트용): 실제 플레이어 카메라 눈 높이 기준으로 웅크리기 엄폐 정합 유지
             Vector3 monsterPosFlat = transform.position;
             Vector3 playerPosFlat = playerTarget.position;
             monsterPosFlat.y = 0.0f;
@@ -312,25 +393,28 @@ namespace Scotoma.Monster
             float dot = Mathf.Clamp(Vector3.Dot(monsterForward, dirToPlayer), -1.0f, 1.0f);
             currentAngleToPlayer = Mathf.Acos(dot) * Mathf.Rad2Deg;
 
-            // 장애물(벽/기둥) 차폐 확인
             bool occluded = false;
             Vector3 eyeOrigin = transform.position + Vector3.up * 1.45f;
-            Vector3 targetEye = playerTarget.position + Vector3.up * 1.25f;
+            Vector3 targetEye = cachedPlayerCamera != null
+                ? cachedPlayerCamera.transform.position
+                : (playerTarget.position + Vector3.up * 1.55f);
             Vector3 rayVec = targetEye - eyeOrigin;
             float rayDist = rayVec.magnitude;
 
             if (rayDist > 0.25f)
             {
                 Vector3 rayDir = rayVec / rayDist;
-                if (Physics.Raycast(eyeOrigin + rayDir * 0.15f, rayDir, out RaycastHit hit, rayDist - 0.15f, ~0, QueryTriggerInteraction.Ignore))
+                int hitCount = Physics.RaycastNonAlloc(eyeOrigin + rayDir * 0.15f, rayDir, fallbackLosHits, rayDist - 0.15f, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hitCount; i++)
                 {
-                    Transform hitTransform = hit.transform;
-                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) &&
-                        hitTransform != transform && !hitTransform.IsChildOf(transform) &&
-                        !hitTransform.TryGetComponent<Keycard>(out _))
-                    {
-                        occluded = true;
-                    }
+                    Transform hitTransform = fallbackLosHits[i].transform;
+                    if (hitTransform == null) continue;
+                    if (hitTransform == playerTarget || hitTransform.IsChildOf(playerTarget)) continue;
+                    if (hitTransform == transform || hitTransform.IsChildOf(transform)) continue;
+                    if (hitTransform.TryGetComponent<Keycard>(out _) || hitTransform.TryGetComponent<NecrosisSyringePickup>(out _)) continue;
+
+                    occluded = true;
+                    break;
                 }
             }
 
@@ -599,20 +683,88 @@ namespace Scotoma.Monster
             return true;
         }
 
-        private Vector3 GetNavigationTarget(Vector3 currentPos, Vector3 playerPos)
+        private Vector3 GetNavigationTarget(Vector3 currentPos, Vector3 desiredGoal)
         {
-            Vector3 toPlayer = playerPos - currentPos;
-            float dist = toPlayer.magnitude;
-            if (dist < 0.01f) return playerPos;
+            // 1. 런타임 물리 샘플링 A* 내비게이션 그리드 경로 탐색 (U자형 장애물·문틀·코너 우회)
+            if (navGrid != null && navGrid.IsBuilt && navGrid.WalkableCellCount > 0)
+            {
+                // 끼임 감지(Stuck Recovery): 0.75초간 0.16m 미만 이동 시 강제 경로 재탐색 및 순찰 웨이포인트 전환
+                stuckCheckTimer += Time.deltaTime;
+                if (stuckCheckTimer >= 0.75f)
+                {
+                    float movedSq = (currentPos - stuckCheckAnchorPos).sqrMagnitude;
+                    stuckCheckAnchorPos = currentPos;
+                    stuckCheckTimer = 0.0f;
 
-            // 장애물 충돌 회피 슬라이딩
+                    if (movedSq < 0.0256f)
+                    {
+                        consecutiveStuckCount++;
+                        repathTimer = 0.0f;
+                        activeNavPath.Clear();
+
+                        if (currentState == MonsterState.Patrolling && consecutiveStuckCount >= 2 &&
+                            patrolWaypoints != null && patrolWaypoints.Length > 1)
+                        {
+                            currentWaypointIndex = (currentWaypointIndex + 1) % patrolWaypoints.Length;
+                            desiredGoal = patrolWaypoints[currentWaypointIndex].position;
+                            desiredGoal.y = currentPos.y;
+                            consecutiveStuckCount = 0;
+                        }
+                    }
+                    else
+                    {
+                        consecutiveStuckCount = 0;
+                    }
+                }
+
+                float goalShiftSq = (desiredGoal - lastNavGoalPosition).sqrMagnitude;
+                bool needsRepath = activeNavPath.Count == 0 ||
+                                   activeNavNodeIndex >= activeNavPath.Count ||
+                                   repathTimer <= 0.0f ||
+                                   goalShiftSq > 0.36f;
+
+                if (needsRepath)
+                {
+                    if (navGrid.ComputePath(currentPos, desiredGoal, activeNavPath))
+                    {
+                        activeNavNodeIndex = 0;
+                        lastNavGoalPosition = desiredGoal;
+                        repathTimer = currentState == MonsterState.Chasing ? 0.22f : 0.60f;
+                    }
+                    else
+                    {
+                        repathTimer = 0.35f;
+                    }
+                }
+
+                while (activeNavNodeIndex < activeNavPath.Count)
+                {
+                    Vector3 waypoint = activeNavPath[activeNavNodeIndex];
+                    float dx = waypoint.x - currentPos.x;
+                    float dz = waypoint.z - currentPos.z;
+                    if ((dx * dx + dz * dz) <= 0.1444f && activeNavNodeIndex < activeNavPath.Count - 1)
+                    {
+                        activeNavNodeIndex++;
+                        continue;
+                    }
+                    return waypoint;
+                }
+            }
+
+            // 2. 폴백: 그리드 미구축·경로 불가 시 전방 SphereCast 장애물 회피 슬라이딩
+            Vector3 toGoal = desiredGoal - currentPos;
+            float dist = toGoal.magnitude;
+            if (dist < 0.01f) return desiredGoal;
+
             if (dist > 1.2f)
             {
-                Vector3 dir = toPlayer / dist;
+                Vector3 dir = toGoal / dist;
                 if (Physics.SphereCast(currentPos + Vector3.up * 0.8f + dir * 0.55f, 0.35f, dir, out RaycastHit hit, dist - 1.1f, ~0, QueryTriggerInteraction.Ignore))
                 {
                     Transform hitTransform = hit.transform;
-                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) && !hitTransform.TryGetComponent<Keycard>(out _))
+                    if (hitTransform != playerTarget && !hitTransform.IsChildOf(playerTarget) &&
+                        hitTransform != transform && !hitTransform.IsChildOf(transform) &&
+                        !hitTransform.TryGetComponent<Keycard>(out _))
                     {
                         Vector3 slideDir = Vector3.ProjectOnPlane(dir, hit.normal);
                         if (slideDir.sqrMagnitude > 0.001f)
@@ -628,7 +780,7 @@ namespace Scotoma.Monster
                 }
             }
 
-            return playerPos;
+            return desiredGoal;
         }
 
         private void CheckPlayerContact()
@@ -647,10 +799,26 @@ namespace Scotoma.Monster
                 if (catchCooldownTimer > 0.0f) return;
                 catchCooldownTimer = 1.5f;
 
-                OnPlayerCaught?.Invoke();
-                if (GameManager.Instance != null)
+                lastCatchWasProximity = (currentVisionZone != MonsterVisionZone.SideVision) ||
+                                        (currentDistanceToPlayer <= proximityContactRadius && sideExposureTimer < detectionReactionDelay);
+
+                // 단일 사망 상태 머신 보장: 시나리오 컨트롤러(OnPlayerCaught 구독자)가 있으면
+                // 레거시 GameManager.TriggerGameOver()를 중복 호출하지 않아 이중 상태 충돌을 차단
+                if (OnPlayerCaught != null)
+                {
+                    OnPlayerCaught.Invoke();
+                }
+                else if (GameManager.Instance != null)
                 {
                     GameManager.Instance.TriggerGameOver();
+                }
+                else
+                {
+                    PauseAndOptionsUI.EnsureInstance()?.ShowGameOver(
+                        lastCatchWasProximity
+                            ? "변이체와 너무 가까이 접촉(1.5m 이내)해 포착되었습니다.\n사각지대 안에서도 적정 거리를 유지하세요."
+                            : "변이체의 측면 시야(±20°~160°)에 노출되어 포착되었습니다.\n정면 중앙 맹점(±20°)이나 엄폐물 뒤 웅크리기를 활용하세요.",
+                        null);
                 }
             }
         }
@@ -663,6 +831,12 @@ namespace Scotoma.Monster
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
             lastKnownPlayerPosition = spawnPosition;
+            stuckCheckAnchorPos = spawnPosition;
+            stuckCheckTimer = 0.0f;
+            consecutiveStuckCount = 0;
+            activeNavPath.Clear();
+            activeNavNodeIndex = 0;
+            repathTimer = 0.0f;
             currentState = MonsterState.Patrolling;
             currentVisionZone = MonsterVisionZone.Occluded;
             sideExposureTimer = 0.0f;
@@ -673,6 +847,7 @@ namespace Scotoma.Monster
             patrolDirection = 1.0f;
             catchCooldownTimer = 0.0f;
             hasDroppedRooftopKey = false;
+            lastCatchWasProximity = false;
 
             Collider monsterCol = GetComponent<Collider>();
             if (monsterCol != null)
@@ -717,6 +892,20 @@ namespace Scotoma.Monster
             // 4. 4F 클라이맥스 정면 사각지대 괴사 약물 주사 가능 거리 (2.45m, 녹색)
             Gizmos.color = Color.green;
             Gizmos.DrawWireSphere(transform.position, syringeInjectRange);
+
+            // 5. 활성 A* 내비게이션 경로 시각화 (황색)
+            if (activeNavPath != null && activeNavPath.Count > 0)
+            {
+                Gizmos.color = Color.yellow;
+                Vector3 prev = transform.position + Vector3.up * 0.25f;
+                for (int i = activeNavNodeIndex; i < activeNavPath.Count; i++)
+                {
+                    Vector3 nodePos = activeNavPath[i] + Vector3.up * 0.25f;
+                    Gizmos.DrawLine(prev, nodePos);
+                    Gizmos.DrawWireSphere(nodePos, 0.14f);
+                    prev = nodePos;
+                }
+            }
         }
     }
 }

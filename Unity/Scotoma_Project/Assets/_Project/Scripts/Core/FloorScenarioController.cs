@@ -563,12 +563,17 @@ namespace Scotoma.Core
             if (player == null) return;
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
+            if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
 
-            if (Input.GetKeyDown(KeyCode.R) && !isRespawning)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Input.GetKeyDown(KeyCode.R) && !isRespawning &&
+                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
             {
                 RestartCurrentFloorCheckpoint();
                 return;
             }
+#endif
 
             UpdateFirstEncounterTrigger();
             UpdateLedPulseTimers();
@@ -920,47 +925,85 @@ namespace Scotoma.Core
         private void HandlePlayerCaught()
         {
             if (isRespawning) return;
-            StartCoroutine(FloorCheckpointRespawnRoutine());
+            StartCoroutine(FloorPlayerDeathSequenceRoutine());
         }
 
         /// <summary>
-        /// 괴물에게 피격 시 1층부터 처음부터 다시 시작하는 이탈 스트레스를 방지하기 위해,
-        /// 짧은 암전 충격 연출 후 현재 층의 도착 체크포인트로 즉시 리스폰합니다(수집 키카드 유지).
+        /// 괴물에게 포착되었을 때 충격 연출(피격 줌·사운드·암전) 후 전용 GameOver UI를 표시해
+        /// 사망 사유와 함께 체크포인트 재도전 / 타이틀 복귀 선택지를 제공합니다.
         /// </summary>
-        private IEnumerator FloorCheckpointRespawnRoutine()
+        private IEnumerator FloorPlayerDeathSequenceRoutine()
         {
             isRespawning = true;
             if (player != null)
             {
                 player.CanMove = false;
+                player.TriggerFirstEncounterZoom(0.75f);
             }
 
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 1.0f, 0.85f, 0.92f);
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.78f, 0.86f);
+            HUDController.Instance?.ClearMonologue();
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 1.0f, 0.84f, 0.92f);
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.76f, 0.84f);
 
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm != null)
             {
-                yield return ftm.PlayExternalFade(0.0f, 1.0f, 0.32f);
+                yield return ftm.PlayExternalFade(0.0f, 1.0f, 0.42f);
             }
             else
             {
-                yield return new WaitForSecondsRealtime(0.35f);
+                yield return new WaitForSecondsRealtime(0.42f);
             }
 
+            bool caughtByProximity = runtimeMonster != null && runtimeMonster.LastCatchWasProximity;
+            string causeOfDeath = caughtByProximity
+                ? "변이체와 너무 가까이 접촉(1.5m 이내)하여 포착되었습니다.\n정면 사각지대 안에서도 적정 안전 거리를 유지하세요."
+                : "변이체의 좌우 측면 시야(±20°~160°)에 노출되어 포착되었습니다.\n정면 중앙 사각지대(±20°)나 책상·엄폐물 뒤 웅크리기를 활용하세요.";
+
+            PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
+            if (overlay != null)
+            {
+                overlay.ShowGameOver(causeOfDeath, HandleGameOverRetrySelected);
+            }
+            else
+            {
+                StartCoroutine(FloorCheckpointResumeAfterGameOverRoutine());
+            }
+        }
+
+        private void HandleGameOverRetrySelected()
+        {
+            StartCoroutine(FloorCheckpointResumeAfterGameOverRoutine());
+        }
+
+        /// <summary>
+        /// GameOver UI에서 '체크포인트 재도전'을 선택했을 때 수집 키카드·단서를 유지한 채
+        /// 현재 층 도착 지점으로 안전하게 복귀시킵니다.
+        /// </summary>
+        private IEnumerator FloorCheckpointResumeAfterGameOverRoutine()
+        {
+            isRespawning = true;
+
             TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            if (player != null)
+            {
+                player.CanMove = false;
+                player.SetMutationStageByFloor((int)activeFloor, false);
+            }
+
             if (runtimeMonster != null && !runtimeMonster.IsDefeated)
             {
                 runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
             }
 
-            HUDController.Instance?.ShowMonologue("측면 시야에 들켰어... 괴물의 정면 사각지대(±20°)나 엄폐물을 이용해 피해야 해.", 4.8f);
-
-            yield return new WaitForSecondsRealtime(0.25f);
-
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm != null)
             {
                 yield return ftm.PlayExternalFade(1.0f, 0.0f, 0.40f);
+            }
+            else
+            {
+                yield return new WaitForSecondsRealtime(0.20f);
             }
 
             if (player != null)
@@ -968,6 +1011,7 @@ namespace Scotoma.Core
                 player.CanMove = Cursor.lockState == CursorLockMode.Locked;
             }
 
+            HUDController.Instance?.ShowMonologue("측면 시야를 피하고 괴물의 정면 사각지대(±20°)나 엄폐물을 활용하자.", 4.6f);
             isRespawning = false;
         }
 
