@@ -37,14 +37,16 @@ namespace Scotoma.Core
         public FacilityPowerState PowerState;
 
         // 인벤토리 플래그
-        public bool HasLobby1FKeycard;     // 1F 로비 키카드 (직원 게이트 통과 + 2F 엘리베이터 겸용)
-        public bool HasFloor2To3FKeycard;  // 2F 연구실 획득 -> 3F행 키카드
-        public bool HasFloor3To4FKeycard;  // 3F 실험실 획득 -> 4F행 키카드
-        public bool HasMainEntrancePass;   // 4F 병실 획득 -> 1F 정문 출입증
-        public bool HasNecrosisSyringe;    // 변이 세포 괴사 약물 주사기 (4F 괴물 처치용)
-        public bool HasRooftopEscapeKey;   // 4F 괴물 처치 후 획득 -> 옥상 탈출 열쇠
+        public bool HasBasementDoorKey;     // 1F 상점 구역 획득 -> 지하 전기실 입구 물리 열쇠
+        public bool HasLobby1FKeycard;      // 1F 로비 키카드 (직원 게이트 통과 + 2F 엘리베이터 겸용)
+        public bool HasFloor2To3FKeycard;   // 2F 연구실 획득 -> 3F행 키카드
+        public bool HasFloor3To4FKeycard;   // 3F 실험실 획득 -> 4F행 키카드
+        public bool HasMainEntrancePass;    // 4F 병실 획득 -> 1F 정문 관리자 마스터 패스
+        public bool HasNecrosisSyringe;     // 변이 세포 괴사 약물 주사기 (4F 괴물 처치용)
+        public bool HasRooftopEscapeKey;    // 4F 괴물 처치 후 획득 -> 옥상 탈출 열쇠
 
         // 스토리 / 월드 이벤트 플래그
+        public bool IsBasementDoorUnlocked;
         public bool HasBasementStairCollapsed;
         public bool IsStaffGateUnlockedAfterPower;
         public bool IsEmergencyStairwellUnlocked;
@@ -59,12 +61,14 @@ namespace Scotoma.Core
             {
                 CurrentFloor = FacilityFloor.Lobby1F,
                 PowerState = FacilityPowerState.InitialBlackout,
+                HasBasementDoorKey = false,
                 HasLobby1FKeycard = false,
                 HasFloor2To3FKeycard = false,
                 HasFloor3To4FKeycard = false,
                 HasMainEntrancePass = false,
                 HasNecrosisSyringe = false,
                 HasRooftopEscapeKey = false,
+                IsBasementDoorUnlocked = false,
                 HasBasementStairCollapsed = false,
                 IsStaffGateUnlockedAfterPower = false,
                 IsEmergencyStairwellUnlocked = false,
@@ -509,6 +513,9 @@ namespace Scotoma.Core
                 case KeycardRole.Rooftop_EscapeKey:
                     progress.HasRooftopEscapeKey = true;
                     break;
+                case KeycardRole.Lobby1F_BasementDoorKey:
+                    progress.HasBasementDoorKey = true;
+                    break;
             }
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
@@ -533,6 +540,13 @@ namespace Scotoma.Core
             {
                 progress.IsEmergencyStairwellUnlocked = true;
             }
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordBasementDoorUnlocked()
+        {
+            progress.IsBasementDoorUnlocked = true;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
