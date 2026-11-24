@@ -97,6 +97,7 @@ namespace Scotoma.Player
         private CharacterController characterController;
         private BasementMapTraversal basementTraversal;
         private PlayerFlashlightController flashlightController;
+        private bool isEntranceLobbyScene = false;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
@@ -198,6 +199,7 @@ namespace Scotoma.Player
         {
             characterController = GetComponent<CharacterController>();
             basementTraversal = GetComponent<BasementMapTraversal>();
+            isEntranceLobbyScene = gameObject.scene.name == "Entrance_Lobby";
             initialMutationStage = mutationStage;
 
             if (playerCamera == null)
@@ -648,7 +650,7 @@ namespace Scotoma.Player
             Vector3 p = transform.position;
 
             // Entrance_Lobby 전용 좌표 보정: 천장 환풍구 덕트/지하 철계단실(금속) 및 1층 현관 입구 매트
-            if (gameObject.scene.name == "Entrance_Lobby")
+            if (isEntranceLobbyScene)
             {
                 if (p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f))
                 {

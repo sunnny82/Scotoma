@@ -25,18 +25,7 @@ namespace Scotoma.Core
     public class GameManager : MonoBehaviour
     {
         private static GameManager instance;
-        public static GameManager Instance
-        {
-            get
-            {
-                if (instance == null)
-                {
-                    instance = FindAnyObjectByType<GameManager>();
-                }
-                return instance;
-            }
-            private set => instance = value;
-        }
+        public static GameManager Instance => instance;
 
         public event Action<GameState> OnStateChanged;
         public event Action<int> OnKeycardCountChanged;
@@ -86,16 +75,24 @@ namespace Scotoma.Core
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
+            if (instance != null && instance != this)
             {
                 Destroy(gameObject);
                 return;
             }
 
-            Instance = this;
+            instance = this;
 
             CacheSpawnPoints();
             CacheInteractables();
+        }
+
+        private void OnDestroy()
+        {
+            if (instance == this)
+            {
+                instance = null;
+            }
         }
 
         private void Start()
