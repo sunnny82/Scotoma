@@ -65,6 +65,7 @@ namespace Scotoma.Player
         private Vector3 deployedLadderPosition;
         private Vector3 deployedLadderScale;
         private bool returnExitOpened;
+        private Coroutine activeTraversalCoroutine;
         private Coroutine hatchFallCoroutine;
         private readonly Transform[] runtimeDebris = new Transform[4];
 
@@ -165,6 +166,8 @@ namespace Scotoma.Player
 
         public bool SetCrouched(bool value)
         {
+            if (value == crouched) return true;
+
             if (!value && crouched)
             {
                 Vector3 p = transform.position + Vector3.up * 0.05f;
@@ -188,12 +191,21 @@ namespace Scotoma.Player
             return true;
         }
 
+        private void StartTrackedTraversal(IEnumerator routine)
+        {
+            if (activeTraversalCoroutine != null)
+            {
+                StopCoroutine(activeTraversalCoroutine);
+            }
+            activeTraversalCoroutine = StartCoroutine(routine);
+        }
+
         public bool TryRide()
         {
             if (busy || isClimbingLadder || rearServiceLadder || liftCar == null) return false;
             Vector3 local = transform.position - liftCar.position;
             if (Mathf.Abs(local.x) > 0.82f || Mathf.Abs(local.z) > 1.05f || Mathf.Abs(local.y) > 0.2f) return false;
-            StartCoroutine(Ride(LiftAtUpper ? lowerCabPosition : upperCabPosition));
+            StartTrackedTraversal(Ride(LiftAtUpper ? lowerCabPosition : upperCabPosition));
             return true;
         }
 
@@ -210,7 +222,7 @@ namespace Scotoma.Player
             bool fromBottom = lowerDist <= upperDist;
             if (!IsFacingLadderInteractPoint(fromBottom)) return false;
 
-            StartCoroutine(MountLadderRoutine(fromBottom));
+            StartTrackedTraversal(MountLadderRoutine(fromBottom));
             return true;
         }
 
@@ -236,7 +248,7 @@ namespace Scotoma.Player
                 if (Vector3.Dot(eye.forward, toHatch) < 0.65f) return false;
             }
 
-            StartCoroutine(BreakVentHatchRoutine());
+            StartTrackedTraversal(BreakVentHatchRoutine());
             return true;
         }
 
@@ -886,8 +898,17 @@ namespace Scotoma.Player
         public void ResetTraversal()
         {
             bool interrupted = busy || isClimbingLadder;
+            if (activeTraversalCoroutine != null)
+            {
+                StopCoroutine(activeTraversalCoroutine);
+                activeTraversalCoroutine = null;
+            }
+            if (hatchFallCoroutine != null)
+            {
+                StopCoroutine(hatchFallCoroutine);
+                hatchFallCoroutine = null;
+            }
             StopAllCoroutines();
-            hatchFallCoroutine = null;
             busy = false;
             isClimbingLadder = false;
             controller.enabled = true;

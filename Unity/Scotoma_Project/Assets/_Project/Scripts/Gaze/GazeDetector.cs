@@ -67,6 +67,7 @@ namespace Scotoma.Gaze
         [SerializeField] private bool isOccluded = false;
 
         private readonly RaycastHit[] losHitBuffer = new RaycastHit[12];
+        private Transform cachedPlayerRoot;
         private int lastEvaluatedFrame = -1;
 
         // 신규 프로퍼티 (괴물 기준 시야 및 근접 판정)
@@ -121,6 +122,7 @@ namespace Scotoma.Gaze
 
         private void Awake()
         {
+            cachedPlayerRoot = transform.root;
             if (playerCamera == null)
             {
                 playerCamera = Camera.main;
@@ -231,13 +233,14 @@ namespace Scotoma.Gaze
             {
                 Vector3 rayOrigin = cameraPos + dirPlayerToMonster3D * 0.15f;
                 float rayDist = dist3D - 0.15f;
+                Transform playerRoot = cachedPlayerRoot != null ? cachedPlayerRoot : transform.root;
                 int hitCount = Physics.RaycastNonAlloc(rayOrigin, dirPlayerToMonster3D, losHitBuffer, rayDist, ~0, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < hitCount; i++)
                 {
                     Transform hitTransform = losHitBuffer[i].transform;
                     if (hitTransform == null) continue;
                     if (hitTransform == monsterTarget || hitTransform.IsChildOf(monsterTarget)) continue;
-                    if (hitTransform == transform.root || hitTransform.IsChildOf(transform.root)) continue;
+                    if (hitTransform == playerRoot || hitTransform.IsChildOf(playerRoot)) continue;
                     if (hitTransform.TryGetComponent<Keycard>(out _) || hitTransform.TryGetComponent<NecrosisSyringePickup>(out _)) continue;
 
                     isOccluded = true;
