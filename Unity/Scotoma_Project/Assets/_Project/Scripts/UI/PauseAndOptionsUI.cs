@@ -212,17 +212,8 @@ namespace Scotoma.UI
                 instance = null;
             }
 
-            if (titleFont != null)
-            {
-                Destroy(titleFont);
-                titleFont = null;
-            }
-
-            if (bodyFont != null)
-            {
-                Destroy(bodyFont);
-                bodyFont = null;
-            }
+            titleFont = null;
+            bodyFont = null;
 
             if (brightnessProfile != null)
             {
@@ -1027,12 +1018,10 @@ namespace Scotoma.UI
 
             gameObject.AddComponent<GraphicRaycaster>();
 
-            string[] fontCandidates = { "Malgun Gothic", "맑은 고딕", "AppleGothic", "NanumGothic", "Arial" };
-            titleFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 32);
-            bodyFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 20);
-            Font fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Font useTitle = titleFont != null ? titleFont : fallback;
-            Font useBody = bodyFont != null ? bodyFont : fallback;
+            titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            bodyFont = ScotomaUiTheme.GetTerminalFont(false);
+            Font useTitle = titleFont;
+            Font useBody = bodyFont;
 
             backdropRoot = new GameObject("PauseAndOptions_Backdrop");
             backdropRoot.transform.SetParent(transform, false);
@@ -1043,7 +1032,8 @@ namespace Scotoma.UI
             backdropRt.offsetMax = Vector2.zero;
 
             Image dim = backdropRoot.AddComponent<Image>();
-            dim.color = new Color(0.03f, 0.04f, 0.06f, 0.80f);
+            dim.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
+            dim.color = Color.white;
 
             pauseMainPanel = BuildPauseMainPanel(backdropRoot.transform, useTitle, useBody);
             optionsPanel = BuildOptionsPanel(backdropRoot.transform, useTitle, useBody);
@@ -1332,11 +1322,17 @@ namespace Scotoma.UI
             rt.sizeDelta = new Vector2(width, height);
 
             Image bg = card.AddComponent<Image>();
-            bg.color = new Color(0.06f, 0.08f, 0.10f, 0.95f);
+            bg.sprite = ScotomaUiTheme.GetTerminalPanelSprite();
+            bg.type = Image.Type.Sliced;
+            bg.color = Color.white;
 
             Outline outline = card.AddComponent<Outline>();
-            outline.effectColor = borderColor;
-            outline.effectDistance = new Vector2(2.0f, -2.0f);
+            outline.effectColor = new Color(borderColor.r, borderColor.g, borderColor.b, 0.52f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Shadow shadow = card.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.72f);
+            shadow.effectDistance = new Vector2(8.0f, -10.0f);
 
             VerticalLayoutGroup layout = card.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(40, 40, 32, 30);
@@ -1506,6 +1502,8 @@ namespace Scotoma.UI
             btnObj.transform.SetParent(parent, false);
 
             Image bg = btnObj.AddComponent<Image>();
+            bg.sprite = ScotomaUiTheme.GetHorrorButtonSprite();
+            bg.type = Image.Type.Sliced;
             bg.color = Color.white;
 
             Button btn = btnObj.AddComponent<Button>();
