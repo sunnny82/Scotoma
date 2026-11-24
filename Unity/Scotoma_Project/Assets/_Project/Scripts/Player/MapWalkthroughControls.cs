@@ -63,7 +63,18 @@ namespace Scotoma.Player
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (!hasFocus && !PauseAndOptionsUI.IsOpen && !DocumentReaderUI.IsReading && !BreakerPuzzleUI.IsOpen) SetCaptured(false);
+            if (!hasFocus && !PauseAndOptionsUI.IsOpen && !DocumentReaderUI.IsReading)
+            {
+                PauseAndOptionsUI pauseUi = PauseAndOptionsUI.EnsureInstance();
+                if (pauseUi != null)
+                {
+                    pauseUi.HandleApplicationFocusLost();
+                }
+                else
+                {
+                    SetCaptured(false);
+                }
+            }
         }
 
         private void OnDisable()

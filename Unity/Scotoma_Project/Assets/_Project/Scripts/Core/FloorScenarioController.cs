@@ -208,11 +208,8 @@ namespace Scotoma.Core
                 playerCamera = Camera.main;
             }
 
-            if (player.GetComponent<MapWalkthroughControls>() == null && GameManager.Instance == null)
-            {
-                player.gameObject.AddComponent<MapWalkthroughControls>();
-            }
-
+            // (G1-07) 2F/3F/4F에서는 개발·맵탐색용 MapWalkthroughControls를 자동 주입하지 않고
+            // PlayerController 및 PauseAndOptionsUI가 정식 커서 캡처·포커스 일시정지를 통합 제어합니다.
             PlayerInteractor interactor = player.GetComponent<PlayerInteractor>();
             if (interactor == null)
             {
