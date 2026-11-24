@@ -101,10 +101,6 @@ namespace Scotoma.Core
         private Transform basementDoorPivot;
         private BoxCollider basementDoorCollider;
         private bool basementDoorAnimating = false;
-        private GameObject originalStaticElectricalDoor;
-        private bool originalStaticElectricalDoorActive = true;
-        private GameObject originalStaticElectricalDoorHandle;
-        private bool originalStaticElectricalDoorHandleActive = true;
         private Light mainEntrancePadLedLight;
         private Material mainEntrancePadScreenMat;
         private readonly List<UnityEngine.Object> runtimePropDisposables = new List<UnityEngine.Object>(32);
@@ -117,7 +113,7 @@ namespace Scotoma.Core
         private Light emergencyStairLedLight;
         private Light blackoutReceptionWashLight;
         private Light blackoutBasementGuideLight;
-        private Vector3 mainBreakerPanelCenter = new Vector3(-24.85f, -1.85f, 15.05f);
+        private Vector3 mainBreakerPanelCenter = new Vector3(-24.47f, -1.85f, 11.11f);
         private float gateLedPulseTimer = 0.0f;
         private float elevatorLedPulseTimer = 0.0f;
         private float breakerGuidePulseTimer = 0.0f;
@@ -428,63 +424,57 @@ namespace Scotoma.Core
                 receptionKeycardPosition = new Vector3(b.center.x, b.max.y + 0.012f, b.center.z);
             }
 
-            // 0-0. 로비 동쪽 상점 카운터(Shop_Checkout_Counter) 경계 기반 지하실 물리 열쇠 배치 좌표 자동 정합 (#10)
-            GameObject shopCounter = GameObject.Find("Shop_Checkout_Counter");
-            if (shopCounter != null)
+            // 0-0. 로비 동쪽 상점 지하실 열쇠 앵커 또는 카운터(Shop_Checkout_Counter) 경계 기반 좌표 자동 정합 (#10)
+            GameObject shopKeyAnchor = GameObject.Find("Shop_BasementKey_Anchor");
+            if (shopKeyAnchor != null)
             {
-                Renderer[] counterRends = shopCounter.GetComponentsInChildren<Renderer>(true);
-                bool hasCounterBounds = false;
-                Bounds cb = new Bounds();
-                for (int i = 0; i < counterRends.Length; i++)
+                basementDoorKeyPosition = shopKeyAnchor.transform.position;
+            }
+            else
+            {
+                GameObject shopCounter = GameObject.Find("Shop_Checkout_Counter");
+                if (shopCounter != null)
                 {
-                    if (counterRends[i] == null) continue;
-                    if (!hasCounterBounds)
+                    Renderer[] counterRends = shopCounter.GetComponentsInChildren<Renderer>(true);
+                    bool hasCounterBounds = false;
+                    Bounds cb = new Bounds();
+                    for (int i = 0; i < counterRends.Length; i++)
                     {
-                        cb = counterRends[i].bounds;
-                        hasCounterBounds = true;
-                    }
-                    else
-                    {
-                        cb.Encapsulate(counterRends[i].bounds);
-                    }
-                }
-                if (hasCounterBounds)
-                {
-                    float keyX = Mathf.Lerp(cb.min.x, cb.max.x, 0.45f);
-                    float keyZ = Mathf.Clamp(cb.center.z + 0.45f, cb.min.z + 0.18f, cb.max.z - 0.18f);
-
-                    GameObject cashRegister = GameObject.Find("Shop_Cash_Register");
-                    if (cashRegister != null)
-                    {
-                        Renderer regRend = cashRegister.GetComponentInChildren<Renderer>(true);
-                        if (regRend != null)
+                        if (counterRends[i] == null) continue;
+                        if (!hasCounterBounds)
                         {
-                            Vector3 regCenter = regRend.bounds.center;
-                            float dx = keyX - regCenter.x;
-                            float dz = keyZ - regCenter.z;
-                            if (dx * dx + dz * dz < 0.16f)
-                            {
-                                keyZ = Mathf.Clamp(cb.center.z - 0.48f, cb.min.z + 0.18f, cb.max.z - 0.18f);
-                            }
+                            cb = counterRends[i].bounds;
+                            hasCounterBounds = true;
+                        }
+                        else
+                        {
+                            cb.Encapsulate(counterRends[i].bounds);
                         }
                     }
+                    if (hasCounterBounds)
+                    {
+                        float keyX = Mathf.Lerp(cb.min.x, cb.max.x, 0.45f);
+                        float keyZ = Mathf.Clamp(cb.center.z + 0.45f, cb.min.z + 0.18f, cb.max.z - 0.18f);
 
-                    basementDoorKeyPosition = new Vector3(keyX, cb.max.y + 0.008f, keyZ);
+                        GameObject cashRegister = GameObject.Find("Shop_Cash_Register");
+                        if (cashRegister != null)
+                        {
+                            Renderer regRend = cashRegister.GetComponentInChildren<Renderer>(true);
+                            if (regRend != null)
+                            {
+                                Vector3 regCenter = regRend.bounds.center;
+                                float dx = keyX - regCenter.x;
+                                float dz = keyZ - regCenter.z;
+                                if (dx * dx + dz * dz < 0.16f)
+                                {
+                                    keyZ = Mathf.Clamp(cb.center.z - 0.48f, cb.min.z + 0.18f, cb.max.z - 0.18f);
+                                }
+                            }
+                        }
+
+                        basementDoorKeyPosition = new Vector3(keyX, cb.max.y + 0.008f, keyZ);
+                    }
                 }
-            }
-
-            // 기존 열려 고정된 지하실 정적 문짝은 런타임 경첩 잠금 철문으로 깔끔하게 교체 (종료 시 원복)
-            originalStaticElectricalDoor = GameObject.Find("Electrical_Door_Open");
-            if (originalStaticElectricalDoor != null)
-            {
-                originalStaticElectricalDoorActive = originalStaticElectricalDoor.activeSelf;
-                originalStaticElectricalDoor.SetActive(false);
-            }
-            originalStaticElectricalDoorHandle = GameObject.Find("Electrical_Door_Handle");
-            if (originalStaticElectricalDoorHandle != null)
-            {
-                originalStaticElectricalDoorHandleActive = originalStaticElectricalDoorHandle.activeSelf;
-                originalStaticElectricalDoorHandle.SetActive(false);
             }
 
             // 0-1. 지하 주분전반(Electrical_Main_Distribution) 실제 경계 기반 중심 좌표 자동 정합
@@ -656,22 +646,59 @@ namespace Scotoma.Core
             runtimeStairCollapseBlocker.size = new Vector3(1.8f, 2.4f, 2.4f);
             runtimeStairCollapseBlocker.enabled = false;
 
-            // 2-1. 1층 정문 우측 생체·카드 출입 패드 스탠드 (#5)
-            ScotomaPropFactory.CreateMainEntranceReaderPad(
-                transform,
-                new Vector3(1.92f, 0.0f, -3.72f),
-                Quaternion.identity,
-                runtimePropDisposables,
-                out mainEntrancePadLedLight,
-                out mainEntrancePadScreenMat);
+            // 2-1. 1층 정문 우측 생체·카드 출입 패드 스탠드 바인딩 (씬 영구 배치 프리팹 우선, 미배치 시 런타임 폴백, #5)
+            GameObject sceneReaderPad = GameObject.Find("MainEntrance_CardReaderPad");
+            if (sceneReaderPad != null)
+            {
+                mainEntrancePadLedLight = sceneReaderPad.GetComponentInChildren<Light>(true);
+                Transform screenTf = sceneReaderPad.transform.Find("BiometricScreen");
+                Transform ledBarTf = sceneReaderPad.transform.Find("StatusLedBar");
+                if (screenTf != null && screenTf.TryGetComponent<Renderer>(out Renderer screenRend) && screenRend.sharedMaterial != null)
+                {
+                    mainEntrancePadScreenMat = new Material(screenRend.sharedMaterial);
+                    runtimePropDisposables.Add(mainEntrancePadScreenMat);
+                    screenRend.sharedMaterial = mainEntrancePadScreenMat;
+                    if (ledBarTf != null && ledBarTf.TryGetComponent<Renderer>(out Renderer barRend))
+                    {
+                        barRend.sharedMaterial = mainEntrancePadScreenMat;
+                    }
+                }
+                mainEntrancePadCenter = sceneReaderPad.transform.position + new Vector3(0.0f, 1.24f, 0.07f);
+            }
+            else
+            {
+                ScotomaPropFactory.CreateMainEntranceReaderPad(
+                    transform,
+                    new Vector3(1.92f, 0.0f, -3.72f),
+                    Quaternion.identity,
+                    runtimePropDisposables,
+                    out mainEntrancePadLedLight,
+                    out mainEntrancePadScreenMat);
+            }
 
-            // 2-2. 로비 서쪽 지하실 입구 잠금 철문 & 안내 메모 (#10)
-            ScotomaPropFactory.CreateBasementLockedDoor(
-                transform,
-                new Vector3(-10.15f, 0.0f, 13.32f),
-                runtimePropDisposables,
-                out basementDoorPivot,
-                out basementDoorCollider);
+            // 2-2. 로비 서쪽 지하실 입구 잠금 철문 바인딩 (씬 영구 배치 프리팹 우선, 미배치 시 런타임 폴백, #10)
+            GameObject sceneBasementDoor = GameObject.Find("Basement_Entrance_Door");
+            if (sceneBasementDoor != null)
+            {
+                basementDoorPivot = sceneBasementDoor.transform;
+                Transform leafTf = sceneBasementDoor.transform.Find("SteelDoorLeaf");
+                basementDoorCollider = leafTf != null
+                    ? leafTf.GetComponent<BoxCollider>()
+                    : sceneBasementDoor.GetComponentInChildren<BoxCollider>(true);
+                if (leafTf != null && leafTf.TryGetComponent<Renderer>(out Renderer leafRend))
+                {
+                    basementDoorCenter = leafRend.bounds.center;
+                }
+            }
+            else
+            {
+                ScotomaPropFactory.CreateBasementLockedDoor(
+                    transform,
+                    new Vector3(-10.15f, 0.0f, 13.32f),
+                    runtimePropDisposables,
+                    out basementDoorPivot,
+                    out basementDoorCollider);
+            }
 
             // 3. 다이에제틱 단말기 LED 표시등 및 1차 정전 시인성 유도등
             gateReaderLedLight = CreateDiegeticLed("Runtime_GateReader_LED", new Vector3(5.05f, 1.08f, 9.72f), Color.clear);
@@ -1549,9 +1576,8 @@ namespace Scotoma.Core
             {
                 if (currentPowerState == FacilityPowerState.InitialBlackout)
                 {
-                    // 1. 대형 주분전반(Electrical_Main_Distribution): 스위치 부하 밸런싱 퍼즐 실행 대상
-                    if (IsAimingAtTarget(camPos, camFwd, mainBreakerPanelCenter, 2.65f, 0.72f, 0.88f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-24.85f, -1.85f, 15.05f), 2.65f, 0.72f, 0.88f))
+                    // 1. 대형 주분전반(Electrical_Main_Distribution): 씬 실측 경계 중심 기준 스위치 부하 밸런싱 퍼즐 실행 대상
+                    if (IsAimingAtTarget(camPos, camFwd, mainBreakerPanelCenter, 2.65f, 0.72f, 0.88f))
                     {
                         isAvailableToUse = true;
                         return LobbyLookTarget.BasementBreakerPanel;
@@ -1993,14 +2019,13 @@ namespace Scotoma.Core
                 staffGateLeaf.rotation = staffGateLeafOpenRot;
             }
 
-            if (originalStaticElectricalDoor != null)
+            if (basementDoorPivot != null)
             {
-                originalStaticElectricalDoor.SetActive(originalStaticElectricalDoorActive);
+                basementDoorPivot.localRotation = Quaternion.identity;
             }
-
-            if (originalStaticElectricalDoorHandle != null)
+            if (basementDoorCollider != null)
             {
-                originalStaticElectricalDoorHandle.SetActive(originalStaticElectricalDoorHandleActive);
+                basementDoorCollider.enabled = true;
             }
         }
     }
