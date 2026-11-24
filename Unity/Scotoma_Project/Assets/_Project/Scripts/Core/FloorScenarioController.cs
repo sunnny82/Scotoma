@@ -575,7 +575,7 @@ namespace Scotoma.Core
                 runtimeMonster.enabled = false;
                 waitingForFirstEncounter = true;
                 firstEncounterDelayTimer = 1.05f;
-                StartCoroutine(ShowDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 4층행 키카드를 찾아야 해.", 0.35f, 4.4f));
+                StartCoroutine(ShowDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 내 변이를 멈출 괴사 약물과 4층행 키카드를 찾아야 해.", 0.35f, 5.2f));
             }
             else
             {
@@ -679,13 +679,13 @@ namespace Scotoma.Core
             {
                 int blindDeg = Mathf.RoundToInt(ScotomaUserSettings.CurrentDifficultyProfile.FrontBlindHalfAngle);
                 string line = progress.HasNecrosisSyringe
-                    ? $"옥상 열쇠는 격리실 괴물에게 있어... 정면 사각지대(±{blindDeg}°)에서 [E] 키로 괴사 주사기를 주입해 처치하자."
-                    : "격리실 괴물을 쓰러뜨려 옥상 열쇠를 얻어야 해. 먼저 간호 스테이션 쪽에서 괴사 약물 주사기를 찾자.";
-                StartCoroutine(ShowDelayedMonologue(line, 0.45f, 5.4f));
+                    ? $"2차 정전이라 어둡지만 [F] 손전등을 켜면 괴물 측면 시야에 더 멀리서 들켜. 정면 사각지대(±{blindDeg}°)에서 [E]로 주사해 처치하자!"
+                    : "격리실 괴물을 쓰러뜨려 옥상 열쇠를 얻어야 해. 먼저 간호 스테이션 카운터에서 괴사 약물 주사기부터 챙기자.";
+                StartCoroutine(ShowDelayedMonologue(line, 0.45f, 5.8f));
             }
             else
             {
-                StartCoroutine(ShowDelayedMonologue("숨이 막히고 어지러워... 오래 달릴 수 없어. 간호기록실에서 1층 정문 출입증을 찾아야 해.", 0.45f, 5.2f));
+                StartCoroutine(ShowDelayedMonologue("숨이 막히고 어지러워... 오래 달릴 수 없어. 간호기록실에서 1층 정문 관리자 마스터 패스를 찾아 내려가자.", 0.45f, 5.6f));
             }
         }
 
@@ -1047,7 +1047,7 @@ namespace Scotoma.Core
             }
             else if (card.Role == KeycardRole.Floor4_MainEntrancePass)
             {
-                HUDController.Instance?.ShowMonologue("1층 로비 정문 출입증을 얻었다! 엘리베이터로 1층에 내려가 정문으로 탈출하자.", 4.8f);
+                HUDController.Instance?.ShowMonologue("1층 정문 관리자 마스터 패스를 확보했다! 엘리베이터로 1층 로비에 내려가 정문 출입 패드에 태그하자.", 5.4f);
             }
         }
 
