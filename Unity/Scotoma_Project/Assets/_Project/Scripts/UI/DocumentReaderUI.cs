@@ -113,17 +113,8 @@ namespace Scotoma.UI
                 scotomaDiagramTexture = null;
             }
 
-            if (runtimeTitleFont != null)
-            {
-                Destroy(runtimeTitleFont);
-                runtimeTitleFont = null;
-            }
-
-            if (runtimeBodyFont != null)
-            {
-                Destroy(runtimeBodyFont);
-                runtimeBodyFont = null;
-            }
+            runtimeTitleFont = null;
+            runtimeBodyFont = null;
         }
 
         private void Update()
@@ -374,13 +365,12 @@ namespace Scotoma.UI
 
             gameObject.AddComponent<GraphicRaycaster>();
 
-            string[] fontCandidates = { "Malgun Gothic", "맑은 고딕", "AppleGothic", "NanumGothic", "Arial" };
-            runtimeTitleFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 30);
-            runtimeBodyFont = Font.CreateDynamicFontFromOSFont(fontCandidates, 22);
-            Font fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            runtimeTitleFont = ScotomaUiTheme.GetDocumentFont(true);
+            runtimeBodyFont = ScotomaUiTheme.GetDocumentFont(false);
+            Font stampMetaFont = ScotomaUiTheme.GetTerminalFont(true);
 
-            Font titleFont = runtimeTitleFont != null ? runtimeTitleFont : fallbackFont;
-            Font bodyFont = runtimeBodyFont != null ? runtimeBodyFont : fallbackFont;
+            Font titleFont = runtimeTitleFont;
+            Font bodyFont = runtimeBodyFont;
 
             panelRoot = new GameObject("DocumentReader_Backdrop");
             panelRoot.transform.SetParent(transform, false);
@@ -396,10 +386,11 @@ namespace Scotoma.UI
             rootCanvasGroup.interactable = false;
 
             Image dimImg = panelRoot.AddComponent<Image>();
-            dimImg.color = new Color(0.03f, 0.04f, 0.05f, 0.78f);
+            dimImg.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
+            dimImg.color = Color.white;
             dimImg.raycastTarget = true;
 
-            // 기밀 문서 페이퍼 카드 (도식 유무에 따라 높이 동적 조정: 620px / 900px)
+            // 에이징 임상 기밀 서류 카드 (종이 질감·습기 얼룩·접힘선·여백선 적용)
             GameObject cardObj = new GameObject("Dossier_PaperCard");
             cardObj.transform.SetParent(panelRoot.transform, false);
             cardRectTransform = cardObj.AddComponent<RectTransform>();
@@ -410,36 +401,53 @@ namespace Scotoma.UI
             cardRectTransform.sizeDelta = new Vector2(880.0f, 620.0f);
 
             Image cardBg = cardObj.AddComponent<Image>();
-            cardBg.color = new Color(0.90f, 0.88f, 0.82f, 0.98f);
+            cardBg.sprite = ScotomaUiTheme.GetAgedDossierPaperSprite();
+            cardBg.color = Color.white;
             cardBg.raycastTarget = false;
 
-            Outline cardOutline = cardObj.AddComponent<Outline>();
-            cardOutline.effectColor = new Color(0.18f, 0.21f, 0.23f, 0.90f);
-            cardOutline.effectDistance = new Vector2(3.0f, -3.0f);
+            Shadow cardShadow = cardObj.AddComponent<Shadow>();
+            cardShadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.72f);
+            cardShadow.effectDistance = new Vector2(10.0f, -12.0f);
 
             VerticalLayoutGroup layout = cardObj.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(52, 52, 40, 34);
-            layout.spacing = 14.0f;
+            layout.padding = new RectOffset(68, 54, 42, 34);
+            layout.spacing = 12.0f;
             layout.childAlignment = TextAnchor.UpperLeft;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            // 1. 기밀 스탬프 헤더
-            stampText = CreateStyledText(cardObj.transform, "StampText", bodyFont, 17, FontStyle.Bold, new Color(0.62f, 0.14f, 0.14f, 1.0f), TextAnchor.MiddleLeft, 26.0f);
+            // 1. 기밀 스탬프 헤더 (붉은 도장 테두리 배지)
+            GameObject stampBox = new GameObject("ClassifiedStampBox");
+            stampBox.transform.SetParent(cardObj.transform, false);
+            Image stampBoxBg = stampBox.AddComponent<Image>();
+            stampBoxBg.color = new Color(0.52f, 0.10f, 0.09f, 0.10f);
+            stampBoxBg.raycastTarget = false;
+            Outline stampOutline = stampBox.AddComponent<Outline>();
+            stampOutline.effectColor = ScotomaUiTheme.StampCrimson;
+            stampOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            HorizontalLayoutGroup stampHl = stampBox.AddComponent<HorizontalLayoutGroup>();
+            stampHl.padding = new RectOffset(12, 12, 4, 4);
+            stampHl.childControlWidth = true;
+            stampHl.childControlHeight = true;
+            stampHl.childForceExpandWidth = true;
+            LayoutElement stampBoxLe = stampBox.AddComponent<LayoutElement>();
+            stampBoxLe.preferredHeight = 32.0f;
 
-            // 2. 문서 제목
-            titleText = CreateStyledText(cardObj.transform, "TitleText", titleFont, 29, FontStyle.Bold, new Color(0.10f, 0.12f, 0.15f, 1.0f), TextAnchor.MiddleLeft, 44.0f);
+            stampText = CreateStyledText(stampBox.transform, "StampText", stampMetaFont, 15, FontStyle.Bold, ScotomaUiTheme.StampCrimson, TextAnchor.MiddleLeft, 24.0f);
+
+            // 2. 문서 제목 (명조체)
+            titleText = CreateStyledText(cardObj.transform, "TitleText", titleFont, 28, FontStyle.Bold, ScotomaUiTheme.InkCharcoal, TextAnchor.MiddleLeft, 44.0f);
 
             // 3. 메타데이터(문서번호·작성자·구역)
-            metaText = CreateStyledText(cardObj.transform, "MetaText", bodyFont, 17, FontStyle.Normal, new Color(0.32f, 0.35f, 0.38f, 1.0f), TextAnchor.MiddleLeft, 28.0f);
+            metaText = CreateStyledText(cardObj.transform, "MetaText", stampMetaFont, 15, FontStyle.Normal, ScotomaUiTheme.InkMuted, TextAnchor.MiddleLeft, 24.0f);
 
-            // 4. 구분선
+            // 4. 구분선 (잉크 먹선)
             GameObject divider = new GameObject("HeaderDivider");
             divider.transform.SetParent(cardObj.transform, false);
             Image divImg = divider.AddComponent<Image>();
-            divImg.color = new Color(0.24f, 0.27f, 0.30f, 0.55f);
+            divImg.color = new Color(0.18f, 0.16f, 0.14f, 0.58f);
             divImg.raycastTarget = false;
             LayoutElement divLe = divider.AddComponent<LayoutElement>();
             divLe.minHeight = 2.0f;

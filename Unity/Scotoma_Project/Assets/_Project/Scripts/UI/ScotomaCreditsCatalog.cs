@@ -66,7 +66,9 @@ namespace Scotoma.UI
                 "3. FONT SOFTWARE — SIL OPEN FONT LICENSE VERSION 1.1\n" +
                 "============================================================\n\n" +
                 "Scotoma Terminal is a subset of Noto Sans KR.\n" +
-                "© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.\n\n" +
+                "© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.\n" +
+                "IBM Plex Sans KR — Copyright © 2021 IBM Corp. (SIL OFL 1.1).\n" +
+                "Gowun Batang — Copyright © 2021 The Gowun Project Authors (SIL OFL 1.1).\n\n" +
                 "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\n" +
                 "Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, " +
                 "to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of " +
