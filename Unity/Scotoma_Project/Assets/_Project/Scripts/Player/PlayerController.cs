@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Gaze;
+using Scotoma.UI;
 
 namespace Scotoma.Player
 {
@@ -278,16 +280,32 @@ namespace Scotoma.Player
         {
             if (!canMove)
             {
-                isSprinting = false;
-                UpdateMutationTimersAndRecovery(false);
-                UpdateNoHudVisualFeedback(0.0f);
-                return;
+                // 모달 오버레이가 모두 닫힌 상태에서 커서 잠금이 풀려 있는 경우(MapWalkthroughControls 미부착 층 포함),
+                // 게임 화면 클릭 시 안전하게 1인칭 커서 캡처 및 이동 제어권을 복구합니다.
+                if (Cursor.lockState != CursorLockMode.Locked &&
+                    !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
+                    !DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
+                    !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
+                    (basementTraversal == null || !basementTraversal.IsBusy) &&
+                    Input.GetMouseButtonDown(0) &&
+                    (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                    canMove = true;
+                }
+                else
+                {
+                    isSprinting = false;
+                    UpdateMutationTimersAndRecovery(false);
+                    UpdateNoHudVisualFeedback(0.0f);
+                    return;
+                }
             }
 
             HandleLook();
             UpdateNativeCrouchIfStandalone();
             HandleMovement();
-            UpdateEyeStrain();
             UpdateCameraAndImmersionFeedback();
         }
 
@@ -845,20 +863,6 @@ namespace Scotoma.Player
             return MovementSpeedMultiplier < 0.90f;
         }
 
-        private void UpdateEyeStrain()
-        {
-            if (isBlinking || gazeDetector == null) return;
-
-            if (gazeDetector.CurrentState == GazeState.Peripheral)
-            {
-                currentEyeStrain = Mathf.Min(currentEyeStrain + eyeStrainAccumulationRate * Time.deltaTime, maxEyeStrain);
-                if (currentEyeStrain >= maxEyeStrain)
-                {
-                    TriggerBlink(true);
-                }
-            }
-        }
-
         /// <summary>
         /// 변이 단계별 현기증/호흡곤란 카메라 흔들림(절뚝거림), FOV 맥동 및 No-HUD 포스트프로세싱 갱신
         /// </summary>
@@ -970,19 +974,7 @@ namespace Scotoma.Player
                 extraPitch += Mathf.Abs(Mathf.Cos(headBobTimer * 0.5f)) * (limpFactor * 0.6f);
             }
 
-            // 레거시 GazeDetector 연동 카메라 떨림 지원
-            if (gazeDetector != null && gazeDetector.CurrentState == GazeState.Focus && !isBlinking)
-            {
-                extraPitch += Mathf.Sin(Time.time * 48.0f) * maxFocusShakeAngle;
-                extraRoll += Mathf.Cos(Time.time * 55.0f) * (maxFocusShakeAngle * 0.65f);
-            }
-            else if (postBlinkStaggerTimer > 0.0f && forcedBlinkRecoveryStaggerDuration > 0.01f)
-            {
-                float staggerRatio = Mathf.Clamp01(postBlinkStaggerTimer / forcedBlinkRecoveryStaggerDuration);
-                extraPitch += Mathf.Sin(Time.time * 28.0f) * (2.4f * staggerRatio);
-                extraRoll += Mathf.Cos(Time.time * 22.0f) * (2.0f * staggerRatio);
-            }
-
+            // (G1-07) 현 기획(정면 ±20° 맹점 접근 및 4F 주사 기습)과 충돌하던 레거시 48~55Hz Focus 카메라 흔들림 및 강제 눈깜빡임 비틀거림 제거
             cameraTransform.localRotation = Quaternion.Euler(Mathf.Clamp(pitch + extraPitch, minPitch, maxPitch), 0.0f, extraRoll);
 
             // 2. 카메라 FOV 연출 (3층 첫 조우 줌인 / 달리기 확장 / 현기증·호흡곤란 수축 및 맥동)

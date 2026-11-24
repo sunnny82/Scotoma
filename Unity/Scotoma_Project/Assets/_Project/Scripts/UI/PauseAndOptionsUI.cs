@@ -130,6 +130,42 @@ namespace Scotoma.UI
             }
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                HandleApplicationFocusLost();
+            }
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                HandleApplicationFocusLost();
+            }
+        }
+
+        /// <summary>
+        /// Alt-Tab, OS 알림, 오버레이 등으로 애플리케이션 포커스를 잃었을 때
+        /// 인게임 플레이 중이라면 자동으로 일시정지(Time.timeScale = 0)를 걸어 비활성 중 피격을 차단합니다.
+        /// </summary>
+        public void HandleApplicationFocusLost()
+        {
+            if (!Application.isPlaying) return;
+            if (isOpen) return;
+            if (DocumentReaderUI.IsReading) return;
+            if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning) return;
+            if (!IsGameplayScene()) return;
+
+            if (BreakerPuzzleUI.IsOpen)
+            {
+                BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+            }
+
+            OpenPauseMenuInternal(false);
+        }
+
         private void OnDestroy()
         {
             if (isOpen)
@@ -252,6 +288,11 @@ namespace Scotoma.UI
 
         public void OpenPauseMenu()
         {
+            OpenPauseMenuInternal(true);
+        }
+
+        private void OpenPauseMenuInternal(bool playClickSound)
+        {
             if (!IsGameplayScene()) return;
             if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver) return;
 
@@ -267,7 +308,10 @@ namespace Scotoma.UI
             ApplyPlayerAndCursorForMenu(true);
             RefreshPauseStatusSummary();
             SetOverlayMode(OverlayMode.PauseMain);
-            PlayUiClick(1.0f);
+            if (playClickSound)
+            {
+                PlayUiClick(1.0f);
+            }
         }
 
         public void OpenOptionsTab()
