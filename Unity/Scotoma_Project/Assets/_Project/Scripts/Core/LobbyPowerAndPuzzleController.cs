@@ -109,7 +109,8 @@ namespace Scotoma.Core
         private bool gateLedLastSuccess = false;
         private bool elevatorLedLastSuccess = false;
 
-        private const string LobbyEntryMonologueLine = "정전이라 정문도 승강기도 막혔어... 안쪽 지하 계단으로 내려가 발전기부터 켜야 해.";
+        private const string LobbyEntryMonologueLine = "4층 병실에서 강제 주사를 맞고 도망쳐 내려왔지만, 1차 정전으로 정문 격리 셔터까지 봉쇄됐어...";
+        private const string LobbyEntryFollowupLine = "정문은 4층 관리자 마스터 패스로만 열려. [F] 손전등을 켜고 서쪽 지하 전기실부터 복구하자.";
         private float entryMonologueDelayTimer = -1.0f;
         private bool hasShownEntryMonologue = false;
 
@@ -294,6 +295,7 @@ namespace Scotoma.Core
                 hasShownEntryMonologue = true;
                 entryMonologueDelayTimer = -1.0f;
                 HUDController.Instance?.ShowMonologue(LobbyEntryMonologueLine, 5.2f);
+                HUDController.Instance?.ShowMonologue(LobbyEntryFollowupLine, 5.6f);
             }
         }
 
@@ -702,6 +704,7 @@ namespace Scotoma.Core
             stairCollapseEffect?.Collapse(animate);
             if (!animate) return;
 
+            HUDController.Instance?.ShowMonologue("철계단이 무너졌어...! 주분전반을 복구한 뒤 좌측 승강기 뒤편 비상 통로로 올라가야 해.", 5.4f, true);
             FloorTransitionManager.Instance?.RecordBasementStairCollapsed();
             OnBasementStairCollapsed?.Invoke();
         }
@@ -759,6 +762,16 @@ namespace Scotoma.Core
                     if (hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency)
                     {
                         TriggerSecondBlackoutAndEmergencyProtocol();
+                    }
+                    else if (currentPowerState == FacilityPowerState.SecondBlackout_Emergency)
+                    {
+                        ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, mainEntranceCenter, 0.85f, 16.0f, 0.94f, 1.00f);
+                        HUDController.Instance?.ShowMonologue("오염체 격리 프로토콜로 정문이 영구 봉쇄됐어. 동쪽 홀 비상계단으로 올라가야 해!", 5.0f);
+                    }
+                    else
+                    {
+                        ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, mainEntranceCenter, 0.85f, 16.0f, 0.94f, 1.00f);
+                        HUDController.Instance?.ShowMonologue("정문 격리 셔터가 봉쇄돼 있어. 4층 병동 통제실의 관리자 마스터 패스가 필요해.", 5.2f);
                     }
                     break;
 
@@ -828,6 +841,7 @@ namespace Scotoma.Core
             {
                 player.TriggerFirstEncounterZoom(0.28f);
             }
+            HUDController.Instance?.ShowMonologue("60 kW를 초과해 차단기가 떨어졌어! 정비 공구함 위 지침서를 확인해 정격을 맞추자.", 5.0f);
         }
 
         private void HandleBreakerPuzzleSolved()
@@ -882,6 +896,7 @@ namespace Scotoma.Core
                 gateLedLastSuccess = false;
                 gateLedPulseTimer = 1.2f;
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
+                HUDController.Instance?.ShowMonologue("전력이 복구되면서 직원 게이트가 잠겼어. 로비 접수대 위의 1층 보안 키카드가 필요해.", 5.0f);
                 return false;
             }
 
@@ -892,6 +907,7 @@ namespace Scotoma.Core
             FloorTransitionManager.Instance?.RecordStaffGateUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, staffGateCenter, 0.72f, 16.0f, 0.96f, 1.04f);
+            HUDController.Instance?.ShowMonologue("직원 게이트 인증 완료. 이제 우측 정상 엘리베이터로 위층에 올라가자.", 4.6f);
             OnStaffGateUnlocked?.Invoke();
             return true;
         }
@@ -1128,6 +1144,16 @@ namespace Scotoma.Core
                 16.0f,
                 0.98f,
                 1.02f);
+
+            if (!success)
+            {
+                string denyLine = currentPowerState == FacilityPowerState.SecondBlackout_Emergency
+                    ? "2차 비상 봉쇄로 승강기가 완전히 멈췄어. 동쪽 홀 비상계단으로 올라가자!"
+                    : currentPowerState != FacilityPowerState.PowerRestored
+                        ? "전력이 끊겨 승강기가 작동하지 않아. 지하 전기실 주분전반부터 복구해야 해."
+                        : "1층 보안 키카드가 필요해. 로비 접수대 상판을 확인해 보자.";
+                HUDController.Instance?.ShowMonologue(denyLine, 4.8f);
+            }
         }
 
         private void HandleElevatorDeparted()
@@ -1196,7 +1222,8 @@ namespace Scotoma.Core
 
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PowerDownBlackout, 0.95f, 0.97f, 1.03f);
             ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(false, true);
-            HUDController.Instance?.ShowMonologue("전력이 또 끊겼어... 정문도 승강기도 막혔다! 동쪽 홀 비상계단 잠금이 풀렸으니 위로 올라가자!", 5.6f);
+            HUDController.Instance?.ShowMonologue("정문 생체 스캐너가 내 체내 변이 감염을 감지했어...! 오염체 격리 프로토콜이 발동돼 전력이 끊겼다!", 5.8f, true);
+            HUDController.Instance?.ShowMonologue("정문과 승강기가 영구 봉쇄됐지만 동쪽 홀 비상계단 잠금이 풀렸어. [F] 손전등을 켜고 옥상으로 올라가자!", 6.0f);
 
             OnEmergencyEvacuationProtocolActivated?.Invoke();
         }
@@ -1217,6 +1244,7 @@ namespace Scotoma.Core
             {
                 case KeycardRole.Lobby1F_GateAndElevator2F:
                     hasLobby1FKeycard = true;
+                    HUDController.Instance?.ShowMonologue("1층 보안 키카드를 확보했다. 직원 게이트 통과와 승강기 호출에 쓸 수 있어.", 4.8f);
                     break;
                 case KeycardRole.Floor2_ToElevator3F:
                     hasFloor2To3FKeycard = true;
