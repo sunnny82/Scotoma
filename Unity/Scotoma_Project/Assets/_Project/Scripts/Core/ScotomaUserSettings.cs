@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Scotoma.Audio;
 
@@ -6,13 +7,20 @@ namespace Scotoma.Core
 {
     /// <summary>
     /// 타이틀 메뉴와 인게임 일시정지·환경 설정 화면이 공유하는 단일 사용자 설정 저장소(PlayerPrefs 영구 저장).
-    /// 마우스 감도, 시야각(FOV), Y축 반전 및 오디오 볼륨(전체/SFX/환경음)을 실시간 동기화합니다.
+    /// 마우스 감도, 시야각(FOV), Y축 반전, 오디오 볼륨 3종 및 PC 디스플레이·그래픽(해상도/화면모드/VSync/FPS/품질/밝기)을 실시간 동기화합니다.
     /// </summary>
     public static class ScotomaUserSettings
     {
         private const string PrefMouseSensitivity = "Scotoma_MouseSensitivity";
         private const string PrefFieldOfView = "Scotoma_FieldOfView";
         private const string PrefInvertY = "Scotoma_InvertY";
+        private const string PrefResWidth = "Scotoma_ResWidth";
+        private const string PrefResHeight = "Scotoma_ResHeight";
+        private const string PrefWindowMode = "Scotoma_WindowMode";
+        private const string PrefVSync = "Scotoma_VSync";
+        private const string PrefFpsCap = "Scotoma_FpsCap";
+        private const string PrefQualityLevel = "Scotoma_QualityLevel";
+        private const string PrefBrightness = "Scotoma_BrightnessExposure";
 
         public const float DefaultMouseSensitivity = 2.0f;
         public const float MinMouseSensitivity = 0.4f;
@@ -26,12 +34,33 @@ namespace Scotoma.Core
         public const float DefaultSfxVolume = 0.90f;
         public const float DefaultAmbienceVolume = 0.65f;
 
+        public const float DefaultBrightnessExposure = 0.0f;
+        public const float MinBrightnessExposure = -1.0f;
+        public const float MaxBrightnessExposure = 1.0f;
+
+        public static readonly int[] FpsCapPresets = { 0, 60, 120, 144, 240 };
+
         private static bool initialized = false;
         private static float mouseSensitivity = DefaultMouseSensitivity;
         private static float fieldOfView = DefaultFieldOfView;
         private static bool invertY = false;
+        private static int resolutionWidth = 1920;
+        private static int resolutionHeight = 1080;
+        private static FullScreenMode windowMode = FullScreenMode.FullScreenWindow;
+        private static bool vSyncEnabled = true;
+        private static int targetFpsCap = 0;
+        private static int qualityLevel = 0;
+        private static float brightnessExposure = DefaultBrightnessExposure;
+        private static Vector2Int[] cachedResolutions;
 
         public static event Action OnSettingsChanged;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void ApplySavedSettingsOnStartup()
+        {
+            EnsureLoaded();
+            ApplyDisplayAndGraphicsSettings(false);
+        }
 
         private static void EnsureLoaded()
         {
@@ -48,6 +77,31 @@ namespace Scotoma.Core
                 MaxFieldOfView,
                 DefaultFieldOfView);
             invertY = PlayerPrefs.GetInt(PrefInvertY, 0) != 0;
+
+            int defaultW = Screen.currentResolution.width >= 1280 ? Screen.currentResolution.width : 1920;
+            int defaultH = Screen.currentResolution.height >= 720 ? Screen.currentResolution.height : 1080;
+            resolutionWidth = Mathf.Clamp(PlayerPrefs.GetInt(PrefResWidth, defaultW), 1280, 7680);
+            resolutionHeight = Mathf.Clamp(PlayerPrefs.GetInt(PrefResHeight, defaultH), 720, 4320);
+
+            int rawMode = PlayerPrefs.GetInt(PrefWindowMode, (int)FullScreenMode.FullScreenWindow);
+            windowMode = rawMode == (int)FullScreenMode.ExclusiveFullScreen
+                ? FullScreenMode.ExclusiveFullScreen
+                : rawMode == (int)FullScreenMode.Windowed
+                    ? FullScreenMode.Windowed
+                    : FullScreenMode.FullScreenWindow;
+
+            vSyncEnabled = PlayerPrefs.GetInt(PrefVSync, 1) != 0;
+            int rawFps = PlayerPrefs.GetInt(PrefFpsCap, 0);
+            targetFpsCap = Array.IndexOf(FpsCapPresets, rawFps) >= 0 ? rawFps : 0;
+
+            int maxQual = Mathf.Max(0, QualitySettings.names.Length - 1);
+            qualityLevel = Mathf.Clamp(PlayerPrefs.GetInt(PrefQualityLevel, QualitySettings.GetQualityLevel()), 0, maxQual);
+
+            brightnessExposure = ScotomaSaveSystem.SanitizeFloat(
+                PlayerPrefs.GetFloat(PrefBrightness, DefaultBrightnessExposure),
+                MinBrightnessExposure,
+                MaxBrightnessExposure,
+                DefaultBrightnessExposure);
         }
 
         public static float MouseSensitivity
@@ -163,6 +217,181 @@ namespace Scotoma.Core
             }
         }
 
+        public static int ResolutionWidth
+        {
+            get { EnsureLoaded(); return resolutionWidth; }
+        }
+
+        public static int ResolutionHeight
+        {
+            get { EnsureLoaded(); return resolutionHeight; }
+        }
+
+        public static FullScreenMode WindowMode
+        {
+            get { EnsureLoaded(); return windowMode; }
+            set
+            {
+                EnsureLoaded();
+                FullScreenMode normalized = value == FullScreenMode.ExclusiveFullScreen
+                    ? FullScreenMode.ExclusiveFullScreen
+                    : value == FullScreenMode.Windowed
+                        ? FullScreenMode.Windowed
+                        : FullScreenMode.FullScreenWindow;
+                if (windowMode == normalized) return;
+                windowMode = normalized;
+                PlayerPrefs.SetInt(PrefWindowMode, (int)windowMode);
+                ApplyDisplayAndGraphicsSettings(true);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static bool VSyncEnabled
+        {
+            get { EnsureLoaded(); return vSyncEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (vSyncEnabled == value) return;
+                vSyncEnabled = value;
+                PlayerPrefs.SetInt(PrefVSync, vSyncEnabled ? 1 : 0);
+                ApplyDisplayAndGraphicsSettings(false);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static int TargetFpsCap
+        {
+            get { EnsureLoaded(); return targetFpsCap; }
+            set
+            {
+                EnsureLoaded();
+                int normalized = Array.IndexOf(FpsCapPresets, value) >= 0 ? value : 0;
+                if (targetFpsCap == normalized) return;
+                targetFpsCap = normalized;
+                PlayerPrefs.SetInt(PrefFpsCap, targetFpsCap);
+                ApplyDisplayAndGraphicsSettings(false);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static int QualityLevel
+        {
+            get { EnsureLoaded(); return qualityLevel; }
+            set
+            {
+                EnsureLoaded();
+                int maxQual = Mathf.Max(0, QualitySettings.names.Length - 1);
+                int clamped = Mathf.Clamp(value, 0, maxQual);
+                if (qualityLevel == clamped) return;
+                qualityLevel = clamped;
+                PlayerPrefs.SetInt(PrefQualityLevel, qualityLevel);
+                ApplyDisplayAndGraphicsSettings(false);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static float BrightnessExposure
+        {
+            get { EnsureLoaded(); return brightnessExposure; }
+            set
+            {
+                EnsureLoaded();
+                float clamped = ScotomaSaveSystem.SanitizeFloat(value, MinBrightnessExposure, MaxBrightnessExposure, DefaultBrightnessExposure);
+                if (Mathf.Abs(clamped - brightnessExposure) < 0.005f) return;
+                brightnessExposure = clamped;
+                PlayerPrefs.SetFloat(PrefBrightness, brightnessExposure);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static Vector2Int[] GetAvailableResolutions()
+        {
+            if (cachedResolutions != null && cachedResolutions.Length > 0)
+            {
+                return cachedResolutions;
+            }
+
+            List<Vector2Int> list = new List<Vector2Int>(12);
+            HashSet<long> seen = new HashSet<long>();
+            Resolution[] sysRes = Screen.resolutions;
+            if (sysRes != null)
+            {
+                for (int i = 0; i < sysRes.Length; i++)
+                {
+                    int w = sysRes[i].width;
+                    int h = sysRes[i].height;
+                    if (w < 1280 || h < 720) continue;
+                    long key = ((long)w << 32) | (uint)h;
+                    if (seen.Add(key))
+                    {
+                        list.Add(new Vector2Int(w, h));
+                    }
+                }
+            }
+
+            if (list.Count == 0)
+            {
+                list.Add(new Vector2Int(1280, 720));
+                list.Add(new Vector2Int(1600, 900));
+                list.Add(new Vector2Int(1920, 1080));
+                list.Add(new Vector2Int(2560, 1440));
+            }
+
+            list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            cachedResolutions = list.ToArray();
+            return cachedResolutions;
+        }
+
+        public static void SetResolution(int width, int height)
+        {
+            EnsureLoaded();
+            int w = Mathf.Clamp(width, 1280, 7680);
+            int h = Mathf.Clamp(height, 720, 4320);
+            if (resolutionWidth == w && resolutionHeight == h) return;
+
+            resolutionWidth = w;
+            resolutionHeight = h;
+            PlayerPrefs.SetInt(PrefResWidth, resolutionWidth);
+            PlayerPrefs.SetInt(PrefResHeight, resolutionHeight);
+            ApplyDisplayAndGraphicsSettings(true);
+            OnSettingsChanged?.Invoke();
+        }
+
+        public static void ApplyDisplayAndGraphicsSettings(bool applyScreenResolution)
+        {
+            EnsureLoaded();
+            QualitySettings.vSyncCount = vSyncEnabled ? 1 : 0;
+            Application.targetFrameRate = targetFpsCap > 0 ? targetFpsCap : -1;
+
+            int maxQual = Mathf.Max(0, QualitySettings.names.Length - 1);
+            int targetQual = Mathf.Clamp(qualityLevel, 0, maxQual);
+            if (QualitySettings.GetQualityLevel() != targetQual)
+            {
+                QualitySettings.SetQualityLevel(targetQual, true);
+            }
+
+            if (applyScreenResolution && !Application.isEditor)
+            {
+                Screen.SetResolution(resolutionWidth, resolutionHeight, windowMode);
+            }
+        }
+
+        public static string GetWindowModeLabel(FullScreenMode mode)
+        {
+            switch (mode)
+            {
+                case FullScreenMode.ExclusiveFullScreen: return "전체화면";
+                case FullScreenMode.Windowed: return "창모드";
+                default: return "테두리 없는 창";
+            }
+        }
+
+        public static string GetFpsCapLabel(int fpsCap)
+        {
+            return fpsCap <= 0 ? "무제한" : (fpsCap + " FPS");
+        }
+
         public static void ResetToDefaults()
         {
             EnsureLoaded();
@@ -170,9 +399,26 @@ namespace Scotoma.Core
             fieldOfView = DefaultFieldOfView;
             invertY = false;
 
+            int defaultW = Screen.currentResolution.width >= 1280 ? Screen.currentResolution.width : 1920;
+            int defaultH = Screen.currentResolution.height >= 720 ? Screen.currentResolution.height : 1080;
+            resolutionWidth = defaultW;
+            resolutionHeight = defaultH;
+            windowMode = FullScreenMode.FullScreenWindow;
+            vSyncEnabled = true;
+            targetFpsCap = 0;
+            qualityLevel = Mathf.Max(0, QualitySettings.names.Length - 1);
+            brightnessExposure = DefaultBrightnessExposure;
+
             PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
             PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
             PlayerPrefs.SetInt(PrefInvertY, 0);
+            PlayerPrefs.SetInt(PrefResWidth, resolutionWidth);
+            PlayerPrefs.SetInt(PrefResHeight, resolutionHeight);
+            PlayerPrefs.SetInt(PrefWindowMode, (int)windowMode);
+            PlayerPrefs.SetInt(PrefVSync, 1);
+            PlayerPrefs.SetInt(PrefFpsCap, 0);
+            PlayerPrefs.SetInt(PrefQualityLevel, qualityLevel);
+            PlayerPrefs.SetFloat(PrefBrightness, brightnessExposure);
 
             if (ScotomaAudioManager.Instance != null)
             {
@@ -187,6 +433,7 @@ namespace Scotoma.Core
                 PlayerPrefs.SetFloat("Scotoma_AmbienceVolume", DefaultAmbienceVolume);
             }
 
+            ApplyDisplayAndGraphicsSettings(true);
             PlayerPrefs.Save();
             OnSettingsChanged?.Invoke();
         }

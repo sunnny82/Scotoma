@@ -111,3 +111,30 @@
 - Innerscene의 병상 커튼은 레일과 천을 가져와, 천이 한쪽으로 걷혀 있는 형태로 8인실과 4인실의 천장에 맞췄다. [Privacy curtain and ceiling track](https://www.innerscene.com/tools/library/3d-parts/privacy-curtain-and-ceiling-track-0353bfbc)
 - Innerscene의 병상 수납장은 원본 크기를 유지하고 플레이어 이동에 쓰는 상자 충돌체를 추가했다. [Patient bedside cabinet](https://www.innerscene.com/tools/library/3d-parts/patient-bedside-cabinet-19c0b99c)
 - tevy의 접은 수건은 원본 LOD0 메시와 텍스처를 변환해 린넨실 선반과 분류대에 배치했다. [Folded Towel Stack](https://tevy.dev/models/folded-towel-stack)
+
+## AmbientCG — CC0 1.0 (로비 장식 표면 재질)
+
+- 라이선스: CC0 1.0 Public Domain Dedication (https://docs.ambientcg.com/license/)
+- 원본 경로: `Assets/ThirdParty/AmbientCG/` (상세: `Assets/ThirdParty/AmbientCG/SOURCES.md`, 설치 도구: `Tools/import_lobby_sources.py`)
+- 파생 URP 재질 경로: `Assets/_Project/Materials/EntranceLobby/Decor`
+- 수록 에셋:
+  - **Painted Plaster 017 (2K JPG)**: https://ambientcg.com/view?id=PaintedPlaster017
+  - **Metal 032 (2K JPG)**: https://ambientcg.com/view?id=Metal032
+- 변경: 원본 PBR 맵을 보존하고 Unity URP Lit 재질 및 금속도/매끄러움 마스크 텍스처를 파생 생성해 1층 로비·지하 전기실 마감에 사용.
+
+## Dnk_Dev — Hospital Horror Pack (출시 전 라이선스 증빙 확인 필요 — G6-01)
+
+- 로컬 경로: `Assets/Dnk_Dev/HospitalHorrorPack/`
+- 4층 병동(`Floor4_PatientWard.unity`) 실제 사용 내역:
+  - `P_BedBedding.prefab` (`PrefabInstance` 14개)
+  - `P_Med_box_01.prefab` (`PrefabInstance` 1개)
+- **상용 출시 전 필수 확인 체크리스트 (P0)**:
+  - [ ] Unity Asset Store 원본 패키지 페이지 URL 및 버전 확인 (`Dnk_Dev / Hospital Horror Pack`)
+  - [ ] 라이선스 유형(Standard Unity Asset Store EULA 상업적 배포 허용 여부 및 별도 크레딧 의무 여부) 확인
+  - [ ] 개발사 계정의 공식 구매/다운로드 영수증·증빙 기록 보관 (증빙 불가 또는 비상업 라이선스인 경우 CC0/자체 제작 에셋으로 교체)
+
+## 폰트 — SIL Open Font License 1.1
+
+- **Scotoma Terminal** (`Assets/_Project/UI/Title/ScotomaTerminal.ttf`)
+  - Noto Sans KR 서브셋 — © 2014-2021 Adobe (http://www.adobe.com/), Reserved Font Name 'Source'.
+  - 라이선스: SIL Open Font License Version 1.1 (`Assets/_Project/UI/Title/FontLicense.txt`, 배포 동봉 `THIRD_PARTY_NOTICES.txt`에 전문 수록).

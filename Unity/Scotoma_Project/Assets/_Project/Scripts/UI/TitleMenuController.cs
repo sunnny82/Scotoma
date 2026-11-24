@@ -30,10 +30,12 @@ namespace Scotoma.UI
 
         private GameObject previousSelection;
         private Button runtimeContinueButton;
+        private Button runtimeCreditsButton;
         private ScrollRect runtimeDialogScrollRect;
         private bool loading;
 
         public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
+        public bool HasRuntimeCreditsButton => runtimeCreditsButton != null && runtimeCreditsButton.gameObject.activeSelf;
 
         private void Start()
         {
@@ -48,6 +50,7 @@ namespace Scotoma.UI
 
             EnsureScrollableDialogBody();
             SetupContinueButtonIfCheckpointExists();
+            SetupCreditsButton();
 
             if (runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf)
             {
@@ -278,8 +281,67 @@ namespace Scotoma.UI
 
         public void OpenSettings()
         {
+            if (loading) return;
+            PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
+            if (overlay != null)
+            {
+                previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                if (navigation != null) navigation.SetActive(false);
+                overlay.OpenStandaloneOptions(RestoreNavigationAfterStandaloneOverlay);
+                return;
+            }
+
             ShowDialog("환경 설정", "전체 음량  (인게임 ESC에서 감도 · 시야각 · 세부 음량 설정 가능)", true, false);
             UpdateVolumeLabel();
+        }
+
+        public void OpenCredits()
+        {
+            if (loading) return;
+            PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
+            if (overlay != null)
+            {
+                previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                if (navigation != null) navigation.SetActive(false);
+                overlay.OpenStandaloneCredits(RestoreNavigationAfterStandaloneOverlay);
+                return;
+            }
+
+            ShowDialog("크레딧 및 라이선스", ScotomaCreditsCatalog.BuildFullCreditsText(), false, false);
+        }
+
+        private void RestoreNavigationAfterStandaloneOverlay()
+        {
+            if (navigation != null) navigation.SetActive(true);
+            if (EventSystem.current != null)
+            {
+                GameObject target = previousSelection != null ? previousSelection : (firstButton != null ? firstButton.gameObject : null);
+                EventSystem.current.SetSelectedGameObject(target);
+            }
+        }
+
+        private void SetupCreditsButton()
+        {
+            if (firstButton == null || firstButton.transform.parent == null || runtimeCreditsButton != null) return;
+
+            Transform parent = firstButton.transform.parent;
+            GameObject cloneObj = Instantiate(firstButton.gameObject, parent);
+            cloneObj.name = "Btn_Credits_Runtime";
+            int insertIdx = Mathf.Max(0, parent.childCount - 2);
+            cloneObj.transform.SetSiblingIndex(insertIdx);
+
+            runtimeCreditsButton = cloneObj.GetComponent<Button>();
+            if (runtimeCreditsButton != null)
+            {
+                runtimeCreditsButton.onClick = new Button.ButtonClickedEvent();
+                runtimeCreditsButton.onClick.AddListener(OpenCredits);
+            }
+
+            Text btnLabel = cloneObj.GetComponentInChildren<Text>(true);
+            if (btnLabel != null)
+            {
+                btnLabel.text = "크레딧";
+            }
         }
 
         public void OpenQuit()

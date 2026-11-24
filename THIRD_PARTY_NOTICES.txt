@@ -1,0 +1,203 @@
+================================================================================
+SCOTOMA: Blind Angle — THIRD-PARTY SOFTWARE, ASSET & FONT NOTICES
+================================================================================
+
+This product ("SCOTOMA: Blind Angle") includes third-party 3D assets, textures,
+and font software licensed under the terms listed below. All Creative Commons
+Attribution 4.0 (CC BY 4.0) notices include creator attribution, source links,
+license links, and a summary of modifications made for this game.
+
+--------------------------------------------------------------------------------
+1. CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0) — SKETCHFAB ASSETS (10 ITEMS)
+   License full text: https://creativecommons.org/licenses/by/4.0/
+--------------------------------------------------------------------------------
+
+1) "Microscope" by lionclaw0612
+   - Source: https://sketchfab.com/3d-models/microscope-dd9e73d51edb43198bd40d0bbd2dd54e
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Rescaled to 48cm height, converted to Unity URP Lit materials
+     with specular/smoothness masks, textures capped at 1K, repainted white body.
+
+2) "Laboratory Cabinet Storage | PBR Low poly | FREE" by Naked Singularity Studio
+   - Source: https://sketchfab.com/3d-models/laboratory-cabinet-storage-pbr-low-poly-free-6c5d3bde09dd4f55ad973d8429441190
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Notice: Creator's NoAI tag is strictly respected; not used for generative AI training/input.
+   - Modifications: Rescaled to 1.8m height, Unity URP painted/glass materials,
+     metallic/smoothness masks, textures capped at 1K, static placement with simplified colliders.
+
+3) "Syringe" by stfuaahil
+   - Source: https://sketchfab.com/3d-models/syringe-324b3ed0026940808db353c8c6d7450e
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Rescaled to 18cm length, converted to Unity URP glass/metal materials,
+     textures capped at 1K.
+
+4) "Hospital Stretcher" by Gunnar Correa
+   - Source: https://sketchfab.com/3d-models/hospital-stretcher-a74239ec0dfe454a906c339071855d87
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Rescaled to 2.1m length, converted to Unity URP materials using original textures,
+     textures capped at 1K.
+
+5) "Kitchen Sink" by HippoStance
+   - Source: https://sketchfab.com/3d-models/kitchen-sink-504248ed68e3480a807aced6f002b2d5
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Reoriented and rescaled to 1.25m width, metallic/smoothness mask packing,
+     Unity URP materials, textures capped at 1K.
+
+6) "Desktop Computer" by Tytan
+   - Source: https://skfb.ly/6RCNx
+     (https://sketchfab.com/3d-models/desktop-computer-561abc2fc95941609fc7bc6f232895c2)
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Converted to Unity URP materials, separated display screen mesh for powered-off state,
+     rescaled for lobby reception desk.
+
+7) "Old Filing Cabinet" by Mik Santos
+   - Source: https://skfb.ly/o6V8Q
+     (https://sketchfab.com/3d-models/old-filing-cabinet-89729ff6718840d6a10e5ea20d6904ce)
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Converted to Unity URP materials, texture import size limit applied,
+     rescaled and oriented for lobby placement.
+
+8) "Simple Elevator with Animation" by lhaegy.fu
+   - Source: https://skfb.ly/oDAsr
+     (https://sketchfab.com/3d-models/simple-elevator-with-animation-770488a2f94a453fb90a7445bda63cd0)
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Extracted exterior doors/frame/buttons/cabin/handrails from GLB into Unity prefabs,
+     converted to Unity URP materials, modified broken lift roof opening for escape traversal.
+
+9) "Free modular air duct kit" by Just8
+   - Source: https://skfb.ly/ox98F
+     (https://sketchfab.com/3d-models/free-modular-air-duct-kit-42c2d823cc054268a0175380642c5cc8)
+   - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+   - Modifications: Converted glTF meshes/UVs to Unity coordinate space, split modular straight/bend parts,
+     generated Unity URP Lit materials & metallic/smoothness masks (max 2K), interior traversal colliders.
+
+10) "Ladder, Railing and Flood Light Set Up" by Dumokan Art (DudleyLong)
+    - Source: https://skfb.ly/6UuUU
+      (https://sketchfab.com/3d-models/ladder-railing-and-flood-light-set-up-c75451c06c09431b908790bce04d329d)
+    - Creator profile: https://sketchfab.com/DudleyLong
+    - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+    - Modifications: Converted cm scale to meters in Unity space, split ladder/safety cage prefabs,
+      generated Unity URP Lit materials & metallic/smoothness masks (max 1K).
+
+--------------------------------------------------------------------------------
+2. CC0 1.0 PUBLIC DOMAIN ASSETS
+--------------------------------------------------------------------------------
+
+- Poly Haven (CC0 1.0 — https://polyhaven.com/license):
+  Mounted Fluorescent Lights, Office Notepads, Stationery Supplies, Modular Fire Escape,
+  Chemistry Set, Medical Box, Metal Office Desk, Worn Metal Rack, School Chair,
+  Vintage Radio Transceiver, Modular Electric Cables, Modular Industrial Pipes 01,
+  Metal Tool Chest, Portable Generator, Power Box 01, Old Military Crate.
+- AmbientCG (CC0 1.0 — https://docs.ambientcg.com/license/):
+  Painted Plaster 017 (https://ambientcg.com/view?id=PaintedPlaster017),
+  Metal 032 (https://ambientcg.com/view?id=Metal032).
+- Innerscene (CC0 1.0):
+  Privacy curtain and ceiling track, Patient bedside cabinet.
+- tevy (CC0 1.0):
+  Folded Towel Stack (https://tevy.dev/models/folded-towel-stack).
+
+--------------------------------------------------------------------------------
+3. COMMERCIAL / STORE EULA THIRD-PARTY ASSETS
+--------------------------------------------------------------------------------
+
+- RetroStyle Games — "Gas & Dash FREE" (Standard Unity Asset Store EULA)
+  https://assetstore.unity.com/packages/3d/environments/gas-dash-free-modular-gas-station-convenience-store-with-interio-422960
+- RetroStyle Games — "Turnstile Fare Gate 3D Model – Subway Vending Machine" (Fab License)
+  https://www.fab.com/listings/8e96e3cc-c578-46af-a4fe-e3e72b292bc7
+- Factory props — "Electrical shield" (Standard Unity Asset Store EULA)
+  https://marketplace.unity.com/packages/3d/props/electrical-shield-118266
+- Wyreframe — "Medical Trolley" (CGTrader Royalty Free License, NoAI)
+  https://www.cgtrader.com/free-3d-models/science/medical/medical-trolley-1c2a1372-1ea8-4b1b-ba5b-4f9778939fa7
+
+--------------------------------------------------------------------------------
+4. FONT SOFTWARE — SIL OPEN FONT LICENSE VERSION 1.1
+--------------------------------------------------------------------------------
+
+Scotoma Terminal is a subset of Noto Sans KR.
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to remain
+under this license does not apply to any document created using the
+fonts or their derivatives.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
