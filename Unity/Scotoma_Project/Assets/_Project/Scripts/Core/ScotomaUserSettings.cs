@@ -22,6 +22,7 @@ namespace Scotoma.Core
         private const string PrefQualityLevel = "Scotoma_QualityLevel";
         private const string PrefBrightness = "Scotoma_BrightnessExposure";
         private const string PrefDifficulty = "Scotoma_DifficultyLevel";
+        private const string PrefTargetDisplay = "Scotoma_TargetDisplay";
 
         public const float DefaultMouseSensitivity = 2.0f;
         public const float MinMouseSensitivity = 0.4f;
@@ -53,7 +54,9 @@ namespace Scotoma.Core
         private static int qualityLevel = 0;
         private static float brightnessExposure = DefaultBrightnessExposure;
         private static ScotomaDifficultyLevel difficulty = ScotomaDifficultyLevel.Standard;
+        private static int targetDisplayIndex = 0;
         private static Vector2Int[] cachedResolutions;
+        private static readonly List<DisplayInfo> displayLayoutBuffer = new List<DisplayInfo>(4);
 
         public static event Action OnSettingsChanged;
 
@@ -62,6 +65,10 @@ namespace Scotoma.Core
         {
             EnsureLoaded();
             ApplyDisplayAndGraphicsSettings(false);
+            if (!Application.isEditor && targetDisplayIndex > 0)
+            {
+                ApplyTargetDisplayWindow();
+            }
         }
 
         private static void EnsureLoaded()
@@ -107,6 +114,9 @@ namespace Scotoma.Core
 
             difficulty = ScotomaDifficulty.Normalize(
                 PlayerPrefs.GetInt(PrefDifficulty, (int)ScotomaDifficultyLevel.Standard));
+
+            int displayCount = GetAvailableDisplayCount();
+            targetDisplayIndex = Mathf.Clamp(PlayerPrefs.GetInt(PrefTargetDisplay, 0), 0, Mathf.Max(0, displayCount - 1));
         }
 
         public static float MouseSensitivity
@@ -327,6 +337,99 @@ namespace Scotoma.Core
         public static ScotomaDifficultyProfile CurrentDifficultyProfile =>
             ScotomaDifficulty.GetProfile(Difficulty);
 
+        public static int TargetDisplayIndex
+        {
+            get
+            {
+                EnsureLoaded();
+                int count = GetAvailableDisplayCount();
+                if (count > 0 && targetDisplayIndex >= count)
+                {
+                    targetDisplayIndex = 0;
+                }
+                return targetDisplayIndex;
+            }
+            set
+            {
+                EnsureLoaded();
+                int count = GetAvailableDisplayCount();
+                int clamped = count > 0 ? Mathf.Clamp(value, 0, count - 1) : 0;
+                if (targetDisplayIndex == clamped) return;
+                targetDisplayIndex = clamped;
+                PlayerPrefs.SetInt(PrefTargetDisplay, targetDisplayIndex);
+                ApplyTargetDisplayWindow();
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static int GetAvailableDisplayCount()
+        {
+            try
+            {
+                displayLayoutBuffer.Clear();
+                Screen.GetDisplayLayout(displayLayoutBuffer);
+                if (displayLayoutBuffer.Count > 0)
+                {
+                    return displayLayoutBuffer.Count;
+                }
+            }
+            catch
+            {
+                // 헤드리스/에디터 환경 폴백
+            }
+            return Display.displays != null && Display.displays.Length > 0 ? Display.displays.Length : 1;
+        }
+
+        public static string GetDisplayLabel(int index)
+        {
+            try
+            {
+                displayLayoutBuffer.Clear();
+                Screen.GetDisplayLayout(displayLayoutBuffer);
+                if (displayLayoutBuffer.Count > 0)
+                {
+                    int safe = Mathf.Clamp(index, 0, displayLayoutBuffer.Count - 1);
+                    DisplayInfo info = displayLayoutBuffer[safe];
+                    string name = !string.IsNullOrWhiteSpace(info.name) ? info.name.Trim() : $"디스플레이 {safe + 1}";
+                    return $"모니터 {safe + 1} · {name} ({info.width}×{info.height})";
+                }
+            }
+            catch
+            {
+                // 폴백
+            }
+
+            int dispCount = Display.displays != null && Display.displays.Length > 0 ? Display.displays.Length : 1;
+            int idx = Mathf.Clamp(index, 0, dispCount - 1);
+            int w = idx == 0 ? Screen.currentResolution.width : Display.displays[idx].systemWidth;
+            int h = idx == 0 ? Screen.currentResolution.height : Display.displays[idx].systemHeight;
+            return $"모니터 {idx + 1} ({w}×{h})";
+        }
+
+        public static void ApplyTargetDisplayWindow()
+        {
+            if (Application.isEditor) return;
+            try
+            {
+                displayLayoutBuffer.Clear();
+                Screen.GetDisplayLayout(displayLayoutBuffer);
+                if (displayLayoutBuffer.Count == 0) return;
+
+                int safe = Mathf.Clamp(targetDisplayIndex, 0, displayLayoutBuffer.Count - 1);
+                DisplayInfo target = displayLayoutBuffer[safe];
+                Vector2Int targetPos = windowMode == FullScreenMode.Windowed
+                    ? new Vector2Int(
+                        Mathf.Max(0, (target.workArea.width - resolutionWidth) / 2),
+                        Mathf.Max(0, (target.workArea.height - resolutionHeight) / 2))
+                    : Vector2Int.zero;
+                Screen.MoveMainWindowTo(in target, targetPos);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ScotomaUserSettings] 타겟 모니터 이동 실패: {ex.Message}");
+            }
+        }
+
         public static Vector2Int[] GetAvailableResolutions()
         {
             if (cachedResolutions != null && cachedResolutions.Length > 0)
@@ -396,6 +499,7 @@ namespace Scotoma.Core
             if (applyScreenResolution && !Application.isEditor)
             {
                 Screen.SetResolution(resolutionWidth, resolutionHeight, windowMode);
+                ApplyTargetDisplayWindow();
             }
         }
 
@@ -431,6 +535,7 @@ namespace Scotoma.Core
             qualityLevel = Mathf.Max(0, QualitySettings.names.Length - 1);
             brightnessExposure = DefaultBrightnessExposure;
             difficulty = ScotomaDifficultyLevel.Standard;
+            targetDisplayIndex = 0;
 
             PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
             PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
@@ -443,6 +548,7 @@ namespace Scotoma.Core
             PlayerPrefs.SetInt(PrefQualityLevel, qualityLevel);
             PlayerPrefs.SetFloat(PrefBrightness, brightnessExposure);
             PlayerPrefs.SetInt(PrefDifficulty, (int)difficulty);
+            PlayerPrefs.SetInt(PrefTargetDisplay, targetDisplayIndex);
 
             if (ScotomaAudioManager.Instance != null)
             {

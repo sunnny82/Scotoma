@@ -13,7 +13,6 @@ namespace Scotoma.EditorScripts
         public const string Materials = "Assets/_Project/Materials/Floor3";
         public const string Prefabs = "Assets/_Project/Prefabs/Floor3";
         private const string Sketch = "Assets/ThirdParty/Sketchfab/";
-        private const string Cart = "Assets/ThirdParty/CGTrader/MedicalTrolley/FBX/";
 
         [MenuItem("Scotoma/Floor3/Prepare Room Assets")]
         public static void Prepare()
@@ -37,8 +36,7 @@ namespace Scotoma.EditorScripts
                 old => Pbr("Stretcher_" + old, Sketch + "HospitalStretcher/textures/Maca.png", null, null, null, .28f));
             Build("KitchenSink", Sketch + "KitchenSink/source/KitchenSink/KitchenSink.fbx", new Vector3(0, 90, 0), 0, 1.25f,
                 old => Pbr("KitchenSink", Sketch + "KitchenSink/textures/KitchenSink_BaseColor.png", Sketch + "KitchenSink/textures/KitchenSink_NormalOGL8.png", Materials + "/Textures/KitchenSink_MetalSmooth.png", Sketch + "KitchenSink/textures/KitchenSink_AO.png", .45f));
-            Build("MedicalTrolley", Cart + "MedicalTrolley_LODS.fbx", Vector3.zero, 1, .95f,
-                old => Pbr("MedicalTrolley", Cart + "Material/TexSheet8_low_DefaultMaterial_BaseColor.png", Cart + "Material/TexSheet8_low_DefaultMaterial_Normal.png", Materials + "/Textures/MedicalTrolley_MetalSmooth.png", Cart + "Material/TexSheet8_low_DefaultMaterial_AO.png", .35f));
+            // MedicalTrolley.prefab은 G2-01 복구로 자체 제작 PBR 프리팹으로 영구 전환됨 (CGTrader 원본 미사용)
             AssetDatabase.SaveAssets();
         }
 

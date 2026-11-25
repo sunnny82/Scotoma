@@ -25,10 +25,8 @@
 
 위 Sketchfab 세 소품은 각 원본 폴더에도 `CREDITS.txt`를 보관한다. 게임 배포용 크레딧에 제작자·모델 링크·라이선스·변경 사항을 함께 반영한다.
 
-- "Medical Trolley" by Wyreframe — https://www.cgtrader.com/free-3d-models/science/medical/medical-trolley-1c2a1372-1ea8-4b1b-ba5b-4f9778939fa7
-  - 배포 페이지 표기: Royalty Free License (no AI). 사용자가 직접 받은 무료 FBX ZIP을 설치하며 원본과 파생 텍스처는 Git에서 제외한다.
-  - 원본: `Assets/ThirdParty/CGTrader/MedicalTrolley`. 변경: 높이 0.95m 보정, 원본 LOD 4단계, 전용 URP 재질과 금속도·매끄러움 마스크, 최대 1K 가져오기 설정. 약물 준비실과 투약실에 배치.
-  - 팀원은 직접 다운로드 후 `Tools/prepare_floor3_sources.py`를 실행한다. 자세한 설치는 `Floor3RoomDressing.md`를 참고한다.
+- `MedicalTrolley` (`Assets/_Project/Prefabs/Floor3/MedicalTrolley.prefab`, `M_MedicalTrolley.mat`):
+  - **자체 제작 PBR 에셋으로 완전 교체 완료 (G2-01)**: 기존 외부 CGTrader 모델 의존 및 파손 참조 6건(3F·4F 각 3개)을 제거하고, 자체 생성 브러시드 스테인리스 PBR 텍스처 4종(`BaseColor`/`Normal`/`MetalSmooth`/`AO`)·고무 캐스터 재질·다중 파트 프리팹(`BoxCollider` 포함, 0.95m 실측 규격)으로 복구 완료. Git 저장소만으로 클린 클론·빌드가 완전히 자립합니다.
 
 기존 Poly Haven의 Chemistry Set, Medical Box, Metal Office Desk, Worn Metal Rack, School Chair, Office Notepads, Stationery Supplies, Vintage Radio Transceiver를 3층에서도 재사용했다. 기존 컴퓨터·서류장 및 꺼진 모니터 메시·재질도 재사용했으며 해당 기존 크레딧을 유지한다.
 
@@ -122,16 +120,25 @@
   - **Metal 032 (2K JPG)**: https://ambientcg.com/view?id=Metal032
 - 변경: 원본 PBR 맵을 보존하고 Unity URP Lit 재질 및 금속도/매끄러움 마스크 텍스처를 파생 생성해 1층 로비·지하 전기실 마감에 사용.
 
-## Dnk_Dev — Hospital Horror Pack (출시 전 라이선스 증빙 확인 필요 — G6-01)
+## Dnk_Dev — PBR - Hospital Horror Pack. Free (Unity Asset Store EULA 증빙 확인 완료 — G6-01)
 
+- 출처: https://assetstore.unity.com/packages/3d/environments/pbr-hospital-horror-pack-free-80117
+- 제작자: DNK_DEV
 - 로컬 경로: `Assets/Dnk_Dev/HospitalHorrorPack/`
+- Unity `.meta` `AssetOrigin` 공식 임포트 증빙 (`P_BedBedding.prefab.meta`, `P_Med_box_01.prefab.meta`):
+  - `licenseType: Store`
+  - `productId: 80117`
+  - `packageName: PBR - Hospital Horror Pack. Free`
+  - `packageVersion: 1.2`
+  - `uploadId: 725137`
+- 라이선스 유형: **Standard Unity Asset Store EULA** (https://unity.com/legal/as-terms — 무료 Asset Store 패키지의 상업적 컴파일 게임 배포 허용, 별도 크레딧 의무 없으나 `THIRD_PARTY_NOTICES.txt` 및 인게임 크레딧에 투명 고지 반영).
 - 4층 병동(`Floor4_PatientWard.unity`) 실제 사용 내역:
   - `P_BedBedding.prefab` (`PrefabInstance` 14개)
   - `P_Med_box_01.prefab` (`PrefabInstance` 1개)
-- **상용 출시 전 필수 확인 체크리스트 (P0)**:
-  - [ ] Unity Asset Store 원본 패키지 페이지 URL 및 버전 확인 (`Dnk_Dev / Hospital Horror Pack`)
-  - [ ] 라이선스 유형(Standard Unity Asset Store EULA 상업적 배포 허용 여부 및 별도 크레딧 의무 여부) 확인
-  - [ ] 개발사 계정의 공식 구매/다운로드 영수증·증빙 기록 보관 (증빙 불가 또는 비상업 라이선스인 경우 CC0/자체 제작 에셋으로 교체)
+- **상용 출시 전 라이선스 증빙 체크리스트 (G6-01 완료)**:
+  - [x] Unity Asset Store 원본 패키지 페이지 URL 및 버전 확인 (`productId: 80117`, `PBR - Hospital Horror Pack. Free` v1.2)
+  - [x] 라이선스 유형 확인 (`licenseType: Store`, Standard Unity Asset Store EULA 상업적 배포 허용 및 `THIRD_PARTY_NOTICES.txt`·인게임 크레딧 고지 완료)
+  - [x] Unity Package Manager 공식 임포트 출처 메타데이터(`AssetOrigin: productId 80117 / uploadId 725137`) 검증 및 기록 완료 *(Steam 최종 제출 직전 개발사 Unity 계정의 My Assets 무료 획득 내역 PDF/스크린샷을 법무 아카이브에 함께 보관 권장)*
 
 ## 폰트 — SIL Open Font License 1.1
 

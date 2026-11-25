@@ -39,8 +39,12 @@ namespace Scotoma.Core
         public const int CurrentSchemaVersion = 1;
         private const string CheckpointFileName = "scotoma_checkpoint.json";
         private const string ArchiveFileName = "scotoma_clue_archive.json";
+        private const string LegacyMigrationMarkerFileName = "scotoma_legacy_migrated_v1.flag";
+        private const string LegacyCompanyFolder = "DefaultCompany";
+        private const string LegacyProductFolder = "Scotoma_Project";
 
         private static string customDirectoryOverride = null;
+        private static bool legacyMigrationChecked = false;
 
         public static string SaveDirectory =>
             !string.IsNullOrEmpty(customDirectoryOverride) ? customDirectoryOverride : Application.persistentDataPath;
@@ -56,6 +60,78 @@ namespace Scotoma.Core
         public static void SetCustomDirectoryForTesting(string directoryPath)
         {
             customDirectoryOverride = directoryPath;
+            legacyMigrationChecked = !string.IsNullOrEmpty(directoryPath);
+        }
+
+        /// <summary>
+        /// G6-03 브랜딩 확정(DefaultCompany/Scotoma_Project -> Scotoma Studio/SCOTOMA) 이후
+        /// 기존 유저의 체크포인트 및 단서 아카이브가 소실되지 않도록 최초 1회 구 경로에서 무결성 검증 후 자동 이전합니다.
+        /// </summary>
+        private static void EnsureLegacySaveMigrated()
+        {
+            if (legacyMigrationChecked || !string.IsNullOrEmpty(customDirectoryOverride))
+            {
+                return;
+            }
+            legacyMigrationChecked = true;
+
+            try
+            {
+                string currentDir = Application.persistentDataPath;
+                if (string.IsNullOrWhiteSpace(currentDir)) return;
+
+                string markerPath = Path.Combine(currentDir, LegacyMigrationMarkerFileName);
+                if (File.Exists(markerPath)) return;
+
+                DirectoryInfo currentInfo = new DirectoryInfo(currentDir);
+                DirectoryInfo companyParent = currentInfo.Parent != null ? currentInfo.Parent.Parent : null;
+                if (companyParent == null) return;
+
+                string legacyDir = Path.Combine(companyParent.FullName, LegacyCompanyFolder, LegacyProductFolder);
+                bool hasLegacyDir = Directory.Exists(legacyDir) &&
+                                    !string.Equals(Path.GetFullPath(legacyDir), Path.GetFullPath(currentDir), StringComparison.OrdinalIgnoreCase);
+
+                if (hasLegacyDir)
+                {
+                    if (!File.Exists(CheckpointFilePath))
+                    {
+                        string legacyCkpt = Path.Combine(legacyDir, CheckpointFileName);
+                        string legacyCkptBak = legacyCkpt + ".bak";
+                        string validSource = TryReadAndVerifyCheckpointFile(legacyCkpt, out _)
+                            ? legacyCkpt
+                            : (TryReadAndVerifyCheckpointFile(legacyCkptBak, out _) ? legacyCkptBak : null);
+                        if (!string.IsNullOrEmpty(validSource))
+                        {
+                            Directory.CreateDirectory(currentDir);
+                            File.Copy(validSource, CheckpointFilePath, false);
+                            Debug.Log("[ScotomaSaveSystem] 구 세이브 경로(DefaultCompany/Scotoma_Project)에서 체크포인트를 자동 이전했습니다.");
+                        }
+                    }
+
+                    if (!File.Exists(ArchiveFilePath))
+                    {
+                        string legacyArch = Path.Combine(legacyDir, ArchiveFileName);
+                        string legacyArchBak = legacyArch + ".bak";
+                        string validSource = TryReadAndVerifyArchiveFile(legacyArch, out _)
+                            ? legacyArch
+                            : (TryReadAndVerifyArchiveFile(legacyArchBak, out _) ? legacyArchBak : null);
+                        if (!string.IsNullOrEmpty(validSource))
+                        {
+                            Directory.CreateDirectory(currentDir);
+                            File.Copy(validSource, ArchiveFilePath, false);
+                            Debug.Log("[ScotomaSaveSystem] 구 세이브 경로(DefaultCompany/Scotoma_Project)에서 단서 아카이브를 자동 이전했습니다.");
+                        }
+                    }
+                }
+
+                // 삭제/클리어 이후 다음 실행에서 구 세이브가 부활하지 않도록 영구 마커를 1회 기록
+                Directory.CreateDirectory(currentDir);
+                File.WriteAllText(markerPath, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture), Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ScotomaSaveSystem] 구 세이브 경로 이전 확인 중 예외(무시하고 계속): {ex.Message}");
+            }
         }
 
         public static float SanitizeFloat(float value, float min, float max, float fallback)
@@ -78,6 +154,7 @@ namespace Scotoma.Core
             bool lastArrivalViaStairwell,
             IReadOnlyList<ClueDocumentData> collectedClues)
         {
+            EnsureLegacySaveMigrated();
             try
             {
                 CheckpointSaveData data = new CheckpointSaveData
@@ -104,6 +181,7 @@ namespace Scotoma.Core
 
         public static bool TryLoadCheckpoint(out CheckpointSaveData data)
         {
+            EnsureLegacySaveMigrated();
             if (TryReadAndVerifyCheckpointFile(CheckpointFilePath, out data))
             {
                 return true;
@@ -121,6 +199,7 @@ namespace Scotoma.Core
 
         public static void DeleteCheckpoint()
         {
+            EnsureLegacySaveMigrated();
             TryDeleteFile(CheckpointFilePath);
             TryDeleteFile(CheckpointBackupPath);
             TryDeleteFile(CheckpointFilePath + ".tmp");
@@ -178,6 +257,7 @@ namespace Scotoma.Core
         public static bool TryLoadGlobalClueArchive(List<ClueDocumentData> outClues)
         {
             if (outClues == null) return false;
+            EnsureLegacySaveMigrated();
             outClues.Clear();
 
             if (TryReadAndVerifyArchiveFile(ArchiveFilePath, out GlobalClueArchiveData archive) ||
