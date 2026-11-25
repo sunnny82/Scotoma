@@ -286,33 +286,6 @@ namespace Scotoma.UI
             runtimeMonologueFont = null;
         }
 
-        private void OnEnable()
-        {
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.OnStateChanged += HandleStateChanged;
-                GameManager.Instance.OnKeycardCountChanged += HandleKeycardCountChanged;
-            }
-        }
-
-        private void OnDisable()
-        {
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.OnStateChanged -= HandleStateChanged;
-                GameManager.Instance.OnKeycardCountChanged -= HandleKeycardCountChanged;
-            }
-        }
-
-        private void Start()
-        {
-            if (GameManager.Instance != null)
-            {
-                HandleStateChanged(GameManager.Instance.CurrentState);
-                HandleKeycardCountChanged(GameManager.Instance.CollectedKeycards);
-            }
-        }
-
         private void Update()
         {
             if (player == null) return;
@@ -1251,77 +1224,19 @@ namespace Scotoma.UI
             }
         }
 
-        private void HandleKeycardCountChanged(int currentCount)
-        {
-            if (currentCount == lastKeycardCount) return;
-            lastKeycardCount = currentCount;
-
-            if (!useImmersiveNoHud && keycardText != null && GameManager.Instance != null)
-            {
-                int required = GameManager.Instance.RequiredKeycards;
-                if (currentCount <= 0)
-                {
-                    keycardText.text = $"KEYCARDS: 0 / {required}";
-                    keycardText.color = Color.white;
-                }
-                else if (currentCount < required)
-                {
-                    keycardText.text = $"KEYCARDS: {currentCount} / {required}  [괴물 각성 {currentCount}단계!]";
-                    keycardText.color = mediumStrainColor;
-                }
-                else
-                {
-                    keycardText.text = $"KEYCARDS: {currentCount} / {required}  [방폭 해치 개방 가능!]";
-                    keycardText.color = new Color(0.3f, 1.0f, 0.4f);
-                }
-            }
-        }
-
-        private void HandleStateChanged(GameState newState)
-        {
-            if (inGameHUD != null) inGameHUD.SetActive(newState == GameState.Playing || newState == GameState.Paused);
-            if (readyPanel != null) readyPanel.SetActive(newState == GameState.Ready);
-            if (pausePanel != null) pausePanel.SetActive(newState == GameState.Paused);
-            if (gameOverPanel != null) gameOverPanel.SetActive(newState == GameState.GameOver);
-            if (clearPanel != null) clearPanel.SetActive(newState == GameState.Clear);
-
-            if (newState == GameState.GameOver)
-            {
-                if (survivalTimeText != null && GameManager.Instance != null)
-                {
-                    survivalTimeText.text = $"생존 시간: {GameManager.Instance.SurvivalTime:F1}초";
-                }
-            }
-            else if (newState == GameState.Clear)
-            {
-                string clearStr = GameManager.Instance != null
-                    ? $"탈출 성공 시간: {GameManager.Instance.SurvivalTime:F1}초"
-                    : "탈출 성공!";
-                if (clearSurvivalTimeText != null)
-                {
-                    clearSurvivalTimeText.text = clearStr;
-                }
-                else if (survivalTimeText != null)
-                {
-                    survivalTimeText.text = clearStr;
-                }
-            }
-        }
-
         public void OnClickStart()
         {
-            GameManager.Instance?.StartGame();
+            PauseAndOptionsUI.Instance?.ResumeGame();
         }
 
         public void OnClickRestart()
         {
-            GameManager.Instance?.ResetRun();
-            GameManager.Instance?.StartGame();
+            FloorScenarioController.Instance?.RestartCurrentFloorCheckpoint();
         }
 
         public void OnClickResume()
         {
-            GameManager.Instance?.ChangeState(GameState.Playing);
+            PauseAndOptionsUI.Instance?.ResumeGame();
         }
     }
 }

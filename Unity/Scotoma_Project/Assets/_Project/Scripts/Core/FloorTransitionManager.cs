@@ -572,11 +572,6 @@ namespace Scotoma.Core
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalGranted, 0.90f);
             OnProgressChanged?.Invoke(progress);
             OnRooftopEscapeEndingTriggered?.Invoke();
-
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.TriggerVictory();
-            }
             return true;
         }
 

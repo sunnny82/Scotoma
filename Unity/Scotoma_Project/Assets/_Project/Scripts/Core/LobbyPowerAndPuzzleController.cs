@@ -186,9 +186,9 @@ namespace Scotoma.Core
             if (instance != null) return;
             Scene activeScene = SceneManager.GetActiveScene();
 
-            bool isLobbyStructurePresent = GameObject.Find("Lobby_Staff_Checkpoint") != null ||
-                                           GameObject.Find("Electrical_Hub_16x14m") != null ||
-                                           activeScene.name == "Entrance_Lobby";
+            bool isLobbyStructurePresent = activeScene.name == "Entrance_Lobby" ||
+                                           FloorSceneMarkerRegistry.ResolveObject("Lobby_Staff_Checkpoint") != null ||
+                                           FloorSceneMarkerRegistry.ResolveObject("Electrical_Hub_16x14m") != null;
 
             if (!isLobbyStructurePresent) return;
 
@@ -384,7 +384,7 @@ namespace Scotoma.Core
 
         private void BindSceneReferences()
         {
-            GameObject lobbyExplorer = GameObject.Find("Lobby_Explorer");
+            GameObject lobbyExplorer = FloorSceneMarkerRegistry.ResolveObject("Lobby_Explorer");
             if (lobbyExplorer != null)
             {
                 player = lobbyExplorer.GetComponent<PlayerController>();
@@ -415,7 +415,7 @@ namespace Scotoma.Core
             }
 
             // 0. 접수대 상판(Reception_Counter_Top) 실제 경계 기반 1층 키카드 배치 좌표 자동 정합
-            GameObject receptionTop = GameObject.Find("Reception_Counter_Top");
+            GameObject receptionTop = FloorSceneMarkerRegistry.ResolveObject("Reception_Counter_Top");
             if (receptionTop != null && receptionTop.TryGetComponent<Renderer>(out Renderer topRend))
             {
                 Bounds b = topRend.bounds;
@@ -423,14 +423,14 @@ namespace Scotoma.Core
             }
 
             // 0-0. 로비 동쪽 상점 지하실 열쇠 앵커 또는 카운터(Shop_Checkout_Counter) 경계 기반 좌표 자동 정합 (#10)
-            GameObject shopKeyAnchor = GameObject.Find("Shop_BasementKey_Anchor");
+            GameObject shopKeyAnchor = FloorSceneMarkerRegistry.ResolveObject("Shop_BasementKey_Anchor");
             if (shopKeyAnchor != null)
             {
                 basementDoorKeyPosition = shopKeyAnchor.transform.position;
             }
             else
             {
-                GameObject shopCounter = GameObject.Find("Shop_Checkout_Counter");
+                GameObject shopCounter = FloorSceneMarkerRegistry.ResolveObject("Shop_Checkout_Counter");
                 if (shopCounter != null)
                 {
                     Renderer[] counterRends = shopCounter.GetComponentsInChildren<Renderer>(true);
@@ -454,7 +454,7 @@ namespace Scotoma.Core
                         float keyX = Mathf.Lerp(cb.min.x, cb.max.x, 0.45f);
                         float keyZ = Mathf.Clamp(cb.center.z + 0.45f, cb.min.z + 0.18f, cb.max.z - 0.18f);
 
-                        GameObject cashRegister = GameObject.Find("Shop_Cash_Register");
+                        GameObject cashRegister = FloorSceneMarkerRegistry.ResolveObject("Shop_Cash_Register");
                         if (cashRegister != null)
                         {
                             Renderer regRend = cashRegister.GetComponentInChildren<Renderer>(true);
@@ -476,7 +476,7 @@ namespace Scotoma.Core
             }
 
             // 0-1. 지하 주분전반(Electrical_Main_Distribution) 실제 경계 기반 중심 좌표 자동 정합
-            GameObject mainBreakerObj = GameObject.Find("Electrical_Main_Distribution");
+            GameObject mainBreakerObj = FloorSceneMarkerRegistry.ResolveObject("Electrical_Main_Distribution");
             if (mainBreakerObj != null)
             {
                 Renderer[] panelRends = mainBreakerObj.GetComponentsInChildren<Renderer>(true);
@@ -501,7 +501,7 @@ namespace Scotoma.Core
                 }
             }
 
-            GameObject emergencyStairwell = GameObject.Find("Lobby_Emergency_Stairwell");
+            GameObject emergencyStairwell = FloorSceneMarkerRegistry.ResolveObject("Lobby_Emergency_Stairwell");
             if (emergencyStairwell != null)
             {
                 emergencyStairEntryHinge = emergencyStairwell.transform.Find("Entry_Door_Hinge");
@@ -514,7 +514,7 @@ namespace Scotoma.Core
             }
 
             // 1. 지하 철계단 하부의 이동 경사로와 붕괴 연출 연결
-            GameObject stairsRoot = GameObject.Find("Lobby_Basement_Stairs");
+            GameObject stairsRoot = FloorSceneMarkerRegistry.ResolveObject("Lobby_Basement_Stairs");
             if (stairsRoot != null)
             {
                 Transform stairs = stairsRoot.transform;
@@ -529,7 +529,7 @@ namespace Scotoma.Core
             }
 
             // 2. 직원 출입 게이트 문짝 캐싱
-            GameObject checkpointRoot = GameObject.Find("Lobby_Staff_Checkpoint");
+            GameObject checkpointRoot = FloorSceneMarkerRegistry.ResolveObject("Lobby_Staff_Checkpoint");
             if (checkpointRoot != null)
             {
                 staffGateLeaf = checkpointRoot.transform.Find("Gate_Leaf_Open");
@@ -645,7 +645,7 @@ namespace Scotoma.Core
             runtimeStairCollapseBlocker.enabled = false;
 
             // 2-1. 1층 정문 우측 생체·카드 출입 패드 스탠드 바인딩 (씬 영구 배치 프리팹 우선, 미배치 시 런타임 폴백, #5)
-            GameObject sceneReaderPad = GameObject.Find("MainEntrance_CardReaderPad");
+            GameObject sceneReaderPad = FloorSceneMarkerRegistry.ResolveObject("MainEntrance_CardReaderPad");
             if (sceneReaderPad != null)
             {
                 mainEntrancePadLedLight = sceneReaderPad.GetComponentInChildren<Light>(true);
@@ -675,7 +675,7 @@ namespace Scotoma.Core
             }
 
             // 2-2. 로비 서쪽 지하실 입구 잠금 철문 바인딩 (씬 영구 배치 프리팹 우선, 미배치 시 런타임 폴백, #10)
-            GameObject sceneBasementDoor = GameObject.Find("Basement_Entrance_Door");
+            GameObject sceneBasementDoor = FloorSceneMarkerRegistry.ResolveObject("Basement_Entrance_Door");
             if (sceneBasementDoor != null)
             {
                 basementDoorPivot = sceneBasementDoor.transform;

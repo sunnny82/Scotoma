@@ -90191,7 +90191,6 @@ GameObject:
   - component: {fileID: 613647239}
   - component: {fileID: 613647238}
   - component: {fileID: 613647237}
-  - component: {fileID: 613647236}
   m_Layer: 0
   m_Name: Map_Explorer
   m_TagString: Untagged
@@ -90199,18 +90198,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &613647236
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 613647235}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee0d1ee62b8d14149af4f29bd50010e8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Scotoma.Player.MapWalkthroughControls
 --- !u!114 &613647237
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -90224,11 +90211,32 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scotoma.Player.PlayerController
   moveSpeed: 3
+  sprintSpeedMultiplier: 1.55
+  jumpHeight: 0.78
   gravity: -9.81
+  fallGravityMultiplier: 1.85
+  apexGravityMultiplier: 1.35
+  maxFallSpeed: -24
+  landingDipAmount: 0.11
+  landingDipRecoverySpeed: 9.5
+  mutationStage: 0
+  maxShortSprintDuration: 2
+  sprintRecoveryRate: 0.45
+  dizzinessPenaltyDuration: 2.8
+  dizzySlowMultiplier: 0.52
+  legStiffnessFeedbackDuration: 0.35
   cameraTransform: {fileID: 2078430034}
   mouseSensitivity: 2
+  invertY: 0
   minPitch: -85
   maxPitch: 85
+  playerCamera: {fileID: 2078430031}
+  defaultFOV: 60
+  sprintFOVBoost: 4
+  dizzyMinFOV: 52
+  fovTransitionSpeed: 6
+  maxDizzyRollAngle: 3.2
+  maxDizzyPitchSway: 2
   gazeDetector: {fileID: 0}
   eyeStrainAccumulationRate: 18
   maxEyeStrain: 100
@@ -90236,13 +90244,14 @@ MonoBehaviour:
   activeBlinkDuration: 0.2
   forcedBlinkDuration: 0.45
   forcedBlinkRecoveryStaggerDuration: 0.6
-  blinkOverlay: {fileID: 0}
-  playerCamera: {fileID: 2078430031}
-  defaultFOV: 60
   focusMinFOV: 50
-  fovTransitionSpeed: 6
   maxFocusShakeAngle: 1.6
+  blinkOverlay: {fileID: 0}
   canMove: 1
+  isSprinting: 0
+  isDizzyExhausted: 0
+  sprintFatigueNormalized: 0
+  currentDizzinessIntensity: 0
   isBlinking: 0
   isForcedBlinking: 0
   lastBlinkDuration: 0

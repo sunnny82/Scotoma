@@ -131,12 +131,12 @@ namespace Scotoma.Core
         {
             if (stairwellArrivalMarker == null)
             {
-                GameObject m = GameObject.Find("Stairwell_Arrival");
+                GameObject m = FloorSceneMarkerRegistry.ResolveObject("Stairwell_Arrival");
                 if (m != null) stairwellArrivalMarker = m.transform;
             }
             if (helicopterRoot == null)
             {
-                GameObject h = GameObject.Find("Rescue_Helicopter");
+                GameObject h = FloorSceneMarkerRegistry.ResolveObject("Rescue_Helicopter");
                 if (h != null) helicopterRoot = h.transform;
             }
             if (helicopterRoot != null)
