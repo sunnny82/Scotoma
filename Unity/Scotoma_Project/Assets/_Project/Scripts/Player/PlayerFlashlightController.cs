@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.Rendering;
 using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.UI;
@@ -9,7 +8,7 @@ namespace Scotoma.Player
 {
     /// <summary>
     /// 1·2차 정전 및 어두운 구역 탐색용 [F] 토글 무한 손전등 컨트롤러.
-    /// URP SpotLight + 근거리 보조 Fill + 1인칭 경량 택티컬 뷰모델로 구성되며,
+    /// 카메라를 따라 움직이는 스포트라이트와 근거리 보조광으로 구성되며,
     /// 괴물 측면 시야 감지 거리 연동(점등 시 원거리 노출 / 소등 시 은신 유리)의 단일 진실 공급원 역할을 합니다.
     /// </summary>
     public sealed class PlayerFlashlightController : MonoBehaviour
@@ -30,17 +29,11 @@ namespace Scotoma.Player
         private PlayerController player;
         private Camera playerCamera;
         private Transform rigTransform;
-        private Transform viewModelRoot;
         private Light mainSpotLight;
         private Light closeFillLight;
-        private Material bodyMaterial;
-        private Material gripMaterial;
-        private Material lensMaterial;
-        private Material indicatorMaterial;
 
         private bool isFlashlightOn = false;
         private bool isEmergencyFlutterMode = false;
-        private float bobPhase = 0.0f;
         private float flutterSeed = 0.0f;
         private Quaternion smoothedRigWorldRot = Quaternion.identity;
         private bool rigInitialized = false;
@@ -85,10 +78,6 @@ namespace Scotoma.Player
             {
                 activeInstance = null;
             }
-            if (bodyMaterial != null) Destroy(bodyMaterial);
-            if (gripMaterial != null) Destroy(gripMaterial);
-            if (lensMaterial != null) Destroy(lensMaterial);
-            if (indicatorMaterial != null) Destroy(indicatorMaterial);
         }
 
         private void Update()
@@ -111,7 +100,7 @@ namespace Scotoma.Player
             }
 
             HandleToggleInput();
-            UpdateHandMotionAndBeam();
+            UpdateBeam();
         }
 
         private void HandleToggleInput()
@@ -148,18 +137,6 @@ namespace Scotoma.Player
             {
                 closeFillLight.enabled = on;
                 closeFillLight.intensity = on ? baseCloseFillIntensity : 0.0f;
-            }
-            if (viewModelRoot != null)
-            {
-                viewModelRoot.gameObject.SetActive(on);
-            }
-            if (lensMaterial != null)
-            {
-                lensMaterial.SetColor("_EmissionColor", on ? new Color(1.6f, 1.48f, 1.24f) : Color.black);
-            }
-            if (indicatorMaterial != null)
-            {
-                indicatorMaterial.SetColor("_EmissionColor", on ? new Color(0.18f, 0.95f, 0.45f) : new Color(0.25f, 0.04f, 0.04f));
             }
 
             if (changed && playSfx)
@@ -210,7 +187,7 @@ namespace Scotoma.Player
             }
         }
 
-        private void UpdateHandMotionAndBeam()
+        private void UpdateBeam()
         {
             if (rigTransform == null || playerCamera == null) return;
 
@@ -229,25 +206,6 @@ namespace Scotoma.Player
             rigTransform.rotation = smoothedRigWorldRot;
 
             if (!isFlashlightOn) return;
-
-            float moveSpeed = player != null ? (player.IsSprinting ? 11.5f : 6.2f) : 0.0f;
-            Vector2 moveInput = ScotomaInput.ReadMove();
-            bool moving = player != null && player.CanMove && moveInput.sqrMagnitude > 0.01f;
-            if (moving)
-            {
-                bobPhase += Time.deltaTime * moveSpeed;
-            }
-            else
-            {
-                bobPhase += Time.deltaTime * 1.4f;
-            }
-
-            if (viewModelRoot != null)
-            {
-                float bobX = Mathf.Sin(bobPhase) * (moving ? 0.008f : 0.0018f);
-                float bobY = Mathf.Abs(Mathf.Cos(bobPhase)) * (moving ? -0.007f : -0.0015f);
-                viewModelRoot.localPosition = new Vector3(0.24f + bobX, -0.22f + bobY, 0.34f);
-            }
 
             if (mainSpotLight != null)
             {
@@ -304,66 +262,6 @@ namespace Scotoma.Player
             closeFillLight.intensity = baseCloseFillIntensity;
             closeFillLight.color = beamColor;
             closeFillLight.shadows = LightShadows.None;
-
-            // 3. 경량 1인칭 택티컬 손전등 뷰모델 (충돌·그림자 없음)
-            BuildHandheldViewModel();
-        }
-
-        private void BuildHandheldViewModel()
-        {
-            GameObject root = new GameObject("Flashlight_ViewModel");
-            root.transform.SetParent(rigTransform, false);
-            root.transform.localPosition = new Vector3(0.24f, -0.22f, 0.34f);
-            root.transform.localRotation = Quaternion.Euler(4.0f, -8.0f, 0.0f);
-            viewModelRoot = root.transform;
-
-            Shader urpLit = Scotoma.Interaction.ScotomaPropFactory.ResolveLitShader();
-
-            bodyMaterial = CreateMat(urpLit, "Runtime_M_Flashlight_Body", new Color(0.11f, 0.12f, 0.13f), 0.72f, 0.42f, Color.black);
-            gripMaterial = CreateMat(urpLit, "Runtime_M_Flashlight_Grip", new Color(0.06f, 0.06f, 0.07f), 0.10f, 0.18f, Color.black);
-            lensMaterial = CreateMat(urpLit, "Runtime_M_Flashlight_Lens", new Color(0.95f, 0.92f, 0.84f), 0.10f, 0.92f, new Color(1.6f, 1.48f, 1.24f));
-            indicatorMaterial = CreateMat(urpLit, "Runtime_M_Flashlight_LED", new Color(0.15f, 0.85f, 0.38f), 0.0f, 0.6f, new Color(0.18f, 0.95f, 0.45f));
-
-            CreatePart(viewModelRoot, PrimitiveType.Cylinder, "Body", new Vector3(0.0f, 0.0f, 0.0f), new Vector3(0.036f, 0.095f, 0.036f), Quaternion.Euler(90.0f, 0.0f, 0.0f), bodyMaterial);
-            CreatePart(viewModelRoot, PrimitiveType.Cylinder, "Grip", new Vector3(0.0f, 0.0f, -0.025f), new Vector3(0.040f, 0.055f, 0.040f), Quaternion.Euler(90.0f, 0.0f, 0.0f), gripMaterial);
-            CreatePart(viewModelRoot, PrimitiveType.Cylinder, "HeadBezel", new Vector3(0.0f, 0.0f, 0.088f), new Vector3(0.048f, 0.026f, 0.048f), Quaternion.Euler(90.0f, 0.0f, 0.0f), bodyMaterial);
-            CreatePart(viewModelRoot, PrimitiveType.Cylinder, "Lens", new Vector3(0.0f, 0.0f, 0.112f), new Vector3(0.040f, 0.004f, 0.040f), Quaternion.Euler(90.0f, 0.0f, 0.0f), lensMaterial);
-            CreatePart(viewModelRoot, PrimitiveType.Cube, "PowerSwitch", new Vector3(0.0f, 0.021f, 0.042f), new Vector3(0.011f, 0.008f, 0.018f), Quaternion.identity, gripMaterial);
-            CreatePart(viewModelRoot, PrimitiveType.Sphere, "StatusLED", new Vector3(0.0f, 0.022f, 0.022f), new Vector3(0.006f, 0.006f, 0.006f), Quaternion.identity, indicatorMaterial);
-        }
-
-        private static Material CreateMat(Shader shader, string name, Color color, float metallic, float smoothness, Color emission)
-        {
-            Material mat = new Material(shader) { name = name };
-            mat.SetColor("_BaseColor", color);
-            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-            if (emission.maxColorComponent > 0.001f)
-            {
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", emission);
-            }
-            return mat;
-        }
-
-        private static void CreatePart(Transform parent, PrimitiveType type, string name, Vector3 localPos, Vector3 localScale, Quaternion localRot, Material mat)
-        {
-            GameObject go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localRotation = localRot;
-            go.transform.localScale = localScale;
-
-            if (go.TryGetComponent<Renderer>(out Renderer r))
-            {
-                r.sharedMaterial = mat;
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
         }
     }
 }
