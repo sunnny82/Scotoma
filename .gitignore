@@ -150,3 +150,8 @@ secrets.json
 /Unity/Scotoma_Project/Assets/RetroStyleGames/**
 !/Unity/Scotoma_Project/Assets/RetroStyleGames/**/
 !/Unity/Scotoma_Project/Assets/RetroStyleGames/**/*.meta
+
+# Temporary CI stub marker & downloaded asset bundles (G5-01)
+/Unity/Scotoma_Project/Assets/ThirdParty/.scotoma_ci_stubs.json
+/Unity/Scotoma_Project/Assets/ThirdParty/.scotoma_ci_stubs.json.meta
+/.scotoma_bundle_download.zip
