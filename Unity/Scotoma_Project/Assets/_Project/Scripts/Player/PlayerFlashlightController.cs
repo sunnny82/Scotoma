@@ -19,7 +19,6 @@ namespace Scotoma.Player
         public static bool IsAnyFlashlightOn => activeInstance != null && activeInstance.isFlashlightOn;
 
         [Header("Flashlight Settings")]
-        [SerializeField] private KeyCode toggleKey = KeyCode.F;
         [SerializeField] private float spotRange = 24.0f;
         [SerializeField] private float outerSpotAngle = 56.0f;
         [SerializeField] private float innerSpotAngle = 28.0f;
@@ -124,7 +123,7 @@ namespace Scotoma.Player
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
-            if (Input.GetKeyDown(toggleKey))
+            if (ScotomaInput.FlashlightPressedThisFrame())
             {
                 ToggleFlashlight();
             }
@@ -232,8 +231,8 @@ namespace Scotoma.Player
             if (!isFlashlightOn) return;
 
             float moveSpeed = player != null ? (player.IsSprinting ? 11.5f : 6.2f) : 0.0f;
-            bool moving = player != null && player.CanMove &&
-                          (Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.1f || Mathf.Abs(Input.GetAxisRaw("Vertical")) > 0.1f);
+            Vector2 moveInput = ScotomaInput.ReadMove();
+            bool moving = player != null && player.CanMove && moveInput.sqrMagnitude > 0.01f;
             if (moving)
             {
                 bobPhase += Time.deltaTime * moveSpeed;

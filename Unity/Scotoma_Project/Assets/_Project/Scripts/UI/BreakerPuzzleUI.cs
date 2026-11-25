@@ -4,10 +4,8 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Scotoma.Audio;
+using Scotoma.Core;
 using Scotoma.Player;
-#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-using UnityEngine.InputSystem.UI;
-#endif
 
 namespace Scotoma.UI
 {
@@ -272,9 +270,7 @@ namespace Scotoma.UI
             if (Time.frameCount <= openedFrame) return;
             if (DocumentReaderUI.IsReading || PauseAndOptionsUI.IsOpen) return;
 
-            if (Input.GetKeyDown(KeyCode.Escape) ||
-                Input.GetKeyDown(KeyCode.Tab) ||
-                Input.GetMouseButtonDown(1))
+            if (ScotomaInput.SecondaryCancelPressedThisFrame())
             {
                 ClosePuzzle();
                 return;
@@ -282,17 +278,17 @@ namespace Scotoma.UI
 
             if (isOverloadTripping) return;
 
-            if (Input.GetKeyDown(KeyCode.R))
+            if (ScotomaInput.QuickResetPressedThisFrame())
             {
                 ResetSwitches(true);
                 return;
             }
 
-            if (activeSwitchCount >= 1 && (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))) ToggleSwitch(0);
-            else if (activeSwitchCount >= 2 && (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))) ToggleSwitch(1);
-            else if (activeSwitchCount >= 3 && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))) ToggleSwitch(2);
-            else if (activeSwitchCount >= 4 && (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4))) ToggleSwitch(3);
-            else if (activeSwitchCount >= 5 && (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5))) ToggleSwitch(4);
+            int slotPressed = ScotomaInput.ReadBreakerSlotPressedThisFrame(activeSwitchCount);
+            if (slotPressed >= 0)
+            {
+                ToggleSwitch(slotPressed);
+            }
         }
 
         public void ConfigurePreset(BreakerPuzzleConfig config)
@@ -813,19 +809,7 @@ namespace Scotoma.UI
 
         private static void EnsureEventSystemExists()
         {
-            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
-            if (es == null)
-            {
-                GameObject esObj = new GameObject("Scotoma_RuntimeEventSystem");
-                es = esObj.AddComponent<EventSystem>();
-            }
-#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-            StandaloneInputModule legacy = es.GetComponent<StandaloneInputModule>();
-            if (legacy != null) Destroy(legacy);
-            if (es.GetComponent<InputSystemUIInputModule>() == null) es.gameObject.AddComponent<InputSystemUIInputModule>();
-#else
-            if (es.GetComponent<BaseInputModule>() == null) es.gameObject.AddComponent<StandaloneInputModule>();
-#endif
+            ScotomaInput.EnsureEventSystemInputModule();
         }
 
         private void BuildRuntimeCanvas()
