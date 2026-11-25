@@ -959,22 +959,16 @@ namespace Scotoma.Core
 
             if (activeFloor == FacilityFloor.PatientWard4F)
             {
-                // 옥상 씬이 빌드/프로젝트에 존재하면 실제 옥상 씬 로드, 아직 미제작 시 4F 비상계단 상단에서 옥상 문 잠금 확인/탈출 클라이맥스 처리
-                if (ftm.HasSceneAvailable(FacilityFloor.RooftopHelipad))
-                {
-                    TriggerStairFeedback(true);
-                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
-                }
-                else if (!ftm.Progress.HasRooftopEscapeKey)
+                if (!ftm.Progress.HasRooftopEscapeKey)
                 {
                     TriggerStairFeedback(false);
                     ftm.RecordCheckedLockedRooftopDoor();
-                    HUDController.Instance?.ShowMonologue("옥상 헬기장 문이 잠겨 있어... 열쇠는 4층 격리실 괴물에게 있다. 괴사 주사기로 정면 사각지대를 노려 처치하자!", 5.5f);
+                    HUDController.Instance?.ShowMonologue("옥상 헬기장 방화문이 잠겨 있어... 열쇠는 4층 격리실 괴물에게 있다. 괴사 주사기로 정면 사각지대를 노려 처치하자!", 5.5f);
                 }
                 else
                 {
                     TriggerStairFeedback(true);
-                    ftm.TriggerDirectRooftopEscapeFromStairwell();
+                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
                 }
             }
         }
@@ -1247,55 +1241,34 @@ namespace Scotoma.Core
             bool requireSyringe,
             GameObject rooftopKeyObj)
         {
-            GameObject monsterRoot = new GameObject("Runtime_Scotoma_Monster");
-            monsterRoot.transform.position = spawnPos;
-            monsterRoot.transform.rotation = spawnRot;
+            GameObject monsterRoot;
+            GameObject monsterPrefab = Resources.Load<GameObject>("Prefabs/ScotomaMonster");
+            if (monsterPrefab != null)
+            {
+                monsterRoot = Instantiate(monsterPrefab, spawnPos, spawnRot);
+                monsterRoot.name = "Scotoma_Monster";
+                ScotomaMonsterRigBuilder rigBuilder = monsterRoot.GetComponent<ScotomaMonsterRigBuilder>();
+                rigBuilder?.EnsureSkinnedMeshBound();
+            }
+            else
+            {
+                // 프리팹 누락 시 비상 폴백 (정상 빌드에서는 Prefabs/ScotomaMonster.prefab 사용)
+                Debug.LogWarning("[FloorScenarioController] Resources/Prefabs/ScotomaMonster 프리팹을 찾지 못해 비상 스킨드 리그를 동적 구성합니다.");
+                monsterRoot = new GameObject("Scotoma_Monster_Fallback");
+                monsterRoot.transform.position = spawnPos;
+                monsterRoot.transform.rotation = spawnRot;
+                CapsuleCollider bodyCol = monsterRoot.AddComponent<CapsuleCollider>();
+                bodyCol.center = new Vector3(0.0f, 1.05f, 0.0f);
+                bodyCol.radius = 0.38f;
+                bodyCol.height = 2.05f;
+            }
             runtimeObjects.Add(monsterRoot);
 
-            CapsuleCollider bodyCol = monsterRoot.AddComponent<CapsuleCollider>();
-            bodyCol.center = new Vector3(0.0f, 1.05f, 0.0f);
-            bodyCol.radius = 0.38f;
-            bodyCol.height = 2.05f;
-
-            // 접지된 다리, 구부정한 상체, 길게 늘어진 팔, 그리고 양옆으로 비정상 돌출된 발광 안구를 갖춘
-            // 기형적 변이체 실루엣(어두운 복도에서 공포감과 정면 맹점 구조를 동시에 전달)
-            Material fleshMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Body", new Color(0.13f, 0.11f, 0.13f), Color.black, 0.18f);
-            Material boneMat = CreateRuntimeLitMaterial("Runtime_M_Monster_Joints", new Color(0.20f, 0.17f, 0.18f), Color.black, 0.25f);
-            Material eyeGlowMat = CreateRuntimeLitMaterial("Runtime_M_Monster_SideEyes", new Color(0.98f, 0.86f, 0.62f), new Color(1.55f, 0.30f, 0.12f), 0.80f);
-            Material blindBridgeMat = CreateRuntimeLitMaterial("Runtime_M_Monster_FrontBlind", new Color(0.04f, 0.04f, 0.05f), Color.black, 0.06f);
-
-            // 접지된 양다리 (바닥 y=0에서 골반까지 자연스럽게 이어짐)
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_Leg", new Vector3(-0.15f, 0.48f, -0.02f), new Vector3(0.16f, 0.50f, 0.17f), Quaternion.Euler(4.0f, 0.0f, 2.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_Leg", new Vector3(0.15f, 0.48f, 0.02f), new Vector3(0.16f, 0.50f, 0.17f), Quaternion.Euler(-4.0f, 0.0f, -2.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Left_Foot", new Vector3(-0.15f, 0.04f, 0.06f), new Vector3(0.14f, 0.08f, 0.28f), Quaternion.identity, boneMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Right_Foot", new Vector3(0.15f, 0.04f, 0.06f), new Vector3(0.14f, 0.08f, 0.28f), Quaternion.identity, boneMat);
-
-            // 구부정한 골반·흉곽·척추(전방 기울기)
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Pelvis_Torso", new Vector3(0.0f, 1.16f, 0.04f), new Vector3(0.42f, 0.44f, 0.28f), Quaternion.Euler(14.0f, 0.0f, 0.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Hunched_Shoulders", new Vector3(0.0f, 1.54f, 0.10f), new Vector3(0.56f, 0.30f, 0.34f), Quaternion.Euler(18.0f, 0.0f, 0.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Neck", new Vector3(0.0f, 1.69f, 0.16f), new Vector3(0.14f, 0.16f, 0.14f), Quaternion.Euler(28.0f, 0.0f, 0.0f), boneMat);
-
-            // 두개골 + 정면 맹점(눈 없는 어두운 안면) + 측두부 양옆 돌출 안구
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Head", new Vector3(0.0f, 1.84f, 0.22f), new Vector3(0.30f, 0.34f, 0.32f), Quaternion.Euler(12.0f, 0.0f, 0.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Cube, "Front_Blind_Bridge", new Vector3(0.0f, 1.84f, 0.36f), new Vector3(0.15f, 0.11f, 0.06f), Quaternion.identity, blindBridgeMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Eye_Socket", new Vector3(-0.15f, 1.85f, 0.20f), new Vector3(0.12f, 0.11f, 0.13f), Quaternion.identity, boneMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Eye_Socket", new Vector3(0.15f, 1.85f, 0.20f), new Vector3(0.12f, 0.11f, 0.13f), Quaternion.identity, boneMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Left_Protruding_Eye", new Vector3(-0.20f, 1.85f, 0.20f), new Vector3(0.095f, 0.085f, 0.105f), Quaternion.identity, eyeGlowMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Sphere, "Right_Protruding_Eye", new Vector3(0.20f, 1.85f, 0.20f), new Vector3(0.095f, 0.085f, 0.105f), Quaternion.identity, eyeGlowMat);
-
-            // 길고 기형적으로 아래로 늘어진 상완/전완 (포식자 자세)
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_UpperArm", new Vector3(-0.30f, 1.28f, 0.12f), new Vector3(0.11f, 0.30f, 0.11f), Quaternion.Euler(14.0f, 0.0f, 6.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Left_ForeArm", new Vector3(-0.32f, 0.80f, 0.22f), new Vector3(0.095f, 0.32f, 0.095f), Quaternion.Euler(-18.0f, 0.0f, 3.0f), boneMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_UpperArm", new Vector3(0.30f, 1.28f, 0.12f), new Vector3(0.11f, 0.30f, 0.11f), Quaternion.Euler(14.0f, 0.0f, -6.0f), fleshMat);
-            CreateVisualPart(monsterRoot.transform, PrimitiveType.Capsule, "Right_ForeArm", new Vector3(0.32f, 0.80f, 0.22f), new Vector3(0.095f, 0.32f, 0.095f), Quaternion.Euler(-18.0f, 0.0f, -3.0f), boneMat);
-
-            // 어둠 속 실루엣 판별용 미세 측면 적색 광원 (그림자 없음)
-            Light auraLight = CreateDiegeticLed("Monster_Eye_Glow", spawnPos + new Vector3(0.0f, 1.85f, 0.20f), new Color(1.0f, 0.25f, 0.12f));
-            auraLight.transform.SetParent(monsterRoot.transform, true);
-            auraLight.range = 2.6f;
-            auraLight.intensity = 0.72f;
-
-            MonsterAI ai = monsterRoot.AddComponent<MonsterAI>();
+            MonsterAI ai = monsterRoot.GetComponent<MonsterAI>();
+            if (ai == null)
+            {
+                ai = monsterRoot.AddComponent<MonsterAI>();
+            }
             ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
             ai.OnPlayerCaught += HandlePlayerCaught;
             ai.OnPlayerInjured += HandlePlayerInjured;

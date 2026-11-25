@@ -98,6 +98,7 @@ namespace Scotoma.Player
         private BasementMapTraversal basementTraversal;
         private PlayerFlashlightController flashlightController;
         private bool isEntranceLobbyScene = false;
+        private bool isRooftopScene = false;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
@@ -200,6 +201,7 @@ namespace Scotoma.Player
             characterController = GetComponent<CharacterController>();
             basementTraversal = GetComponent<BasementMapTraversal>();
             isEntranceLobbyScene = gameObject.scene.name == "Entrance_Lobby";
+            isRooftopScene = gameObject.scene.name == "Rooftop_Helipad";
             initialMutationStage = mutationStage;
 
             if (playerCamera == null)
@@ -672,7 +674,7 @@ namespace Scotoma.Player
                 case SurfaceAudioKind.Concrete:
                     return ScotomaSfxId.FootstepConcrete;
                 default:
-                    return p.y < -1.5f ? ScotomaSfxId.FootstepConcrete : ScotomaSfxId.FootstepTile;
+                    return (isRooftopScene || p.y < -1.5f) ? ScotomaSfxId.FootstepConcrete : ScotomaSfxId.FootstepTile;
             }
         }
 
