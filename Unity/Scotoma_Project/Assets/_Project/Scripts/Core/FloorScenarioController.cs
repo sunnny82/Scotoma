@@ -1288,7 +1288,7 @@ namespace Scotoma.Core
 
         private void BindOrSpawnNecrosisSyringe(string existingObjectName, Vector3 fallbackPosition)
         {
-            GameObject existingObj = !string.IsNullOrEmpty(existingObjectName) ? GameObject.Find(existingObjectName) : null;
+            GameObject existingObj = !string.IsNullOrEmpty(existingObjectName) ? FloorSceneMarkerRegistry.ResolveObject(existingObjectName) : null;
             Vector3 syringePos = existingObj != null ? existingObj.transform.position : fallbackPosition;
 
             GameObject pickupObj = ScotomaPropFactory.CreateClinicalSyringeObject(
@@ -1369,23 +1369,12 @@ namespace Scotoma.Core
 
         private static Vector3 FindMarkerPosition(string objectName, Vector3 fallback)
         {
-            GameObject obj = GameObject.Find(objectName);
-            return obj != null ? obj.transform.position : fallback;
+            return FloorSceneMarkerRegistry.ResolvePosition(objectName, fallback);
         }
 
         private static Transform FindFirstMarkerTransform(params string[] candidateNames)
         {
-            if (candidateNames == null) return null;
-            for (int i = 0; i < candidateNames.Length; i++)
-            {
-                if (string.IsNullOrEmpty(candidateNames[i])) continue;
-                GameObject found = GameObject.Find(candidateNames[i]);
-                if (found != null)
-                {
-                    return found.transform;
-                }
-            }
-            return null;
+            return FloorSceneMarkerRegistry.ResolveFirstTransform(candidateNames);
         }
 
         private static Keycard FindExistingKeycardByRole(KeycardRole role)

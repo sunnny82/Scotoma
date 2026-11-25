@@ -135,7 +135,6 @@ namespace Scotoma.UI
 
         private Vector3 worldPanelAnchor = new Vector3(-24.85f, -1.85f, 15.05f);
         private PlayerController cachedPlayer;
-        private MapWalkthroughControls cachedWalkthrough;
         private bool restorePlayerMoveOnClose = true;
 
         private Action<int, bool> onStateChangedCallback;
@@ -364,7 +363,6 @@ namespace Scotoma.UI
             onSolvedCallback = onSolved;
 
             cachedPlayer = FindAnyObjectByType<PlayerController>();
-            cachedWalkthrough = cachedPlayer != null ? cachedPlayer.GetComponent<MapWalkthroughControls>() : null;
             if (cachedPlayer != null)
             {
                 restorePlayerMoveOnClose = cachedPlayer.CanMove;
@@ -375,15 +373,8 @@ namespace Scotoma.UI
                 restorePlayerMoveOnClose = true;
             }
 
-            if (cachedWalkthrough != null)
-            {
-                cachedWalkthrough.SetCapturedExternal(false);
-            }
-            else
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
 
             isOpen = true;
             openedFrame = Time.frameCount;
@@ -621,18 +612,11 @@ namespace Scotoma.UI
         {
             if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading) return;
 
-            if (cachedWalkthrough != null)
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            if (cachedPlayer != null && restorePlayerMoveOnClose)
             {
-                cachedWalkthrough.SetCapturedExternal(true);
-            }
-            else
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-                if (cachedPlayer != null && restorePlayerMoveOnClose)
-                {
-                    cachedPlayer.CanMove = true;
-                }
+                cachedPlayer.CanMove = true;
             }
         }
 

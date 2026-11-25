@@ -555,21 +555,13 @@ namespace Scotoma.UI
 
         private void ApplyPlayerAndCursorForMenu(bool menuOpened)
         {
-            MapWalkthroughControls walkthrough = FindAnyObjectByType<MapWalkthroughControls>();
-            if (walkthrough != null)
+            Cursor.lockState = menuOpened ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = menuOpened;
+            PlayerController player = FindAnyObjectByType<PlayerController>();
+            if (player != null)
             {
-                walkthrough.SetCapturedExternal(!menuOpened);
-            }
-            else
-            {
-                Cursor.lockState = menuOpened ? CursorLockMode.None : CursorLockMode.Locked;
-                Cursor.visible = menuOpened;
-                PlayerController player = FindAnyObjectByType<PlayerController>();
-                if (player != null)
-                {
-                    BasementMapTraversal traversal = player.GetComponent<BasementMapTraversal>();
-                    player.CanMove = !menuOpened && (traversal == null || !traversal.IsBusy);
-                }
+                BasementMapTraversal traversal = player.GetComponent<BasementMapTraversal>();
+                player.CanMove = !menuOpened && (traversal == null || !traversal.IsBusy);
             }
         }
 
@@ -699,12 +691,6 @@ namespace Scotoma.UI
                 FloorScenarioController.Instance.RestartCurrentFloorCheckpoint();
                 return;
             }
-
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.ResetRun();
-                GameManager.Instance.StartGame();
-            }
         }
 
         private void OnRestartCurrentFloorClicked()
@@ -729,12 +715,6 @@ namespace Scotoma.UI
                     player.ResetPlayer(new Vector3(0.0f, 0.05f, -1.2f), Quaternion.identity);
                 }
                 return;
-            }
-
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.ResetRun();
-                GameManager.Instance.StartGame();
             }
         }
 

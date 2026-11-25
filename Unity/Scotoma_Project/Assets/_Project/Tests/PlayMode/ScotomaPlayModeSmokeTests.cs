@@ -18,6 +18,16 @@ namespace Scotoma.Tests.PlayMode
     {
         private static readonly string[] ExpectedMixerParams = { "MasterVol", "AmbienceVol", "SfxVol", "UiVol", "BioVol" };
 
+        [SetUp]
+        public void ResetPersistentSingletonsBeforeEachTest()
+        {
+            PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+            DocumentReaderUI.Instance?.ForceCloseImmediate();
+            BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+            FloorTransitionManager.Instance?.ResetFullRun();
+            FloorSceneMarkerRegistry.ResetFallbackCounter();
+        }
+
         private static IEnumerator LoadSceneAndWaitFrames(string sceneName, int frames = 3)
         {
             AsyncOperation op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
@@ -172,6 +182,60 @@ namespace Scotoma.Tests.PlayMode
             yield return null;
             Assert.IsTrue(RooftopEscapeController.IsEscapeSequenceRunning, "Rooftop helicopter escape sequence must start");
             pauseUi.ForceCloseImmediate(false);
+        }
+
+        [UnityTest]
+        public IEnumerator G1_09_And_G4_04_VerticalCore_MarkerRegistry_ZeroFallback_And_NavGrid_E2E()
+        {
+            // 1. 1F Entrance_Lobby: MarkerRegistry zero-fallback, emergency stairwell & basement collapse ready
+            FloorSceneMarkerRegistry.ResetFallbackCounter();
+            yield return LoadSceneAndWaitFrames("Entrance_Lobby", 4);
+            Assert.IsNotNull(FloorSceneMarkerRegistry.Active, "1F must have FloorSceneMarkerRegistry");
+            Assert.AreEqual(0, FloorSceneMarkerRegistry.FallbackFindCountThisScene, "1F must execute 0 GameObject.Find fallbacks");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Lobby_Emergency_Stairwell"), "1F Lobby_Emergency_Stairwell required");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Lobby_Basement_Stairs"), "1F Lobby_Basement_Stairs required");
+            Assert.IsNotNull(Object.FindAnyObjectByType<BasementStairCollapseEffect>(), "1F BasementStairCollapseEffect must be bound");
+
+            // 2. 2F ResearchLab: MarkerRegistry zero-fallback
+            FloorSceneMarkerRegistry.ResetFallbackCounter();
+            yield return LoadSceneAndWaitFrames("Floor2_ResearchLab", 4);
+            Assert.IsNotNull(FloorSceneMarkerRegistry.Active, "2F must have FloorSceneMarkerRegistry");
+            Assert.AreEqual(0, FloorSceneMarkerRegistry.FallbackFindCountThisScene, "2F must execute 0 GameObject.Find fallbacks");
+
+            // 3. 3F ExperimentLab: MarkerRegistry zero-fallback + vertical core + NavGrid walkability + stairwell arrival
+            FloorSceneMarkerRegistry.ResetFallbackCounter();
+            yield return LoadSceneAndWaitFrames("Floor3_ExperimentLab", 4);
+            Assert.IsNotNull(FloorSceneMarkerRegistry.Active, "3F must have FloorSceneMarkerRegistry");
+            Assert.AreEqual(0, FloorSceneMarkerRegistry.FallbackFindCountThisScene, "3F must execute 0 GameObject.Find fallbacks");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Stairwell_Arrival"), "3F Stairwell_Arrival marker required");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Upper_Emergency_Stair_Exit"), "3F Upper_Emergency_Stair_Exit marker required");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Emergency_Fire_Door_Hinge"), "3F Emergency_Fire_Door_Hinge required");
+            MonsterAI m3 = Object.FindAnyObjectByType<MonsterAI>(FindObjectsInactive.Include);
+            Assert.IsNotNull(m3);
+            Assert.IsNotNull(m3.NavGrid, "3F Monster NavGrid must be built");
+            Assert.Greater(m3.NavGrid.WalkableCellCount, 200, "3F NavGrid must have sufficient walkable corridor area");
+            List<Vector3> path3F = new List<Vector3>(32);
+            Assert.IsTrue(m3.NavGrid.ComputePath(m3.transform.position, new Vector3(0.0f, 0.0f, 8.0f), path3F), "3F Monster NavGrid must compute corridor path");
+
+            // 4. 4F PatientWard: MarkerRegistry zero-fallback + vertical core + NavGrid walkability + pathfinding
+            FloorSceneMarkerRegistry.ResetFallbackCounter();
+            yield return LoadSceneAndWaitFrames("Floor4_PatientWard", 4);
+            Assert.IsNotNull(FloorSceneMarkerRegistry.Active, "4F must have FloorSceneMarkerRegistry");
+            Assert.AreEqual(0, FloorSceneMarkerRegistry.FallbackFindCountThisScene, "4F must execute 0 GameObject.Find fallbacks");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Stairwell_Arrival"), "4F Stairwell_Arrival marker required");
+            Assert.IsNotNull(FloorSceneMarkerRegistry.ResolveObject("Upper_Emergency_Stair_Exit"), "4F Upper_Emergency_Stair_Exit marker required");
+            MonsterAI m4 = Object.FindAnyObjectByType<MonsterAI>(FindObjectsInactive.Include);
+            Assert.IsNotNull(m4);
+            Assert.IsNotNull(m4.NavGrid, "4F Monster NavGrid must be built");
+            Assert.Greater(m4.NavGrid.WalkableCellCount, 200, "4F NavGrid must have sufficient walkable corridor area");
+            List<Vector3> path4F = new List<Vector3>(32);
+            Assert.IsTrue(m4.NavGrid.ComputePath(m4.transform.position, new Vector3(0.0f, 0.0f, 16.0f), path4F), "4F Monster NavGrid must compute corridor path");
+
+            // 5. Rooftop_Helipad: MarkerRegistry zero-fallback
+            FloorSceneMarkerRegistry.ResetFallbackCounter();
+            yield return LoadSceneAndWaitFrames("Rooftop_Helipad", 4);
+            Assert.IsNotNull(FloorSceneMarkerRegistry.Active, "Rooftop must have FloorSceneMarkerRegistry");
+            Assert.AreEqual(0, FloorSceneMarkerRegistry.FallbackFindCountThisScene, "Rooftop must execute 0 GameObject.Find fallbacks");
         }
     }
 }
