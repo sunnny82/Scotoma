@@ -89,6 +89,7 @@ namespace Scotoma.UI
         private Slider fovSlider;
         private Text fovValueText;
         private Text invertYButtonText;
+        private Text displayButtonText;
         private Text resolutionButtonText;
         private Text windowModeButtonText;
         private Text vsyncButtonText;
@@ -189,6 +190,7 @@ namespace Scotoma.UI
             if (isOpen) return;
             if (DocumentReaderUI.IsReading) return;
             if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning) return;
+            if (RooftopEscapeController.IsEscapeSequenceRunning) return;
             if (!IsGameplayScene()) return;
 
             if (BreakerPuzzleUI.IsOpen)
@@ -277,6 +279,11 @@ namespace Scotoma.UI
             }
 
             if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning)
+            {
+                return;
+            }
+
+            if (RooftopEscapeController.IsEscapeSequenceRunning)
             {
                 return;
             }
@@ -643,6 +650,7 @@ namespace Scotoma.UI
                 case "Map_Blockout_A": return "2F 연구원 업무실";
                 case "Floor3_ExperimentLab": return "3F 약물 임상 실험실";
                 case "Floor4_PatientWard": return "4F 피실험자 병동";
+                case "Rooftop_Helipad": return "RF 옥상 헬기장";
                 default: return sceneName;
             }
         }
@@ -790,6 +798,19 @@ namespace Scotoma.UI
             PlayUiClick(1.02f);
         }
 
+        private void OnCycleDisplayClicked()
+        {
+            int count = ScotomaUserSettings.GetAvailableDisplayCount();
+            if (count <= 1)
+            {
+                PlayUiClick(0.92f);
+                return;
+            }
+            ScotomaUserSettings.TargetDisplayIndex = (ScotomaUserSettings.TargetDisplayIndex + 1) % count;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
         private void OnCycleResolutionClicked()
         {
             Vector2Int[] list = ScotomaUserSettings.GetAvailableResolutions();
@@ -920,6 +941,10 @@ namespace Scotoma.UI
 
             if (invertYButtonText != null) invertYButtonText.text = invY ? "켜짐 (ON)" : "꺼짐 (OFF)";
 
+            if (displayButtonText != null)
+            {
+                displayButtonText.text = ScotomaUserSettings.GetDisplayLabel(ScotomaUserSettings.TargetDisplayIndex);
+            }
             if (resolutionButtonText != null)
             {
                 resolutionButtonText.text = $"{ScotomaUserSettings.ResolutionWidth} × {ScotomaUserSettings.ResolutionHeight}";
@@ -1088,6 +1113,7 @@ namespace Scotoma.UI
             // 1. 디스플레이 · 그래픽 섹션 (G3-02)
             CreateLabel(scrollContent, "SecDisplay", "[ 디스플레이 · 그래픽 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
 
+            CreateCycleRow(scrollContent, "출력 모니터", useBody, "모니터 1", out displayButtonText, OnCycleDisplayClicked);
             CreateCycleRow(scrollContent, "해상도", useBody, "1920 × 1080", out resolutionButtonText, OnCycleResolutionClicked);
             CreateCycleRow(scrollContent, "화면 모드", useBody, "테두리 없는 창", out windowModeButtonText, OnCycleWindowModeClicked);
             CreateCycleRow(scrollContent, "수직 동기화 (VSync)", useBody, "켜짐 (VSync ON)", out vsyncButtonText, OnToggleVSyncClicked);
