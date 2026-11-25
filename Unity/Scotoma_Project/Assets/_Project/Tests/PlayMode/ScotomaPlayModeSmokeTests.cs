@@ -237,5 +237,98 @@ namespace Scotoma.Tests.PlayMode
             Assert.IsNotNull(FloorSceneMarkerRegistry.Active, "Rooftop must have FloorSceneMarkerRegistry");
             Assert.AreEqual(0, FloorSceneMarkerRegistry.FallbackFindCountThisScene, "Rooftop must execute 0 GameObject.Find fallbacks");
         }
+
+        [UnityTest]
+        public IEnumerator WaveP1_2_Onboarding_ConfirmModals_Accessibility_And_UiFocus_E2E()
+        {
+            // Clean defaults before test
+            ScotomaUserSettings.ResetToDefaults();
+            ScotomaSaveSystem.DeleteCheckpoint();
+
+            // 1. G3-05 & G3-08 on Main Title scene (with checkpoint saved so Continue button appears = 6 buttons)
+            RunProgressState dummyProgress = new RunProgressState
+            {
+                CurrentFloor = FacilityFloor.ResearchLab2F,
+                HasLobby1FKeycard = true
+            };
+            ScotomaSaveSystem.SaveCheckpoint(dummyProgress, 123.0f, false, null);
+
+            yield return LoadSceneAndWaitFrames("Main", 4);
+            TitleMenuController title = Object.FindAnyObjectByType<TitleMenuController>();
+            Assert.IsNotNull(title);
+            Assert.IsTrue(title.HasRuntimeContinueButton, "Continue button must appear when checkpoint exists");
+            Assert.IsTrue(title.HasRuntimeCreditsButton, "Credits button must appear");
+
+            // MainNavigation uses VerticalLayoutGroup & explicit navigation chain
+            GameObject navObj = GameObject.Find("MainNavigation");
+            Assert.IsNotNull(navObj.GetComponent<VerticalLayoutGroup>(), "MainNavigation must have VerticalLayoutGroup");
+            Button[] navButtons = navObj.GetComponentsInChildren<Button>(false);
+            Assert.GreaterOrEqual(navButtons.Length, 5, "MainNavigation must have >= 5 active buttons with Continue + Credits");
+            Assert.AreEqual(Navigation.Mode.Explicit, navButtons[0].navigation.mode, "MainNavigation buttons must have explicit gamepad/keyboard navigation");
+
+            // G3-05: Clicking NewGame while checkpoint exists must open overwrite confirm dialog, NOT delete checkpoint
+            title.NewGame();
+            yield return null;
+            Assert.IsTrue(title.IsNewGameConfirmOpen, "NewGame with existing checkpoint must open confirmation dialog");
+            Assert.IsTrue(ScotomaSaveSystem.HasValidCheckpoint(), "Checkpoint must NOT be deleted before user confirms");
+            title.CloseDialog();
+            yield return null;
+            Assert.IsFalse(title.IsNewGameConfirmOpen);
+            Assert.IsTrue(ScotomaSaveSystem.HasValidCheckpoint(), "Canceling NewGame confirmation must keep checkpoint intact");
+            ScotomaSaveSystem.DeleteCheckpoint();
+
+            // 2. G1-06 & G3-06 & G3-05 & G3-08 on Entrance_Lobby (1F)
+            yield return LoadSceneAndWaitFrames("Entrance_Lobby", 4);
+            HUDController hud = HUDController.Instance ?? Object.FindAnyObjectByType<HUDController>();
+            Assert.IsNotNull(hud, "HUDController must exist on 1F");
+            Assert.IsTrue(hud.IsOnboardingActive, "G1-06: 1F onboarding guide must be active on fresh start");
+            Assert.AreEqual(0, hud.CurrentOnboardingStepIndex);
+
+            // G3-06: Closed Captions (CC)
+            ScotomaUserSettings.ClosedCaptionsEnabled = true;
+            hud.NotifyAudioCaption(ScotomaSfxId.MonsterFootstep, Vector3.right * 5.0f, true);
+            yield return null;
+            Assert.GreaterOrEqual(hud.ActiveClosedCaptionCount, 1, "G3-06: Closed captions must display when enabled");
+            Assert.IsTrue(hud.LatestClosedCaptionText.Contains("변이체 발소리"), "Caption text must describe monster footstep");
+
+            // G3-06: Motion Sickness Reduction on PlayerController
+            Scotoma.Player.PlayerController player = Object.FindAnyObjectByType<Scotoma.Player.PlayerController>();
+            Assert.IsNotNull(player);
+            ScotomaUserSettings.ReduceMotionSickness = true;
+            player.SetMutationStage(Scotoma.Player.PlayerMutationStage.Stage2_ShortSprintFatigue, true);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(player.IsMotionReductionActive);
+            Assert.AreEqual(0.0f, player.ActiveChromaticAberrationIntensity, 0.001f, "G3-06: ChromaticAberration must be 0 when ReduceMotionSickness is enabled");
+            Assert.AreEqual(0.0f, player.ActiveLensDistortionIntensity, 0.001f, "G3-06: LensDistortion must be 0 when ReduceMotionSickness is enabled");
+
+            // G3-05 & G3-08: PauseAndOptionsUI ConfirmModal & Gamepad Focus
+            PauseAndOptionsUI pauseUi = PauseAndOptionsUI.EnsureInstance();
+            pauseUi.OpenPauseMenu();
+            yield return null;
+            Assert.IsTrue(PauseAndOptionsUI.IsOpen);
+            Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, "G3-08: PauseMain must auto-select a button for pad/keyboard");
+            pauseUi.RequestReturnToTitle();
+            yield return null;
+            Assert.IsTrue(pauseUi.IsConfirmModalOpen, "G3-05: ReturnToTitle must open ConfirmModal");
+            Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, "G3-08: ConfirmModal must auto-select Cancel button");
+            pauseUi.CancelConfirmModal();
+            yield return null;
+            Assert.IsFalse(pauseUi.IsConfirmModalOpen, "CancelConfirmModal must close ConfirmModal safely");
+            pauseUi.ForceCloseImmediate(false);
+
+            // G3-06 & G3-08: BreakerPuzzleUI Colorblind + Expand Scaler + Gamepad Focus
+            ScotomaUserSettings.ColorblindMode = ScotomaColorblindMode.DeuteranopiaProtanopia;
+            BreakerPuzzleUI breakerUi = BreakerPuzzleUI.EnsureInstance();
+            CanvasScaler breakerScaler = breakerUi.GetComponent<CanvasScaler>();
+            Assert.AreEqual(CanvasScaler.ScreenMatchMode.Expand, breakerScaler.screenMatchMode, "G3-08: BreakerPuzzleUI must use Expand CanvasScaler");
+            breakerUi.OpenPuzzle(BreakerPuzzleConfig.CreateBasementMainPreset(), Vector3.zero, null, null, null);
+            yield return null;
+            Assert.IsTrue(BreakerPuzzleUI.IsOpen);
+            Assert.IsNotNull(EventSystem.current.currentSelectedGameObject, "G3-08: BreakerPuzzleUI must auto-select first switch for pad/keyboard");
+            breakerUi.ForceCloseImmediate(false);
+
+            ScotomaUserSettings.ResetToDefaults();
+        }
     }
 }
