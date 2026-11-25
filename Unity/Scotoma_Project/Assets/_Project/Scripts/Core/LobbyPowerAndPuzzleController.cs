@@ -27,6 +27,8 @@ namespace Scotoma.Core
     /// </summary>
     public sealed class LobbyPowerAndPuzzleController : MonoBehaviour
     {
+        private static readonly Quaternion BasementDoorOpenRotation = Quaternion.Euler(0.0f, 95.0f, 0.0f);
+
         private static LobbyPowerAndPuzzleController instance;
         public static LobbyPowerAndPuzzleController Instance => instance;
 
@@ -971,7 +973,7 @@ namespace Scotoma.Core
 
             RestoreBasementPower();
             powerRestoreFlickerTimer = 1.15f;
-            HUDController.Instance?.ShowMonologue("전력이 복구됐다! 1층 보안 게이트가 잠겼을 테니 승강기 뒤편 사다리와 환풍구로 올라가자.", 5.2f);
+            HUDController.Instance?.ShowMonologue("전력이 복구됐다! 지하 북쪽 정비 통로 끝에 있는 사다리를 타고 환풍구로 올라가자.", 5.2f);
         }
 
         /// <summary>
@@ -1147,22 +1149,22 @@ namespace Scotoma.Core
 
         private void SetBasementDoorOpen(bool open, bool immediate)
         {
-            if (basementDoorCollider != null)
-            {
-                basementDoorCollider.enabled = !open;
-            }
-
             if (basementDoorPivot == null) return;
 
-            Quaternion target = open ? Quaternion.Euler(0.0f, -95.0f, 0.0f) : Quaternion.identity;
             if (immediate)
             {
-                basementDoorPivot.localRotation = target;
+                basementDoorPivot.localRotation = open ? BasementDoorOpenRotation : Quaternion.identity;
                 basementDoorAnimating = false;
             }
             else
             {
                 basementDoorAnimating = true;
+            }
+
+            // 문짝이 회전하는 동안에는 출입구에 서 있는 플레이어와 충돌하지 않게 한다.
+            if (basementDoorCollider != null)
+            {
+                basementDoorCollider.enabled = immediate;
             }
         }
 
@@ -1170,12 +1172,11 @@ namespace Scotoma.Core
         {
             if (!basementDoorAnimating || basementDoorPivot == null) return;
 
-            Quaternion target = isBasementDoorUnlocked ? Quaternion.Euler(0.0f, -95.0f, 0.0f) : Quaternion.identity;
+            Quaternion target = isBasementDoorUnlocked ? BasementDoorOpenRotation : Quaternion.identity;
             basementDoorPivot.localRotation = Quaternion.Slerp(basementDoorPivot.localRotation, target, Time.deltaTime * 6.5f);
             if (Quaternion.Angle(basementDoorPivot.localRotation, target) < 0.25f)
             {
-                basementDoorPivot.localRotation = target;
-                basementDoorAnimating = false;
+                SetBasementDoorOpen(isBasementDoorUnlocked, true);
             }
         }
 
@@ -1593,15 +1594,12 @@ namespace Scotoma.Core
                     }
                 }
 
-                // 승강기 뒤편 비상 사다리 하단 조준 확인 (눈높이 구간 사다리 발판 세그먼트 정밀 투영)
-                if ((playerPos - new Vector3(-3.4f, -3.28f, 22.2f)).sqrMagnitude <= 2.1025f)
+                if (basementTraversal != null &&
+                    basementTraversal.TryGetLadderAimPoint(playerPos, camPos.y, true, out Vector3 lowerLadderAim) &&
+                    IsAimingAtTarget(camPos, camFwd, lowerLadderAim, 2.0f, 0.36f, 0.90f))
                 {
-                    float ladderAimY = Mathf.Clamp(camPos.y + camFwd.y * 0.8f, -2.8f, -0.4f);
-                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-3.4f, ladderAimY, 22.35f), 2.0f, 0.36f, 0.90f))
-                    {
-                        isAvailableToUse = true;
-                        return LobbyLookTarget.RearLadderBottom;
-                    }
+                    isAvailableToUse = true;
+                    return LobbyLookTarget.RearLadderBottom;
                 }
 
                 return LobbyLookTarget.None;
@@ -1618,10 +1616,10 @@ namespace Scotoma.Core
 
             if (playerY > 4.2f)
             {
-                // 승강기 뒤편 비상 사다리 상단 정밀 조준 확인 (1.45m 거리 정합)
-                Vector3 rearLadderTop = new Vector3(-4.45f, 5.35f, 22.2f);
-                if ((playerPos - rearLadderTop).sqrMagnitude <= 2.1025f &&
-                    IsAimingAtTarget(camPos, camFwd, new Vector3(-3.75f, 5.15f, 22.2f), 2.0f, 0.38f, 0.90f))
+                // 환풍구 입구에서 정비 사다리로 내려갈 수 있다.
+                if (basementTraversal != null &&
+                    basementTraversal.TryGetLadderAimPoint(playerPos, camPos.y, false, out Vector3 upperLadderAim) &&
+                    IsAimingAtTarget(camPos, camFwd, upperLadderAim, 2.0f, 0.38f, 0.90f))
                 {
                     isAvailableToUse = true;
                     return LobbyLookTarget.RearLadderTop;
