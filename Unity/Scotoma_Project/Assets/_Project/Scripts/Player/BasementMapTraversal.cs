@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Scotoma.Audio;
+using Scotoma.Core;
 using Scotoma.UI;
 
 namespace Scotoma.Player
@@ -135,9 +136,7 @@ namespace Scotoma.Player
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Input.GetKeyDown(KeyCode.R) &&
-                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
-                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+            if (ScotomaInput.DebugResetPressedThisFrame())
             {
                 ResetTraversal();
                 return;
@@ -155,9 +154,9 @@ namespace Scotoma.Player
 
             if (busy || !player.CanMove) return;
 
-            SetCrouched(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl));
+            SetCrouched(ScotomaInput.CrouchHeld());
 
-            if (!Input.GetKeyDown(KeyCode.E) || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) return;
+            if (!ScotomaInput.InteractPressedThisFrame() || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) return;
 
             if (TryCabinLadder()) return;
             if (TryReturnLadder()) return;
@@ -355,14 +354,15 @@ namespace Scotoma.Player
             float dt = Time.deltaTime;
             float sens = player != null ? player.MouseSensitivity : 2.0f;
 
-            // 1. 사다리 위 자유 시점 둘러보기 (좌우 ±78°, 상하 -78°~+82°)
-            float mouseX = Input.GetAxisRaw("Mouse X") * sens;
-            float mouseY = Input.GetAxisRaw("Mouse Y") * sens;
+            // 1. 사다리 위 자유 시점 둘러보기 (좌우 ±78°, 상하 -78°~+82°, 마우스 + 게임패드 통합)
+            Vector2 lookDelta = ScotomaInput.ReadLookDelta(sens);
+            float mouseX = lookDelta.x;
+            float mouseY = lookDelta.y;
             ladderYawOffset = Mathf.Clamp(ladderYawOffset + mouseX, -maxLadderYawOffset, maxLadderYawOffset);
             ladderPitch = Mathf.Clamp(ladderPitch - mouseY, -78.0f, 82.0f);
 
-            // 2. 중도 하차 입력 (E 또는 Space)
-            if (Input.GetKeyDown(KeyCode.E))
+            // 2. 중도 하차 입력 (E 또는 Space / 게임패드 대응)
+            if (ScotomaInput.InteractPressedThisFrame())
             {
                 if (climbY <= ladderMinY + 1.15f)
                 {
@@ -378,7 +378,7 @@ namespace Scotoma.Player
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (ScotomaInput.JumpPressedThisFrame())
             {
                 if (climbY <= ladderMinY + 0.90f)
                 {
@@ -391,10 +391,10 @@ namespace Scotoma.Player
                 return;
             }
 
-            // 3. 수직 조작 (W/S 또는 위/아래 화살표 + Shift 급하게 타기)
-            float verticalInput = Input.GetAxisRaw("Vertical");
+            // 3. 수직 조작 (W/S, 화살표 또는 게임패드 좌스틱 + Shift 급하게 타기)
+            float verticalInput = ScotomaInput.ReadMove().y;
             bool isMoving = Mathf.Abs(verticalInput) > 0.05f;
-            bool isUrgent = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool isUrgent = ScotomaInput.SprintHeld();
 
             if (isMoving)
             {

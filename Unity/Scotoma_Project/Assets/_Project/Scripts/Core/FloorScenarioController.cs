@@ -725,9 +725,7 @@ namespace Scotoma.Core
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Input.GetKeyDown(KeyCode.R) && !isRespawning &&
-                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
-                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+            if (ScotomaInput.DebugResetPressedThisFrame() && !isRespawning)
             {
                 RestartCurrentFloorCheckpoint();
                 return;
@@ -741,7 +739,7 @@ namespace Scotoma.Core
             if (!player.CanMove || Cursor.lockState != CursorLockMode.Locked) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
-            if (Input.GetKeyDown(KeyCode.E))
+            if (ScotomaInput.InteractPressedThisFrame())
             {
                 HandleFloorPortalInteraction();
             }
