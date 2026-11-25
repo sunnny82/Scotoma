@@ -106,8 +106,8 @@ license links, and a summary of modifications made for this game.
   https://www.fab.com/listings/8e96e3cc-c578-46af-a4fe-e3e72b292bc7
 - Factory props — "Electrical shield" (Standard Unity Asset Store EULA)
   https://marketplace.unity.com/packages/3d/props/electrical-shield-118266
-- Wyreframe — "Medical Trolley" (CGTrader Royalty Free License, NoAI)
-  https://www.cgtrader.com/free-3d-models/science/medical/medical-trolley-1c2a1372-1ea8-4b1b-ba5b-4f9778939fa7
+- DNK_DEV — "PBR - Hospital Horror Pack. Free" v1.2 (Standard Unity Asset Store EULA, Product ID 80117)
+  https://assetstore.unity.com/packages/3d/environments/pbr-hospital-horror-pack-free-80117
 
 --------------------------------------------------------------------------------
 4. FONT SOFTWARE — SIL OPEN FONT LICENSE VERSION 1.1
