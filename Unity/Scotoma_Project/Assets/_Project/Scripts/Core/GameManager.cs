@@ -104,8 +104,8 @@ namespace Scotoma.Core
         {
             if (currentState == GameState.Ready)
             {
-                // 시작 대기 상태: Space, Enter, E, 또는 마우스 좌클릭 시 게임 시작
-                if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0))
+                // 시작 대기 상태: Space, Enter, E, 마우스 좌클릭 또는 게임패드 확인 시 게임 시작
+                if (ScotomaInput.ConfirmStartPressedThisFrame())
                 {
                     StartGame();
                 }
@@ -114,8 +114,8 @@ namespace Scotoma.Core
 
             if (currentState == GameState.GameOver || currentState == GameState.Clear)
             {
-                // 게임오버/클리어 상태에서 R 키 입력 시 ResetRun 메모리 즉시 재시작
-                if (Input.GetKeyDown(KeyCode.R))
+                // 게임오버/클리어 상태에서 R 키(또는 게임패드 Select) 입력 시 ResetRun 메모리 즉시 재시작
+                if (ScotomaInput.QuickResetPressedThisFrame())
                 {
                     ResetRun();
                     StartGame();
@@ -135,8 +135,8 @@ namespace Scotoma.Core
                 return;
             }
 
-            // ESC 키로 일시정지 / 재개 토글
-            if (Input.GetKeyDown(KeyCode.Escape))
+            // ESC 키(또는 게임패드 Start)로 일시정지 / 재개 토글
+            if (ScotomaInput.PausePressedThisFrame())
             {
                 if (currentState == GameState.Playing)
                 {

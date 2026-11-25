@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using Scotoma.Core;
 using Scotoma.UI;
 
 namespace Scotoma.Player
@@ -47,16 +48,14 @@ namespace Scotoma.Player
 
             if (!captured)
             {
-                if (Input.GetMouseButtonDown(0) &&
+                if (ScotomaInput.PrimaryClickPressedThisFrame() &&
                     (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
                     SetCaptured(true);
                 return;
             }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Input.GetKeyDown(KeyCode.R) &&
-                (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
-                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+            if (ScotomaInput.DebugResetPressedThisFrame())
                 player.ResetPlayer(spawnPosition, spawnRotation);
 #endif
         }
