@@ -138,10 +138,8 @@ namespace Scotoma.UI
             if (!isReading) return;
             if (Time.frameCount <= openedFrame) return;
 
-            if (Input.GetKeyDown(KeyCode.E) ||
-                Input.GetKeyDown(KeyCode.Escape) ||
-                Input.GetKeyDown(KeyCode.Tab) ||
-                Input.GetMouseButtonDown(1))
+            if (ScotomaInput.InteractPressedThisFrame() ||
+                ScotomaInput.SecondaryCancelPressedThisFrame())
             {
                 CloseDocument();
             }

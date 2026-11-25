@@ -75,7 +75,7 @@ namespace Scotoma.UI
             {
                 recordLamp.canvasRenderer.SetAlpha(0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 2.4f));
             }
-            if (!loading && dialog != null && dialog.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+            if (!loading && dialog != null && dialog.activeSelf && ScotomaInput.UiCancelPressedThisFrame())
             {
                 CloseDialog();
             }
@@ -269,19 +269,7 @@ namespace Scotoma.UI
 
         private static void EnsureCompatibleEventSystemInputModule()
         {
-#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
-            if (es == null) return;
-            StandaloneInputModule legacy = es.GetComponent<StandaloneInputModule>();
-            if (legacy != null)
-            {
-                Destroy(legacy);
-            }
-            if (es.GetComponent<InputSystemUIInputModule>() == null)
-            {
-                es.gameObject.AddComponent<InputSystemUIInputModule>();
-            }
-#endif
+            ScotomaInput.EnsureEventSystemInputModule();
         }
 
         public void OpenSettings()

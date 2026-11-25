@@ -99,6 +99,8 @@ namespace Scotoma.UI
         private Text brightnessValueText;
         private Text difficultyButtonText;
         private Text difficultySummaryText;
+        private readonly Text[] rebindButtonTexts = new Text[5];
+        private int activeRebindIndex = -1;
 
         private Text victoryStatsText;
         private Text gameOverReasonText;
@@ -288,7 +290,7 @@ namespace Scotoma.UI
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (ScotomaInput.PausePressedThisFrame())
             {
                 if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver)
                 {
@@ -501,6 +503,11 @@ namespace Scotoma.UI
 
         public void ForceCloseImmediate(bool relockCursor = false)
         {
+            if (ScotomaInput.IsRebinding || activeRebindIndex >= 0)
+            {
+                ScotomaInput.CancelInteractiveRebind();
+                activeRebindIndex = -1;
+            }
             if (isOpen)
             {
                 isOpen = false;
@@ -530,6 +537,11 @@ namespace Scotoma.UI
 
         private void SetOverlayMode(OverlayMode nextMode)
         {
+            if (nextMode != OverlayMode.Options && (ScotomaInput.IsRebinding || activeRebindIndex >= 0))
+            {
+                ScotomaInput.CancelInteractiveRebind();
+                activeRebindIndex = -1;
+            }
             mode = nextMode;
             bool visible = nextMode != OverlayMode.Closed;
             if (backdropRoot != null) backdropRoot.SetActive(visible);
@@ -563,19 +575,7 @@ namespace Scotoma.UI
 
         private static void EnsureEventSystemExists()
         {
-            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
-            if (es == null)
-            {
-                GameObject esObj = new GameObject("Runtime_UI_EventSystem");
-                es = esObj.AddComponent<EventSystem>();
-            }
-#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-            StandaloneInputModule legacy = es.GetComponent<StandaloneInputModule>();
-            if (legacy != null) Destroy(legacy);
-            if (es.GetComponent<InputSystemUIInputModule>() == null) es.gameObject.AddComponent<InputSystemUIInputModule>();
-#else
-            if (es.GetComponent<BaseInputModule>() == null) es.gameObject.AddComponent<StandaloneInputModule>();
-#endif
+            ScotomaInput.EnsureEventSystemInputModule();
         }
 
         private void RefreshPauseStatusSummary()
@@ -786,9 +786,52 @@ namespace Scotoma.UI
 
         private void OnResetOptionsClicked()
         {
+            ScotomaInput.ResetAllBindings();
+            activeRebindIndex = -1;
             ScotomaUserSettings.ResetToDefaults();
             RefreshOptionControlsFromSettings();
             PlayUiClick(1.06f);
+        }
+
+        private void OnRebindActionClicked(int index)
+        {
+            if (index < 0 || index >= rebindButtonTexts.Length) return;
+            ScotomaRebindableAction target = (ScotomaRebindableAction)index;
+            activeRebindIndex = index;
+            RefreshRebindButtonLabels();
+            PlayUiClick(1.02f);
+
+            ScotomaInput.StartInteractiveRebind(target, (succeeded, display) =>
+            {
+                activeRebindIndex = -1;
+                RefreshRebindButtonLabels();
+                PlayUiClick(succeeded ? 1.12f : 0.88f);
+            });
+        }
+
+        private void OnResetKeyBindingsClicked()
+        {
+            ScotomaInput.ResetAllBindings();
+            activeRebindIndex = -1;
+            RefreshRebindButtonLabels();
+            PlayUiClick(1.06f);
+        }
+
+        private void RefreshRebindButtonLabels()
+        {
+            for (int i = 0; i < rebindButtonTexts.Length; i++)
+            {
+                Text label = rebindButtonTexts[i];
+                if (label == null) continue;
+                if (activeRebindIndex == i)
+                {
+                    label.text = "키 입력 대기 중...  [ESC 취소]";
+                }
+                else
+                {
+                    label.text = "[" + ScotomaInput.GetBindingDisplayName((ScotomaRebindableAction)i) + "]";
+                }
+            }
         }
 
         private void OnToggleInvertYClicked()
@@ -973,6 +1016,8 @@ namespace Scotoma.UI
             ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
             if (difficultyButtonText != null) difficultyButtonText.text = diff.DisplayName;
             if (difficultySummaryText != null) difficultySummaryText.text = diff.SummaryText;
+
+            RefreshRebindButtonLabels();
 
             suppressSliderCallbacks = false;
         }
@@ -1173,6 +1218,34 @@ namespace Scotoma.UI
             });
 
             CreateCycleRow(scrollContent, "Y축 시점 반전", useBody, "꺼짐 (OFF)", out invertYButtonText, OnToggleInvertYClicked);
+
+            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+
+            // 4. 키 바인딩 · 게임패드 섹션 (G4-02)
+            CreateLabel(scrollContent, "SecBindings", "[ 키 바인딩 · 게임패드 (Input System) ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            for (int i = 0; i < rebindButtonTexts.Length; i++)
+            {
+                int capturedIndex = i;
+                ScotomaRebindableAction act = (ScotomaRebindableAction)i;
+                CreateCycleRow(
+                    scrollContent,
+                    ScotomaInput.GetRebindableActionLabel(act),
+                    useBody,
+                    "[" + ScotomaInput.GetBindingDisplayName(act) + "]",
+                    out rebindButtonTexts[i],
+                    () => OnRebindActionClicked(capturedIndex));
+            }
+            CreateCycleRow(scrollContent, "키 바인딩 초기화", useBody, "기본 키로 복원", out _, OnResetKeyBindingsClicked);
+            CreateLabel(
+                scrollContent,
+                "GamepadHint",
+                "게임패드 지원: 좌스틱 이동 · 우스틱 시점 · X 상호작용 · A 점프 · B 웅크리기 · Y 손전등 · Start 일시정지",
+                useBody,
+                14,
+                FontStyle.Normal,
+                new Color(0.68f, 0.78f, 0.80f, 1.0f),
+                TextAnchor.MiddleLeft,
+                26.0f);
 
             CreateDivider(card.transform, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 

@@ -19,7 +19,6 @@ namespace Scotoma.Interaction
         [SerializeField] private float interactRange = 2.65f;
         [SerializeField] private float proximityProbeRange = 2.85f;
         [SerializeField] private LayerMask interactLayerMask = ~0;
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
 
         [Header("Status (Read-Only)")]
         [SerializeField] private float currentHoldTimer = 0.0f;
@@ -180,11 +179,11 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            // 즉발형 상호작용(HoldDuration <= 0, 단서 문서·키카드·주사기)은 GetKeyDown으로 처리하여
+            // 즉발형 상호작용(HoldDuration <= 0, 단서 문서·키카드·주사기)은 PressedThisFrame으로 처리하여
             // 문서 닫기 직후 키를 잠깐 누르고 있어도 다음 프레임에 재열림되는 현상을 방지
             if (currentTarget.HoldDuration <= 0.0f)
             {
-                if (Input.GetKeyDown(interactKey))
+                if (ScotomaInput.InteractPressedThisFrame())
                 {
                     IInteractable completedTarget = currentTarget;
                     CancelHold();
@@ -197,7 +196,7 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            if (Input.GetKey(interactKey))
+            if (ScotomaInput.InteractHeld())
             {
                 isHolding = true;
                 currentHoldTimer += Time.deltaTime;

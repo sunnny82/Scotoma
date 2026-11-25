@@ -310,7 +310,7 @@ namespace Scotoma.Player
                     !DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                     !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
                     (basementTraversal == null || !basementTraversal.IsBusy) &&
-                    Input.GetMouseButtonDown(0) &&
+                    ScotomaInput.PrimaryClickPressedThisFrame() &&
                     (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
                 {
                     Cursor.lockState = CursorLockMode.Locked;
@@ -450,8 +450,9 @@ namespace Scotoma.Player
 
         private void HandleLook()
         {
-            float mouseX = Input.GetAxisRaw("Mouse X") * mouseSensitivity;
-            float mouseY = Input.GetAxisRaw("Mouse Y") * mouseSensitivity;
+            Vector2 lookDelta = ScotomaInput.ReadLookDelta(mouseSensitivity);
+            float mouseX = lookDelta.x;
+            float mouseY = lookDelta.y;
 
             transform.Rotate(Vector3.up * mouseX);
 
@@ -461,8 +462,9 @@ namespace Scotoma.Player
 
         private void HandleMovement()
         {
-            float horizontal = Input.GetAxisRaw("Horizontal");
-            float vertical = Input.GetAxisRaw("Vertical");
+            Vector2 moveInput = ScotomaInput.ReadMove();
+            float horizontal = moveInput.x;
+            float vertical = moveInput.y;
 
             Vector3 moveDirection = transform.forward * vertical + transform.right * horizontal;
             float inputMagnitude = Mathf.Clamp01(moveDirection.magnitude);
@@ -489,8 +491,8 @@ namespace Scotoma.Player
                     verticalVelocity = -2.5f;
                 }
 
-                // 점프 입력 처리 (Spacebar)
-                if (Input.GetKeyDown(KeyCode.Space) && !isCrouched)
+                // 점프 입력 처리 (Spacebar / 게임패드 South)
+                if (ScotomaInput.JumpPressedThisFrame() && !isCrouched)
                 {
                     if (mutationStage == PlayerMutationStage.Stage0_Normal)
                     {
@@ -524,8 +526,8 @@ namespace Scotoma.Player
 
             wasGrounded = isGrounded;
 
-            // 달리기(Shift) 입력 및 층별 변이 제약 처리
-            bool wantsToSprint = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+            // 달리기(Shift / 게임패드 L3) 입력 및 층별 변이 제약 처리
+            bool wantsToSprint = ScotomaInput.SprintHeld()
                                  && inputMagnitude > 0.1f
                                  && vertical > -0.1f
                                  && !isCrouched
@@ -896,7 +898,7 @@ namespace Scotoma.Player
             // Entrance_Lobby에서는 BasementMapTraversal이 웅크리기를 관리하므로, 3F/4F 등 단독 씬에서만 네이티브 Ctrl 웅크리기 처리
             if (basementTraversal != null || characterController == null) return;
 
-            bool wantsCrouch = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            bool wantsCrouch = ScotomaInput.CrouchHeld();
             if (!wantsCrouch && isNativeCrouching)
             {
                 Vector3 p = transform.position + Vector3.up * 0.05f;

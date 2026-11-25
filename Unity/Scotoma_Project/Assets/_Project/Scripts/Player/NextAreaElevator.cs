@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using Scotoma.Audio;
+using Scotoma.Core;
 using Scotoma.UI;
 
 namespace Scotoma.Player
@@ -82,15 +83,13 @@ namespace Scotoma.Player
                 Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (Input.GetKeyDown(KeyCode.R) &&
-                    (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
-                    (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)))
+                if (ScotomaInput.DebugResetPressedThisFrame())
                 {
                     ResetDoors();
                 }
                 else
 #endif
-                if (Input.GetKeyDown(KeyCode.E))
+                if (ScotomaInput.InteractPressedThisFrame())
                 {
                     if (!(IsOpen && IsInsideCabin() && TryRequestDeparture()))
                     {
