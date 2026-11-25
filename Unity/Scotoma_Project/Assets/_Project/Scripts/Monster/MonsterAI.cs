@@ -33,6 +33,8 @@ namespace Scotoma.Monster
         [Header("References")]
         [SerializeField] private GazeDetector gazeDetector;
         [SerializeField] private Transform playerTarget;
+        [SerializeField] private Animator monsterAnimator;
+        [SerializeField] private AudioSource spatialVoiceSource;
 
         [Header("Lateral Vision & Blind Spot (Scotoma) Settings")]
         [SerializeField] private float frontBlindHalfAngle = 20.0f;      // 정면 중앙 맹점 반각 (±20° 이내 미감지)
@@ -89,7 +91,16 @@ namespace Scotoma.Monster
         private float searchBaseYaw = 0.0f;
         private float catchCooldownTimer = 0.0f;
         private float walkCyclePhase = 0.0f;
+        private float currentMoveSpeed = 0.0f;
+        private float footstepAudioTimer = 0.0f;
+        private float breathAudioTimer = 1.4f;
         private PlayerController playerController;
+
+        private static readonly int AnimStateHash = Animator.StringToHash("State");
+        private static readonly int AnimSpeedHash = Animator.StringToHash("Speed");
+        private static readonly int AnimFirstEncounterHash = Animator.StringToHash("TriggerFirstEncounter");
+        private static readonly int AnimSyringeHitHash = Animator.StringToHash("TriggerSyringeHit");
+        private static readonly int AnimDeathHash = Animator.StringToHash("TriggerDeath");
         private Camera cachedPlayerCamera;
         private bool lastCatchWasProximity = false;
         private bool lastCatchWasAudio = false;
@@ -322,6 +333,14 @@ namespace Scotoma.Monster
             {
                 cachedPlayerCamera = Camera.main;
             }
+            if (monsterAnimator == null)
+            {
+                monsterAnimator = GetComponentInChildren<Animator>(true);
+            }
+            if (spatialVoiceSource == null)
+            {
+                spatialVoiceSource = GetComponent<AudioSource>();
+            }
 
             ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
             ApplyEscalation(0);
@@ -332,6 +351,89 @@ namespace Scotoma.Monster
             if (navGrid == null || !navGrid.IsBuilt)
             {
                 RebuildRuntimeNavGrid();
+            }
+            BindSpatialAudioBus();
+            SyncAnimatorParameters(0.0f);
+        }
+
+        private void BindSpatialAudioBus()
+        {
+            if (spatialVoiceSource != null && ScotomaAudioManager.Instance != null && ScotomaAudioManager.Instance.SfxMixerGroup != null)
+            {
+                spatialVoiceSource.outputAudioMixerGroup = ScotomaAudioManager.Instance.SfxMixerGroup;
+            }
+        }
+
+        private void SyncAnimatorParameters(float moveSpeed)
+        {
+            if (monsterAnimator == null || !monsterAnimator.isActiveAndEnabled || monsterAnimator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            int stateCode;
+            switch (currentState)
+            {
+                case MonsterState.Idle: stateCode = 0; break;
+                case MonsterState.Patrolling: stateCode = (patrolPauseTimer > 0.0f && moveSpeed < 0.05f) ? 0 : 1; break;
+                case MonsterState.Chasing: stateCode = 2; break;
+                case MonsterState.Searching: stateCode = 3; break;
+                case MonsterState.Defeated: stateCode = 4; break;
+                default: stateCode = 0; break;
+            }
+
+            monsterAnimator.SetInteger(AnimStateHash, stateCode);
+            monsterAnimator.SetFloat(AnimSpeedHash, moveSpeed);
+        }
+
+        private void UpdateMonsterSpatialAudio(float moveSpeed)
+        {
+            if (currentState == MonsterState.Defeated || ScotomaAudioManager.Instance == null) return;
+
+            if (moveSpeed > 0.25f)
+            {
+                footstepAudioTimer -= Time.deltaTime;
+                if (footstepAudioTimer <= 0.0f)
+                {
+                    bool chasing = currentState == MonsterState.Chasing;
+                    footstepAudioTimer = chasing ? 0.30f : 0.62f;
+                    ScotomaAudioManager.Instance.PlaySfx3D(
+                        ScotomaSfxId.MonsterFootstep,
+                        transform.position,
+                        chasing ? 0.85f : 0.52f,
+                        chasing ? 24.0f : 16.0f,
+                        chasing ? 0.92f : 0.84f,
+                        chasing ? 1.08f : 0.96f);
+                }
+            }
+
+            breathAudioTimer -= Time.deltaTime;
+            if (breathAudioTimer <= 0.0f)
+            {
+                breathAudioTimer = currentState == MonsterState.Chasing ? 1.85f : 3.4f;
+                float breathVol = currentState == MonsterState.Chasing ? 0.72f : 0.42f;
+                AudioClip breathClip = ScotomaAudioManager.Instance.GetSfxClip(ScotomaSfxId.MonsterBreath);
+                if (spatialVoiceSource != null && breathClip != null && !ScotomaAudioManager.Instance.IsWorldAudioPaused)
+                {
+                    BindSpatialAudioBus();
+                    float scaledVol = Mathf.Clamp01(breathVol * ScotomaAudioManager.Instance.EffectiveSfxBusGain);
+                    if (scaledVol > 0.001f)
+                    {
+                        spatialVoiceSource.volume = 1.0f;
+                        spatialVoiceSource.pitch = UnityEngine.Random.Range(0.90f, 1.08f);
+                        spatialVoiceSource.PlayOneShot(breathClip, scaledVol);
+                    }
+                }
+                else
+                {
+                    ScotomaAudioManager.Instance.PlaySfx3D(
+                        ScotomaSfxId.MonsterBreath,
+                        transform.position + Vector3.up * 1.65f,
+                        breathVol,
+                        18.0f,
+                        0.90f,
+                        1.08f);
+                }
             }
         }
 
@@ -404,9 +506,12 @@ namespace Scotoma.Monster
 
             if (playerTarget == null) return;
 
+            currentMoveSpeed = 0.0f;
             EvaluateLateralVisionAndProximity();
             UpdateAIStateMachine();
             ExecuteAIBehavior();
+            SyncAnimatorParameters(currentMoveSpeed);
+            UpdateMonsterSpatialAudio(currentMoveSpeed);
         }
 
         /// <summary>
@@ -725,13 +830,22 @@ namespace Scotoma.Monster
 
                 if (stepDist > 0.0001f)
                 {
-                    // 기괴한 보행 흔들림(Procedural Gait Sway)으로 정적인 캡슐 느낌 해소
-                    walkCyclePhase += Time.deltaTime * (speed * 2.6f);
-                    float gaitRoll = Mathf.Sin(walkCyclePhase) * 3.4f;
-                    float gaitPitch = Mathf.Abs(Mathf.Cos(walkCyclePhase)) * 2.2f;
+                    currentMoveSpeed = Time.deltaTime > 0.0001f ? (stepDist / Time.deltaTime) : speed;
+
                     Quaternion lookRot = Quaternion.LookRotation(dir, Vector3.up);
-                    Quaternion targetRot = lookRot * Quaternion.Euler(gaitPitch, 0.0f, gaitRoll);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+                    bool hasAnimator = monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null;
+                    if (hasAnimator)
+                    {
+                        transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, Time.deltaTime * rotationSpeed);
+                    }
+                    else
+                    {
+                        walkCyclePhase += Time.deltaTime * (speed * 2.6f);
+                        float gaitRoll = Mathf.Sin(walkCyclePhase) * 3.4f;
+                        float gaitPitch = Mathf.Abs(Mathf.Cos(walkCyclePhase)) * 2.2f;
+                        Quaternion targetRot = lookRot * Quaternion.Euler(gaitPitch, 0.0f, gaitRoll);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
+                    }
 
                     Vector3 nextPos = currentPos + dir * stepDist;
                     nextPos.y = initialSpawnPosition.y;
@@ -747,6 +861,11 @@ namespace Scotoma.Monster
         {
             if (currentState == MonsterState.Defeated) return;
             currentState = MonsterState.Patrolling;
+            if (monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null)
+            {
+                monsterAnimator.SetInteger(AnimStateHash, 1);
+                monsterAnimator.SetTrigger(AnimFirstEncounterHash);
+            }
             if (playerController != null)
             {
                 playerController.TriggerFirstEncounterZoom();
@@ -770,9 +889,19 @@ namespace Scotoma.Monster
             currentState = MonsterState.Defeated;
             hasDroppedRooftopKey = true;
 
-            // 처치 시 괴물 본체를 바닥으로 쓰러뜨리고 콜라이더를 비활성화해 드롭된 옥상 열쇠 회수를 방해하지 않도록 처리
-            transform.rotation = Quaternion.Euler(86.0f, transform.eulerAngles.y, 0.0f);
-            transform.position = new Vector3(transform.position.x, 0.25f, transform.position.z);
+            bool hasAnimator = monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null;
+            if (hasAnimator)
+            {
+                monsterAnimator.SetInteger(AnimStateHash, 4);
+                monsterAnimator.SetFloat(AnimSpeedHash, 0.0f);
+                monsterAnimator.SetTrigger(AnimSyringeHitHash);
+            }
+            else
+            {
+                transform.rotation = Quaternion.Euler(86.0f, transform.eulerAngles.y, 0.0f);
+                transform.position = new Vector3(transform.position.x, 0.25f, transform.position.z);
+            }
+
             Collider monsterCol = GetComponent<Collider>();
             if (monsterCol != null)
             {
@@ -781,7 +910,8 @@ namespace Scotoma.Monster
 
             if (rooftopKeyObject != null)
             {
-                rooftopKeyObject.transform.position = new Vector3(transform.position.x, 0.24f, transform.position.z) + transform.up * 0.55f;
+                Vector3 dropPos = new Vector3(transform.position.x, 0.24f, transform.position.z) + transform.forward * 0.60f + transform.right * 0.45f;
+                rooftopKeyObject.transform.position = dropPos;
                 rooftopKeyObject.SetActive(true);
             }
 
@@ -991,6 +1121,16 @@ namespace Scotoma.Monster
             if (rooftopKeyObject != null)
             {
                 rooftopKeyObject.SetActive(false);
+            }
+
+            if (monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null)
+            {
+                monsterAnimator.ResetTrigger(AnimFirstEncounterHash);
+                monsterAnimator.ResetTrigger(AnimSyringeHitHash);
+                monsterAnimator.ResetTrigger(AnimDeathHash);
+                monsterAnimator.SetInteger(AnimStateHash, 1);
+                monsterAnimator.SetFloat(AnimSpeedHash, 0.0f);
+                monsterAnimator.Play("Patrol", 0, 0.0f);
             }
 
             ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);

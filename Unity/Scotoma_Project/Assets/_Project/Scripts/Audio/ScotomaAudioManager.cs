@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.Pool;
+using UnityEngine.SceneManagement;
 using Scotoma.UI;
 
 namespace Scotoma.Audio
@@ -34,7 +36,10 @@ namespace Scotoma.Audio
         BumpFurniture = 20,
         PaperRustle = 21,
         BreakerToggle = 22,
-        BreakerTrip = 23
+        BreakerTrip = 23,
+        MonsterFootstep = 24,
+        MonsterBreath = 25,
+        HeliTakeoff = 26
     }
 
     /// <summary>
@@ -47,21 +52,34 @@ namespace Scotoma.Audio
         private const string PrefMasterVolume = "Scotoma_MasterVolume";
         private const string PrefSfxVolume = "Scotoma_SfxVolume";
         private const string PrefAmbienceVolume = "Scotoma_AmbienceVolume";
+        private const string AudioMixerResourcePath = "Audio/ScotomaAudioMixer";
+        private const string LoopsResourcePrefix = "Audio/Loops/";
+        private const string SfxResourcePrefix = "Audio/SFX/";
         private const int SynthSampleRate = 22050;
-        private const int SfxCount = 24;
+        private const int SfxCount = 27;
         private const int TwoDOneShotPoolSize = 4;
 
         private static ScotomaAudioManager instance;
         public static ScotomaAudioManager Instance => instance;
+
+        [Header("AudioMixer Bus Routing (G2-03)")]
+        [SerializeField] private AudioMixer audioMixer;
+        private AudioMixerGroup masterMixerGroup;
+        private AudioMixerGroup ambienceMixerGroup;
+        private AudioMixerGroup sfxMixerGroup;
+        private AudioMixerGroup uiMixerGroup;
+        private AudioMixerGroup bioMixerGroup;
+        private bool mixerParametersBound = false;
 
         [Header("Volume Settings (Saved via PlayerPrefs)")]
         [SerializeField, Range(0.0f, 1.0f)] private float masterVolume = 0.85f;
         [SerializeField, Range(0.0f, 1.0f)] private float sfxVolume = 0.90f;
         [SerializeField, Range(0.0f, 1.0f)] private float ambienceVolume = 0.65f;
 
-        [Header("Custom AudioClips (Optional Overrides — Empty Slots Use Procedural Fallback)")]
+        [Header("Custom AudioClips (Optional Overrides — Auto-Loads 48kHz Mastered Resources)")]
         [SerializeField] private AudioClip blackoutAmbienceClip;
         [SerializeField] private AudioClip poweredAmbienceClip;
+        [SerializeField] private AudioClip rooftopAmbienceClip;
         [SerializeField] private AudioClip heartbeatLoopClip;
         [SerializeField] private AudioClip tinnitusLoopClip;
         [SerializeField] private AudioClip footstepTileClip;
@@ -88,6 +106,9 @@ namespace Scotoma.Audio
         [SerializeField] private AudioClip syringeInjectDefeatClip;
         [SerializeField] private AudioClip breakerToggleClip;
         [SerializeField] private AudioClip breakerTripClip;
+        [SerializeField] private AudioClip monsterFootstepClip;
+        [SerializeField] private AudioClip monsterBreathClip;
+        [SerializeField] private AudioClip heliTakeoffClip;
 
         private readonly AudioSource[] oneShot2DSources = new AudioSource[TwoDOneShotPoolSize];
         private int next2DSourceIndex = 0;
@@ -95,8 +116,10 @@ namespace Scotoma.Audio
         private AudioSource uiIgnorePauseSource;
         private AudioSource blackoutAmbienceSource;
         private AudioSource poweredAmbienceSource;
+        private AudioSource rooftopAmbienceSource;
         private AudioSource heartbeatSource;
         private AudioSource tinnitusSource;
+        private AudioReverbZone sceneReverbZone;
 
         private ObjectPool<AudioSource> spatialSourcePool;
         private readonly List<ActiveSpatialEntry> activeSpatialSources = new List<ActiveSpatialEntry>(16);
@@ -105,6 +128,8 @@ namespace Scotoma.Audio
 
         private float targetPoweredBlend = 0.0f;
         private float currentPoweredBlend = 0.0f;
+        private float targetRooftopBlend = 0.0f;
+        private float currentRooftopBlend = 0.0f;
         private float targetHeartbeatIntensity = 0.0f;
         private float targetTinnitusIntensity = 0.0f;
         private bool isEmergencyBlackout = false;
@@ -112,6 +137,19 @@ namespace Scotoma.Audio
         private bool disposed = false;
 
         public bool IsWorldAudioPaused => isWorldAudioPaused;
+        public AudioMixer ActiveAudioMixer => audioMixer;
+        public AudioMixerGroup MasterMixerGroup => masterMixerGroup;
+        public AudioMixerGroup AmbienceMixerGroup => ambienceMixerGroup;
+        public AudioMixerGroup SfxMixerGroup => sfxMixerGroup;
+        public AudioMixerGroup UiMixerGroup => uiMixerGroup;
+        public AudioMixerGroup BioMixerGroup => bioMixerGroup;
+        public bool IsMixerParametersBound => mixerParametersBound;
+        public float EffectiveSfxBusGain => mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
+
+        public AudioClip GetSfxClip(ScotomaSfxId sfxId)
+        {
+            return GetResolvedSfxClip(sfxId);
+        }
 
         private struct ActiveSpatialEntry
         {
@@ -183,9 +221,111 @@ namespace Scotoma.Audio
             DontDestroyOnLoad(gameObject);
 
             LoadSavedVolumes();
+            ResolveAudioMixerAndGroups();
             BuildAudioSourcesAndPool();
             ResolveOrSynthesizeAllClips();
             StartAmbienceLoops();
+            ApplyMixerVolumes();
+            ConfigureSceneReverbZone(SceneManager.GetActiveScene());
+        }
+
+        private void Start()
+        {
+            // Unity는 Awake() 내 AudioMixer.SetFloat() 호출을 스냅샷 초기화로 덮어쓸 수 있으므로 Start()에서 한 번 더 확정 적용
+            ApplyMixerVolumes();
+        }
+
+        private void OnEnable()
+        {
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+        }
+
+        private void OnDisable()
+        {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            ConfigureSceneReverbZone(scene);
+            SetRooftopAmbienceActive(scene.name == "Rooftop_Helipad");
+        }
+
+        private void ResolveAudioMixerAndGroups()
+        {
+            if (audioMixer == null)
+            {
+                audioMixer = Resources.Load<AudioMixer>(AudioMixerResourcePath);
+            }
+            if (audioMixer == null)
+            {
+                mixerParametersBound = false;
+                return;
+            }
+
+            masterMixerGroup = FindMixerGroup("Master");
+            ambienceMixerGroup = FindMixerGroup("Ambience") ?? masterMixerGroup;
+            sfxMixerGroup = FindMixerGroup("SFX") ?? masterMixerGroup;
+            uiMixerGroup = FindMixerGroup("UI") ?? sfxMixerGroup;
+            bioMixerGroup = FindMixerGroup("Bio") ?? ambienceMixerGroup;
+
+            mixerParametersBound = audioMixer.GetFloat("MasterVol", out _) ||
+                                   audioMixer.GetFloat("SfxVol", out _) ||
+                                   audioMixer.GetFloat("AmbienceVol", out _);
+        }
+
+        private AudioMixerGroup FindMixerGroup(string groupName)
+        {
+            if (audioMixer == null) return null;
+            AudioMixerGroup[] groups = audioMixer.FindMatchingGroups(groupName);
+            return (groups != null && groups.Length > 0) ? groups[0] : null;
+        }
+
+        private static float LinearToDecibel(float linear)
+        {
+            return linear <= 0.0001f ? -80.0f : Mathf.Clamp(20.0f * Mathf.Log10(linear), -80.0f, 0.0f);
+        }
+
+        private void ApplyMixerVolumes()
+        {
+            if (audioMixer == null || !mixerParametersBound) return;
+            audioMixer.SetFloat("MasterVol", LinearToDecibel(masterVolume));
+            audioMixer.SetFloat("SfxVol", LinearToDecibel(sfxVolume));
+            audioMixer.SetFloat("AmbienceVol", LinearToDecibel(ambienceVolume));
+            audioMixer.SetFloat("UiVol", LinearToDecibel(sfxVolume));
+            audioMixer.SetFloat("BioVol", LinearToDecibel(sfxVolume));
+        }
+
+        private void ConfigureSceneReverbZone(Scene scene)
+        {
+            if (scene.name == "Main")
+            {
+                if (sceneReverbZone != null) sceneReverbZone.enabled = false;
+                return;
+            }
+
+            if (sceneReverbZone == null)
+            {
+                GameObject rvObj = new GameObject("Scotoma_Global_ReverbZone");
+                rvObj.transform.SetParent(transform, false);
+                sceneReverbZone = rvObj.AddComponent<AudioReverbZone>();
+                sceneReverbZone.minDistance = 240.0f;
+                sceneReverbZone.maxDistance = 320.0f;
+            }
+
+            sceneReverbZone.enabled = true;
+            if (scene.name == "Rooftop_Helipad")
+            {
+                sceneReverbZone.reverbPreset = AudioReverbPreset.Plain;
+            }
+            else if (scene.name == "Entrance_Lobby")
+            {
+                sceneReverbZone.reverbPreset = AudioReverbPreset.Hallway;
+            }
+            else
+            {
+                sceneReverbZone.reverbPreset = AudioReverbPreset.StoneCorridor;
+            }
         }
 
         private void OnDestroy()
@@ -241,10 +381,20 @@ namespace Scotoma.Audio
                 }
             }
 
-            // 2. 정전 앰비언스 <-> 전력 복구 형광등 험 크로스페이드
+            // 2. 정전 앰비언스 <-> 전력 복구 형광등 험 / 옥상 헬기장 크로스페이드
+            bool ambDirty = false;
             if (Mathf.Abs(currentPoweredBlend - targetPoweredBlend) > 0.002f)
             {
                 currentPoweredBlend = Mathf.MoveTowards(currentPoweredBlend, targetPoweredBlend, dt * 0.9f);
+                ambDirty = true;
+            }
+            if (Mathf.Abs(currentRooftopBlend - targetRooftopBlend) > 0.002f)
+            {
+                currentRooftopBlend = Mathf.MoveTowards(currentRooftopBlend, targetRooftopBlend, dt * 0.85f);
+                ambDirty = true;
+            }
+            if (ambDirty)
+            {
                 ApplyAmbienceVolumes();
             }
 
@@ -270,21 +420,22 @@ namespace Scotoma.Audio
             // PlayOneShot은 AudioSource.volume * volumeScale로 곱해지므로 2D SFX 소스는 반드시 volume = 1.0f로 유지
             for (int i = 0; i < TwoDOneShotPoolSize; i++)
             {
-                AudioSource src2D = CreateLoopOr2DSource("Audio_2D_SFX_" + i, false, 0.0f);
+                AudioSource src2D = CreateLoopOr2DSource("Audio_2D_SFX_" + i, false, 0.0f, sfxMixerGroup);
                 src2D.volume = 1.0f;
                 oneShot2DSources[i] = src2D;
             }
             uiAndPlayer2DSource = oneShot2DSources[0];
 
             // 일시정지·문서 열람 중에도 종이 넘김·단말 클릭 피드백만 정상 출력하는 전용 UI 2D 채널 (G2-09)
-            uiIgnorePauseSource = CreateLoopOr2DSource("Audio_2D_UI_IgnorePause", false, 0.0f);
+            uiIgnorePauseSource = CreateLoopOr2DSource("Audio_2D_UI_IgnorePause", false, 0.0f, uiMixerGroup);
             uiIgnorePauseSource.volume = 1.0f;
             uiIgnorePauseSource.ignoreListenerPause = true;
 
-            blackoutAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Blackout", true, 0.0f);
-            poweredAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Powered", true, 0.0f);
-            heartbeatSource = CreateLoopOr2DSource("Audio_Bio_Heartbeat", true, 0.0f);
-            tinnitusSource = CreateLoopOr2DSource("Audio_Bio_Tinnitus", true, 0.0f);
+            blackoutAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Blackout", true, 0.0f, ambienceMixerGroup);
+            poweredAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Powered", true, 0.0f, ambienceMixerGroup);
+            rooftopAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Rooftop", true, 0.0f, ambienceMixerGroup);
+            heartbeatSource = CreateLoopOr2DSource("Audio_Bio_Heartbeat", true, 0.0f, bioMixerGroup);
+            tinnitusSource = CreateLoopOr2DSource("Audio_Bio_Tinnitus", true, 0.0f, bioMixerGroup);
 
             spatialSourcePool = new ObjectPool<AudioSource>(
                 CreatePooledSpatialSource,
@@ -300,7 +451,7 @@ namespace Scotoma.Audio
             spatialSourcePool.Release(warm);
         }
 
-        private AudioSource CreateLoopOr2DSource(string childName, bool loop, float spatialBlend)
+        private AudioSource CreateLoopOr2DSource(string childName, bool loop, float spatialBlend, AudioMixerGroup mixerGroup = null)
         {
             GameObject go = new GameObject(childName);
             go.transform.SetParent(transform, false);
@@ -310,6 +461,7 @@ namespace Scotoma.Audio
             src.loop = loop;
             src.spatialBlend = spatialBlend;
             src.volume = 0.0f;
+            src.outputAudioMixerGroup = mixerGroup;
             return src;
         }
 
@@ -326,6 +478,7 @@ namespace Scotoma.Audio
             src.minDistance = 1.5f;
             src.maxDistance = 24.0f;
             src.dopplerLevel = 0.0f;
+            src.outputAudioMixerGroup = sfxMixerGroup;
             return src;
         }
 
@@ -361,6 +514,12 @@ namespace Scotoma.Audio
                 poweredAmbienceSource.Play();
             }
 
+            if (rooftopAmbienceSource != null && rooftopAmbienceClip != null)
+            {
+                rooftopAmbienceSource.clip = rooftopAmbienceClip;
+                rooftopAmbienceSource.Play();
+            }
+
             if (heartbeatSource != null && heartbeatLoopClip != null)
             {
                 heartbeatSource.clip = heartbeatLoopClip;
@@ -387,6 +546,15 @@ namespace Scotoma.Audio
         }
 
         /// <summary>
+        /// 옥상 헬기장 씬 진입 시 강풍·헬기 로터 48kHz 스테레오 앰비언스를 활성화합니다.
+        /// </summary>
+        public void SetRooftopAmbienceActive(bool active)
+        {
+            targetRooftopBlend = active ? 1.0f : 0.0f;
+            ApplyAmbienceVolumes();
+        }
+
+        /// <summary>
         /// 플레이어의 현기증/호흡곤란 강도(0~1)와 괴물 측면 시야 노출 경계 위험도(0~1)에 따라
         /// 심장박동 및 신경성 이명 루프의 목표 강도를 갱신합니다.
         /// </summary>
@@ -406,7 +574,8 @@ namespace Scotoma.Audio
             AudioClip clip = GetResolvedSfxClip(sfxId);
             if (clip == null) return;
 
-            float finalVol = Mathf.Clamp01(volumeScale * sfxVolume * masterVolume);
+            float busGain = mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
+            float finalVol = Mathf.Clamp01(volumeScale * busGain);
             if (finalVol <= 0.001f) return;
 
             bool isUiSafeSfx = sfxId == ScotomaSfxId.PaperRustle ||
@@ -441,12 +610,13 @@ namespace Scotoma.Audio
         /// </summary>
         public void PlaySfx3D(ScotomaSfxId sfxId, Vector3 worldPosition, float volumeScale = 1.0f, float maxDistance = 22.0f, float pitchMin = 0.95f, float pitchMax = 1.05f)
         {
-            if (disposed || spatialSourcePool == null) return;
+            if (disposed || isWorldAudioPaused || spatialSourcePool == null) return;
 
             AudioClip clip = GetResolvedSfxClip(sfxId);
             if (clip == null) return;
 
-            float finalVol = Mathf.Clamp01(volumeScale * sfxVolume * masterVolume);
+            float busGain = mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
+            float finalVol = Mathf.Clamp01(volumeScale * busGain);
             if (finalVol <= 0.001f) return;
 
             AudioSource src = spatialSourcePool.Get();
@@ -474,6 +644,8 @@ namespace Scotoma.Audio
             targetTinnitusIntensity = 0.0f;
             targetPoweredBlend = 0.0f;
             currentPoweredBlend = 0.0f;
+            targetRooftopBlend = 0.0f;
+            currentRooftopBlend = 0.0f;
             isEmergencyBlackout = false;
 
             for (int i = activeSpatialSources.Count - 1; i >= 0; i--)
@@ -496,29 +668,36 @@ namespace Scotoma.Audio
 
         private void ApplyLoopVolumes()
         {
+            ApplyMixerVolumes();
             ApplyAmbienceVolumes();
         }
 
         private void ApplyAmbienceVolumes()
         {
-            float baseAmb = ambienceVolume * masterVolume;
+            float baseAmb = mixerParametersBound ? 1.0f : (ambienceVolume * masterVolume);
+            float indoorScale = 1.0f - currentRooftopBlend;
 
             if (blackoutAmbienceSource != null)
             {
                 float emergencyBoost = isEmergencyBlackout ? 1.25f : 1.0f;
-                blackoutAmbienceSource.volume = Mathf.Clamp01((1.0f - currentPoweredBlend) * 0.42f * emergencyBoost * baseAmb);
+                blackoutAmbienceSource.volume = Mathf.Clamp01((1.0f - currentPoweredBlend) * 0.42f * emergencyBoost * baseAmb * indoorScale);
                 blackoutAmbienceSource.pitch = isEmergencyBlackout ? 0.88f : 1.0f;
             }
 
             if (poweredAmbienceSource != null)
             {
-                poweredAmbienceSource.volume = Mathf.Clamp01(currentPoweredBlend * 0.34f * baseAmb);
+                poweredAmbienceSource.volume = Mathf.Clamp01(currentPoweredBlend * 0.34f * baseAmb * indoorScale);
+            }
+
+            if (rooftopAmbienceSource != null)
+            {
+                rooftopAmbienceSource.volume = Mathf.Clamp01(currentRooftopBlend * 0.62f * baseAmb);
             }
         }
 
         private void UpdateContinuousBioAudio(float dt)
         {
-            float bioScale = sfxVolume * masterVolume;
+            float bioScale = mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
 
             if (heartbeatSource != null)
             {
@@ -544,38 +723,54 @@ namespace Scotoma.Audio
             }
         }
 
+        private static AudioClip LoadResourceAudioClip(AudioClip overrideClip, string resourcePath)
+        {
+            if (overrideClip != null) return overrideClip;
+            return Resources.Load<AudioClip>(resourcePath);
+        }
+
         private void ResolveOrSynthesizeAllClips()
         {
-            // 앰비언스 및 생체음 루프 폴백 합성 (커스텀 클립이 비어 있는 경우에만 1회 생성)
-            if (blackoutAmbienceClip == null) blackoutAmbienceClip = SynthesizeAmbienceDrone("Fallback_Ambience_Blackout", 4.0f, 48.0f, 73.0f, 0.22f);
-            if (poweredAmbienceClip == null) poweredAmbienceClip = SynthesizeAmbienceDrone("Fallback_Ambience_Powered", 4.0f, 60.0f, 120.0f, 0.14f);
-            if (heartbeatLoopClip == null) heartbeatLoopClip = SynthesizeHeartbeatLoop("Fallback_Bio_Heartbeat", 0.92f);
-            if (tinnitusLoopClip == null) tinnitusLoopClip = SynthesizeTinnitusLoop("Fallback_Bio_Tinnitus", 2.0f);
+            // 1. 48kHz 마스터링 앰비언스·생체음 스테레오 루프 로드 (미존재 시에만 절차적 폴백)
+            blackoutAmbienceClip = LoadResourceAudioClip(blackoutAmbienceClip, LoopsResourcePrefix + "AMB_Blackout_48k")
+                                   ?? SynthesizeAmbienceDrone("Fallback_Ambience_Blackout", 4.0f, 48.0f, 73.0f, 0.22f);
+            poweredAmbienceClip = LoadResourceAudioClip(poweredAmbienceClip, LoopsResourcePrefix + "AMB_Powered_48k")
+                                  ?? SynthesizeAmbienceDrone("Fallback_Ambience_Powered", 4.0f, 60.0f, 120.0f, 0.14f);
+            rooftopAmbienceClip = LoadResourceAudioClip(rooftopAmbienceClip, LoopsResourcePrefix + "AMB_RooftopWindHeli_48k")
+                                  ?? blackoutAmbienceClip;
+            heartbeatLoopClip = LoadResourceAudioClip(heartbeatLoopClip, LoopsResourcePrefix + "BIO_Heartbeat_48k")
+                                ?? SynthesizeHeartbeatLoop("Fallback_Bio_Heartbeat", 0.92f);
+            tinnitusLoopClip = LoadResourceAudioClip(tinnitusLoopClip, LoopsResourcePrefix + "BIO_Tinnitus_48k")
+                               ?? SynthesizeTinnitusLoop("Fallback_Bio_Tinnitus", 2.0f);
 
-            resolvedSfxClips[(int)ScotomaSfxId.FootstepTile] = footstepTileClip != null ? footstepTileClip : SynthesizeFootstep("Fallback_Footstep_Tile", 0);
-            resolvedSfxClips[(int)ScotomaSfxId.FootstepMetal] = footstepMetalClip != null ? footstepMetalClip : SynthesizeFootstep("Fallback_Footstep_Metal", 1);
-            resolvedSfxClips[(int)ScotomaSfxId.FootstepConcrete] = footstepConcreteClip != null ? footstepConcreteClip : SynthesizeFootstep("Fallback_Footstep_Concrete", 2);
-            resolvedSfxClips[(int)ScotomaSfxId.FootstepMat] = footstepMatClip != null ? footstepMatClip : SynthesizeFootstep("Fallback_Footstep_Mat", 3);
-            resolvedSfxClips[(int)ScotomaSfxId.JumpTakeoff] = jumpTakeoffClip != null ? jumpTakeoffClip : SynthesizeJumpTakeoff("Fallback_Jump_Takeoff");
-            resolvedSfxClips[(int)ScotomaSfxId.LandingThud] = landingThudClip != null ? landingThudClip : SynthesizeLandingThud("Fallback_Landing_Thud");
-            resolvedSfxClips[(int)ScotomaSfxId.BumpWallConcrete] = bumpWallConcreteClip != null ? bumpWallConcreteClip : SynthesizeObjectBump("Fallback_Bump_Concrete", 0);
-            resolvedSfxClips[(int)ScotomaSfxId.BumpMetal] = bumpMetalClip != null ? bumpMetalClip : SynthesizeObjectBump("Fallback_Bump_Metal", 1);
-            resolvedSfxClips[(int)ScotomaSfxId.BumpGlass] = bumpGlassClip != null ? bumpGlassClip : SynthesizeObjectBump("Fallback_Bump_Glass", 2);
-            resolvedSfxClips[(int)ScotomaSfxId.BumpFurniture] = bumpFurnitureClip != null ? bumpFurnitureClip : SynthesizeObjectBump("Fallback_Bump_Furniture", 3);
-            resolvedSfxClips[(int)ScotomaSfxId.PaperRustle] = paperRustleClip != null ? paperRustleClip : SynthesizePaperRustle("Fallback_Paper_Rustle");
-            resolvedSfxClips[(int)ScotomaSfxId.LegStiffnessGrunt] = legStiffnessClip != null ? legStiffnessClip : SynthesizeLowPulse("Fallback_Leg_Stiffness", 0.24f, 115.0f, 68.0f);
-            resolvedSfxClips[(int)ScotomaSfxId.KeycardPickup] = keycardPickupClip != null ? keycardPickupClip : SynthesizeTerminalChime("Fallback_Keycard_Pickup", 880.0f, 1320.0f, 0.16f);
-            resolvedSfxClips[(int)ScotomaSfxId.TerminalGranted] = terminalGrantedClip != null ? terminalGrantedClip : SynthesizeTerminalChime("Fallback_Terminal_Granted", 740.0f, 1180.0f, 0.22f);
-            resolvedSfxClips[(int)ScotomaSfxId.TerminalDenied] = terminalDeniedClip != null ? terminalDeniedClip : SynthesizeTerminalDenied("Fallback_Terminal_Denied");
-            resolvedSfxClips[(int)ScotomaSfxId.DoorSlide] = doorSlideClip != null ? doorSlideClip : SynthesizeDoorSlide("Fallback_Door_Slide");
-            resolvedSfxClips[(int)ScotomaSfxId.StairCollapse] = stairCollapseClip != null ? stairCollapseClip : SynthesizeHeavyCrash("Fallback_Stair_Collapse");
-            resolvedSfxClips[(int)ScotomaSfxId.GeneratorStartup] = generatorStartupClip != null ? generatorStartupClip : SynthesizePowerSweep("Fallback_Generator_Startup", true);
-            resolvedSfxClips[(int)ScotomaSfxId.PowerDownBlackout] = powerDownBlackoutClip != null ? powerDownBlackoutClip : SynthesizePowerSweep("Fallback_Power_Blackout", false);
-            resolvedSfxClips[(int)ScotomaSfxId.ElectricSpark] = electricSparkClip != null ? electricSparkClip : SynthesizeElectricSpark("Fallback_Electric_Spark");
-            resolvedSfxClips[(int)ScotomaSfxId.FirstEncounterStinger] = firstEncounterStingerClip != null ? firstEncounterStingerClip : SynthesizeEncounterStinger("Fallback_Encounter_Stinger");
-            resolvedSfxClips[(int)ScotomaSfxId.SyringeInjectDefeat] = syringeInjectDefeatClip != null ? syringeInjectDefeatClip : SynthesizeSyringeDefeat("Fallback_Syringe_Defeat");
-            resolvedSfxClips[(int)ScotomaSfxId.BreakerToggle] = breakerToggleClip != null ? breakerToggleClip : SynthesizeBreakerToggle("Fallback_Breaker_Toggle");
-            resolvedSfxClips[(int)ScotomaSfxId.BreakerTrip] = breakerTripClip != null ? breakerTripClip : SynthesizeBreakerTrip("Fallback_Breaker_Trip");
+            // 2. 48kHz 마스터링 효과음 27종 로드 (Assets/_Project/Resources/Audio/SFX/)
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepTile] = LoadResourceAudioClip(footstepTileClip, SfxResourcePrefix + "SFX_FootstepTile") ?? SynthesizeFootstep("Fallback_Footstep_Tile", 0);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepMetal] = LoadResourceAudioClip(footstepMetalClip, SfxResourcePrefix + "SFX_FootstepMetal") ?? SynthesizeFootstep("Fallback_Footstep_Metal", 1);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepConcrete] = LoadResourceAudioClip(footstepConcreteClip, SfxResourcePrefix + "SFX_FootstepConcrete") ?? SynthesizeFootstep("Fallback_Footstep_Concrete", 2);
+            resolvedSfxClips[(int)ScotomaSfxId.FootstepMat] = LoadResourceAudioClip(footstepMatClip, SfxResourcePrefix + "SFX_FootstepMat") ?? SynthesizeFootstep("Fallback_Footstep_Mat", 3);
+            resolvedSfxClips[(int)ScotomaSfxId.JumpTakeoff] = LoadResourceAudioClip(jumpTakeoffClip, SfxResourcePrefix + "SFX_JumpTakeoff") ?? SynthesizeJumpTakeoff("Fallback_Jump_Takeoff");
+            resolvedSfxClips[(int)ScotomaSfxId.LandingThud] = LoadResourceAudioClip(landingThudClip, SfxResourcePrefix + "SFX_LandingThud") ?? SynthesizeLandingThud("Fallback_Landing_Thud");
+            resolvedSfxClips[(int)ScotomaSfxId.BumpWallConcrete] = LoadResourceAudioClip(bumpWallConcreteClip, SfxResourcePrefix + "SFX_BumpWallConcrete") ?? SynthesizeObjectBump("Fallback_Bump_Concrete", 0);
+            resolvedSfxClips[(int)ScotomaSfxId.BumpMetal] = LoadResourceAudioClip(bumpMetalClip, SfxResourcePrefix + "SFX_BumpMetal") ?? SynthesizeObjectBump("Fallback_Bump_Metal", 1);
+            resolvedSfxClips[(int)ScotomaSfxId.BumpGlass] = LoadResourceAudioClip(bumpGlassClip, SfxResourcePrefix + "SFX_BumpGlass") ?? SynthesizeObjectBump("Fallback_Bump_Glass", 2);
+            resolvedSfxClips[(int)ScotomaSfxId.BumpFurniture] = LoadResourceAudioClip(bumpFurnitureClip, SfxResourcePrefix + "SFX_BumpFurniture") ?? SynthesizeObjectBump("Fallback_Bump_Furniture", 3);
+            resolvedSfxClips[(int)ScotomaSfxId.PaperRustle] = LoadResourceAudioClip(paperRustleClip, SfxResourcePrefix + "SFX_PaperRustle") ?? SynthesizePaperRustle("Fallback_Paper_Rustle");
+            resolvedSfxClips[(int)ScotomaSfxId.LegStiffnessGrunt] = LoadResourceAudioClip(legStiffnessClip, SfxResourcePrefix + "SFX_LegStiffnessGrunt") ?? SynthesizeLowPulse("Fallback_Leg_Stiffness", 0.24f, 115.0f, 68.0f);
+            resolvedSfxClips[(int)ScotomaSfxId.KeycardPickup] = LoadResourceAudioClip(keycardPickupClip, SfxResourcePrefix + "SFX_KeycardPickup") ?? SynthesizeTerminalChime("Fallback_Keycard_Pickup", 880.0f, 1320.0f, 0.16f);
+            resolvedSfxClips[(int)ScotomaSfxId.TerminalGranted] = LoadResourceAudioClip(terminalGrantedClip, SfxResourcePrefix + "SFX_TerminalGranted") ?? SynthesizeTerminalChime("Fallback_Terminal_Granted", 740.0f, 1180.0f, 0.22f);
+            resolvedSfxClips[(int)ScotomaSfxId.TerminalDenied] = LoadResourceAudioClip(terminalDeniedClip, SfxResourcePrefix + "SFX_TerminalDenied") ?? SynthesizeTerminalDenied("Fallback_Terminal_Denied");
+            resolvedSfxClips[(int)ScotomaSfxId.DoorSlide] = LoadResourceAudioClip(doorSlideClip, SfxResourcePrefix + "SFX_DoorSlide") ?? SynthesizeDoorSlide("Fallback_Door_Slide");
+            resolvedSfxClips[(int)ScotomaSfxId.StairCollapse] = LoadResourceAudioClip(stairCollapseClip, SfxResourcePrefix + "SFX_StairCollapse") ?? SynthesizeHeavyCrash("Fallback_Stair_Collapse");
+            resolvedSfxClips[(int)ScotomaSfxId.GeneratorStartup] = LoadResourceAudioClip(generatorStartupClip, SfxResourcePrefix + "SFX_GeneratorStartup") ?? SynthesizePowerSweep("Fallback_Generator_Startup", true);
+            resolvedSfxClips[(int)ScotomaSfxId.PowerDownBlackout] = LoadResourceAudioClip(powerDownBlackoutClip, SfxResourcePrefix + "SFX_PowerDownBlackout") ?? SynthesizePowerSweep("Fallback_Power_Blackout", false);
+            resolvedSfxClips[(int)ScotomaSfxId.ElectricSpark] = LoadResourceAudioClip(electricSparkClip, SfxResourcePrefix + "SFX_ElectricSpark") ?? SynthesizeElectricSpark("Fallback_Electric_Spark");
+            resolvedSfxClips[(int)ScotomaSfxId.FirstEncounterStinger] = LoadResourceAudioClip(firstEncounterStingerClip, SfxResourcePrefix + "SFX_FirstEncounterStinger") ?? SynthesizeEncounterStinger("Fallback_Encounter_Stinger");
+            resolvedSfxClips[(int)ScotomaSfxId.SyringeInjectDefeat] = LoadResourceAudioClip(syringeInjectDefeatClip, SfxResourcePrefix + "SFX_SyringeInjectDefeat") ?? SynthesizeSyringeDefeat("Fallback_Syringe_Defeat");
+            resolvedSfxClips[(int)ScotomaSfxId.BreakerToggle] = LoadResourceAudioClip(breakerToggleClip, SfxResourcePrefix + "SFX_BreakerToggle") ?? SynthesizeBreakerToggle("Fallback_Breaker_Toggle");
+            resolvedSfxClips[(int)ScotomaSfxId.BreakerTrip] = LoadResourceAudioClip(breakerTripClip, SfxResourcePrefix + "SFX_BreakerTrip") ?? SynthesizeBreakerTrip("Fallback_Breaker_Trip");
+            resolvedSfxClips[(int)ScotomaSfxId.MonsterFootstep] = LoadResourceAudioClip(monsterFootstepClip, SfxResourcePrefix + "SFX_MonsterFootstep") ?? SynthesizeFootstep("Fallback_Monster_Footstep", 2);
+            resolvedSfxClips[(int)ScotomaSfxId.MonsterBreath] = LoadResourceAudioClip(monsterBreathClip, SfxResourcePrefix + "SFX_MonsterBreath") ?? SynthesizeLowPulse("Fallback_Monster_Breath", 0.55f, 92.0f, 64.0f);
+            resolvedSfxClips[(int)ScotomaSfxId.HeliTakeoff] = LoadResourceAudioClip(heliTakeoffClip, SfxResourcePrefix + "SFX_HeliTakeoff") ?? SynthesizePowerSweep("Fallback_Heli_Takeoff", true);
         }
 
         private AudioClip CreateFallbackClip(string clipName, float[] samples)
