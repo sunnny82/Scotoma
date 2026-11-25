@@ -32,7 +32,8 @@ namespace Scotoma.UI
             Archive = 3,
             VictoryEnding = 4,
             GameOver = 5,
-            Credits = 6
+            Credits = 6,
+            ConfirmModal = 7
         }
 
         private const int TotalClueCount = ClueDocumentBinder.TotalClueCount;
@@ -60,8 +61,24 @@ namespace Scotoma.UI
         private GameObject victoryPanel;
         private GameObject gameOverPanel;
         private GameObject creditsPanel;
+        private GameObject confirmModalPanel;
         private ScrollRect creditsScrollRect;
         private ScrollRect optionsScrollRect;
+
+        private OverlayMode confirmReturnMode = OverlayMode.PauseMain;
+        private Action pendingConfirmAction;
+        private Text confirmTitleText;
+        private Text confirmBodyText;
+        private Text confirmAcceptLabel;
+        private Button confirmAcceptButton;
+        private Button confirmCancelButton;
+
+        private Button pauseResumeButton;
+        private Button optionsFirstControlButton;
+        private Button archiveBackButton;
+        private Button creditsBackButton;
+        private Button victoryPrimaryButton;
+        private Button gameOverPrimaryButton;
 
         private bool standaloneFromTitle = false;
         private Action onStandaloneClosedCallback;
@@ -99,6 +116,11 @@ namespace Scotoma.UI
         private Text brightnessValueText;
         private Text difficultyButtonText;
         private Text difficultySummaryText;
+        private Text reduceMotionButtonText;
+        private Text colorblindButtonText;
+        private Text closedCaptionsButtonText;
+        private Text contextPromptsButtonText;
+        private Text onboardingHintsButtonText;
         private readonly Text[] rebindButtonTexts = new Text[5];
         private int activeRebindIndex = -1;
 
@@ -110,6 +132,7 @@ namespace Scotoma.UI
         public bool IsGameOver => mode == OverlayMode.GameOver;
         public bool IsCreditsOpen => mode == OverlayMode.Credits;
         public bool IsOptionsOpen => mode == OverlayMode.Options;
+        public bool IsConfirmModalOpen => mode == OverlayMode.ConfirmModal;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BootstrapBeforeSceneLoad()
@@ -292,6 +315,12 @@ namespace Scotoma.UI
 
             if (ScotomaInput.PausePressedThisFrame())
             {
+                if (mode == OverlayMode.ConfirmModal)
+                {
+                    CancelConfirmModal();
+                    return;
+                }
+
                 if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver)
                 {
                     return;
@@ -519,6 +548,7 @@ namespace Scotoma.UI
             standaloneFromTitle = false;
             onStandaloneClosedCallback = null;
             onGameOverRetryCallback = null;
+            pendingConfirmAction = null;
             if (backdropRoot != null)
             {
                 backdropRoot.SetActive(false);
@@ -551,6 +581,76 @@ namespace Scotoma.UI
             if (victoryPanel != null) victoryPanel.SetActive(nextMode == OverlayMode.VictoryEnding);
             if (gameOverPanel != null) gameOverPanel.SetActive(nextMode == OverlayMode.GameOver);
             if (creditsPanel != null) creditsPanel.SetActive(nextMode == OverlayMode.Credits);
+            if (confirmModalPanel != null) confirmModalPanel.SetActive(nextMode == OverlayMode.ConfirmModal);
+
+            SelectDefaultFocusForMode(nextMode);
+        }
+
+        private void SelectDefaultFocusForMode(OverlayMode targetMode)
+        {
+            if (EventSystem.current == null || targetMode == OverlayMode.Closed) return;
+
+            GameObject target = null;
+            switch (targetMode)
+            {
+                case OverlayMode.PauseMain:
+                    target = pauseResumeButton != null ? pauseResumeButton.gameObject : null;
+                    break;
+                case OverlayMode.Options:
+                    target = optionsFirstControlButton != null ? optionsFirstControlButton.gameObject : null;
+                    break;
+                case OverlayMode.Archive:
+                    target = (archiveRowObjects.Count > 0 && archiveRowObjects[0] != null)
+                        ? archiveRowObjects[0]
+                        : (archiveBackButton != null ? archiveBackButton.gameObject : null);
+                    break;
+                case OverlayMode.Credits:
+                    target = creditsBackButton != null ? creditsBackButton.gameObject : null;
+                    break;
+                case OverlayMode.VictoryEnding:
+                    target = victoryPrimaryButton != null ? victoryPrimaryButton.gameObject : null;
+                    break;
+                case OverlayMode.GameOver:
+                    target = gameOverPrimaryButton != null ? gameOverPrimaryButton.gameObject : null;
+                    break;
+                case OverlayMode.ConfirmModal:
+                    target = confirmCancelButton != null ? confirmCancelButton.gameObject : null;
+                    break;
+            }
+
+            if (target != null && target.activeInHierarchy)
+            {
+                EventSystem.current.SetSelectedGameObject(target);
+            }
+        }
+
+        public void OpenConfirmModal(string title, string body, string acceptLabel, Action onConfirm)
+        {
+            if (mode == OverlayMode.Closed) return;
+            confirmReturnMode = mode == OverlayMode.ConfirmModal ? confirmReturnMode : mode;
+            pendingConfirmAction = onConfirm;
+            if (confirmTitleText != null) confirmTitleText.text = title;
+            if (confirmBodyText != null) confirmBodyText.text = body;
+            if (confirmAcceptLabel != null) confirmAcceptLabel.text = string.IsNullOrEmpty(acceptLabel) ? "확인" : acceptLabel;
+            SetOverlayMode(OverlayMode.ConfirmModal);
+            PlayUiClick(0.98f);
+        }
+
+        public void CancelConfirmModal()
+        {
+            if (mode != OverlayMode.ConfirmModal) return;
+            pendingConfirmAction = null;
+            OverlayMode backMode = confirmReturnMode == OverlayMode.ConfirmModal ? OverlayMode.PauseMain : confirmReturnMode;
+            SetOverlayMode(backMode);
+            PlayUiClick(0.94f);
+        }
+
+        public void AcceptConfirmModal()
+        {
+            if (mode != OverlayMode.ConfirmModal) return;
+            Action action = pendingConfirmAction;
+            pendingConfirmAction = null;
+            action?.Invoke();
         }
 
         private void ApplyPlayerAndCursorForMenu(bool menuOpened)
@@ -693,7 +793,43 @@ namespace Scotoma.UI
             }
         }
 
-        private void OnRestartCurrentFloorClicked()
+        public void RequestRestartCurrentFloor()
+        {
+            OpenConfirmModal(
+                "체크포인트 재시작",
+                "현재 층의 진행 상태가 체크포인트로 초기화됩니다.\n재시작할까요?",
+                "재시작",
+                ExecuteRestartCurrentFloor);
+        }
+
+        public void RequestRestartFromLobby()
+        {
+            OpenConfirmModal(
+                "처음부터 다시 시작",
+                "현재 진행 상황과 체크포인트가 초기화되고 1층 로비부터 시작합니다.\n계속할까요?",
+                "처음부터 시작",
+                ExecuteRestartFromLobby);
+        }
+
+        public void RequestReturnToTitle()
+        {
+            OpenConfirmModal(
+                "타이틀 메뉴로 돌아가기",
+                "저장되지 않은 현재 구간 진행 내용이 손실될 수 있습니다.\n타이틀 메뉴로 돌아갈까요?",
+                "타이틀로 이동",
+                ExecuteReturnToTitle);
+        }
+
+        public void RequestQuitGame()
+        {
+            OpenConfirmModal(
+                "게임 종료",
+                "연구시설을 떠나 게임을 종료할까요?",
+                "게임 종료",
+                ExecuteQuitGame);
+        }
+
+        private void ExecuteRestartCurrentFloor()
         {
             PlayUiClick(0.96f);
             ResumeGame();
@@ -718,7 +854,7 @@ namespace Scotoma.UI
             }
         }
 
-        private void OnRestartFromLobbyClicked()
+        private void ExecuteRestartFromLobby()
         {
             PlayUiClick(0.95f);
             ScotomaUserSettings.Save();
@@ -735,7 +871,7 @@ namespace Scotoma.UI
             }
         }
 
-        private void OnReturnToTitleClicked()
+        private void ExecuteReturnToTitle()
         {
             PlayUiClick(0.92f);
             ScotomaUserSettings.Save();
@@ -754,7 +890,7 @@ namespace Scotoma.UI
             }
         }
 
-        private void OnQuitGameClicked()
+        private void ExecuteQuitGame()
         {
             ScotomaUserSettings.Save();
 #if UNITY_EDITOR
@@ -903,6 +1039,41 @@ namespace Scotoma.UI
             PlayUiClick(1.04f);
         }
 
+        private void OnToggleReduceMotionClicked()
+        {
+            ScotomaUserSettings.ReduceMotionSickness = !ScotomaUserSettings.ReduceMotionSickness;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
+        private void OnCycleColorblindModeClicked()
+        {
+            ScotomaUserSettings.ColorblindMode = ScotomaUserSettings.NextColorblindMode(ScotomaUserSettings.ColorblindMode);
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
+        private void OnToggleClosedCaptionsClicked()
+        {
+            ScotomaUserSettings.ClosedCaptionsEnabled = !ScotomaUserSettings.ClosedCaptionsEnabled;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
+        private void OnToggleContextPromptsClicked()
+        {
+            ScotomaUserSettings.ShowContextPrompts = !ScotomaUserSettings.ShowContextPrompts;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
+        private void OnToggleOnboardingHintsClicked()
+        {
+            ScotomaUserSettings.OnboardingHintsEnabled = !ScotomaUserSettings.OnboardingHintsEnabled;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
         private void InitializeRuntimeBrightnessVolume()
         {
             if (brightnessVolumeObj != null) return;
@@ -996,6 +1167,12 @@ namespace Scotoma.UI
             ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
             if (difficultyButtonText != null) difficultyButtonText.text = diff.DisplayName;
             if (difficultySummaryText != null) difficultySummaryText.text = diff.SummaryText;
+
+            if (reduceMotionButtonText != null) reduceMotionButtonText.text = ScotomaUserSettings.ReduceMotionSickness ? "켜짐 (흔들림/왜곡 감소)" : "꺼짐 (기본)";
+            if (colorblindButtonText != null) colorblindButtonText.text = ScotomaUserSettings.GetColorblindModeLabel(ScotomaUserSettings.ColorblindMode);
+            if (closedCaptionsButtonText != null) closedCaptionsButtonText.text = ScotomaUserSettings.ClosedCaptionsEnabled ? "켜짐 (환경음 자막 ON)" : "꺼짐 (OFF)";
+            if (contextPromptsButtonText != null) contextPromptsButtonText.text = ScotomaUserSettings.ShowContextPrompts ? "켜짐 ([E] 프롬프트 표시)" : "꺼짐 (순수 조준점)";
+            if (onboardingHintsButtonText != null) onboardingHintsButtonText.text = ScotomaUserSettings.OnboardingHintsEnabled ? "켜짐 (초반 가이드 표시)" : "꺼짐 (OFF)";
 
             RefreshRebindButtonLabels();
 
@@ -1092,6 +1269,7 @@ namespace Scotoma.UI
             victoryPanel = BuildVictoryPanel(backdropRoot.transform, useTitle, useBody);
             gameOverPanel = BuildGameOverPanel(backdropRoot.transform, useTitle, useBody);
             creditsPanel = BuildCreditsPanel(backdropRoot.transform, useTitle, useBody);
+            confirmModalPanel = BuildConfirmModalPanel(backdropRoot.transform, useTitle, useBody);
 
             backdropRoot.SetActive(false);
         }
@@ -1104,17 +1282,17 @@ namespace Scotoma.UI
             pauseStatusText = CreateLabel(card.transform, "PauseStatus", "", useBody, 16, FontStyle.Normal, new Color(0.70f, 0.76f, 0.78f, 1.0f), TextAnchor.UpperLeft, 48.0f);
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
-            CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 50.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
-            CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (화면 · 그래픽 · 음량 · 조작)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
+            pauseResumeButton = CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 50.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
+            CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (화면 · 접근성 · 음량 · 조작)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
 
             Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
             archiveButtonLabel = archiveBtn.GetComponentInChildren<Text>();
 
             CreateMenuButton(card.transform, "Btn_Credits", "크레딧 및 라이선스 고지", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 18, OpenCreditsTab);
-            CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartCurrentFloorClicked);
-            CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, OnRestartFromLobbyClicked);
-            CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 44.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnReturnToTitleClicked);
-            CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 42.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
+            CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartCurrentFloor);
+            CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartFromLobby);
+            CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 44.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, RequestReturnToTitle);
+            CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 42.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
 
             return card;
         }
@@ -1130,8 +1308,18 @@ namespace Scotoma.UI
 
             // 0. 게임플레이 · 난이도 프리셋 섹션 (#12)
             CreateLabel(scrollContent, "SecGameplay", "[ 게임플레이 · 난이도 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-            CreateCycleRow(scrollContent, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
+            optionsFirstControlButton = CreateCycleRow(scrollContent, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
             difficultySummaryText = CreateLabel(scrollContent, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+
+            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+
+            // 0.5 접근성 · 자막 · 온보딩 섹션 (G3-06 / G1-06)
+            CreateLabel(scrollContent, "SecAccessibility", "[ 접근성 · 자막 · 온보딩 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            CreateCycleRow(scrollContent, "현기증 흔들림/왜곡 감소", useBody, "꺼짐 (기본)", out reduceMotionButtonText, OnToggleReduceMotionClicked);
+            CreateCycleRow(scrollContent, "색각 보정 팔레트 · 기호", useBody, "꺼짐 (기본)", out colorblindButtonText, OnCycleColorblindModeClicked);
+            CreateCycleRow(scrollContent, "환경음 · 괴물 자막 (CC)", useBody, "꺼짐 (OFF)", out closedCaptionsButtonText, OnToggleClosedCaptionsClicked);
+            CreateCycleRow(scrollContent, "상호작용 키 프롬프트", useBody, "켜짐 ([E] 프롬프트 표시)", out contextPromptsButtonText, OnToggleContextPromptsClicked);
+            CreateCycleRow(scrollContent, "초반 조작 온보딩 가이드", useBody, "켜짐 (초반 가이드 표시)", out onboardingHintsButtonText, OnToggleOnboardingHintsClicked);
 
             CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 
@@ -1265,18 +1453,38 @@ namespace Scotoma.UI
             textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             CreateDivider(card.transform, new Color(0.50f, 0.44f, 0.28f, 0.45f));
-            CreateMenuButton(card.transform, "Btn_BackFromCredits", "돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, CloseSubPanel);
+            creditsBackButton = CreateMenuButton(card.transform, "Btn_BackFromCredits", "돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, CloseSubPanel);
 
             return card;
         }
 
-        private void CreateCycleRow(Transform parent, string label, Font useBody, string initialValue, out Text valueButtonText, UnityEngine.Events.UnityAction onClick)
+        private GameObject BuildConfirmModalPanel(Transform parent, Font useTitle, Font useBody)
+        {
+            GameObject card = CreateCardShell(parent, "ConfirmModalCard", 560.0f, 340.0f, new Color(0.86f, 0.42f, 0.22f, 0.92f));
+            CreateLabel(card.transform, "ConfirmStamp", "SCOTOMA // CONFIRMATION REQUIRED", useBody, 15, FontStyle.Bold, new Color(0.95f, 0.62f, 0.34f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
+            confirmTitleText = CreateLabel(card.transform, "ConfirmTitle", "확인", useTitle, 28, FontStyle.Bold, new Color(0.96f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 40.0f);
+            CreateDivider(card.transform, new Color(0.62f, 0.32f, 0.22f, 0.60f));
+            confirmBodyText = CreateLabel(card.transform, "ConfirmBody", "", useBody, 18, FontStyle.Normal, new Color(0.86f, 0.90f, 0.92f, 1.0f), TextAnchor.MiddleLeft, 96.0f);
+
+            GameObject actionRow = CreateHorizontalRow(card.transform, "ConfirmFooterRow", 48.0f);
+            confirmCancelButton = CreateMenuButton(actionRow.transform, "Btn_ConfirmCancel", "취소  [ESC]", 46.0f, new Color(0.14f, 0.20f, 0.24f, 0.98f), new Color(0.22f, 0.34f, 0.38f, 1.0f), TextAnchor.MiddleCenter, 18, CancelConfirmModal);
+            confirmCancelButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+
+            confirmAcceptButton = CreateMenuButton(actionRow.transform, "Btn_ConfirmAccept", "확인", 46.0f, new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(0.68f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, AcceptConfirmModal);
+            confirmAcceptButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+            confirmAcceptLabel = confirmAcceptButton.GetComponentInChildren<Text>();
+
+            return card;
+        }
+
+        private Button CreateCycleRow(Transform parent, string label, Font useBody, string initialValue, out Text valueButtonText, UnityEngine.Events.UnityAction onClick)
         {
             GameObject row = CreateHorizontalRow(parent, "CycleRow_" + label, 40.0f);
             CreateRowLabel(row.transform, label, useBody, 220.0f);
             Button btn = CreateMenuButton(row.transform, "Btn_" + label, initialValue, 38.0f, new Color(0.13f, 0.17f, 0.21f, 0.96f), new Color(0.20f, 0.34f, 0.36f, 1.0f), TextAnchor.MiddleCenter, 17, onClick);
             btn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
             valueButtonText = btn.GetComponentInChildren<Text>();
+            return btn;
         }
 
         private static Transform CreateScrollableContainer(Transform parent, string name, float height, out ScrollRect outScrollRect)
@@ -1347,7 +1555,7 @@ namespace Scotoma.UI
             listLe.flexibleHeight = 1.0f;
             archiveListContainer = listObj.transform;
 
-            CreateMenuButton(card.transform, "Btn_BackFromArchive", "돌아가기  [ESC]", 48.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, () =>
+            archiveBackButton = CreateMenuButton(card.transform, "Btn_BackFromArchive", "돌아가기  [ESC]", 48.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, () =>
             {
                 SetOverlayMode(OverlayMode.PauseMain);
                 PlayUiClick(0.95f);
@@ -1366,9 +1574,9 @@ namespace Scotoma.UI
             CreateLabel(card.transform, "VicNarrative", "옥상 헬기장 방화문을 열고 유전자 조작 연구소에서 벗어났습니다.\n변이체의 시야 사각지대를 뚫고 살아남은 기록이 보존됩니다.", useBody, 19, FontStyle.Normal, new Color(0.84f, 0.88f, 0.90f, 1.0f), TextAnchor.MiddleCenter, 66.0f);
             victoryStatsText = CreateLabel(card.transform, "VicStats", "", useBody, 19, FontStyle.Bold, new Color(0.58f, 0.92f, 0.88f, 1.0f), TextAnchor.MiddleCenter, 96.0f);
 
-            CreateMenuButton(card.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 50.0f, new Color(0.14f, 0.36f, 0.35f, 0.98f), new Color(0.20f, 0.52f, 0.50f, 1.0f), TextAnchor.MiddleCenter, 19, OnRestartFromLobbyClicked);
-            CreateMenuButton(card.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 48.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, OnReturnToTitleClicked);
-            CreateMenuButton(card.transform, "Btn_VicQuit", "게임 종료", 44.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
+            victoryPrimaryButton = CreateMenuButton(card.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 50.0f, new Color(0.14f, 0.36f, 0.35f, 0.98f), new Color(0.20f, 0.52f, 0.50f, 1.0f), TextAnchor.MiddleCenter, 19, RequestRestartFromLobby);
+            CreateMenuButton(card.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 48.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, RequestReturnToTitle);
+            CreateMenuButton(card.transform, "Btn_VicQuit", "게임 종료", 44.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
 
             return card;
         }
@@ -1383,9 +1591,9 @@ namespace Scotoma.UI
             gameOverReasonText = CreateLabel(card.transform, "GoReason", "", useBody, 19, FontStyle.Normal, new Color(0.90f, 0.86f, 0.86f, 1.0f), TextAnchor.MiddleCenter, 72.0f);
             gameOverStatsText = CreateLabel(card.transform, "GoStats", "", useBody, 17, FontStyle.Bold, new Color(0.68f, 0.82f, 0.86f, 1.0f), TextAnchor.MiddleCenter, 88.0f);
 
-            CreateMenuButton(card.transform, "Btn_GoRetry", "현재 층 체크포인트에서 재도전", 52.0f, new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(0.68f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 20, OnGameOverRetryClicked);
-            CreateMenuButton(card.transform, "Btn_GoTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, OnReturnToTitleClicked);
-            CreateMenuButton(card.transform, "Btn_GoQuit", "게임 종료", 44.0f, new Color(0.18f, 0.10f, 0.10f, 0.96f), new Color(0.36f, 0.14f, 0.14f, 1.0f), TextAnchor.MiddleCenter, 18, OnQuitGameClicked);
+            gameOverPrimaryButton = CreateMenuButton(card.transform, "Btn_GoRetry", "현재 층 체크포인트에서 재도전", 52.0f, new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(0.68f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 20, OnGameOverRetryClicked);
+            CreateMenuButton(card.transform, "Btn_GoTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, RequestReturnToTitle);
+            CreateMenuButton(card.transform, "Btn_GoQuit", "게임 종료", 44.0f, new Color(0.18f, 0.10f, 0.10f, 0.96f), new Color(0.36f, 0.14f, 0.14f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
 
             return card;
         }

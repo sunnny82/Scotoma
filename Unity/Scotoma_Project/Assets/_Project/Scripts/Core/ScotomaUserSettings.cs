@@ -6,8 +6,19 @@ using Scotoma.Audio;
 namespace Scotoma.Core
 {
     /// <summary>
+    /// 색각 보정 및 고대비 기호 팔레트 프리셋 (G3-06 접근성).
+    /// </summary>
+    public enum ScotomaColorblindMode
+    {
+        Off = 0,
+        DeuteranopiaProtanopia = 1,
+        Tritanopia = 2,
+        HighContrast = 3
+    }
+
+    /// <summary>
     /// 타이틀 메뉴와 인게임 일시정지·환경 설정 화면이 공유하는 단일 사용자 설정 저장소(PlayerPrefs 영구 저장).
-    /// 마우스 감도, 시야각(FOV), Y축 반전, 오디오 볼륨 3종 및 PC 디스플레이·그래픽(해상도/화면모드/VSync/FPS/품질/밝기)을 실시간 동기화합니다.
+    /// 마우스 감도, 시야각(FOV), Y축 반전, 오디오 볼륨 3종, PC 디스플레이·그래픽 및 접근성·온보딩 옵션을 실시간 동기화합니다.
     /// </summary>
     public static class ScotomaUserSettings
     {
@@ -23,6 +34,11 @@ namespace Scotoma.Core
         private const string PrefBrightness = "Scotoma_BrightnessExposure";
         private const string PrefDifficulty = "Scotoma_DifficultyLevel";
         private const string PrefTargetDisplay = "Scotoma_TargetDisplay";
+        private const string PrefReduceMotionSickness = "Scotoma_ReduceMotionSickness";
+        private const string PrefColorblindMode = "Scotoma_ColorblindMode";
+        private const string PrefClosedCaptions = "Scotoma_ClosedCaptions";
+        private const string PrefShowContextPrompts = "Scotoma_ShowContextPrompts";
+        private const string PrefOnboardingHints = "Scotoma_OnboardingHints";
 
         public const float DefaultMouseSensitivity = 2.0f;
         public const float MinMouseSensitivity = 0.4f;
@@ -55,6 +71,11 @@ namespace Scotoma.Core
         private static float brightnessExposure = DefaultBrightnessExposure;
         private static ScotomaDifficultyLevel difficulty = ScotomaDifficultyLevel.Standard;
         private static int targetDisplayIndex = 0;
+        private static bool reduceMotionSickness = false;
+        private static ScotomaColorblindMode colorblindMode = ScotomaColorblindMode.Off;
+        private static bool closedCaptionsEnabled = false;
+        private static bool showContextPrompts = true;
+        private static bool onboardingHintsEnabled = true;
         private static Vector2Int[] cachedResolutions;
         private static readonly List<DisplayInfo> displayLayoutBuffer = new List<DisplayInfo>(4);
 
@@ -117,6 +138,15 @@ namespace Scotoma.Core
 
             int displayCount = GetAvailableDisplayCount();
             targetDisplayIndex = Mathf.Clamp(PlayerPrefs.GetInt(PrefTargetDisplay, 0), 0, Mathf.Max(0, displayCount - 1));
+
+            reduceMotionSickness = PlayerPrefs.GetInt(PrefReduceMotionSickness, 0) != 0;
+            int rawCb = PlayerPrefs.GetInt(PrefColorblindMode, 0);
+            colorblindMode = (rawCb >= 0 && rawCb <= (int)ScotomaColorblindMode.HighContrast)
+                ? (ScotomaColorblindMode)rawCb
+                : ScotomaColorblindMode.Off;
+            closedCaptionsEnabled = PlayerPrefs.GetInt(PrefClosedCaptions, 0) != 0;
+            showContextPrompts = PlayerPrefs.GetInt(PrefShowContextPrompts, 1) != 0;
+            onboardingHintsEnabled = PlayerPrefs.GetInt(PrefOnboardingHints, 1) != 0;
         }
 
         public static float MouseSensitivity
@@ -518,6 +548,121 @@ namespace Scotoma.Core
             return fpsCap <= 0 ? "무제한" : (fpsCap + " FPS");
         }
 
+        public static bool ReduceMotionSickness
+        {
+            get { EnsureLoaded(); return reduceMotionSickness; }
+            set
+            {
+                EnsureLoaded();
+                if (reduceMotionSickness == value) return;
+                reduceMotionSickness = value;
+                PlayerPrefs.SetInt(PrefReduceMotionSickness, reduceMotionSickness ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static ScotomaColorblindMode ColorblindMode
+        {
+            get { EnsureLoaded(); return colorblindMode; }
+            set
+            {
+                EnsureLoaded();
+                ScotomaColorblindMode normalized = ((int)value >= 0 && (int)value <= (int)ScotomaColorblindMode.HighContrast)
+                    ? value
+                    : ScotomaColorblindMode.Off;
+                if (colorblindMode == normalized) return;
+                colorblindMode = normalized;
+                PlayerPrefs.SetInt(PrefColorblindMode, (int)colorblindMode);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static bool ClosedCaptionsEnabled
+        {
+            get { EnsureLoaded(); return closedCaptionsEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (closedCaptionsEnabled == value) return;
+                closedCaptionsEnabled = value;
+                PlayerPrefs.SetInt(PrefClosedCaptions, closedCaptionsEnabled ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static bool ShowContextPrompts
+        {
+            get { EnsureLoaded(); return showContextPrompts; }
+            set
+            {
+                EnsureLoaded();
+                if (showContextPrompts == value) return;
+                showContextPrompts = value;
+                PlayerPrefs.SetInt(PrefShowContextPrompts, showContextPrompts ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static bool OnboardingHintsEnabled
+        {
+            get { EnsureLoaded(); return onboardingHintsEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (onboardingHintsEnabled == value) return;
+                onboardingHintsEnabled = value;
+                PlayerPrefs.SetInt(PrefOnboardingHints, onboardingHintsEnabled ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static string GetColorblindModeLabel(ScotomaColorblindMode mode)
+        {
+            switch (mode)
+            {
+                case ScotomaColorblindMode.DeuteranopiaProtanopia: return "적녹 색각 보정 (청/황)";
+                case ScotomaColorblindMode.Tritanopia: return "청황 색각 보정 (청록/적)";
+                case ScotomaColorblindMode.HighContrast: return "고대비 기호 강조";
+                default: return "꺼짐 (기본)";
+            }
+        }
+
+        public static ScotomaColorblindMode NextColorblindMode(ScotomaColorblindMode current)
+        {
+            int next = ((int)current + 1) % 4;
+            return (ScotomaColorblindMode)next;
+        }
+
+        /// <summary>
+        /// 현재 색각 보정 설정에 맞춰 정상(가능)/주의(대기)/위험(잠김·과부하) 시맨틱 색상을 반환합니다 (0-GC).
+        /// </summary>
+        public static void GetAccessibleSemanticColors(out Color availableColor, out Color warningColor, out Color dangerColor)
+        {
+            switch (ColorblindMode)
+            {
+                case ScotomaColorblindMode.DeuteranopiaProtanopia:
+                    availableColor = new Color(0.34f, 0.78f, 0.98f, 0.96f); // Sky Blue
+                    warningColor = new Color(0.96f, 0.90f, 0.28f, 0.96f);   // Yellow
+                    dangerColor = new Color(0.95f, 0.44f, 0.08f, 0.96f);    // Vermilion Orange
+                    break;
+                case ScotomaColorblindMode.Tritanopia:
+                    availableColor = new Color(0.18f, 0.90f, 0.86f, 0.96f); // Cyan-Teal
+                    warningColor = new Color(0.96f, 0.62f, 0.78f, 0.96f);   // Pink
+                    dangerColor = new Color(0.96f, 0.20f, 0.24f, 0.96f);    // Crimson
+                    break;
+                case ScotomaColorblindMode.HighContrast:
+                    availableColor = new Color(0.84f, 1.0f, 1.0f, 1.0f);    // Bright Cyan-White
+                    warningColor = new Color(1.0f, 0.96f, 0.30f, 1.0f);     // Bright Yellow
+                    dangerColor = new Color(1.0f, 0.28f, 0.74f, 1.0f);      // Bright Magenta
+                    break;
+                default:
+                    availableColor = new Color(0.55f, 0.96f, 0.88f, 0.92f); // Default Mint-Cyan
+                    warningColor = new Color(0.96f, 0.72f, 0.22f, 0.92f);   // Default Amber
+                    dangerColor = new Color(1.0f, 0.40f, 0.18f, 0.90f);     // Default Orange-Red
+                    break;
+            }
+        }
+
         public static void ResetToDefaults()
         {
             EnsureLoaded();
@@ -536,6 +681,11 @@ namespace Scotoma.Core
             brightnessExposure = DefaultBrightnessExposure;
             difficulty = ScotomaDifficultyLevel.Standard;
             targetDisplayIndex = 0;
+            reduceMotionSickness = false;
+            colorblindMode = ScotomaColorblindMode.Off;
+            closedCaptionsEnabled = false;
+            showContextPrompts = true;
+            onboardingHintsEnabled = true;
 
             PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
             PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
@@ -549,6 +699,11 @@ namespace Scotoma.Core
             PlayerPrefs.SetFloat(PrefBrightness, brightnessExposure);
             PlayerPrefs.SetInt(PrefDifficulty, (int)difficulty);
             PlayerPrefs.SetInt(PrefTargetDisplay, targetDisplayIndex);
+            PlayerPrefs.SetInt(PrefReduceMotionSickness, 0);
+            PlayerPrefs.SetInt(PrefColorblindMode, 0);
+            PlayerPrefs.SetInt(PrefClosedCaptions, 0);
+            PlayerPrefs.SetInt(PrefShowContextPrompts, 1);
+            PlayerPrefs.SetInt(PrefOnboardingHints, 1);
 
             if (ScotomaAudioManager.Instance != null)
             {
