@@ -13432,6 +13432,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_01
@@ -18886,7 +18890,7 @@ PrefabInstance:
     - target: {fileID: 1200359169636266205, guid: 437d604c03f811f4e83dcd7a1afc20a2, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: 5f14b5127190f9d41875831d855a9479, type: 2}
+      objectReference: {fileID: 4300000, guid: 025edac46d6e7f54286f4bd39030afeb, type: 2}
     - target: {fileID: 4559801494171226653, guid: 437d604c03f811f4e83dcd7a1afc20a2, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.9
@@ -30159,6 +30163,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_03
@@ -49095,6 +49103,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_01
@@ -67631,6 +67643,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_01
@@ -67951,6 +67967,10 @@ PrefabInstance:
       propertyPath: m_StaticEditorFlags
       value: 16
       objectReference: {fileID: 0}
+    - target: {fileID: 1200359169636266205, guid: 437d604c03f811f4e83dcd7a1afc20a2, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: d2ef38aab34b2dc4996e2665f08a3000, type: 2}
     - target: {fileID: 4559801494171226653, guid: 437d604c03f811f4e83dcd7a1afc20a2, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.9
@@ -68184,6 +68204,10 @@ PrefabInstance:
       propertyPath: m_StaticEditorFlags
       value: 16
       objectReference: {fileID: 0}
+    - target: {fileID: 1200359169636266205, guid: 437d604c03f811f4e83dcd7a1afc20a2, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: d2ef38aab34b2dc4996e2665f08a3000, type: 2}
     - target: {fileID: 4559801494171226653, guid: 437d604c03f811f4e83dcd7a1afc20a2, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.9
@@ -69113,6 +69137,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_02
@@ -70014,6 +70042,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_02
@@ -70284,7 +70316,7 @@ MeshRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1857939872}
   m_Enabled: 1
-  m_CastShadows: 1
+  m_CastShadows: 0
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
@@ -80293,6 +80325,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3583036312001885807, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 3bd6b6e2bc3247d48b8de1e3063b5a6d, type: 2}
     - target: {fileID: 7586743438800623770, guid: c75ca788fffaf2d4ca7079958bac248d, type: 3}
       propertyPath: m_Name
       value: Bedside_Cabinet_02
