@@ -1,0 +1,3062 @@
+{
+  "schemaVersion": 1,
+  "unityProjectSubdir": "Unity/Scotoma_Project",
+  "ciStubMarker": "Assets/ThirdParty/.scotoma_ci_stubs.json",
+  "summary": {
+    "packCount": 5,
+    "totalFiles": 427,
+    "totalReferencedFiles": 159,
+    "totalBytes": 831030056
+  },
+  "packs": [
+    {
+      "id": "free-street-litter-sampler",
+      "name": "Free Street Litter Sampler (AssetsFactory)",
+      "relativeRoot": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler",
+      "license": "Fab Standard License (Non-Redistributable Source)",
+      "source": "Fab / AssetsFactory",
+      "fileCount": 86,
+      "referencedCount": 52,
+      "totalBytes": 13570340,
+      "files": [
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Bags_BinBag50L_dirty_MetalSmooth.png",
+          "size": 591469,
+          "sha256": "664c47db909e57b3ee50bcf8ab49967a5b5c18c6e4c5cfc370e5564619bed3db",
+          "guid": "36f77ead68de9fb46b67a45a24ac576b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Bottles_Water500_clean_MetalSmooth.png",
+          "size": 95596,
+          "sha256": "699eb734e0361b31ea7e453184ff1b0f2f1806875c8417cd14c406e889114c06",
+          "guid": "dc84e3fc78bda894ba9cbc2c9a33c06a",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Bottles_Water500_crushed_MetalSmooth.png",
+          "size": 195052,
+          "sha256": "736c0284bebfffebca2477c282631edaae5cc395c5c4965289acdb393e69ea8e",
+          "guid": "0fbb07e862d08ab4893b1d00e1bef181",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Bottles_Water500_dirty_MetalSmooth.png",
+          "size": 142222,
+          "sha256": "c9f6c8f169b24450f16829fd1b3d746c2d00e140507b20c50d71799fec149e94",
+          "guid": "590cc68827d0a1444a4b41f270b81439",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Cans_Soda330_clean_MetalSmooth.png",
+          "size": 98277,
+          "sha256": "78f85fa1e9230773093ab8ab8d7e16ac87e515eeb6ba6bf3bd80cd0b989d2bd0",
+          "guid": "a17f4ac41e632de41af905aeb359edcf",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Cans_Soda330_crushed_MetalSmooth.png",
+          "size": 141121,
+          "sha256": "8f0c4ec1059cb12f1e60f29f479d11b4156cf6b874f88a627e69be16f382ce55",
+          "guid": "8ef9b69751fbc0d4286664b80bc03029",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Cans_Soda330_dirty_MetalSmooth.png",
+          "size": 112300,
+          "sha256": "df885babebc05a7962b1354636f947324b62a2052b151add72691790baf19a0f",
+          "guid": "891887d021ced8e4aa63431d7bba5705",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Debris_PullTabsLot_dirty_MetalSmooth.png",
+          "size": 654569,
+          "sha256": "080aede53f3f1143ab38f22202dbab3fa436e21108fcd386abe4503a6f363522",
+          "guid": "e24625a3dcccd124da4956a5dc6bc7a4",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Debris_RubberBandsLot_dirty_MetalSmooth.png",
+          "size": 166597,
+          "sha256": "fe08da64fa01b2b5da959b59e978d0343dd32ab7ebfe72cec5d39098b6a3e98a",
+          "guid": "0e1bb540257c9af4f938f3aae4dcc05b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Paper_BallMedium_crushed_MetalSmooth.png",
+          "size": 119338,
+          "sha256": "e3b17c6d92780f2cb25b65acdca002aba4308c002b5591a99f608bd12c5f4119",
+          "guid": "3ed2bba7a9bc54a4294746ba38260d7f",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Takeout_CoffeeCup_clean_MetalSmooth.png",
+          "size": 150422,
+          "sha256": "7c01ab6107d7fa34696d2a212bd7c52bce638940c3c0b201699960311d701393",
+          "guid": "dee7bcd377036204d9f7e1696b9b9dba",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Takeout_CoffeeCup_crushed_MetalSmooth.png",
+          "size": 203184,
+          "sha256": "0ed9d0e3f1cdf1b653a5c6bc8c2a1f2c894d37fc5eea84dedbaf5117ade846e5",
+          "guid": "b8e4537a5bd1efa40904948b2c42fefb",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Takeout_CoffeeCup_dirty_MetalSmooth.png",
+          "size": 209856,
+          "sha256": "2f06e473ce369cdf2992a974844a1d45d54159022260eb078152a6e1979d9a2d",
+          "guid": "ad17d368b795a264c9178a62d771b5ac",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/Derived/SM_PL_Takeout_PizzaBox_crushed_MetalSmooth.png",
+          "size": 138342,
+          "sha256": "d948749ce91349883bb6e36b8a18837aa6280058418f914916cc2f2ba59eff31",
+          "guid": "2b4804a70c85ddd49bb5faa1fb544e11",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Bags_BinBag50L_dirty.fbx",
+          "size": 334764,
+          "sha256": "002d37775527df56b7cc97949c91c77a22009fc056bf909c5c5aeca3452d9a98",
+          "guid": "d2b93e2f7f9244745abbc54babcced93",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Bottles_Water500_clean.fbx",
+          "size": 250652,
+          "sha256": "d5b183e7201b7dbe0f56a5902ba691cdb7a250ce7cd68f11f87d2c5fee7f490d",
+          "guid": "8c0530d47ac3d29459369da42e21877b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Bottles_Water500_crushed.fbx",
+          "size": 329996,
+          "sha256": "c05222873f5410218c3c63cb49cd73a100ef3605e1c9596fbd7369dbf3a36c20",
+          "guid": "4db311e0b7f63d447b29e97bc25a2fd5",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Bottles_Water500_dirty.fbx",
+          "size": 245932,
+          "sha256": "f529454fa95fca4bd173a9051d2e5f923e8e2ff9e33db93cd4ed1f4e153bfb79",
+          "guid": "48127858b0a446f48ad0a23d5192cd65",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Cans_Soda330_clean.fbx",
+          "size": 87100,
+          "sha256": "39e6a2f2c27ee23d2592631527bf0c9650b8630595d8286e74979fd91a03fa59",
+          "guid": "f5da2af566fd5724d90fc9b6526a4cdc",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Cans_Soda330_crushed.fbx",
+          "size": 151820,
+          "sha256": "9c7f40dc52072682923df3c560b3c5ab0194ccbaeb303aa99eee25e2e4ef3880",
+          "guid": "6ee9522904d5c3b4599ac5187aef887c",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Cans_Soda330_dirty.fbx",
+          "size": 121532,
+          "sha256": "4f271b720df50a9070d3395040301fe54a197bb3f97abe8fa441ca6e1a21fb18",
+          "guid": "b6dac7785475afe4cbb8001476f6333e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Debris_PullTabsLot_dirty.fbx",
+          "size": 392172,
+          "sha256": "7c63b36fd8b93511447b376e488e0fae41d903448e788414dbd31a483000ee0c",
+          "guid": "854c1a0df082ac740ab3367238cab60e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Debris_RubberBandsLot_dirty.fbx",
+          "size": 87324,
+          "sha256": "61708f68da0d4b71392c6f9485a9b9422fbc2d27ba51d17a2bb603a3ba0430d8",
+          "guid": "eadeba764f2a7fb40876784829ecfdea",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Paper_BallMedium_crushed.fbx",
+          "size": 159356,
+          "sha256": "fc54f162e8bf3d2c84c0b92e5e0d81c929e7213bf3178232823881c6e9778c10",
+          "guid": "3d39913d9b6354a41856d167bc37a5d0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Takeout_CoffeeCup_clean.fbx",
+          "size": 125724,
+          "sha256": "fd979f3f85045be66993dc34306821443a89144d75c8bae9ae53b44018634516",
+          "guid": "ad1ceb50ccaf16e499624f807dab4fd5",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Takeout_CoffeeCup_crushed.fbx",
+          "size": 143020,
+          "sha256": "b9df40d044b211c8942ae69215bbd894c27f5740c41f49b466faea03cbb57918",
+          "guid": "20244d4147f2cfc48bc95f0f156dda23",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Takeout_CoffeeCup_dirty.fbx",
+          "size": 165724,
+          "sha256": "06b3fdcf26332579d35a07a16148548bbc7e7196f111412f142c54db6cfd277d",
+          "guid": "8489dbb404ee909428e5d5c044de5300",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/fbx/SM_PL_Takeout_PizzaBox_crushed.fbx",
+          "size": 175516,
+          "sha256": "56d46965c325826bcd7ad3c33dbcbaa43be6a1ad0bd430c3f89e3670304aa1e9",
+          "guid": "f79d545e0a48767448f8a1f956086b9d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/LICENSE.txt",
+          "size": 951,
+          "sha256": "16e3c60fc0706c61ae01395ea5ec5b9c76922b81cf0129b49bb3c3ee7d2d6709",
+          "guid": "1c20dbbf137cd6b4fa0feee29ae00e10",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/README.txt",
+          "size": 1669,
+          "sha256": "dafb51a553a246d3581c2d005b669e3241d75230683a61c13e4b9be2b8440e1b",
+          "guid": "add5e91e5b6aab24a8d9f773fced3541",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bags_BinBag50L_dirty_BaseColor.jpg",
+          "size": 709996,
+          "sha256": "c0465d9bdbc4b87435104af63800771441adde58b07669fbc1c65e0f7d13592a",
+          "guid": "ff41ac1a500244e428816ab9a25579da",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bags_BinBag50L_dirty_Metallic.jpg",
+          "size": 66177,
+          "sha256": "0859292e4befc95ab4f95c5e9e50d5e2b236a5d57cf938b20f54b9f429bf711c",
+          "guid": "123b099bf66e2f542872fc55a5c152c1",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bags_BinBag50L_dirty_Normal.png",
+          "size": 2005853,
+          "sha256": "8d7d2a1f20e1c4138d1202ce547cf8045fe218f32b7d304cd375f3b9cdb0c26d",
+          "guid": "6ab521a733dc2de41be84dce0690d18c",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bags_BinBag50L_dirty_Roughness.jpg",
+          "size": 658639,
+          "sha256": "e79f3faaad85fca4d43cb0902cadfa8bdb8cf45cbbd6a3bcba861839cc6c4134",
+          "guid": "8f7859058ef65624a86ad3fa12fde609",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_clean_BaseColor.png",
+          "size": 58270,
+          "sha256": "f157f7306708a86bc2cf9d6b5cb62b320e6ff01cb248b04ed74476b7d38f58c1",
+          "guid": "7b90a1da529c24e44bc716dffd7895df",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_clean_Metallic.jpg",
+          "size": 4737,
+          "sha256": "76b3dac27b075554d4dc6891c12756425535636da295e025602a24a9e0c0da36",
+          "guid": "6cabe7629b9ec0c4fa9cae1989516218",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_clean_Normal.png",
+          "size": 49309,
+          "sha256": "9856d205441f8c99b11a233dad856c0bd60f5cad5ced8f35d639a594da791ff9",
+          "guid": "98ccb32c11a293541ac3aa5b37cbeffd",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_clean_Roughness.jpg",
+          "size": 34146,
+          "sha256": "34a489d4c372ce1fa24ee8f52072c8cc47b630a46f9e9f6b8963bdfaab213e84",
+          "guid": "e56eaafd9cf0b7b4bbd9a8be2227abee",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_crushed_BaseColor.png",
+          "size": 95235,
+          "sha256": "638de4ee4c3a3bf2850a9d5d82938d2a32452ecad536103932cce76c8ef369e0",
+          "guid": "b7498aced47bcf549abf13faf20a308e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_crushed_Metallic.jpg",
+          "size": 4737,
+          "sha256": "76b3dac27b075554d4dc6891c12756425535636da295e025602a24a9e0c0da36",
+          "guid": "c2efe9acc377d2e42a357ab1ad22412d",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_crushed_Normal.png",
+          "size": 79078,
+          "sha256": "b077aa2aaff952b14b83b0003821b16812f08051613dc38b6f55e011dc12e18d",
+          "guid": "af53ab2ea78270b4a9f9ca69596be70c",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_crushed_Roughness.jpg",
+          "size": 92270,
+          "sha256": "b2f7024db3923bde12a0b378188dcc0d9c1c4f02a2cb35ec989e305a41f9937a",
+          "guid": "2418ec3d6c0bec04089e552960d0e7d9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_dirty_BaseColor.png",
+          "size": 54138,
+          "sha256": "30639b8216a922c42d613c217a5699c37103a37b87f5f381e59827aef1a9642d",
+          "guid": "6d4d7ed07ca844e4d9c513b52a4c2322",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_dirty_Metallic.jpg",
+          "size": 4737,
+          "sha256": "76b3dac27b075554d4dc6891c12756425535636da295e025602a24a9e0c0da36",
+          "guid": "132f558ab52f89a419a790e725073c77",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_dirty_Normal.png",
+          "size": 38871,
+          "sha256": "cec6db9ed6b0d909df7e6764d99dd0b8a3edcc978bbcba47e56a3287696f9a15",
+          "guid": "e1259e5b920de9a458045bddd0cec007",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Bottles_Water500_dirty_Roughness.jpg",
+          "size": 77662,
+          "sha256": "0a2a338989c6f20a68f334049ace86954d0fc3d3ea0088b67a859a82b38ce08f",
+          "guid": "c47af99b2b57d974b8a1bb1358d218fe",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_clean_BaseColor.jpg",
+          "size": 62532,
+          "sha256": "511177d9360f49fc97ad243b9d77d255e852b082fc79b65de475dd31d30b27ba",
+          "guid": "7da9237c6b9e07340a80dc28197949d3",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_clean_Metallic.jpg",
+          "size": 23183,
+          "sha256": "41c373f75795c304470096ba0f9c287c1dd11f88efa892d4fe74bb411973e81b",
+          "guid": "b2910511c70f67a47a7ae08f6c30559e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_clean_Normal.png",
+          "size": 12193,
+          "sha256": "a02c4b45cec6ef923dbf69145d4df53bb5f7064e7daadd040469baf4cfcf63a9",
+          "guid": "98877fab22526aa46a2d62e2b4fee961",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_clean_Roughness.jpg",
+          "size": 31298,
+          "sha256": "7cb1586b26a1e71714498ca15db630bba84f92a8d2792bac423976a7380219ee",
+          "guid": "fd1f00fb72de8324881dd9a20afdf7c7",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_crushed_BaseColor.jpg",
+          "size": 85567,
+          "sha256": "8a1ff706d9b323690aaeade83d3fefa4e0fe4cd7c275bb7ffb2543eb710a016f",
+          "guid": "6596f0401dcf1b64c8107d5b81310c8b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_crushed_Metallic.jpg",
+          "size": 37079,
+          "sha256": "354f4555c769189830acaa5152fdaefc39241fc44096fe41342d96808a1a2a38",
+          "guid": "9724e2dc6dff9974888f3f7e909ccba5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_crushed_Normal.png",
+          "size": 27287,
+          "sha256": "a6a2fa104ed10ab35f460d6b17617316920e33ac4c748170146a7fbe6c280758",
+          "guid": "570e873d382b96943897db5534aa5f15",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_crushed_Roughness.jpg",
+          "size": 37928,
+          "sha256": "5f889c59e167eb54bf2091b17da7343777cf5645f4e79c33ca30dc6670de35ee",
+          "guid": "f32679ebc14c0b74c96f038376b4e562",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_dirty_BaseColor.jpg",
+          "size": 79733,
+          "sha256": "2ff21aaf7689e90b3350d807ffa4ba320e48dc0ee63eab316f44fe77032ed189",
+          "guid": "8a0edf46f45c3694faddbb70a0738b4e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_dirty_Metallic.jpg",
+          "size": 31067,
+          "sha256": "1d4049d0cc10e065071a934d9613b03282d897dbe63f15c7c954ddfa8ece5389",
+          "guid": "a341419dcb359334cae7fee168580dbe",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_dirty_Normal.png",
+          "size": 13761,
+          "sha256": "bbcd8189f2324157e6f78cf8d81a3d2485cd067e3dc2cb941264be395e0cce32",
+          "guid": "91d72abda906f204a99cd9af5a6d1b31",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Cans_Soda330_dirty_Roughness.jpg",
+          "size": 34527,
+          "sha256": "25003a5a2e461cbf0cbc803a9c0b62c9bc98255c1a128bafc651e9f1de1170ff",
+          "guid": "8fc336a932f83394ba5eb5988be816f1",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_PullTabsLot_dirty_BaseColor.jpg",
+          "size": 233103,
+          "sha256": "590f7621b9da7aa330b9e46f7a7849a10465e5cb63e4a3cdc578938becc04a81",
+          "guid": "dfd4eb4cb1a2d6d4681796dd8ad0ddf8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_PullTabsLot_dirty_Metallic.jpg",
+          "size": 190369,
+          "sha256": "f102d85d77d906d9a6c82f5c324527757ea2ba77fb34f176a724d77a788c2031",
+          "guid": "833ee5846b3b2074db6df42b9de2eda4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_PullTabsLot_dirty_Normal.png",
+          "size": 40262,
+          "sha256": "801db85e6901bcf53dae296032700eb8514c0c8b9c27c3633a37776b51d3478b",
+          "guid": "c179375e50fcd1741ac4b7fe1d5105c0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_PullTabsLot_dirty_Roughness.jpg",
+          "size": 186177,
+          "sha256": "bacb78f7de7564315bff51cac6600ec10b60aabbab395feb8b67e4db4560bb5f",
+          "guid": "68a1131fa7ff77e4298a50c55d03bc8b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_RubberBandsLot_dirty_BaseColor.jpg",
+          "size": 158565,
+          "sha256": "130f6c993acb995cba5b21d14cacefb7392ac4a1af6b1f17fdeebe439164ee7e",
+          "guid": "fee6bfb4ea9abc04392fdfd60c18eee9",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_RubberBandsLot_dirty_Metallic.jpg",
+          "size": 17025,
+          "sha256": "e0a6521f4b75b2662b2a70dc1c77ddc59c1a1128330f8d68de9240fb998751f5",
+          "guid": "a279a573d5a92ae448f7a8dd9add0410",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_RubberBandsLot_dirty_Normal.png",
+          "size": 18302,
+          "sha256": "f40931590f00f68772a9f52d7a6854fe5b6a157ec7fdd6231354657f463f3f61",
+          "guid": "8c9b09c4af3cd144baacd9dc6d70ef5d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Debris_RubberBandsLot_dirty_Roughness.jpg",
+          "size": 99365,
+          "sha256": "d587e790c38d7c1f4110b4650ed09f980b572322f2d6c0c56ce77aedb678eb55",
+          "guid": "520f3fc459c7ac84aaf0fcb36e644686",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Paper_BallMedium_crushed_BaseColor.jpg",
+          "size": 119307,
+          "sha256": "35e0c7b9b61460b272ba3bb838aa314ea2bba4cf2d486e2d60c4c05e3fbd2a8e",
+          "guid": "2a2106f8a4739414aaa5e063aeba5011",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Paper_BallMedium_crushed_Metallic.jpg",
+          "size": 4737,
+          "sha256": "76b3dac27b075554d4dc6891c12756425535636da295e025602a24a9e0c0da36",
+          "guid": "be98121f4b918584ba0120d7324efe1e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Paper_BallMedium_crushed_Normal.png",
+          "size": 139046,
+          "sha256": "e8b009783b0258ef117cd0cefda9a98994cf6a2ae889214e608f80e9640acb9e",
+          "guid": "59af5fbf506d25b42a77d9d5136b0b81",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Paper_BallMedium_crushed_Roughness.jpg",
+          "size": 77293,
+          "sha256": "66a38ce4075d80b16ce475ee6a0efbae5cc0f88d98b93c10f16519c83a8884cb",
+          "guid": "96773b1146b82634ca59a096947735f4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_clean_BaseColor.jpg",
+          "size": 172660,
+          "sha256": "df167b17d80ad1631300d277ec91af78a3303a4f29ab2c479ed88f6709c64c9b",
+          "guid": "c8810227fab8ad749ababd3ec1d644c4",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_clean_Metallic.jpg",
+          "size": 17025,
+          "sha256": "e0a6521f4b75b2662b2a70dc1c77ddc59c1a1128330f8d68de9240fb998751f5",
+          "guid": "7d75d16f91a143b41a436f20a8762b15",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_clean_Normal.png",
+          "size": 67445,
+          "sha256": "593ad1328063c8a134b2bc80a080eb354c789b66de4baa98fd972c3f2824edc0",
+          "guid": "4b6e3f02ffa4e6948ade6c7e70541c45",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_clean_Roughness.jpg",
+          "size": 118156,
+          "sha256": "7f6db45078e1d93cef94f80b77179b8acd23605779c289d7d4cde83416c03017",
+          "guid": "3db8f56727b84bf4dbd79ac9a917877e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_crushed_BaseColor.jpg",
+          "size": 185104,
+          "sha256": "c8d9a0018f0f1044b9a6112b67e3a566c4c4ea5ffe622909fa8014b243c66c2e",
+          "guid": "bc8863f37f874404b830941f188248b3",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_crushed_Metallic.jpg",
+          "size": 17025,
+          "sha256": "e0a6521f4b75b2662b2a70dc1c77ddc59c1a1128330f8d68de9240fb998751f5",
+          "guid": "b999a3fc9deedd24c85e376f05380643",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_crushed_Normal.png",
+          "size": 152179,
+          "sha256": "608781e8491cc60d52e2c0fbac3f9bb6de0fda20cf8765688bd24a7dc5194712",
+          "guid": "6dd1ac766d0fa27428c1b9c73e87edb9",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_crushed_Roughness.jpg",
+          "size": 140086,
+          "sha256": "ab9e8e0dd338ef16600d23ad3ed38840103dd99e4755eab7666e93bd7a684ac2",
+          "guid": "3211ad0ed444cf9458c6e8e1e64414b5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_dirty_BaseColor.jpg",
+          "size": 195063,
+          "sha256": "2e44aa0a3164b2603cf6fe8c4c09d43f0e49481184d49f99375e5b5698d96c30",
+          "guid": "0e7f61f31b70fce429b8e12e67ac4be7",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_dirty_Metallic.jpg",
+          "size": 17025,
+          "sha256": "e0a6521f4b75b2662b2a70dc1c77ddc59c1a1128330f8d68de9240fb998751f5",
+          "guid": "ef0e95fd666c77f4383037c9dd33f187",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_dirty_Normal.png",
+          "size": 120235,
+          "sha256": "7ec6525febaa7e8d640112682d2af991aafb4cd34e110d6f181e3a22e3c2f4d8",
+          "guid": "9c3f4cf916eccf7468acddb58be4a9f8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_CoffeeCup_dirty_Roughness.jpg",
+          "size": 136802,
+          "sha256": "24d3bea2ac3eb132758f5521b2b5a80d8fb0a245ba6fb518c652ccd58ec3fce4",
+          "guid": "fc94d6ac83776114da51eacb0e695386",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_PizzaBox_crushed_BaseColor.jpg",
+          "size": 147574,
+          "sha256": "37248de7440af60f7233ca34efa262e2f3a541b3a8adc124db6c791279dd36f8",
+          "guid": "b28a8423c103fb54e90b69907574e116",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_PizzaBox_crushed_Metallic.jpg",
+          "size": 17025,
+          "sha256": "e0a6521f4b75b2662b2a70dc1c77ddc59c1a1128330f8d68de9240fb998751f5",
+          "guid": "8e7b1c2532831c648948316f3aa50024",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_PizzaBox_crushed_Normal.png",
+          "size": 401475,
+          "sha256": "cb276a309c0e18bc06ae558ea3537277e00e612727e2d3104e1ff8e580b7eb19",
+          "guid": "d43e2e5bec2cd3246a365851bfa76938",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler/textures/T_SM_PL_Takeout_PizzaBox_crushed_Roughness.jpg",
+          "size": 80303,
+          "sha256": "301fb4a8e5e3acbf8946bdc2ba5587bc5d6f6f71ff17779fd76d7d7d373e9ce8",
+          "guid": "d4d4bc0347e8a83419cbf331aec90468",
+          "referencedByProject": false
+        }
+      ]
+    },
+    {
+      "id": "free-surface-decals-5pack",
+      "name": "Free Surface Decals 5-Pack (Taproot)",
+      "relativeRoot": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack",
+      "license": "Publisher Free License (Non-Redistributable Source)",
+      "source": "Fab / Taproot",
+      "fileCount": 22,
+      "referencedCount": 15,
+      "totalBytes": 2116147,
+      "files": [
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/LICENSE.txt",
+          "size": 429,
+          "sha256": "1993ca0b10aeac4ba508562707c830796d59359b1287e9d245af6a144145d116",
+          "guid": "7af9566dc79e19a08a255fc71df64be6",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/README.txt",
+          "size": 1796,
+          "sha256": "40317c0df7cb9b4501d0f92eaf9a81aa810e0e140e346018a95f85703e67e0e6",
+          "guid": "d2cb2400c0516a6269cdd8bfb6267675",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_BulletHole_Albedo.png",
+          "size": 155017,
+          "sha256": "52abc36ae75fd6344a67bc286442ecd9c9300cc82265c98dd1d52cd5fb4536a1",
+          "guid": "d75edc76d56c9787fb67f321c8e8c76d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_BulletHole_MaskMap.png",
+          "size": 30894,
+          "sha256": "ede297c22d2a75d0b22ea8fce6c886003d1b9bf06fc3e9664e1720b23bc99e44",
+          "guid": "33f729ed2910f686eaa0e018dacf433b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_BulletHole_MetallicSmoothness.png",
+          "size": 30893,
+          "sha256": "d4ef02e912dcfd1a4732e2c630dc21a9302fdb47a7a66343f92f04c8c40b7fe9",
+          "guid": "f16621efedb816ee685b9cf1643fc0b0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_BulletHole_Normal.png",
+          "size": 262263,
+          "sha256": "eed9f57330184f64ed844e0df603f672f8c202db6ad43a812ac910a5e333f66b",
+          "guid": "6ae43466bc60e948b96f9a6db09b35ab",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ConcreteCrack_Albedo.png",
+          "size": 104309,
+          "sha256": "5a898fd929d241305206a11786ac4526d0435c30f5dfa2393434336e2061164c",
+          "guid": "996e916cfc805c2b2ab274b20645bfc0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ConcreteCrack_MaskMap.png",
+          "size": 26884,
+          "sha256": "bccae2c197f7f80c70c6254ee932960248d6f75ee12f0551c24cda8834ba0f93",
+          "guid": "8465fd50c45a6cf9da59ccd80e8824b5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ConcreteCrack_MetallicSmoothness.png",
+          "size": 26879,
+          "sha256": "875f18a4cf3a464540c3d1f2d5926f60a8a3f29ed4096c342f3a0f6fcc28743c",
+          "guid": "6d8f0d4a5c5c69e078e5817ec0fc258a",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ConcreteCrack_Normal.png",
+          "size": 127224,
+          "sha256": "a0b872fce1f0d2711efadb0287c76f24f121bad37aac74a0f4d7588dd8944b59",
+          "guid": "894876b8cd0c763319c4ea6172bcab82",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_LeakStain_Albedo.png",
+          "size": 252526,
+          "sha256": "582a41bad4935584d6f861bf9ed25744023365d6e71c5463098c0e7d80b02559",
+          "guid": "ce9ce4f99fb922298a18a86fd2f87980",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_LeakStain_MaskMap.png",
+          "size": 62957,
+          "sha256": "691a31b2fca9ca68369680610b1ef8a5cc2552aaecfd00b5ce2045fcc3e810a1",
+          "guid": "a762f71eff4940766bad525c89bcf717",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_LeakStain_MetallicSmoothness.png",
+          "size": 62957,
+          "sha256": "67ffb7a391b115b1e555ceda8749ac7718e43c01ad07cc4c0fd661d6a06b342f",
+          "guid": "b3f7b296d8dbbca288022d1c1e01e7e4",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_LeakStain_Normal.png",
+          "size": 104190,
+          "sha256": "8f56323c7995a45a9e5a78ea928f6e9edf835f6f20660f86054b5e061eefad0a",
+          "guid": "2bc6e9c79719ecb08a02e4b58bac905e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_PaintSplatter_Albedo.png",
+          "size": 279040,
+          "sha256": "5353f505102b551516cf0be85d6bbdbe66a16e4a725038ad91a5851546ca0848",
+          "guid": "751dd7a6830c745189de22f3e8cb5d49",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_PaintSplatter_MaskMap.png",
+          "size": 40253,
+          "sha256": "a1970a153a2b3551ea17ab1b4e03ca0e48d8699400328de47e91e15b092b6440",
+          "guid": "a2036a016047bcb3a821fa31dbde7aa2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_PaintSplatter_MetallicSmoothness.png",
+          "size": 40216,
+          "sha256": "a0e6d8bd19da30ea8aee197bb4a46e7d223e5b3fc865326343b9a625b5b2d57b",
+          "guid": "3afa1ab05918aab68a5faf00f8a35251",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_PaintSplatter_Normal.png",
+          "size": 79302,
+          "sha256": "b0f3077979f9688808324eb3ae4ea198ce724810859fbd85372e83a83d29da11",
+          "guid": "f335ff31cfed66c2dad32ebfc519f27c",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ScorchMark_Albedo.png",
+          "size": 148110,
+          "sha256": "064ccd156252d8fd5c8ac625b122ba0aff2d3655a686fffe12b30bacbe4773d1",
+          "guid": "d2440ae2b3eeb243680bcced2ff72d56",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ScorchMark_MaskMap.png",
+          "size": 21652,
+          "sha256": "89bd4d022a99faeb7765d303de153989d4dd9f878920092a5b7aa7e7dbbe7764",
+          "guid": "94edf794b6bbe4224a379b99e82a26f6",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ScorchMark_MetallicSmoothness.png",
+          "size": 21652,
+          "sha256": "71e4dc30421b557ff0c9fe34a5635944ed1bb5370b927da84b0f61b7f4536212",
+          "guid": "db4b858de39da9f8abfbceddbd000e7a",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack/Textures/T_Decal_ScorchMark_Normal.png",
+          "size": 236704,
+          "sha256": "10c1f3bc628b32e6523b8f79443b6181153d20bac2535c540ed198717baf37d6",
+          "guid": "6c5b00ab198da03e5aeb7ab52db86ecf",
+          "referencedByProject": true
+        }
+      ]
+    },
+    {
+      "id": "staff-gate-retrostyle",
+      "name": "Subway Amenities & Staff Gate (RetroStyleGames)",
+      "relativeRoot": "Assets/ThirdParty/RetroStyleGames/StaffGate",
+      "license": "Fab Standard License (Non-Redistributable Source)",
+      "source": "Fab / RetroStyleGames",
+      "fileCount": 30,
+      "referencedCount": 25,
+      "totalBytes": 163698520,
+      "files": [
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/Derived/Gate_MetalSmooth.png",
+          "size": 2499909,
+          "sha256": "24a6cd91fe2b903d43f3e156b2da0f6de660ea91995645897a200148b569bf77",
+          "guid": "e4f7cd8ddb196704485d3005eaebff48",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/Derived/Help_Point_MetalSmooth.png",
+          "size": 316796,
+          "sha256": "a154ec9ed93df97146e2ca90595150a2cd2350894e84e30f5c392f5696181fad",
+          "guid": "10d5bcdca4241a7478f22c8784b81ecb",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/Derived/Information_Stand_MetalSmooth.png",
+          "size": 1202312,
+          "sha256": "3dd5b98d485b44dc7a63e0ed44c6e136f3b8878360782bb4c91f7e218dd4c09f",
+          "guid": "cd6197ee59205894c9469dcdf5d708c0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/Derived/Snack_Vending_MetalSmooth.png",
+          "size": 2027587,
+          "sha256": "7d6419a4a871ebe5fb2245cd48f3e1417bff4e8d0a3470cefa22ca39ce8f174e",
+          "guid": "2bfe5fb4e902dd245a108586a74963b5",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/Derived/Water_Vending_MetalSmooth.png",
+          "size": 2573227,
+          "sha256": "aec6a37eb1911d66b3c610db80041bbbf6c0c0106abe9b0f6177093a1752ab3b",
+          "guid": "0af1120d75191ab4596ed9d2962e6ec1",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/Gates_And_Vending.fbx",
+          "size": 4377372,
+          "sha256": "f6476c4e55ef626ea223f2e360ba6aae441d7d6f4751e337638ed53934259369",
+          "guid": "f239f5173af7c7b48bb6d722263de39d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Help_Point_01_BaseColor.png",
+          "size": 1006075,
+          "sha256": "84546bb89bd4841ecf2572a4f102f57e5fc01ef222ef83c4971f207796802a88",
+          "guid": "4fa32e65b0fd4e7499001e3aa48fc101",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Help_Point_01_Emissive.png",
+          "size": 441887,
+          "sha256": "1d37302685421c82bee4005de60b37baad586305106ab3792261d3cf2f84b794",
+          "guid": "13d32c29b328c7546a7ad6167b1feae0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Help_Point_01_MetallicRoughness.png",
+          "size": 985092,
+          "sha256": "7b61b5872fb54b19eb1ac3ebb1960fcfe1d1bdeb45833cd06a794a2936546e6a",
+          "guid": "4f46dded9409c604ca471aa10b1083b4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Help_Point_01_Normal.png",
+          "size": 4933420,
+          "sha256": "a942cf3826b29e4db9e036d768369c51f07611748c1abe6f08dc84b1efaf9ab6",
+          "guid": "727219a8b820ab24bb63b1918ec5a074",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Help_Point_01_Occlusion.png",
+          "size": 926780,
+          "sha256": "40e860700be48911b1c4e7af09d5fe432793a8ca82825d6abab2c6c5808019bb",
+          "guid": "2967e707ad97d7b42ae33f0a47837b7f",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Information_Stand_01_BaseColor.png",
+          "size": 5436502,
+          "sha256": "1bf75008ef62564a5b30d6cf7592d253ccdd6b04c742ccd10399dde430ae92f4",
+          "guid": "ca0c73d4444630746a32bb904763b965",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Information_Stand_01_Emissive.png",
+          "size": 1837545,
+          "sha256": "e1f202a33a4f7242bdcb39abc0c40242ff7ce0abc111e2b99c9f27e53b7c4ea7",
+          "guid": "6c3160bebc01a1148b72e48973d27809",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Information_Stand_01_MetallicRoughness.png",
+          "size": 5072995,
+          "sha256": "dcb763114aac850e21181cce29bf8dd40d3b7e5b74efa8328afdd45897803b15",
+          "guid": "c25e769e93e8b184998ffe2b7154b9e5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Information_Stand_01_Normal.png",
+          "size": 15974983,
+          "sha256": "95844a88ecb92e838747dfb7d14a1732bbde032f4484f18411df348d3b1c4754",
+          "guid": "9786a01594bb8d3489357c5a0f7bec61",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Snack_Vending_01_BaseColor.png",
+          "size": 12130140,
+          "sha256": "5bb1cbc725b82dc7a4e838644826de44bcd8d1273e4fcbd197d1357d5c63d8c4",
+          "guid": "7fd5c365236063447b91235789fe6f2e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Snack_Vending_01_Emissive.png",
+          "size": 311112,
+          "sha256": "1dad30bfe09a05dd1471b408b37759fb1080a6c419bd29cf0d15fd9fc20f221e",
+          "guid": "d0e815b5bc2eadc468dc8acfc6f4f388",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Snack_Vending_01_MetallicRoughness.png",
+          "size": 9613404,
+          "sha256": "ee802dffc07db8053b8861519928a4ef6e32530abfbc6f07a14bf3ed57a28527",
+          "guid": "4f4f94281bedced4ca2042deb439bddc",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Snack_Vending_01_Normal.png",
+          "size": 11896408,
+          "sha256": "3ff4368c21557dcc08906fbae0ef687c40a905549a0d929651144a3f398acdd3",
+          "guid": "57ab6b8fddf99f4449c7b94deafe4b4b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Snack_Vending_01_Occlusion.png",
+          "size": 7739433,
+          "sha256": "2915a5f92ebfbe442dbcdf98693735d19d994aedc6e9af83bb02b1e27082c3ea",
+          "guid": "5608dcb827886d1408f33a6efeb43451",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Turnstile_01_BaseColor.png",
+          "size": 11982815,
+          "sha256": "12cdb27622aa4899e80cbc3174b639a2634a2710e1ad55b7d6e76632529669f9",
+          "guid": "9e52c762023849a46b9d32ee1b0d60ab",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Turnstile_01_Emissive.png",
+          "size": 351572,
+          "sha256": "b007a42ae4b58eae1d1b9d261a8716f904b88188601ab538cbd6ed3f0d386b32",
+          "guid": "8972d36ba4966f6418cc750ee384c965",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Turnstile_01_MetallicRoughness.png",
+          "size": 8732126,
+          "sha256": "029c8b515a7f34fed1e89e60166a004e833d7eae869d51d1faf38c7576713df2",
+          "guid": "855acc7e979f9b1458940a4d93be755b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Turnstile_01_Normal.png",
+          "size": 2186286,
+          "sha256": "11474f5f138610ecc79631e599c59a632627d2314024afde3dcbae6382c107f8",
+          "guid": "b15b4ecb3654daa4ba4a85e59956d382",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Turnstile_01_Occlusion.png",
+          "size": 3893734,
+          "sha256": "f782fddaf7aaba93ad08e983997452df8339da408bc21d7b4f67f688e78463fd",
+          "guid": "092956b897850954d8cee03e3eaa7736",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Water_Vending_01_BaseColor.png",
+          "size": 13791256,
+          "sha256": "5d48b9c0c8aa60199d4ed85abbfe212662fc5758b3c2dcc45cd2300e1f8779c4",
+          "guid": "b11a0d29cc5d81144a976e72b5756eab",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Water_Vending_01_Emissive.png",
+          "size": 308142,
+          "sha256": "26cc9270d214f2be7f0f6bb66f95c096b543ea211db13b766d66b67e4ef39dc2",
+          "guid": "92dce092dd8e1274c870f29cbc0a4988",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Water_Vending_01_MetallicRoughness.png",
+          "size": 11019076,
+          "sha256": "707c9bf3919179437ccc51f6bd02f705f39926bd73cb63a034e23c5c0b1845cb",
+          "guid": "dc2c4f3e38a27794388776e63de290e7",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Water_Vending_01_Normal.png",
+          "size": 11516117,
+          "sha256": "e6964a74b574cd60dd30c1ea9d3d0a4b6be911b3ef5f4f31f2805a7b7789340b",
+          "guid": "39e38fa6762efc541a9d92e3cb92426e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/RetroStyleGames/StaffGate/MI_RSG_Subway_Water_Vending_01_Occlusion.png",
+          "size": 8614417,
+          "sha256": "5b041731e5c257f6cb2f2e76a7c18245b4df498de67e6d149d3b7b4355d6b392",
+          "guid": "1a1072c2d557a604e9cc0e99c70cf396",
+          "referencedByProject": true
+        }
+      ]
+    },
+    {
+      "id": "electrical-shield-factoryprops",
+      "name": "Electrical Shield (FactoryProps)",
+      "relativeRoot": "Assets/ThirdParty/FactoryProps/ElectricalShield",
+      "license": "Unity Asset Store Standard EULA",
+      "source": "Unity Asset Store / FactoryProps",
+      "fileCount": 139,
+      "referencedCount": 36,
+      "totalBytes": 305361695,
+      "files": [
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/FBX/Shield.FBX",
+          "size": 2237526,
+          "sha256": "ecb8fd5bbdc51303df548ffe5d02af27fa23ec1d1df58fc3fe29e59246acc422",
+          "guid": "e35379fad6334164186a552d0738df36",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Arrow.mat",
+          "size": 2046,
+          "sha256": "ef407775e3075348cf17c55c386622ebc9b4847831a546e6eefb5be592af080f",
+          "guid": "7883a34232ef9414a887c592e3133c06",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Box.mat",
+          "size": 2154,
+          "sha256": "03169a461e43a4a732c195fbb9e5510cd159325adb234108f283d91950f5056f",
+          "guid": "c0350b03b36ef764a92bd00951dcd850",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Key.mat",
+          "size": 2084,
+          "sha256": "759ea2126e9147859606448af983a46b74e7dfefa4ba64926ef4a886de14cc7d",
+          "guid": "31bb9ebae9f772a4fb4cb189ea7dbc27",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Knob.mat",
+          "size": 2105,
+          "sha256": "1a55646078c815b44e32c207dc13ff738ffd8384e9ecf4ef872918670f817a42",
+          "guid": "b2cedb4fc20e0b441b4446d832eec5fa",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/KnobSwitch.mat",
+          "size": 2227,
+          "sha256": "0924f7a4997a25edd55fcf793e01ec6deced5657be34c36f26a99826ba6d35bb",
+          "guid": "cf6687cc02699974bb817a34d761cb18",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Lamp1off.mat",
+          "size": 2224,
+          "sha256": "32c71da925a510d115a9c0710e2d7381d5530a93b9a0b97ab6229852b76124df",
+          "guid": "66fd3d08bd7750648b6edc262480b509",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Lamp1on.mat",
+          "size": 2341,
+          "sha256": "13414a82db58e766a0829b43e70bad30539fe13b191a8afc326a542b2df4b312",
+          "guid": "da90c2f474e14344696f58588579a4b0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Lamp2off.mat",
+          "size": 2356,
+          "sha256": "a4b4b938e2ebb07ff147b30720f718dd55830d6d0b8f7294e20109a41e7d3cd7",
+          "guid": "c42f9e6112b30564d87813528edcd4fc",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Lamp2on.mat",
+          "size": 2529,
+          "sha256": "d7b51c22c9462a93c9441fe788edce0af1d61480576df72d8c14a9f2978c71ea",
+          "guid": "0f20ff596143010468575a4a7549a6c9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Lock.mat",
+          "size": 2156,
+          "sha256": "1f2e931d5139600b96b54287040b0ac67897fefdf2f6cc5bd788c26b878449f6",
+          "guid": "6e19d2fbfad4867418a532c54b8c18be",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/MainKnob.mat",
+          "size": 2281,
+          "sha256": "d94763cb72a45794e3138bcbbbd1a1ed046c4f92e5e7101c0a6a70b00bbda67c",
+          "guid": "05bc6bdcff0a2a9488b9ed2da3d45648",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/MineSwitch.mat",
+          "size": 2089,
+          "sha256": "94574736f3c010696736d321ffcaabf78915469e1f0a27050ec8c657a6a6dfa6",
+          "guid": "927184f6cd1f4104a8a32f63ac864fed",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Plate.mat",
+          "size": 2086,
+          "sha256": "a9fa393178b54ba58c323300471514aed8fea23f827cbe7fa596fb41952ba8e3",
+          "guid": "22c3bcc64acaeb7419505b95b479be0e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Plate2.mat",
+          "size": 2131,
+          "sha256": "7cf00a0c554e7ad36c4845c1ad78fe92e773f7aa63d97175de546e13191c6de3",
+          "guid": "aa97ffb90bf777144b7eeca6f05926b7",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rings.mat",
+          "size": 2243,
+          "sha256": "a7edfd7b5f886616f24bc737e9ef9fd19313010388b96557f6ba1dff9b2782bf",
+          "guid": "acd044e3cb11392488b7d917a2cc7a1f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Box_Rust 1.mat",
+          "size": 2259,
+          "sha256": "543d6d6db7e0aec124315fb5da2b80d22b78ca29b53c3ec833948d843bdb1299",
+          "guid": "c8d6d7bf8da0806499648e8cc8bf4797",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Box_Rust 3.mat",
+          "size": 2260,
+          "sha256": "f9840612e785cf51c9a950312990c2ce872f677e57b9153764c05eda6d0586e8",
+          "guid": "432856816c53ce34da20ef82cb251520",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Box_Rust 4.mat",
+          "size": 2235,
+          "sha256": "986f52f0bd53ea9b9abdfd9fc7c1c7602e79264e8e1a0d4d3ec21c5d4b521cd0",
+          "guid": "36b656e8a8d758b4399ecfcdb4835eda",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Box_Rust.mat",
+          "size": 2259,
+          "sha256": "e79445345ba715a60197b36ba310109e8c05e418250df4ad2ab053564b3a8452",
+          "guid": "77207d1f05e4d3842994cd037b9543a8",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Cup_Rust 1.mat",
+          "size": 2256,
+          "sha256": "bbdd83e29c34e021b947100f80c3d7137c03569da11306c29223a8cfca7afe55",
+          "guid": "e4674d8c6d9dd0744957a3bbfc140cb2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Cup_Rust 3.mat",
+          "size": 2257,
+          "sha256": "0fb5b74876067ac14f91dad6c3260d118fd334cc2b419a56450e37af93ed97d3",
+          "guid": "2bdacdc1f9fae9c4ebff8adf34264446",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Cup_Rust 4.mat",
+          "size": 2233,
+          "sha256": "4764de6a599c7609e4476635b16a10549ce305b5e9b1a75e9a98ca2a0ee81ca6",
+          "guid": "e94b4ddad0014884081a873f8a1a68f5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Cup_Rust.mat",
+          "size": 2256,
+          "sha256": "e40ef9e500c397c7ae1859fe05602eafc0aecfaed5cf520c5f4bf99507b39809",
+          "guid": "43ecd287074eae144b9aa2339822425e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Knob_Rust.mat",
+          "size": 2110,
+          "sha256": "f34d1c188d674579184cddfaec37ebdadf53be0b917094ecb1eb93013022f8f9",
+          "guid": "02d9eafb64107cc4b8081a818bd27912",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/KnobSwitch_Rust.mat",
+          "size": 2039,
+          "sha256": "782007ef0b7933202b01e6826427e9546e529196b280dba8ccedf6c5eac17609",
+          "guid": "42685e911cb9b4242975f8abfd6be19e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/lock_Rust.mat",
+          "size": 2231,
+          "sha256": "7b69a1742f2eabacc3895745f3e83f6c81777a3dbe4cbd057b3414677254ff7a",
+          "guid": "7709348e5c3f75e4d837665a3f044619",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Main Switsh_Rust.mat",
+          "size": 2260,
+          "sha256": "7baa165bb0748a44e7dc177d0dcbf90a5e600267591a0878b37adca62a1e3c5c",
+          "guid": "deb9f17f92a699d438f0b186f75ec089",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/MainKnob_Rust.mat",
+          "size": 2147,
+          "sha256": "7330dc56231f74ef6d6b408a919a2284223dccafac39081ae32c7c367b66d895",
+          "guid": "baea1cfd6ba6a2548b4b54bd87f4f959",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Panel_Rust 1.mat",
+          "size": 2261,
+          "sha256": "ab717f90006565cada2a2d47bd11db980d342c3b8b776a6ed833d08934327347",
+          "guid": "62c17e150db8287428395f531a474f3a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Panel_Rust 3.mat",
+          "size": 2261,
+          "sha256": "ff5ed4ccfb64c24fdcbbbb639827227687a762dcb8fa52f3ea3d74b9142f1ca5",
+          "guid": "abc5c34d256609041b55a2963eb8cd18",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Panel_Rust 4.mat",
+          "size": 2236,
+          "sha256": "1cdd4adc40679bc618902e7029b4c0b7c28fdda21dcd8688badf138fa93744bc",
+          "guid": "d6cd22b99242fb84f96c7bfbd5f82efa",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Panel_Rust.mat",
+          "size": 2260,
+          "sha256": "bd945918ddd528e65b508a0ff8e1bb7847e0a9423cdfcec72edc3928f0c0c8bb",
+          "guid": "3643a9e295410894f8580c1f3ef2a4dc",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Plate_Rust.mat",
+          "size": 2232,
+          "sha256": "bde8d8a881dda628c14a35fd0869bbc7235d7885b03fe720b88c390663405f42",
+          "guid": "eb36e58371b177e419d60055787f1c5c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Switch_Rust.mat",
+          "size": 2233,
+          "sha256": "4b50129afd0be80752f16c2b477ea235aef48249c0174efc8f1f10145fef6ca3",
+          "guid": "34ecc36f7124749439a6604ba3629705",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/va plate_Rust.mat",
+          "size": 2102,
+          "sha256": "41facdd329dbab998895adb122be1008f1087d5f69325bc0c85cfd708b5d8198",
+          "guid": "984551d67d048cf4fa15be91aff5e3a8",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Rust/Volt_Rust.mat",
+          "size": 2226,
+          "sha256": "da18ebd6cc3a9b394d392e9ac83d4eafd11c0544f7788ce0773f0935e3e863c9",
+          "guid": "18c6344620b6c414bb94e2b43bf6666c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Steel/Box_Steel.mat",
+          "size": 2258,
+          "sha256": "2c4e588cd23852be23ac4789f83511b5cc16915995cf36ee4360fd73147f9c4f",
+          "guid": "15c9fa7f4a37c85428487d80a38f72ac",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Steel/Cup_Steel.mat",
+          "size": 2256,
+          "sha256": "35804bb9adda998f4d6947e5a40ecec26ee23b21c947670e1dc0c27e409da43a",
+          "guid": "23d2b4a9ae5b1474c8a486bed63eaca9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Steel/Panel_Steel.mat",
+          "size": 2255,
+          "sha256": "fab484028912147593157a76e76ffbdead35d6a4b9a5d317552cc4c22b88ac77",
+          "guid": "64315e6b4e6220e43a144d64b3d3487c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/Switch.mat",
+          "size": 2087,
+          "sha256": "17d5572408415849cd8c024567938c66c250edd4e33cae2c795dbc56fcbd4a58",
+          "guid": "54ca1cc02c7b99144a6e53dbefd2ce52",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Materials/va plate.mat",
+          "size": 2097,
+          "sha256": "a0529f46dd671d106e0fb6ebb78702dd1ee9972eec4b86edf5571448f115afc9",
+          "guid": "6a92019ac9c45e048b7f67e5b140b26c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Prefabs/Shield Metall .prefab",
+          "size": 109751,
+          "sha256": "a03b8e8536a443a56546c1a49b92b456313a5abb8422bf7651ae9d8cd598f7ee",
+          "guid": "85613a3a0f37dab48bc7c0408ab0ca41",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Prefabs/Shield Metall rust 2.prefab",
+          "size": 107381,
+          "sha256": "a3b5a50cfe51fc2eef24dc40ad475434aff419b23eec53ea8610329faa1193af",
+          "guid": "b96497ec697c2604eb26e7e0f3fa0b8c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Prefabs/Shield Metall rust 3.prefab",
+          "size": 107375,
+          "sha256": "f45afb51d5c83d604cd3daf019f54d082648109cc5727a41cf80caf8c051494b",
+          "guid": "494d0eba3f139b849ad617097f643941",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Prefabs/Shield Metall rust 4.prefab",
+          "size": 107352,
+          "sha256": "a589e71e7e8944323ae490cf9d8c84729b956ebb89de03d986936863e5a603e6",
+          "guid": "a55c6d00c97cff046a06dd276fcfeb21",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Prefabs/Shield Metall rust.prefab",
+          "size": 107400,
+          "sha256": "8d3376587e57a90f3a02a4d9793097a90d3135e3fff5f18cdd1fdfde4ee37d60",
+          "guid": "9750c63329957504e950add108593ae0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Prefabs/Shield Metall Steel.prefab",
+          "size": 109739,
+          "sha256": "c2e93edc0db2cddb79a1e2ab1efca4b061c3933148c706a08d85609bca94d44d",
+          "guid": "bb326a7922e49244f8e2a67de8f7970f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Scene/Scene.unity",
+          "size": 87465,
+          "sha256": "932d4108a6da969eee00b18b1354aea0c721f192d8fa5bfc00a9c3c6813d02d9",
+          "guid": "284225cb3c752b143bd7d218bfbc0f92",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/3.png",
+          "size": 228984,
+          "sha256": "109b9577f636c0812c80c1572057384c21a43b2d829f8561957dfb3f40894d07",
+          "guid": "4c568998c7c6a2f4289b2ef3fe042e80",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Box.tga",
+          "size": 2970119,
+          "sha256": "ccc355d5ffd88dd50bfbfbd43f19762f2f3156249423444a038bc907d43cad4d",
+          "guid": "0e61edb76c95e2c45989780bd645a3bf",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/BoxNormal.tga",
+          "size": 2954965,
+          "sha256": "50365e708f54665ae9342eec0d51d0a814e2b18ceb312f25557b8e1c526f4618",
+          "guid": "da31c8f92fa9ba6459e202cba110d2a0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Brick normal.tga",
+          "size": 3145772,
+          "sha256": "92fe426ef07a987cc7cd7a54dce34ca127f3e58fe31a84ce6fb00f52e3dc5c4b",
+          "guid": "6624fd4d26b81ab49a1f165bd21f8a23",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Brick.tga",
+          "size": 3145772,
+          "sha256": "92fe426ef07a987cc7cd7a54dce34ca127f3e58fe31a84ce6fb00f52e3dc5c4b",
+          "guid": "73c8677aa55760a48b32def9caf0c589",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Knob.tga",
+          "size": 4194348,
+          "sha256": "a7438a66da9a80d22cc0e2dd9a8924a25cf56171afce9f710308dd716f25fee7",
+          "guid": "03f7c4e42544a154eb78a02ec862dd55",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Main Knob 1.tga",
+          "size": 3145772,
+          "sha256": "7264249eebc661e12d3df218765210d64ab702fa2ea7329b946d68ac5f7577a2",
+          "guid": "edbc60b4b3d6d4d4280507942d65e595",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Main Knob Normal.tga",
+          "size": 3145772,
+          "sha256": "d19450f1d499fce958380143bca6d2d49e485fa1fd4b2e1872ff6437c9a51695",
+          "guid": "412e1a2afd3061d4fbb302753dc999d4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Main Switsh.tga",
+          "size": 4194348,
+          "sha256": "c6b6abd3aea0dd528ccf71dbaaa2f3527f39d3b5f4a1f6c287e2791d60c458c4",
+          "guid": "08b3260a339bc234fbc8309db75f7afe",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Materials/3.mat",
+          "size": 2080,
+          "sha256": "c4de181d4db0e93a2f11a39bb98ba4208faf75268899dd41fb0151a1791ffa19",
+          "guid": "e8bebec957e9a10449aa8c5911550ec5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Plate.tga",
+          "size": 4194348,
+          "sha256": "4bc8e2352175606412df8379c7d3d629a97ba7675a74d6e6b5b4639a90e3cc2d",
+          "guid": "966f36ab30534264bb61186e3722fd96",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/Switch.tga",
+          "size": 4194348,
+          "sha256": "896a71d9969fdf492e92a3a5fec8a51a46e070564931446494399791cea3bbb0",
+          "guid": "5e3c4166bbc05cc4bbfb334932db4635",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/va plate.tga",
+          "size": 436844,
+          "sha256": "77bece0ba5ba9a39b4ee6000bbc74c32e4796624a9dadbf5b39700c53918ee83",
+          "guid": "d60cb4ec130be024b82c3589a836421e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_1/VA.tga",
+          "size": 4194348,
+          "sha256": "f7fccef168573ef2772975642076adfe7464a5638f7588a663d077fe848a0f5c",
+          "guid": "44252125158c9194a83982bbadf20d35",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Electrical shield 1 Rust2.json",
+          "size": 1968,
+          "sha256": "1276675c4effa967e72ddea52cfddede2516b4bdd1f5890a930a6fd63ea4e57e",
+          "guid": "3a97ceea668081c43b4e662eb6bbd797",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_box_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "aaa265ae0b0e925545328bcb9adb74cc4d3add0398ff60d867f2a97fc07e461c",
+          "guid": "b1afbcb18d65fcd47baa126343abaaaa",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_box_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "870efd8adb345472af23d87ac6be55620984cb30ba8e863b14b6445e3ac1d448",
+          "guid": "7905b5bd52286b14d8d37c715ee28059",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_box_Normal.tga",
+          "size": 3145772,
+          "sha256": "60a3b527b5b165cbcfec76c3030ccc5572deb0b91f363a1e480e08e745ddd061",
+          "guid": "d5800412bb976c04d862b8a73e008fb9",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Cup_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "dcae923daf46a39415d06a0a6407a2fe6af826e180a70a3619799855de8ed899",
+          "guid": "3f9139fd6af900c4281a6928d840293e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Cup_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "666b9dc90027cf86535c5169b40722d9bb5c9072f16fa1409b3bec4792be87e1",
+          "guid": "69f41bd493007df4d95121633fffead8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Cup_Normal.tga",
+          "size": 3145772,
+          "sha256": "ce4d8b7ad5114837b94b19571e83379953033fe5d58e77bcba6af00444def01c",
+          "guid": "43f54b737ae8f5948baede9058a3df2b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_DefaultMaterial_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "89a5c954b1ea2f20473b70a9634bbdb7b9416291be9af376e8f205586e27eca7",
+          "guid": "64d9d30a93ad95c46883aabce27dde24",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_DefaultMaterial_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "034be7c9ef4f8623e1023a61c74a406757abe58b1f02c7ea44b711ea0fce84ce",
+          "guid": "9b7e524ae610f5647949c9e77c2ab7ba",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_DefaultMaterial_Normal.tga",
+          "size": 3145772,
+          "sha256": "b50423544184e54f0dd5db1b9c3986a7c2640b9175c6db11a00ce60aee0da6d9",
+          "guid": "c10e85c026e5a6540baaad43bd3ff2c1",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Knob_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "8cad777da11f21f371f5f37a31b952bc733b6c10a39e17cfb026b49a20827161",
+          "guid": "151f8dece604e57429247442a5099b74",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Knob_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "de78d88e61672e1a056fc1608572d0476e671d87c79efcfb84e913bf62756ce0",
+          "guid": "b1e652fd521a2ab48b65a712e761c581",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Knob_Normal.tga",
+          "size": 3145772,
+          "sha256": "091c4c7d31befadafa1b48410f5e331f92c38ea0d021fba07da58b5c965fbc03",
+          "guid": "e432c8e947a92194a93cbd7f61be44e2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Lock_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "1a523e8ed147f4bbb790932bd193d073c929ef96e591823f7b2d8edd985675cb",
+          "guid": "dff92366331daf34c944fac8bca6fe1d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Lock_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "0ca7d559cf5388f855024947f5cf56709a93745767909dbf6a9b05c4c3e3622a",
+          "guid": "046c4410a6c0a384e9fd955d6ac547b6",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Lock_Normal.tga",
+          "size": 3145772,
+          "sha256": "b739af1fb36f51dc360eb1ae5d3129a0ea15754cd09928bf73b4f067357bb241",
+          "guid": "2c383a998a8174c41b2aaa3fbb441c78",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Main Switch_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "e5ad19c712104e903e041d106a3d6e36583030e27d71fff3c69d01bec9a9c763",
+          "guid": "94f5b01737537b949af2848b7af2f263",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Main Switch_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "034be7c9ef4f8623e1023a61c74a406757abe58b1f02c7ea44b711ea0fce84ce",
+          "guid": "131410de351b55148b5aec3b02a093c7",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Main Switch_Normal.tga",
+          "size": 3145772,
+          "sha256": "9537e741a3495df97d4068e3486b5621eabd9ccf9f2b775ad489deaca0475070",
+          "guid": "326cd27359f743e4c8f4d471ed339fa0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_MainKnob_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "d4deda85bcb339176ebf87574472f0ffdc3815c41917182485b4ee9706637c7c",
+          "guid": "5ba4ae044114ddc49bdb9488486355b3",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_MainKnob_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "0ca7d559cf5388f855024947f5cf56709a93745767909dbf6a9b05c4c3e3622a",
+          "guid": "5de5d724fbe8c1745ab716611e5c2ca8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_MainKnob_Normal.tga",
+          "size": 3145772,
+          "sha256": "630e30596a0c62392099ada611e0c3b75f418944ceac244dcb7381023a1bfac7",
+          "guid": "2c7050a170ce61b409f351aab0746441",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Panel_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "8714e3ace3679b5bc024ad157863288d32aecf7847b7bcdc28662926dd8e3580",
+          "guid": "097831c178282924f95c4b57d680584a",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Panel_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "1da46688b53bab0820350a345726f3e7a6409c46aed5b8ae72b50d1e9d163a96",
+          "guid": "6e58669782f0de0449efd6553f0e80d0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Panel_Normal.tga",
+          "size": 3145772,
+          "sha256": "1b0113dfc6dccf793fde546c45f12dce826d93025dc1567063f024d54edadc01",
+          "guid": "626b123b66ba5cf408215ced099278f7",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Plate_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "df7a45bada77391e85c78ab3c2210884f9c1ab0247e2dc672694551a3dc642b7",
+          "guid": "cd26e6270e687ae41b366839a1137a26",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Plate_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "262154ef6ae65e21928b77df980e8f96e7fef5fce45855e22b023460ae16cdc4",
+          "guid": "2eebf4663bba4b3469c55f45d2decb8f",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Plate_Normal.tga",
+          "size": 3145772,
+          "sha256": "552f8ebff9c374d80e439c8451c4805954e607d94ae7781be8f0136caa0b9d9b",
+          "guid": "61852924269064f49b6e35798d852990",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Rings_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "d4deda85bcb339176ebf87574472f0ffdc3815c41917182485b4ee9706637c7c",
+          "guid": "281b46f052a1a884aad03b9a469e1f85",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Rings_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "0ca7d559cf5388f855024947f5cf56709a93745767909dbf6a9b05c4c3e3622a",
+          "guid": "02bb4de48c536ae47ba3a7afbcce74b0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Rings_Normal.tga",
+          "size": 3145772,
+          "sha256": "2c45466e8d63b6f50c295ac79c868bd850de0328f5764ef434d52b8debd38305",
+          "guid": "95aa589aec34d5e4494a2d2ac9985717",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Switch_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "ffe39405b4e89d1582110cc9878683f0d1ad02f91976039604168ac3b6994c8d",
+          "guid": "9fad642f9c9017048a1df65be7fc783d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Switch_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "bdb87aa26b60f23152cb3dbc4a991f50c949dec18121d806be4b5589a5edb673",
+          "guid": "39401dab098f96e4aa8f43b1665ad1e8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_Switch_Normal.tga",
+          "size": 3145772,
+          "sha256": "88c8dea0ee85a5a7990ee71f91cdcd37dcbf32b8ec60b04e96b8fef498214b86",
+          "guid": "6a8d39bbf3317654b993b81327e5e907",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_v_a plate_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "57298b7f366314f125d79301cdd6987b49a32fbbdeb809449fedb8e93be931c0",
+          "guid": "52724c5c74449b44aac1482f87f1d005",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_v_a plate_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "e5b1bc071aeb4b8e9215d6d573383bfb12c5b878034bd913611a7314c873656b",
+          "guid": "c5566dcb7e8286142a85cd0fb10efcbd",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_v_a plate_Normal.tga",
+          "size": 3145772,
+          "sha256": "af9613e3ec15abb57a799bb2899cd50b64b6a7b712640c2044975cdd4d7c92e0",
+          "guid": "9b924f9bf4c6e53419abc58e111c5b41",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_volt_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "a74dfca97f0b85c01fcf6f99fe6d573cec0c1129d8c0e13b4b7f200ac0c78ce3",
+          "guid": "5b7440ff9cc8c0c45af1bf3dc3c3e1c9",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_volt_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "034be7c9ef4f8623e1023a61c74a406757abe58b1f02c7ea44b711ea0fce84ce",
+          "guid": "6e4f74011cd61174e96e0f6de5f714ec",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust/Shield_volt_Normal.tga",
+          "size": 3145772,
+          "sha256": "ac22f0bd7076d8ef2b43621a30f97f8656750bd605a559400034c33f6c611a03",
+          "guid": "c342e7934c687f44e94fd1d8a7067c67",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_box_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "9a0abb2aecc7123022d418a9c99916fe30c369861509973d9d97c9bb30d7aaba",
+          "guid": "15b830b7f5ae3804cae58479acd10c8c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_box_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "05fdee8f1972d5c9cffa4183d7bea4826f1ac22761164a101a23be51ffcb1d71",
+          "guid": "bdb77efbe08e1674887f45fb0f892b6b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_box_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "c40b046dffe16d4022374cad5040d7f6ea7945d209bc9884ae28506d4d00ee84",
+          "guid": "98feb027457837d42985892f323ef4f2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_Cup_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "87056656c665c9f24644d03d7dff4c44bfb1d556bc8fc928f78143bac2d40ad4",
+          "guid": "c2b8cafb4ac31884a85d4828e660ae4b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_Cup_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "ac960d858a4baa0b0640b080987ef7eed0ba2c882bea44a7ecd5a95602b250f1",
+          "guid": "fbbb85c50407e6d4c83e6d122c284891",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_Cup_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "7cdc93016b91edbff1743b47a7d4c64ff9a6fd2a7dde0960145db466125a2d96",
+          "guid": "4a28ffaaac24a4d488ec5ace13bb92c0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_Panel_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "dc8ab4840ae7391be4961c1b2026948ac8527703c3f4162060abe041c4f11310",
+          "guid": "95b358ef7a82f78418885d308e69b19c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_Panel_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "5f4a1d91b19dcaf9cc6006c46e5c51508b047e3986fed54012a951a51c3b2b78",
+          "guid": "af1cdcb09978f524e96403d66f2d5558",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_2/Shield_Panel_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "6c21b3c2827e6e296516d2799771717fb4ccd94b9f0fb9116e4c21b73f6d57df",
+          "guid": "c5afa761213d81b47beed77b748c1d1c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_box_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "4fb7837d553636df8fc1d5e8026047c18bc473a1b808628f9ab85c04e9242638",
+          "guid": "3af941299a8926147b527f868e16acce",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_box_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "cd8f98e4dd4e628532243a21ac779f1eea2ff25d385c22aa456334452c09776a",
+          "guid": "2d1dc2904e389d9409e7c79e40ccbae9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_box_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "89568400ec1761f703562f5607ffcc1b7aadea66cf8a39bc2d54cb3e6182b45f",
+          "guid": "f4d27f239d719d84197fd6c6b1f71b2c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_Cup_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "f0a08e345b0acd1199120fc7465e9e6cde44a9c5bf8bcc58d196d11a3c1426a2",
+          "guid": "b3e73868439bdc9419e51dcceb768e69",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_Cup_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "a784fc88a5dcbe6d812868146bc40ce556fd1d1e6c0626abff5f4b599ba39133",
+          "guid": "2505f48962d42fa4db548d1e77720971",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_Cup_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "a419075db877462e06c6a09cd5d4ba6031cc044ab5166c54cfb1355701236e4e",
+          "guid": "6cb4b641e509d004dba754f535ccc562",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_Panel_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "5668ed0818949712465fccec4af7cbe81e63d5efedf828a61c7fed60786bdc84",
+          "guid": "a919957bfc63ee34b9277e8341c1ce1c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_Panel_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "e47e4437a6c58b6d667e7732026841182cbad8de94c4ef383e0f5d644e61803b",
+          "guid": "1acd21214c491704082010ac38d1f8cf",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_3/Shield_Panel_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "5244a2331910f4556d27048000e33b2418e171b6f1de6e4c663cc2cd20a3a2ac",
+          "guid": "84c6fbe82751419419615150fc3617ea",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_box_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "9ffa66d6bd7d27cc1306d949cb2cffd341fb146b091c0158261868e063610e79",
+          "guid": "29c54885d3d89cd4bb3527e9597cce21",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_box_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "f968c021639c3044c66243f3de1b6b2c6ca358fc3502ac8681afb0889a9c439e",
+          "guid": "ef2c065c1f10b6149ad8a0b74a34ab0c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_box_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "79626c3fd5dd54a4fdbdf780d6bbdad9386a00a87ebfaf1ba6783243826d34cf",
+          "guid": "b1269fc4341e4fb488f83dcc70ae8380",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_Cup_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "521333536a6b90ff8ccfbe0964af6e214aec03c3375b23cc248bcf9da6a7e6d5",
+          "guid": "e4b41788cfafb3445a3e1fc4a69a35d9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_Cup_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "80c24b0f6b606635fde03b96ef92dddffb147b7959e5ad4a299f6f3255373267",
+          "guid": "3dd93e18f5a702a4599aeee2883b84ab",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_Cup_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "5054159f9b5f7021fa55b5b58870818a90174fc1db9971f7025065cbdebfc8bf",
+          "guid": "692edd5d5fda9944898d0b987941ad5a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_Panel_Rust2_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "3cb676ef0b651e74f3c3ef5abe8ebec8437d28ddb06cf8039e89ec3a6e4a17d2",
+          "guid": "3e72ac5ea09d9ea44b0a9017fa853705",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_Panel_Rust2_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "c4429b72e7aef55101969123e7f2770df56f4aef84346862af6633275530a7c0",
+          "guid": "179b54547a1db76429c47d79cbf17635",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Metall_rust_4/Shield_Panel_Rust2t_Normal.tga",
+          "size": 3145772,
+          "sha256": "1cf78391e638574e60934a58fc3b599112f7f8874e1ef1db12729b46e806e390",
+          "guid": "d93ef44dd0b5d7e46984f383cccc0b9b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_box_Steel_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "7e0f8bf9112c9ed3aff4a736745343b9e8ad5d01a6da39b130965810a889e7d0",
+          "guid": "26e90a72c3c9dfe4a86816368a6722cc",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_box_Steel_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "a73bd27d12d7e9bddf146c111a9b748a27b392b966a63f17e7562d65882aaa3c",
+          "guid": "df757f15d40545a4083f8a81cfa5aaee",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_box_Steel_Normal.tga",
+          "size": 3145772,
+          "sha256": "2bc50cbece71291a47640d50cbe711719cbf2ac825ac41d52ee51ba56abdcf50",
+          "guid": "4493f7af397ca7f41ac9f539a72f62cc",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_Cup_Steel_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "5d8f5b5895e49e547ddcc673dad33eeded0f49ab298affaeda7041a9d58617de",
+          "guid": "089d3a88945c054459aa3931ce82f062",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_Cup_Steel_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "7e44a2ef13f8ed3dc212302cff7284b5a6f54a9f13086db906c05fe2dfdb8ec1",
+          "guid": "e5cfde6c757e5bc498436fba05610cf4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_Cup_Steel_Normal.tga",
+          "size": 3145772,
+          "sha256": "7705ffd7b5c12f0eacfee7ba623939510cd4d443c8fb6aea886debc41e0dde5b",
+          "guid": "f011f4a6b572bd646864ada5f96e8600",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_Panel_Steel_AlbedoTransparency.tga",
+          "size": 3145772,
+          "sha256": "f9c46691ea06ea683b6a41b75dab78577628ca8c98c5cbb04ca5be6b6df8b3a0",
+          "guid": "d75f0d032e2fc8d4484f3817f8d501e1",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_Panel_Steel_MetallicSmoothness.tga",
+          "size": 4194348,
+          "sha256": "3c7c87ce94a2af6a662a306285c8a76f9e988a30e85be995851a32683c0895bf",
+          "guid": "83d3a5adfef13714582c1d0c2678f875",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/ThirdParty/FactoryProps/ElectricalShield/Textures/Shield_Steel/Shield_Panel_Steel_Normal.tga",
+          "size": 3145772,
+          "sha256": "60c14dd9aafc1a4f220e285a4b438914407fc198fc7099bcf20244b7b4f9c865",
+          "guid": "c44297c29a5743946b65553604062ade",
+          "referencedByProject": false
+        }
+      ]
+    },
+    {
+      "id": "gas-station-retrostyle",
+      "name": "Gas & Dash / RetroStyleGames Store Props",
+      "relativeRoot": "Assets/RetroStyleGames",
+      "license": "Unity Asset Store Standard EULA",
+      "source": "Unity Asset Store / RetroStyleGames",
+      "fileCount": 150,
+      "referencedCount": 31,
+      "totalBytes": 346283354,
+      "files": [
+        {
+          "path": "Assets/RetroStyleGames/Base/Shaders/RSG_Lit.shadergraph",
+          "size": 110166,
+          "sha256": "5fc01ecbd6e9897b4842eb41f5904188eb8b24bdc24892db5408e851c617bd10",
+          "guid": "d7393aece742b974b8bd8606d7f02d17",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/GasStation_FreeStore_Documentation.md",
+          "size": 10984,
+          "sha256": "fd601f4277bfdc534199553f718f908e097e93793e984aa61ef2d66ebeea40ce",
+          "guid": "a8db9edb08da970468aaa7bb34223a2f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Interaction/Audio/Kenney_impact_LICENSE.txt",
+          "size": 608,
+          "sha256": "b49aa9c56b04528b95913de13e506a0f7c5e807b9925db9bfef86af1f91120db",
+          "guid": "a01cbaf99f2844341944a05103eb8b23",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Interaction/Audio/S_RSG_Impact_Metal_A.wav",
+          "size": 65836,
+          "sha256": "2cfaa25e971f20074d6f12aab6338b01dcf27476473f869e2d54b601c619b786",
+          "guid": "fcf38e5d4bedfe54cb75c1ac1d80600a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Interaction/Audio/S_RSG_Impact_Metal_B.wav",
+          "size": 45356,
+          "sha256": "27fa084f2c4adb8402f2615061514b6ac0568a6bf4c7e4cd4e761d645bc08f91",
+          "guid": "ab035f4150a78ec4583f2a7c8903545b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Interaction/Scripts/GasStationCarAlarm.cs",
+          "size": 2018,
+          "sha256": "5a47670ca6662443f7489bb6f216775c1a1dc9f9279f0b56d8f44eb8ff87f8aa",
+          "guid": "0177323f6da81b741aeefb41e3857795",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Interaction/Scripts/GasStationCarryable.cs",
+          "size": 2936,
+          "sha256": "261f9299708baa827dccd069fdc03017fd53dc6acedea950191c45784cdd6229",
+          "guid": "b73a1abb79ed0fa48a28420e680f3d1a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_CashRegister.mat",
+          "size": 5677,
+          "sha256": "005256c7b36f4c22b05229aa64d31ef49f614ef27c9a5e1b9b818de3e94cba86",
+          "guid": "7306d66b492c8d64697fbb515119f746",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_FoodCan.mat",
+          "size": 5672,
+          "sha256": "155fe03c44ca169ab64be8f464d6542ce297d2299b71d972f18f9ba9da50f510",
+          "guid": "088ad5d708247b549ae827dfa318f52f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_IceFreezer.mat",
+          "size": 5675,
+          "sha256": "c71e16108289785d8c60146441fa336ff127f513003fc7cc43d3bc675527abdd",
+          "guid": "c3b0f453d5af93c40a371418793a9381",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Lamp_Body.mat",
+          "size": 5674,
+          "sha256": "9dcb764529821e079eb931cc512b3201e4c1f0358f2b4d7ed28c20422f14dba7",
+          "guid": "18a52cf1fdcdde742b01bc212eaab12f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Lamp_Glow.mat",
+          "size": 5559,
+          "sha256": "0610ef2359eda5bef7ee6073ce4e88957bbdcb447d57cd27556b5cf2268bba61",
+          "guid": "56a3d1b7ea712c74fa3168a60932cd93",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Neon_RedCreek.mat",
+          "size": 5567,
+          "sha256": "596563855df865539139325f06bfaf7a81ba48c5a98b92c6c7c6dadcc32a2cc0",
+          "guid": "a27d652cad9fe3c44b55e480c2ac7f2f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Pavement_Corner.mat",
+          "size": 5680,
+          "sha256": "542e0fc754d4649c1a0e4fcfdf1b51f6f55cb8f46a8252210d2e8a8e922772b0",
+          "guid": "aef8d0c624d016f4ba1c9e86d406c65b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Pavement_Infill.mat",
+          "size": 5682,
+          "sha256": "d626fd102a3d467a9081d17449ab32e3fce614236526997c07f86bed309a89ed",
+          "guid": "f6cb1b34896a93641b47e782e61e7a51",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Pavement_Straight.mat",
+          "size": 5683,
+          "sha256": "85eb8d2176e334bd29367815d56fd8e0d7640774ba36e43190b7e27a5905508c",
+          "guid": "ee1a6ac92d38c1340ae99be0a32c4dbe",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Shelf.mat",
+          "size": 5671,
+          "sha256": "d42426209b60fb0c1e071dbc9eb7cf36b73324c11a56767d55251926ef08a77a",
+          "guid": "5682eca5f8cd4484291dd8e13f8907cb",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_ShopCounter.mat",
+          "size": 5676,
+          "sha256": "b5947d5223d5389ffbe6a1da380e0331ebeabed4f5f3fac60a9460dd63f830d4",
+          "guid": "f56f5351ebc560b47bff76c88f207b1b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Slab_ConcreteTiles.mat",
+          "size": 5684,
+          "sha256": "820e25485a4ad304b0ff967610e877cf37003d6124b2584f89bc25abba9dccf0",
+          "guid": "f30e695d87caa8f4ca057482ffbb39ce",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Slab_Ruberoid.mat",
+          "size": 5677,
+          "sha256": "fa71ea474d681309282bacfb05f26e0da03ba852a86956dda24cf1c80da9e4bf",
+          "guid": "74f7ba9e7b821004e83126b6b8055dc3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_SodaCan.mat",
+          "size": 5672,
+          "sha256": "05b97a7fa1c41c6c1419cebf31db61a127074d5b69f406135c5b6e03ea0a77a5",
+          "guid": "47918f32ac1c2134080031a1985199b3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_Column.mat",
+          "size": 5675,
+          "sha256": "8c4ccae550e37f01f5c589d21a3299a180580c3ed448a083181ad8579314fd42",
+          "guid": "bba5e4b8b0b4cbc4b86abf9c818dd420",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_Door.mat",
+          "size": 5673,
+          "sha256": "89ae1f75c5baed2d311cab970303b48bdc8689ac3e0787c55eab219224119368",
+          "guid": "93f48b6d3ab247847a148120182cd5ca",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_Gates.mat",
+          "size": 5676,
+          "sha256": "1d7d53325ecbc2ef5a02c97bad5480dc4d9ae36c1af87333329800c506d67a96",
+          "guid": "e16ca64e6381b38428724e861db3706a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_Straight.mat",
+          "size": 5679,
+          "sha256": "7dd5a668ed544fab11b0ec7d980dffd06eec6f9dce35893e36ba071b98e77e55",
+          "guid": "fd777513d9713c94b92a20fe787fe2e2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_TopCube.mat",
+          "size": 5678,
+          "sha256": "079056e136c8ac63ac4aaa5ca86b19209abcc323ad831e0b29eea4d8ebfa0395",
+          "guid": "f76b1b1243ac66a4b89d22836a2f54f4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_TopStraight.mat",
+          "size": 5679,
+          "sha256": "0a6bce4f9c6764e115827bac9882ea127bf6019a068f3089448401dc9b92574c",
+          "guid": "97ce8f322e7b5a34fb65a9416678f1e3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_Wall_Window.mat",
+          "size": 5675,
+          "sha256": "1eef965e14bee19e71805286115a043aac9c5d165da770b33211f4c0187d1201",
+          "guid": "76ca0d35dfa55c44abe77df7af4cc65f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Materials/M_RSG_WaterBottle.mat",
+          "size": 5817,
+          "sha256": "c3f6e71f451766a5e73edccb276e035c006c33de65f03acce7e8f56ceb550bfe",
+          "guid": "a8aaa4523f6693341913fe43b918434f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_CashRegister.asset",
+          "size": 723573,
+          "sha256": "54ba9f77e4204bda2a04126f45a8f7f669974628828738afdbdd0f63b6ba4014",
+          "guid": "c2e9c1971f232a6458fd76798b4281e3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Door_Double.asset",
+          "size": 115079,
+          "sha256": "584404f79e8f26c002303975b2d0204bbaeef68442f74aa691224412acaea4f8",
+          "guid": "1eabb868a954cb44ab4c18c83fd4813b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_FoodCan.asset",
+          "size": 316700,
+          "sha256": "429746126a62852841a7eb0c9e88e916fd054de3096d05881b0970eb9b44f298",
+          "guid": "9f473d81ee0ad94419d47c2b1f5b6183",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_IceFreezer.asset",
+          "size": 668681,
+          "sha256": "f708b56b0718d469e184f8bccf409f37af67202470df9788f7fd98b4f6897819",
+          "guid": "1eea1629e167cc34faa7c9356284e0d5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Lamp.asset",
+          "size": 264877,
+          "sha256": "ae67304729e96eac174f4ff631447af6571e304f5a0a970031fcf77961ad6ee1",
+          "guid": "ea876c7a5602aa34bb77b281d2012ee6",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Pavement_Corner_A.asset",
+          "size": 46544,
+          "sha256": "7bf5e566843d0db075aaeaa038fce49aa4dbef7b213f35abe22a5fc0a24131a5",
+          "guid": "81482041fe2fefc4aae59f72abe938e2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Pavement_Corner_B.asset",
+          "size": 46528,
+          "sha256": "d46ce0d29fdc2298f53b0e850fb0db1315e1590a2a211488cd30d6333bf5cfbd",
+          "guid": "769eb1140245fed4d886f3cb39b624b6",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Pavement_Infill_A.asset",
+          "size": 7228,
+          "sha256": "01127ed9c41a5f4d183f2ac37ead062c5bbaf1a908c73746d99a872f51eb72fc",
+          "guid": "d41bb99161f0dac40aa1c6c1fe764167",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Pavement_Infill_B.asset",
+          "size": 7212,
+          "sha256": "d1c3cddffb37d5d9ced51417e207d443efda98c68f1302ecd89de8787afa7bda",
+          "guid": "86a7cd4573ef33f4086df2179aae8d82",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Pavement_Straight_A.asset",
+          "size": 8514,
+          "sha256": "b0c8750c8da0dfd31a291e3e8bbb18ebc1f9824e41f4e2643cacb14e433d90c5",
+          "guid": "5f1b619ca519f81448daea7211a3e019",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Pavement_Straight_B.asset",
+          "size": 8460,
+          "sha256": "1f6a9909305d070ba35e0fd5a058ac5062a185c13c8f5b613aac54ef054e5b09",
+          "guid": "3e38e0b71d2eaef4aa8e9baf53701c73",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Shelf.asset",
+          "size": 502594,
+          "sha256": "439b40d7f4993f01ded47ee3261ff2524b776b055cec5a3cb9cba066296cb9e6",
+          "guid": "98e63378d709d924090820a27daa1bb3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_ShopCounter.asset",
+          "size": 382908,
+          "sha256": "fc7f27ad58d2cc37d7d2ac0d5946e449a559a621462be339d16c76c801d8f633",
+          "guid": "1787ef56db0d34e40bababc8e9657dad",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Slab_Ceiling.asset",
+          "size": 3899,
+          "sha256": "edf04adcfbcecf75f01e5b59f466b3ae27d2f8c7b9a783428f48b942f9f0d9d4",
+          "guid": "4595c5eec8109394da1be3989d195d52",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Slab_Floor.asset",
+          "size": 3897,
+          "sha256": "e6ea0f173a4f75c15ccd988f692ac4dee7b03bfea8ecb758a0d8eea902a32dfa",
+          "guid": "3979414af865b6c49b4604b400158c78",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Slab_Roof.asset",
+          "size": 3898,
+          "sha256": "f030c962f26176f7fb8043cd04a98f1d6ffc2045402878568727d1f786829b11",
+          "guid": "a85d7e81bb21ecd4dbfdbbde7563e5f9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_SodaCan.asset",
+          "size": 384096,
+          "sha256": "c08baa5f44a36b6fc0200651aec6f16cd17b28cf6b0c8006510aa8afceffac93",
+          "guid": "071ac90a29fbc8c4ca1ced0e82601376",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_Column.asset",
+          "size": 6094,
+          "sha256": "7dfade0c34e6ca8f9df7c7eaa1a0bceb157a312b5bf7952c186c7f482a8c094b",
+          "guid": "a38880ac3c1641148b115115a8d9ced2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_Door.asset",
+          "size": 42752,
+          "sha256": "1b958017ab2e25e4942dfd3b1c38cce0a2a4efcfe92c3082d9694c3357add839",
+          "guid": "e2df98d14634dcb40b0c64eee85a355f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_Gates.asset",
+          "size": 44589,
+          "sha256": "1ecd2beab5b8e5312106789c01e9be9e9d04f6771cadbc15df029578a4d5eba5",
+          "guid": "dfd4fd0d678ca2d40a47c3a3c5eaafd2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_Straight.asset",
+          "size": 6080,
+          "sha256": "260b199eb414526d7bd48cb9da32a87f126cd84b10299119af0a484a30991705",
+          "guid": "96d701c281f2c8a49948153c264b3e1d",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_TopCube.asset",
+          "size": 11294,
+          "sha256": "9361a86f6eb835d401dc8d7ac1657480097ed192e17a5008efa47fb866c22018",
+          "guid": "3bc0616c1c36aa946803e7388b8343cf",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_TopStraight.asset",
+          "size": 11294,
+          "sha256": "a2746a632e35ae46a2e2ec7d0b1c8a6df37f421e3db63778fce92f4987584e75",
+          "guid": "354c7c94495f40948a0d82b2198da0a6",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_Wall_Window.asset",
+          "size": 44964,
+          "sha256": "700ab5bf213a5d037d5fae55b03c0efebca9906956c0cd2599886c84cbee35a0",
+          "guid": "1bb9a6b5cd3d5bc4c87ca4e3b134047b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Models/SM_RSG_WaterBottle.asset",
+          "size": 600024,
+          "sha256": "3471553b9a0a5a8739e74766945b5725844c2de77e94e79d0a7192f52e0e865c",
+          "guid": "bcacd3bc2cd92dd4fa4ab7c072ca52b9",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_CashRegister.prefab",
+          "size": 3273,
+          "sha256": "7153fc2b270aa4a5d32d2b4500351cebcd3998c6a61d28f5e3db97009ca8a6f4",
+          "guid": "b0cfac3eebc9cc14aab6be8839e98798",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Door_Double.prefab",
+          "size": 3267,
+          "sha256": "04488e92c1d2536cfa61683ab585f4e41bae950ea5cccdee5cde9c735e44d728",
+          "guid": "bb3059742e586b04baf89217b991280c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_FoodCan.prefab",
+          "size": 3261,
+          "sha256": "59301a051d21634f32c9e1f20c0c952984b9295e6dab291563096415624075f6",
+          "guid": "70f073a3085a24d42b6a567ae48f7b6b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_IceFreezer.prefab",
+          "size": 3267,
+          "sha256": "822ca6aad259d12d1e0ea43e1d9de38b6f99ae158456bd1c4d05bb5a84de99e8",
+          "guid": "27b57438763847d4faeaf558610c0369",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Lamp.prefab",
+          "size": 3265,
+          "sha256": "e3bdf04258f12d233c791974fc2266383d209d7cb16335f6c7c50cbba2e4aded",
+          "guid": "7128a6c03680ab94b862f36b440a2e95",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Pavement_Corner_A.prefab",
+          "size": 3276,
+          "sha256": "d7b7d9a3da96e1fb04475742f54c2dadfb13c9bbef2e2b1b34726133abf3d9c8",
+          "guid": "ce92c701446735a4c9d73e243a06097e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Pavement_Corner_B.prefab",
+          "size": 3273,
+          "sha256": "5b699225aaf59434a3664149ce64f6269f4e944aba9b86edb2adaa980580cb18",
+          "guid": "4f3f7fb84d82d1241b2f7370349a9aed",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Pavement_Infill_A.prefab",
+          "size": 3276,
+          "sha256": "affba8e794ddadd7d40339f9c50fe97fa5016ae5776fef1e9ff5f3317278ceca",
+          "guid": "2f9565349ed35824d8998b230a361b76",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Pavement_Infill_B.prefab",
+          "size": 3278,
+          "sha256": "43191c5d4384a36aaf76b7d2df92be5b96f5062401a0adf43ea56c68f26a7428",
+          "guid": "f48851a2913f66a47ae7e4ce4d31840a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Pavement_Straight_A.prefab",
+          "size": 3278,
+          "sha256": "b9de7e6451b1874b5e69ae10be0a3ec652f5535ac55c83ece7f3832c96bc31d4",
+          "guid": "924e01a8ca1133c45b9e1de00fe6f255",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Pavement_Straight_B.prefab",
+          "size": 3280,
+          "sha256": "8a5261a3cd5bf5fff2ba1474d8583ea5910825ec9c74efcb8ec8230a90e414ee",
+          "guid": "e4e0098f3ffbf3647b89d67f7e608c9c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Shelf.prefab",
+          "size": 3261,
+          "sha256": "b63ba1731bf61976650849e19616b729978b69a66fb1d00122f2153239ec818f",
+          "guid": "6ce04595caf2f32468e29dd65823b540",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_ShopCounter.prefab",
+          "size": 3268,
+          "sha256": "e7d8e6f33f69211c0517a5bedb17e97889d316e35129faff02705d87f80e5b3b",
+          "guid": "75345d67e3b1dd8428c610e28b618125",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Slab_Ceiling.prefab",
+          "size": 3273,
+          "sha256": "bee661a12a29df5bd30edbac60c1986e0f06cdbbdcf540735cf5ee95bc7f6c75",
+          "guid": "d3586972182c6f440b3b92e077db9e7c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Slab_Floor.prefab",
+          "size": 3271,
+          "sha256": "4e4c6a90c3d1dd1f9c55994b18087580960f5953213f516e31384fa260f862cb",
+          "guid": "501c3f41e52bb3d4e90ae3c44c06ad51",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Slab_Roof.prefab",
+          "size": 3268,
+          "sha256": "99ddca494a7e1893c0b20c927c8dfb17052b9c7eae0fd5609035ed5840128b8a",
+          "guid": "6fdf4b8f515745548bdd9822d7c4533c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_SodaCan.prefab",
+          "size": 3266,
+          "sha256": "ae9c4c17c4c4d3785780a894df3c638489d082f695567c8aaa3e0b1eb9dcce6e",
+          "guid": "843594ea20688014bbd396842d8968eb",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_Column.prefab",
+          "size": 3270,
+          "sha256": "460ebbb0c7bbbd0739ca79483a157c71bca0f00839cbd526255e2a65e8e99c2a",
+          "guid": "a6ba138fbf277e24e935f9ab6caf2321",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_Door.prefab",
+          "size": 3268,
+          "sha256": "2249ac6b1b77cd1f4d2bec6eeb85e4c7584974e0371c9b37342ec6548fea0ffc",
+          "guid": "53f98539f44f7d84a992443e112f09b0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_Gates.prefab",
+          "size": 3271,
+          "sha256": "8a08932a596dd17b04de74cf14cbd6c98f002b69c44b50b88df476fa31eb6eae",
+          "guid": "431e7aa9ec4645c4abb58a1260d8c39e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_Straight.prefab",
+          "size": 3270,
+          "sha256": "1f1b61c5f7ca3dd68ca029c72f9b711652b0cf806f7e41bb6785dd2b266c9d31",
+          "guid": "cdca17bf241e5bb4291c88f777401f75",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_TopCube.prefab",
+          "size": 3273,
+          "sha256": "a158b227b697b3f37610e4fc6bc0e48c01e7a78a444be56e44fd39b7696794b1",
+          "guid": "b58c75a916200124ca8aeb840ae6d885",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_TopStraight.prefab",
+          "size": 3267,
+          "sha256": "86037a1fb6d1a3a908d5f401ee909a320525ae3b0e95c9c270845d92374e5b50",
+          "guid": "4ff7a8c137723f447be380a3527933e2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_Wall_Window.prefab",
+          "size": 3272,
+          "sha256": "019222718d38df1b36b1a5bf2a51873b8c4cb758cc46f1000ae06048adf844aa",
+          "guid": "b92ea9614207fc245a43b00ab9c68727",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Prefabs/P_RSG_WaterBottle.prefab",
+          "size": 3267,
+          "sha256": "f2dbabdd6e999cb57a8c5e0c12b5995c76a787ed2870af85dc030ed4c829ceac",
+          "guid": "833e8b90cfe4259418c19cf3c6f928df",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Scenes/FreeStore/GasStation_FreeStore_Demo_BiRP.unity",
+          "size": 588485,
+          "sha256": "6ac97091ef30bdf14c11128950e4d250a249b8ede27c655b19392b8263659e29",
+          "guid": "066950550fe6a774ea61ddeff5ce0622",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Scenes/FreeStore/GasStation_FreeStore_Demo_HDRP.unity",
+          "size": 698944,
+          "sha256": "7416fc17d27757f83528d7facbd5ea9ee22bca86c7c9e6f8f55a96387cb9f317",
+          "guid": "0c8139b77898b8944b38eefad9f05392",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Scenes/FreeStore/GasStation_FreeStore_Demo_URP.unity",
+          "size": 594260,
+          "sha256": "a11869566bc7571363c00eb0517c85567e1e07cd446187e052aaa9ad431bb42e",
+          "guid": "541cb35770c7c764eb4d5a8bf0e057c3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Scenes/FreeStore/M_RSG_FreeStore_Ground.mat",
+          "size": 5530,
+          "sha256": "06c5fb74c382cf480e35beefeae19ef073a467001e1b0b22ef40b9da3dcd2710",
+          "guid": "890ad98b9054ffb448be81c3cba51d0c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Scenes/FreeStore/VP_RSG_FreeStore_Night_HDRP.asset",
+          "size": 14355,
+          "sha256": "5ca26dfd7cce1467294a92146f85f5fcdf712facc0db44c8aaacf8a181cdbc08",
+          "guid": "46636d8886d336b47ab410025f7160b0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Settings/NightSky/M_RSG_Sky_Night.mat",
+          "size": 1037,
+          "sha256": "946f2d3a239d687d3bffe7b4d1e5bea0af3e97f593a71b660a010f6721d62245",
+          "guid": "09ecfbaa1a997004290ecb9c03b8d868",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Settings/NightSky/M_RSG_Sky_Night_BiRP.mat",
+          "size": 1042,
+          "sha256": "ca7ba2a4fe95e3d96a02a92dbd2634db8bf4f2367ca26176cd9d5daa8b1f18ae",
+          "guid": "e2f407da3b3b595419babcbf62bdf7b2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Settings/NightSky/T_RSG_Sky_Night_HDRI.hdr",
+          "size": 114842136,
+          "sha256": "95149afb3246c34e4b25cb987dea090d28e91f5e3d7fe72b5d290ea76bab0589",
+          "guid": "a58619dd69fa9204fb626df0c6bb3068",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Settings/URP/VP_RSG_GasStation_Dusk.asset",
+          "size": 4862,
+          "sha256": "6db8d438aeee1a09c445ca61192518b470ad26b6b6efe032004a5a4b126daade",
+          "guid": "c4431a09702ff134f8d1e43afe6bb1db",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Terrain/Reflections/T_RSG_Reflection_Shop.exr",
+          "size": 1432313,
+          "sha256": "5afb71af0119bb0eedd48c3aaaadb63815e3ad01f320262375f5b2217101bd3f",
+          "guid": "2e2bb1dee94728d4395f0d64fd75f938",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/CashRegister/T_RSG_CashRegister_BC.png",
+          "size": 813532,
+          "sha256": "9fde094959a2b6234961fb038cfa3a564a5ecf9729fd08c4c6865deb2f9adc14",
+          "guid": "51aa4ee3cd4279c4788609e4e05e0806",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/CashRegister/T_RSG_CashRegister_MAS.png",
+          "size": 553547,
+          "sha256": "6e9c05547b24491f1832f8d5cdfd990c7be54825a3c7380e8e8d34e4089eea50",
+          "guid": "d8167a22198215f43a57ec54cfc36604",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/CashRegister/T_RSG_CashRegister_N.png",
+          "size": 1011548,
+          "sha256": "f72a7aca839779d5cf4f6eaf44cd4c68dc07fc0753e27fa3b81e0687915f4cd5",
+          "guid": "902e476d157af9b4aac9654192aace82",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/FoodCan/T_RSG_FoodCan_BC.png",
+          "size": 112904,
+          "sha256": "891221f410eb5858804f5209136ef1e70cd8fbd430ebe0e78a5a1ca2a54fd974",
+          "guid": "2f3fb6eeb4956cf4f8c10b965ac6aaa5",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/FoodCan/T_RSG_FoodCan_MAS.png",
+          "size": 268457,
+          "sha256": "03092e25b7b060d0cb6b7a0268efce93bca32b77b2097cabfb19e36ea18060bb",
+          "guid": "22e8452df51e7b94987ec57e97bb26e8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/FoodCan/T_RSG_FoodCan_N.png",
+          "size": 285157,
+          "sha256": "e7ed7ca3db440705dbb51edd67bb6c3b44c82f3cfb124c2b449da4729cbe38e8",
+          "guid": "f96a8a6df43b8b04d9ad6a4ce35c3708",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/IceFreezer/T_RSG_IceFreezer_BC.png",
+          "size": 6335948,
+          "sha256": "5759d8c250cfc21bae33c6a7262c67a9cc2dd254a0f4f1af7605fb9fa9ad5469",
+          "guid": "a98d57693a7621c46aaa87a39cae8407",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/IceFreezer/T_RSG_IceFreezer_MAS.png",
+          "size": 3605135,
+          "sha256": "442668f3d46ad485ba3745b71cecc85d1a526fc0f53b40f10a4ce0931a45d1f9",
+          "guid": "8fa8ce3e8c05b524ba8008fc8747d435",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/IceFreezer/T_RSG_IceFreezer_N.png",
+          "size": 5419984,
+          "sha256": "7b1dab9f90302e4149e9d7b9a1b1fdcdfc07c9d3e1e7132afa5cd8cc7044f969",
+          "guid": "a6af5c9ebf9139442ae47f6032c24be7",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Lamp_Body/T_RSG_Lamp_Body_BC.png",
+          "size": 4117775,
+          "sha256": "e8fdc97b65a237966fdcabea1e0db6c620b676140184b11cea668d508d6865cf",
+          "guid": "6fabab7db4ac7504baa087b08f5be889",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Lamp_Body/T_RSG_Lamp_Body_MAS.png",
+          "size": 4409027,
+          "sha256": "d9f666b737f95f135399f26b2f129bb1782610c1f05ad6cd040e928e12687ca7",
+          "guid": "4fd81f1c16885f7479ef07f64cec87b0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Lamp_Body/T_RSG_Lamp_Body_N.png",
+          "size": 5678676,
+          "sha256": "16301f300262d55f1c686671d65052d41d9afeaf725d10c3aa339808a2afabb6",
+          "guid": "c6462a5bf6956f34fa3678a4c516d3d8",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Corner/T_RSG_Pavement_Corner_BC.png",
+          "size": 4776624,
+          "sha256": "acaedc42a99414f26dcfbb63dc756517b74978fb995f6a56ef7baf63eb01f9eb",
+          "guid": "db20abdb983a94a4aaa7bfb160d96787",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Corner/T_RSG_Pavement_Corner_MAS.png",
+          "size": 2008587,
+          "sha256": "ac1cb639df2eed37030dde47654fab264cb211791f8c6a0adb0c50b493181053",
+          "guid": "2ef84f326c53ce447998f74b0d288bbf",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Corner/T_RSG_Pavement_Corner_N.png",
+          "size": 8308671,
+          "sha256": "c98f1807824027a625e9db17409709c374e223d58caa9ac59a986a0bab111c2d",
+          "guid": "068d7c4afd0b29748b77fb11a548287b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Infill/T_RSG_Pavement_Infill_BC.png",
+          "size": 5057629,
+          "sha256": "4a83e01665eb1cb4beffc5ddcd7e388edecdda4c062c064300e209738c0ac196",
+          "guid": "842b09fa676541a4cb9ca98f6137da71",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Infill/T_RSG_Pavement_Infill_MAS.png",
+          "size": 2102551,
+          "sha256": "9b795c040b885a362ff96072886c2c276665c621e5394d16db297689d0f02e9e",
+          "guid": "345e5aed04a88854caa8666afdf1a303",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Infill/T_RSG_Pavement_Infill_N.png",
+          "size": 8347079,
+          "sha256": "b46309841da9a29f5203e227e8c717221ea3d2a93e27a6f515f92c1590627bd4",
+          "guid": "2d8e38433a5fe1c4792cf54679bf64e5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Straight/T_RSG_Pavement_Straight_BC.png",
+          "size": 5362228,
+          "sha256": "395f5fc2252ad6bae8759121057a39fd0b925b744492b70e7af9d6188445489f",
+          "guid": "4bae3389217a52641abb6de49860dc06",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Straight/T_RSG_Pavement_Straight_MAS.png",
+          "size": 2148697,
+          "sha256": "df48d044e28772727a68e0f92e5a44f8a64e1766d35b40a955b4bb84fa240bf9",
+          "guid": "26161f26461d8a8428419f904e60c5c3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Pavement_Straight/T_RSG_Pavement_Straight_N.png",
+          "size": 8854793,
+          "sha256": "d3c0662c574b47d26af5e2ca7c8b04e02460a01227b546320fc556d82be2f48a",
+          "guid": "dc9d975973bafc14e96cacd04bce0066",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Shared/T_RSG_Shared_White_E.png",
+          "size": 78,
+          "sha256": "82e8394a3122deb48992b7c6df384cba4b04bc389b776f3d26100c390815e091",
+          "guid": "e59e6285451c8334baebc65f8f9776e4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Shelf/T_RSG_Shelf_BC.png",
+          "size": 7001348,
+          "sha256": "26733cce75dc0da0caf4fc4c2ff0741d3998fbc2461aaebca2835391437e811d",
+          "guid": "530cc687a8b3dbb46bfff35f818b705b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Shelf/T_RSG_Shelf_MAS.png",
+          "size": 4022356,
+          "sha256": "f91799055e24d0a4ca431e410f76ad8ff17313c976e584356e1a16cbb4bd6466",
+          "guid": "c1433397e0174d84db46a8bcd4109191",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Shelf/T_RSG_Shelf_N.png",
+          "size": 6124480,
+          "sha256": "30ad0baf14040d8777838f779a097e17edc275c57054ecb95e2540dfd0a4ce27",
+          "guid": "f32f1f4916c33a947a83b3e43dfc00a4",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/ShopCounter/T_RSG_ShopCounter_BC.png",
+          "size": 4080034,
+          "sha256": "1e0f2e6c40d04b5d4417f874ea3c6ceadc5f2abbb1c7906b6cab12269e59d1a3",
+          "guid": "3913860c1d0fc904f86b9a10a6307cb8",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/ShopCounter/T_RSG_ShopCounter_MAS.png",
+          "size": 2736099,
+          "sha256": "bd5fc2ce52e79ecf4cc50637541f4b46065b1f08288b139445259e956c5e35b2",
+          "guid": "5bd4ce998426e68489a515d04fadff1e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/ShopCounter/T_RSG_ShopCounter_N.png",
+          "size": 4291663,
+          "sha256": "f56120e534ded27d9a188a34d3404f95239e834b8555952ea77b77afc1db7125",
+          "guid": "6dd754e2bb7af4645bfe00f8b9db7401",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Slab_ConcreteTiles/T_RSG_Slab_ConcreteTiles_BC.png",
+          "size": 5770858,
+          "sha256": "539a2e67b09f951d49242f80ba509fa60c1e7bfa29dbd4b4c1f3ee0423c051db",
+          "guid": "35b3aa87ce86f3144bf79dd1ffa6013f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Slab_ConcreteTiles/T_RSG_Slab_ConcreteTiles_MAS.png",
+          "size": 2437385,
+          "sha256": "d2ead6809a097ce62db149d974a4500a9831df22e8cbcdfa1e2534c79bea47dc",
+          "guid": "e2192f0eec937c14db0340e3d94e9aa4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Slab_ConcreteTiles/T_RSG_Slab_ConcreteTiles_N.png",
+          "size": 5685684,
+          "sha256": "9f4c1f5a198edbac099c0fa12b610f9f243e85ba2de7cbe4f5e7ec24c6d7efac",
+          "guid": "d6357ee5f71899b47a552322e3fa48ab",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Slab_Ruberoid/T_RSG_Slab_Ruberoid_BC.png",
+          "size": 5150979,
+          "sha256": "0019d8771f3656ccd2144cdd52d2c816507f412a5961dfb151e2eb3135862cfc",
+          "guid": "4e128686abb2e3845a582e5c921a8b56",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Slab_Ruberoid/T_RSG_Slab_Ruberoid_MAS.png",
+          "size": 3545270,
+          "sha256": "f87d2ecd42b8e777f907b611bf4944dfdce5ad29dfaece5d2124187da22e3da3",
+          "guid": "52c4b7d09be91b74e9696919bb15c7c8",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Slab_Ruberoid/T_RSG_Slab_Ruberoid_N.png",
+          "size": 9328328,
+          "sha256": "94e7286e5ee56215646a49ddbb00ebef21dc65ea16f825a305fa7aad00b70660",
+          "guid": "cbfe6f6820535c7479c9204d61e075e3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/SodaCan/T_RSG_SodaCan_BC.png",
+          "size": 238807,
+          "sha256": "06eef77cab989c5da20fda52f55ee6909711c8b681bf61d31a2b55e00ce879af",
+          "guid": "a4e5b4921771d5844a91cf46943fad2d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/SodaCan/T_RSG_SodaCan_MAS.png",
+          "size": 275654,
+          "sha256": "40c50102c3f7410add95f211a3d9314183f5a7b9612237831ea56e5eda9f2977",
+          "guid": "dd2ed7f59cf15274faee9da49e6a37ab",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/SodaCan/T_RSG_SodaCan_N.png",
+          "size": 193789,
+          "sha256": "99b78730ef9b7386a8edcd0faaaad982613032f0580275538f6b7c308c4db6b0",
+          "guid": "6ab061fe6ddddd7419ddc733561ab59f",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Column/T_RSG_Wall_Column_BC.png",
+          "size": 5342502,
+          "sha256": "f83913ef7b8bd2aae295cc4520b665dadb469cf464b8b81bbe5b8d1e45edd9bd",
+          "guid": "cb538d71700144646b006a90c5c1974e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Column/T_RSG_Wall_Column_MAS.png",
+          "size": 3363561,
+          "sha256": "7f723606ee0e1e70eb13b5cb684186abc46ca3ce9ea6c032e3e1629ec5c559ae",
+          "guid": "2004de56916bc4249a164047f7b9f051",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Column/T_RSG_Wall_Column_N.png",
+          "size": 2253255,
+          "sha256": "87f526049b5720e6e15fa3d123ccd05b61982e452236f593bb4a25a2a95fd26e",
+          "guid": "0bff07286e0bd374d803b5d084450ed9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Door/T_RSG_Wall_Door_BC.png",
+          "size": 4715428,
+          "sha256": "97c49b427ed5a7b812103970adc7643fec2c28648cd40b79e04f428359229a1d",
+          "guid": "79f3e89b17392d3499a7e82faef0282f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Door/T_RSG_Wall_Door_MAS.png",
+          "size": 3095213,
+          "sha256": "144efb2b0896679556a6652103517d259722a3a9744870d030d6755f6372b104",
+          "guid": "f68c0a98a8c85cd4c88ff14e32b690ab",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Door/T_RSG_Wall_Door_N.png",
+          "size": 2954068,
+          "sha256": "916fd7a79b47fd965290b82731b7dda1bc4c3969290b56c0c93cf2f69cf04de4",
+          "guid": "13583b45705aaa04c82e3a45340636d0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Gates/T_RSG_Wall_Gates_BC.png",
+          "size": 5117226,
+          "sha256": "33193d5628d2a8acdbc3f828c801f53dee5c929f33303e2343fb771a4084af62",
+          "guid": "ac339c6c052a4a8419d928ac1d6792af",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Gates/T_RSG_Wall_Gates_MAS.png",
+          "size": 5454556,
+          "sha256": "f71aef9acee41955da9fa334b7688ee275a7476314a2b6c4b09c45cb14f24225",
+          "guid": "69bbc668ab0277342b4685c9445915eb",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Gates/T_RSG_Wall_Gates_N.png",
+          "size": 2768705,
+          "sha256": "ee892482dfab787d8ca3b2b34453f6a6ba1f7682fff636498c4bcd2dc18a305f",
+          "guid": "08de10ad24126de4b9d5fc70715bc9c5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Straight/T_RSG_Wall_Straight_BC.png",
+          "size": 5122276,
+          "sha256": "3ad9b5da61bb6087ab78d9af80e497c9dc7e2b93e8e90464a59631a58fec8817",
+          "guid": "0f2323a76ee83734bb1b1ef574e69884",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Straight/T_RSG_Wall_Straight_MAS.png",
+          "size": 2704642,
+          "sha256": "0c615366d868181a252ec430d8933c9cb198995fe805aab51769544b6fbdcad5",
+          "guid": "e272ce42f623d0d409aa060985dd5f77",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Straight/T_RSG_Wall_Straight_N.png",
+          "size": 2204155,
+          "sha256": "52a36fd67a049c8ec95b8fc730e6ac1cc77a6b51d56236d969787fa1007e9aec",
+          "guid": "0e39446329ab6a14880db9eca4b69f63",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_TopCube/T_RSG_Wall_TopCube_BC.png",
+          "size": 4530838,
+          "sha256": "098be6b0d4dc1fdcd9e276e4834719c46aacd0d3d48be6a1f7d0d01f072d0b3a",
+          "guid": "220d45d130de91d4bb0645ad45fe8a87",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_TopCube/T_RSG_Wall_TopCube_MAS.png",
+          "size": 2734603,
+          "sha256": "38e96b6d7f4568de4cd9ffb09dc94c2cec267c6e6c6e179c0d34ed732aa4cd5b",
+          "guid": "cf67d316eb2b97346966808bf3061be2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_TopCube/T_RSG_Wall_TopCube_N.png",
+          "size": 7193145,
+          "sha256": "b50b5b4adc59d416f5d7fa861499ef8e72ad23b2da8b0143f84c0ab47fb1dfe4",
+          "guid": "022e87c6bf0cf3447add96bd4c256659",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_TopStraight/T_RSG_Wall_TopStraight_BC.png",
+          "size": 4605585,
+          "sha256": "20aa8e6368efc691d5a7acf6188163ba3f92871cf7bef3bdc8efe78ff5429113",
+          "guid": "30103f4993d0d104898831b37d79c225",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_TopStraight/T_RSG_Wall_TopStraight_MAS.png",
+          "size": 2882264,
+          "sha256": "7cd01fbf3a1130c7bb0dd3e25169c5b7ae82432c5c74f245851049a355a7a1c9",
+          "guid": "6245f82c63cc2de44b504531bff140b0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_TopStraight/T_RSG_Wall_TopStraight_N.png",
+          "size": 7680180,
+          "sha256": "c5ebf20fbefe9ff75cc1a9d96a6ed3e4ff33ad6bdf3bf8f9a9389f18b12f03af",
+          "guid": "5d94272da958b0541b71a854145ffeed",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Window/T_RSG_Wall_Window_BC.png",
+          "size": 3645167,
+          "sha256": "27363de23e30ca6b3785ee13e789051ad74433e423cd7ba1117b9f3fc9dc8879",
+          "guid": "6a4afbdbd743895489cb5058dacec9e2",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Window/T_RSG_Wall_Window_MAS.png",
+          "size": 2145478,
+          "sha256": "748f5bfaa3c17c6a8926c4509163a81fb9918d8a8e33ccaced7d0df9e6068b79",
+          "guid": "3c806d96b5b0f064bad506fcbe6a766b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/Wall_Window/T_RSG_Wall_Window_N.png",
+          "size": 1978992,
+          "sha256": "cfbccb920070dd2ee3a44d4f49034b2f74a72beabed2a9a61b85daa2ae7aca6e",
+          "guid": "f38bdfe53854ad4499fdf38c4a8e7221",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/WaterBottle/T_RSG_WaterBottle_BC.png",
+          "size": 116738,
+          "sha256": "75cd79548dc0f7e00896a3ce98d6b7b07e182080bde7581cec5204664eb6f687",
+          "guid": "f4a2d58dfcc6c7a409203dcb8ec3cbb6",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/WaterBottle/T_RSG_WaterBottle_MAS.png",
+          "size": 132124,
+          "sha256": "38ba4214d3f3b4a69bf3ce6f36668abdb53516cfa7f14216940cf32eb392d891",
+          "guid": "b93c19c95208d894b913356d183bb643",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/RetroStyleGames/GasStation/Textures/WaterBottle/T_RSG_WaterBottle_N.png",
+          "size": 192085,
+          "sha256": "7f086a5b0573d56dc21c7a1b30af236b693203a349accb380252e63bfa817dc0",
+          "guid": "bc92c3ab18adc6749b96ea8c545b2b25",
+          "referencedByProject": true
+        }
+      ]
+    }
+  ]
+}
