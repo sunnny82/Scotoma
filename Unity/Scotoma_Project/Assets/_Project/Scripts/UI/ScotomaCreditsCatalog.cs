@@ -61,7 +61,7 @@ namespace Scotoma.UI
                 "- RetroStyle Games: Gas & Dash FREE (Unity Asset Store EULA),\n" +
                 "  Turnstile Fare Gate / Subway Vending Machine (Fab License).\n" +
                 "- Factory props: Electrical shield (Unity Asset Store EULA).\n" +
-                "- Wyreframe: Medical Trolley (CGTrader Royalty Free License, NoAI).\n\n" +
+                "- DNK_DEV: PBR - Hospital Horror Pack. Free v1.2 (Unity Asset Store EULA, ID 80117).\n\n" +
                 "============================================================\n" +
                 "3. FONT SOFTWARE — SIL OPEN FONT LICENSE VERSION 1.1\n" +
                 "============================================================\n\n" +
