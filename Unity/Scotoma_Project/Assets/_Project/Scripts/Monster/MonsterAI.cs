@@ -449,20 +449,11 @@ namespace Scotoma.Monster
         private void OnEnable()
         {
             ScotomaUserSettings.OnSettingsChanged += HandleUserSettingsChanged;
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.OnKeycardCountChanged += ApplyEscalation;
-                ApplyEscalation(GameManager.Instance.CollectedKeycards);
-            }
         }
 
         private void OnDisable()
         {
             ScotomaUserSettings.OnSettingsChanged -= HandleUserSettingsChanged;
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.OnKeycardCountChanged -= ApplyEscalation;
-            }
         }
 
         public void ApplyEscalation(int keycardCount)
@@ -495,11 +486,6 @@ namespace Scotoma.Monster
             }
 
             if (currentState == MonsterState.Defeated)
-            {
-                return;
-            }
-
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
             {
                 return;
             }
@@ -1059,15 +1045,10 @@ namespace Scotoma.Monster
                                         ((currentVisionZone != MonsterVisionZone.SideVision) ||
                                         (currentDistanceToPlayer <= proximityContactRadius && sideExposureTimer < detectionReactionDelay));
 
-                // 단일 사망 상태 머신 보장: 시나리오 컨트롤러(OnPlayerCaught 구독자)가 있으면
-                // 레거시 GameManager.TriggerGameOver()를 중복 호출하지 않아 이중 상태 충돌을 차단
+                // 단일 사망 상태 머신: 시나리오 컨트롤러(OnPlayerCaught 구독자) 우선, 단독 테스트 시 PauseAndOptionsUI GameOver
                 if (OnPlayerCaught != null)
                 {
                     OnPlayerCaught.Invoke();
-                }
-                else if (GameManager.Instance != null)
-                {
-                    GameManager.Instance.TriggerGameOver();
                 }
                 else
                 {

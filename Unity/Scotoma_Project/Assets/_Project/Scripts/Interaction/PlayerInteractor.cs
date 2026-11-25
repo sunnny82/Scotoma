@@ -84,14 +84,6 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
-            {
-                ClearTarget();
-                hasForwardSurfaceHit = false;
-                forwardSurfaceDistance = float.MaxValue;
-                return;
-            }
-
             if (playerController != null && playerController.IsBlinking)
             {
                 CancelHold();

@@ -356,16 +356,7 @@ namespace Scotoma.Core
         {
             if (HasExistingClueWithId(data.DocumentId)) return;
 
-            GameObject foundProp = null;
-            if (candidatePropNames != null)
-            {
-                for (int i = 0; i < candidatePropNames.Length; i++)
-                {
-                    if (string.IsNullOrEmpty(candidatePropNames[i])) continue;
-                    foundProp = GameObject.Find(candidatePropNames[i]);
-                    if (foundProp != null) break;
-                }
-            }
+            GameObject foundProp = FloorSceneMarkerRegistry.ResolveFirstObject(candidatePropNames);
 
             if (foundProp != null)
             {
@@ -400,7 +391,7 @@ namespace Scotoma.Core
         private void BindDocumentToProp(string propName, Vector3 fallbackPos, ClueDocumentData data)
         {
             if (HasExistingClueWithId(data.DocumentId)) return;
-            GameObject existingProp = !string.IsNullOrEmpty(propName) ? GameObject.Find(propName) : null;
+            GameObject existingProp = !string.IsNullOrEmpty(propName) ? FloorSceneMarkerRegistry.ResolveObject(propName) : null;
             Vector3 worldPos = existingProp != null ? existingProp.transform.position : fallbackPos;
             SpawnClueNodeAt(worldPos, data, false);
         }
@@ -414,16 +405,7 @@ namespace Scotoma.Core
         {
             if (HasExistingClueWithId(data.DocumentId)) return;
 
-            GameObject foundProp = null;
-            if (candidatePropNames != null)
-            {
-                for (int i = 0; i < candidatePropNames.Length; i++)
-                {
-                    if (string.IsNullOrEmpty(candidatePropNames[i])) continue;
-                    foundProp = GameObject.Find(candidatePropNames[i]);
-                    if (foundProp != null) break;
-                }
-            }
+            GameObject foundProp = FloorSceneMarkerRegistry.ResolveFirstObject(candidatePropNames);
 
             Vector3 worldPos = fallbackPos;
             if (foundProp != null)

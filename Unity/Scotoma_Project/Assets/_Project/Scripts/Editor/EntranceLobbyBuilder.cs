@@ -175,7 +175,6 @@ namespace Scotoma.EditorScripts
             serializedMovement.FindProperty("cameraTransform").objectReferenceValue = camera.transform;
             serializedMovement.FindProperty("playerCamera").objectReferenceValue = camera;
             serializedMovement.ApplyModifiedPropertiesWithoutUndo();
-            player.AddComponent<MapWalkthroughControls>();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException("Could not save Entrance_Lobby.");
