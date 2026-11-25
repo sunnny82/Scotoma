@@ -163,6 +163,9 @@ namespace Scotoma.Player
         public float DizzinessRemaining => dizzinessTimer;
         public bool IsInjured => isInjured;
         public float InjuryRemaining => injuryRemainingTimer;
+        public bool IsMotionReductionActive => ScotomaUserSettings.ReduceMotionSickness;
+        public float ActiveChromaticAberrationIntensity => runtimeChromaticAberration != null ? runtimeChromaticAberration.intensity.value : 0.0f;
+        public float ActiveLensDistortionIntensity => runtimeLensDistortion != null ? runtimeLensDistortion.intensity.value : 0.0f;
 
         // 기존 호환 프로퍼티
         public float EyeStrain => currentEyeStrain;
@@ -1004,7 +1007,9 @@ namespace Scotoma.Player
 
             currentDizzinessIntensity = Mathf.MoveTowards(currentDizzinessIntensity, targetDizziness, Time.deltaTime * 3.5f);
 
-            // 1. 카메라 회전(Pitch/Roll) 및 호흡곤란/절뚝거림 연출
+            // 1. 카메라 회전(Pitch/Roll) 및 호흡곤란/절뚝거림 연출 (G3-06 멀미 완화 토글 연동)
+            bool reduceMotion = ScotomaUserSettings.ReduceMotionSickness;
+            float motionScale = reduceMotion ? 0.15f : 1.0f;
             float extraPitch = 0.0f;
             float extraRoll = 0.0f;
 
@@ -1013,16 +1018,16 @@ namespace Scotoma.Player
                 // 거친 호흡과 현기증으로 인한 비대칭 카메라 울렁임
                 float breathWave = Mathf.Sin(Time.time * 5.2f);
                 float swayWave = Mathf.Cos(Time.time * 3.4f);
-                extraPitch += breathWave * maxDizzyPitchSway * currentDizzinessIntensity;
-                extraRoll += swayWave * maxDizzyRollAngle * currentDizzinessIntensity;
+                extraPitch += breathWave * maxDizzyPitchSway * currentDizzinessIntensity * motionScale;
+                extraRoll += swayWave * maxDizzyRollAngle * currentDizzinessIntensity * motionScale;
             }
 
             if (legStiffnessTimer > 0.0f && legStiffnessFeedbackDuration > 0.01f)
             {
                 // 점프 불가 상태에서 Space 입력 시 다리가 굳어 내려앉는 충격 피드백
                 float stiffPulse = Mathf.Sin((1.0f - (legStiffnessTimer / legStiffnessFeedbackDuration)) * Mathf.PI);
-                extraPitch += stiffPulse * 3.2f;
-                extraRoll += stiffPulse * 1.4f;
+                extraPitch += stiffPulse * 3.2f * motionScale;
+                extraRoll += stiffPulse * 1.4f * motionScale;
             }
 
             // 착지 순간 무릎 쿠션 반동(카메라 높이 침강 및 시선 미세 끄덕임) 보간
@@ -1060,7 +1065,7 @@ namespace Scotoma.Player
             if (mutationStage != PlayerMutationStage.Stage0_Normal && headBobTimer > 0.0f && !IsCrouchingInternal())
             {
                 // 3F/4F 변이 상태에서 걸을 때 미세하게 절뚝거리는 비대칭 걸음걸이(Limp) 연출
-                float limpFactor = mutationStage == PlayerMutationStage.Stage2_ShortSprintFatigue ? 0.85f : 0.45f;
+                float limpFactor = (mutationStage == PlayerMutationStage.Stage2_ShortSprintFatigue ? 0.85f : 0.45f) * motionScale;
                 extraRoll += Mathf.Sin(headBobTimer * 0.5f) * limpFactor;
                 extraPitch += Mathf.Abs(Mathf.Cos(headBobTimer * 0.5f)) * (limpFactor * 0.6f);
             }
@@ -1074,16 +1079,17 @@ namespace Scotoma.Player
                 float targetFOV = defaultFOV;
                 if (firstEncounterZoomTimer > 0.0f)
                 {
-                    targetFOV = focusMinFOV;
+                    targetFOV = reduceMotion ? Mathf.Lerp(defaultFOV, focusMinFOV, 0.35f) : focusMinFOV;
                 }
                 else if (currentDizzinessIntensity > 0.05f)
                 {
-                    float pulse = Mathf.Sin(Time.time * 7.5f) * 1.6f * currentDizzinessIntensity;
-                    targetFOV = Mathf.Lerp(defaultFOV, dizzyMinFOV, currentDizzinessIntensity) + pulse;
+                    float pulse = reduceMotion ? 0.0f : (Mathf.Sin(Time.time * 7.5f) * 1.6f * currentDizzinessIntensity);
+                    float fovStrength = reduceMotion ? (currentDizzinessIntensity * 0.22f) : currentDizzinessIntensity;
+                    targetFOV = Mathf.Lerp(defaultFOV, dizzyMinFOV, fovStrength) + pulse;
                 }
                 else if (isSprinting)
                 {
-                    targetFOV = defaultFOV + sprintFOVBoost;
+                    targetFOV = defaultFOV + (reduceMotion ? sprintFOVBoost * 0.35f : sprintFOVBoost);
                 }
 
                 if (Mathf.Abs(playerCamera.fieldOfView - targetFOV) > 0.01f)
@@ -1161,15 +1167,21 @@ namespace Scotoma.Player
 
             runtimeDizzinessVolume.weight = clamped;
 
-            float heartPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 8.0f);
+            bool reduceMotion = ScotomaUserSettings.ReduceMotionSickness;
+            float heartPulse = reduceMotion ? 0.0f : (0.5f + 0.5f * Mathf.Sin(Time.time * 8.0f));
             if (runtimeVignette != null)
             {
                 runtimeVignette.intensity.value = Mathf.Lerp(0.32f, 0.58f, clamped) + (heartPulse * 0.06f * clamped);
             }
 
+            if (runtimeChromaticAberration != null)
+            {
+                runtimeChromaticAberration.intensity.value = reduceMotion ? 0.0f : 0.75f;
+            }
+
             if (runtimeLensDistortion != null)
             {
-                float wave = Mathf.Sin(Time.time * 4.2f) * -0.22f * clamped;
+                float wave = reduceMotion ? 0.0f : (Mathf.Sin(Time.time * 4.2f) * -0.22f * clamped);
                 runtimeLensDistortion.intensity.value = wave;
             }
         }

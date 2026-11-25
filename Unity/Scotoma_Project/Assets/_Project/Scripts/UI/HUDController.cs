@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Player;
 using Scotoma.Gaze;
@@ -127,10 +128,40 @@ namespace Scotoma.UI
         private const float MonologueFadeInSeconds = 0.40f;
         private const float MonologueFadeOutSeconds = 0.70f;
 
+        // G3-06 접근성 환경음 자막(CC) 고정 슬롯 (0-GC)
+        private struct ClosedCaptionSlot
+        {
+            public string Text;
+            public float ExpireUnscaledTime;
+        }
+        private const int MaxClosedCaptionSlots = 3;
+        private readonly ClosedCaptionSlot[] closedCaptionSlots = new ClosedCaptionSlot[MaxClosedCaptionSlots];
+        private readonly System.Text.StringBuilder closedCaptionBuilder = new System.Text.StringBuilder(160);
+        private GameObject runtimeClosedCaptionContainer;
+        private Text runtimeClosedCaptionText;
+        private CanvasGroup runtimeClosedCaptionGroup;
+        private string latestClosedCaptionText = string.Empty;
+        private int activeClosedCaptionCount = 0;
+
+        // G1-06 초반 3분 비침습 조작 온보딩 가이드 (1F 로비)
+        private GameObject runtimeOnboardingContainer;
+        private Text runtimeOnboardingTitleText;
+        private Text runtimeOnboardingBodyText;
+        private CanvasGroup runtimeOnboardingGroup;
+        private int onboardingStepIndex = -1;
+        private float onboardingStepElapsed = 0.0f;
+        private Vector3 onboardingStartPos;
+        private bool onboardingCompletedForSession = false;
+
         public bool IsMonologueActive => monologueActive;
         public string CurrentMonologueText => currentMonologueLine;
         public int QueuedMonologueCount => monologueQueue.Count;
         public float CurrentMonologueHoldDuration => monologueHoldDuration;
+        public int ActiveClosedCaptionCount => activeClosedCaptionCount;
+        public string LatestClosedCaptionText => latestClosedCaptionText;
+        public bool IsOnboardingActive => runtimeOnboardingContainer != null && runtimeOnboardingContainer.activeSelf && onboardingStepIndex >= 0 && onboardingStepIndex < 4;
+        public int CurrentOnboardingStepIndex => onboardingStepIndex;
+        public string CurrentOnboardingText => runtimeOnboardingBodyText != null ? runtimeOnboardingBodyText.text : string.Empty;
 
         // 레거시 GC 최적화 캐시 변수
         private int lastDisplayedStrain = -1;
@@ -241,7 +272,43 @@ namespace Scotoma.UI
             InitializeAdaptiveReticleGraphics();
             InitializeRuntimeMonologueSubtitle();
             InitializeRuntimeContextPrompt();
+            InitializeRuntimeClosedCaptions();
+            InitializeRuntimeOnboardingGuide();
+            ApplyAccessibilitySettings();
             ApplyImmersiveNoHudVisibility();
+        }
+
+        private void OnEnable()
+        {
+            ScotomaUserSettings.OnSettingsChanged += ApplyAccessibilitySettings;
+            ScotomaAudioManager.OnCaptionableSfxPlayed += NotifyAudioCaption;
+        }
+
+        private void OnDisable()
+        {
+            ScotomaUserSettings.OnSettingsChanged -= ApplyAccessibilitySettings;
+            ScotomaAudioManager.OnCaptionableSfxPlayed -= NotifyAudioCaption;
+        }
+
+        private void ApplyAccessibilitySettings()
+        {
+            ScotomaUserSettings.GetAccessibleSemanticColors(out Color avail, out _, out Color locked);
+            availableReticleColor = avail;
+            lockedReticleColor = locked;
+
+            if (!ScotomaUserSettings.ClosedCaptionsEnabled && runtimeClosedCaptionContainer != null)
+            {
+                ClearClosedCaptions();
+            }
+
+            if (!ScotomaUserSettings.OnboardingHintsEnabled && runtimeOnboardingContainer != null)
+            {
+                runtimeOnboardingContainer.SetActive(false);
+            }
+            else if (onboardingStepIndex >= 0 && onboardingStepIndex < 4)
+            {
+                RefreshOnboardingStepText();
+            }
         }
 
         private Camera ResolveCachedCamera()
@@ -293,6 +360,8 @@ namespace Scotoma.UI
             UpdateAdaptiveCenterReticle();
             UpdateRuntimeContextPrompt();
             UpdateMonologueFade();
+            UpdateClosedCaptions();
+            UpdateOnboardingGuide();
 
             if (!useImmersiveNoHud)
             {
@@ -576,7 +645,8 @@ namespace Scotoma.UI
         {
             if (runtimeContextPromptText == null || runtimeContextPromptGroup == null) return;
 
-            bool allowPrompt = Cursor.lockState == CursorLockMode.Locked &&
+            bool allowPrompt = ScotomaUserSettings.ShowContextPrompts &&
+                               Cursor.lockState == CursorLockMode.Locked &&
                                !DocumentReaderUI.IsReading &&
                                !PauseAndOptionsUI.IsOpen &&
                                !BreakerPuzzleUI.IsOpen;
@@ -621,15 +691,390 @@ namespace Scotoma.UI
                 runtimeContextPromptText.gameObject.SetActive(true);
             }
 
-            if (!string.Equals(lastRuntimeContextPrompt, prompt, System.StringComparison.Ordinal))
+            string displayPrompt = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off
+                ? (available ? "[○] " + prompt : "[✕] " + prompt)
+                : prompt;
+
+            if (!string.Equals(lastRuntimeContextPrompt, displayPrompt, System.StringComparison.Ordinal))
             {
-                lastRuntimeContextPrompt = prompt;
-                runtimeContextPromptText.text = prompt;
+                lastRuntimeContextPrompt = displayPrompt;
+                runtimeContextPromptText.text = displayPrompt;
             }
 
             runtimeContextPromptText.color = available ? availableReticleColor : lockedReticleColor;
             runtimeContextPromptGroup.alpha = Mathf.MoveTowards(runtimeContextPromptGroup.alpha, 1.0f, Time.unscaledDeltaTime * 14.0f);
         }
+
+        #region G3-06 Closed Captions (CC) & G1-06 Progressive Onboarding Guide
+
+        private void InitializeRuntimeClosedCaptions()
+        {
+            if (!Application.isPlaying || runtimeClosedCaptionText != null) return;
+
+            Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
+            runtimeClosedCaptionContainer = new GameObject("Runtime_ClosedCaptions_Panel");
+            runtimeClosedCaptionContainer.transform.SetParent(parentTransform, false);
+
+            RectTransform rt = runtimeClosedCaptionContainer.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.0f);
+            rt.anchorMax = new Vector2(0.5f, 0.0f);
+            rt.pivot = new Vector2(0.5f, 0.0f);
+            rt.anchoredPosition = new Vector2(0.0f, 152.0f);
+            rt.sizeDelta = new Vector2(760.0f, 92.0f);
+
+            runtimeClosedCaptionGroup = runtimeClosedCaptionContainer.AddComponent<CanvasGroup>();
+            runtimeClosedCaptionGroup.alpha = 0.0f;
+            runtimeClosedCaptionGroup.blocksRaycasts = false;
+            runtimeClosedCaptionGroup.interactable = false;
+
+            Image bg = runtimeClosedCaptionContainer.AddComponent<Image>();
+            bg.color = new Color(0.03f, 0.04f, 0.05f, 0.72f);
+            bg.raycastTarget = false;
+
+            GameObject txtObj = new GameObject("ClosedCaptionsText");
+            txtObj.transform.SetParent(runtimeClosedCaptionContainer.transform, false);
+            RectTransform trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(16.0f, 6.0f);
+            trt.offsetMax = new Vector2(-16.0f, -6.0f);
+
+            runtimeClosedCaptionText = txtObj.AddComponent<Text>();
+            runtimeClosedCaptionText.raycastTarget = false;
+            runtimeClosedCaptionText.alignment = TextAnchor.MiddleCenter;
+            runtimeClosedCaptionText.fontSize = 18;
+            runtimeClosedCaptionText.fontStyle = FontStyle.Bold;
+            runtimeClosedCaptionText.lineSpacing = 1.18f;
+            runtimeClosedCaptionText.color = new Color(0.95f, 0.96f, 0.84f, 1.0f);
+            runtimeClosedCaptionText.font = ScotomaUiTheme.GetTerminalFont(false);
+            runtimeClosedCaptionText.text = string.Empty;
+
+            runtimeClosedCaptionContainer.SetActive(false);
+        }
+
+        public void NotifyAudioCaption(ScotomaSfxId sfxId, Vector3 worldPosition, bool isSpatial3D)
+        {
+            if (!ScotomaUserSettings.ClosedCaptionsEnabled) return;
+            string baseLabel = ResolveClosedCaptionLabel(sfxId);
+            if (string.IsNullOrEmpty(baseLabel)) return;
+
+            string line = baseLabel;
+            if (isSpatial3D)
+            {
+                Camera cam = ResolveCachedCamera();
+                if (cam != null)
+                {
+                    Vector3 toSound = worldPosition - cam.transform.position;
+                    toSound.y = 0.0f;
+                    if (toSound.sqrMagnitude > 0.25f)
+                    {
+                        Vector3 dir = toSound.normalized;
+                        Vector3 right = cam.transform.right;
+                        right.y = 0.0f;
+                        Vector3 forward = cam.transform.forward;
+                        forward.y = 0.0f;
+                        float dotRight = Vector3.Dot(right.normalized, dir);
+                        float dotForward = Vector3.Dot(forward.normalized, dir);
+                        if (dotRight < -0.35f) line = "◀ " + baseLabel;
+                        else if (dotRight > 0.35f) line = baseLabel + " ▶";
+                        else if (dotForward < -0.35f) line = "▼ " + baseLabel + " (후방)";
+                        else line = "▲ " + baseLabel;
+                    }
+                }
+            }
+
+            float expireAt = Time.unscaledTime + 3.2f;
+            // 동일 텍스트 갱신 우선
+            for (int i = 0; i < MaxClosedCaptionSlots; i++)
+            {
+                if (closedCaptionSlots[i].ExpireUnscaledTime > Time.unscaledTime &&
+                    string.Equals(closedCaptionSlots[i].Text, line, System.StringComparison.Ordinal))
+                {
+                    closedCaptionSlots[i].ExpireUnscaledTime = expireAt;
+                    RebuildClosedCaptionDisplay();
+                    return;
+                }
+            }
+
+            // 빈 슬롯 우선, 없으면 가장 오래된 슬롯 덮어쓰기
+            int targetIdx = 0;
+            float oldest = float.MaxValue;
+            for (int i = 0; i < MaxClosedCaptionSlots; i++)
+            {
+                if (closedCaptionSlots[i].ExpireUnscaledTime <= Time.unscaledTime)
+                {
+                    targetIdx = i;
+                    break;
+                }
+                if (closedCaptionSlots[i].ExpireUnscaledTime < oldest)
+                {
+                    oldest = closedCaptionSlots[i].ExpireUnscaledTime;
+                    targetIdx = i;
+                }
+            }
+
+            closedCaptionSlots[targetIdx].Text = line;
+            closedCaptionSlots[targetIdx].ExpireUnscaledTime = expireAt;
+            latestClosedCaptionText = line;
+            RebuildClosedCaptionDisplay();
+        }
+
+        private static string ResolveClosedCaptionLabel(ScotomaSfxId sfxId)
+        {
+            switch (sfxId)
+            {
+                case ScotomaSfxId.MonsterFootstep: return "[변이체 발소리]";
+                case ScotomaSfxId.MonsterBreath: return "[변이체 거친 호흡]";
+                case ScotomaSfxId.FirstEncounterStinger: return "[날카로운 변이체 조우음]";
+                case ScotomaSfxId.PowerDownBlackout: return "[시설 전력 차단 — 정전]";
+                case ScotomaSfxId.GeneratorStartup: return "[비상 발전기 가동음]";
+                case ScotomaSfxId.StairCollapse: return "[철제 계단 붕괴음]";
+                case ScotomaSfxId.ElectricSpark: return "[전기 스파크 파열음]";
+                case ScotomaSfxId.BreakerTrip: return "[차단기 과부하 트립]";
+                case ScotomaSfxId.DoorSlide: return "[전동문 개폐음]";
+                case ScotomaSfxId.TerminalDenied: return "[단말기 접근 거부음]";
+                case ScotomaSfxId.SyringeInjectDefeat: return "[괴사 주사 주입 — 변이체 무력화]";
+                case ScotomaSfxId.HeliTakeoff: return "[구조 헬기 로터 가속음]";
+                default: return null;
+            }
+        }
+
+        private void ClearClosedCaptions()
+        {
+            for (int i = 0; i < MaxClosedCaptionSlots; i++)
+            {
+                closedCaptionSlots[i].Text = null;
+                closedCaptionSlots[i].ExpireUnscaledTime = 0.0f;
+            }
+            activeClosedCaptionCount = 0;
+            if (runtimeClosedCaptionContainer != null) runtimeClosedCaptionContainer.SetActive(false);
+        }
+
+        private void RebuildClosedCaptionDisplay()
+        {
+            if (runtimeClosedCaptionText == null || runtimeClosedCaptionContainer == null) return;
+            float now = Time.unscaledTime;
+            closedCaptionBuilder.Clear();
+            int count = 0;
+            for (int i = 0; i < MaxClosedCaptionSlots; i++)
+            {
+                if (closedCaptionSlots[i].ExpireUnscaledTime > now && !string.IsNullOrEmpty(closedCaptionSlots[i].Text))
+                {
+                    if (count > 0) closedCaptionBuilder.Append('\n');
+                    closedCaptionBuilder.Append(closedCaptionSlots[i].Text);
+                    count++;
+                }
+            }
+
+            activeClosedCaptionCount = count;
+            if (count == 0)
+            {
+                runtimeClosedCaptionContainer.SetActive(false);
+                if (runtimeClosedCaptionGroup != null) runtimeClosedCaptionGroup.alpha = 0.0f;
+                return;
+            }
+
+            runtimeClosedCaptionText.text = closedCaptionBuilder.ToString();
+            if (!runtimeClosedCaptionContainer.activeSelf)
+            {
+                runtimeClosedCaptionContainer.SetActive(true);
+            }
+            if (runtimeClosedCaptionGroup != null)
+            {
+                runtimeClosedCaptionGroup.alpha = 1.0f;
+            }
+        }
+
+        private void UpdateClosedCaptions()
+        {
+            if (activeClosedCaptionCount == 0) return;
+            if (!ScotomaUserSettings.ClosedCaptionsEnabled)
+            {
+                ClearClosedCaptions();
+                return;
+            }
+
+            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen;
+            if (runtimeClosedCaptionContainer != null && runtimeClosedCaptionContainer.activeSelf == overlayBlocking)
+            {
+                runtimeClosedCaptionContainer.SetActive(!overlayBlocking);
+            }
+            if (overlayBlocking) return;
+
+            float now = Time.unscaledTime;
+            bool dirty = false;
+            for (int i = 0; i < MaxClosedCaptionSlots; i++)
+            {
+                if (!string.IsNullOrEmpty(closedCaptionSlots[i].Text) && closedCaptionSlots[i].ExpireUnscaledTime <= now)
+                {
+                    closedCaptionSlots[i].Text = null;
+                    dirty = true;
+                }
+            }
+            if (dirty)
+            {
+                RebuildClosedCaptionDisplay();
+            }
+        }
+
+        private void InitializeRuntimeOnboardingGuide()
+        {
+            if (!Application.isPlaying || runtimeOnboardingContainer != null) return;
+            if (gameObject.scene.name != "Entrance_Lobby") return;
+            if (!ScotomaUserSettings.OnboardingHintsEnabled) return;
+
+            Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
+            runtimeOnboardingContainer = new GameObject("Runtime_Onboarding_Guide");
+            runtimeOnboardingContainer.transform.SetParent(parentTransform, false);
+
+            RectTransform rt = runtimeOnboardingContainer.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.0f, 1.0f);
+            rt.anchorMax = new Vector2(0.0f, 1.0f);
+            rt.pivot = new Vector2(0.0f, 1.0f);
+            rt.anchoredPosition = new Vector2(36.0f, -34.0f);
+            rt.sizeDelta = new Vector2(460.0f, 92.0f);
+
+            runtimeOnboardingGroup = runtimeOnboardingContainer.AddComponent<CanvasGroup>();
+            runtimeOnboardingGroup.alpha = 0.0f;
+            runtimeOnboardingGroup.blocksRaycasts = false;
+            runtimeOnboardingGroup.interactable = false;
+
+            Image bg = runtimeOnboardingContainer.AddComponent<Image>();
+            bg.color = new Color(0.04f, 0.06f, 0.08f, 0.78f);
+            bg.raycastTarget = false;
+
+            Outline outline = runtimeOnboardingContainer.AddComponent<Outline>();
+            outline.effectColor = new Color(0.26f, 0.68f, 0.66f, 0.55f);
+            outline.effectDistance = new Vector2(1.0f, -1.0f);
+
+            GameObject titleObj = new GameObject("OnboardingTitle");
+            titleObj.transform.SetParent(runtimeOnboardingContainer.transform, false);
+            RectTransform titleRt = titleObj.AddComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0.0f, 1.0f);
+            titleRt.anchorMax = new Vector2(1.0f, 1.0f);
+            titleRt.pivot = new Vector2(0.5f, 1.0f);
+            titleRt.offsetMin = new Vector2(16.0f, -32.0f);
+            titleRt.offsetMax = new Vector2(-16.0f, -8.0f);
+            runtimeOnboardingTitleText = titleObj.AddComponent<Text>();
+            runtimeOnboardingTitleText.font = ScotomaUiTheme.GetTerminalFont(true);
+            runtimeOnboardingTitleText.fontSize = 14;
+            runtimeOnboardingTitleText.fontStyle = FontStyle.Bold;
+            runtimeOnboardingTitleText.color = new Color(0.45f, 0.88f, 0.84f, 1.0f);
+            runtimeOnboardingTitleText.alignment = TextAnchor.MiddleLeft;
+            runtimeOnboardingTitleText.raycastTarget = false;
+
+            GameObject bodyObj = new GameObject("OnboardingBody");
+            bodyObj.transform.SetParent(runtimeOnboardingContainer.transform, false);
+            RectTransform bodyRt = bodyObj.AddComponent<RectTransform>();
+            bodyRt.anchorMin = new Vector2(0.0f, 0.0f);
+            bodyRt.anchorMax = new Vector2(1.0f, 1.0f);
+            bodyRt.offsetMin = new Vector2(16.0f, 10.0f);
+            bodyRt.offsetMax = new Vector2(-16.0f, -34.0f);
+            runtimeOnboardingBodyText = bodyObj.AddComponent<Text>();
+            runtimeOnboardingBodyText.font = ScotomaUiTheme.GetTerminalFont(false);
+            runtimeOnboardingBodyText.fontSize = 17;
+            runtimeOnboardingBodyText.fontStyle = FontStyle.Bold;
+            runtimeOnboardingBodyText.color = new Color(0.93f, 0.96f, 0.96f, 1.0f);
+            runtimeOnboardingBodyText.alignment = TextAnchor.MiddleLeft;
+            runtimeOnboardingBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            runtimeOnboardingBodyText.raycastTarget = false;
+
+            onboardingStartPos = player != null ? player.transform.position : Vector3.zero;
+            onboardingStepIndex = 0;
+            onboardingStepElapsed = 0.0f;
+            RefreshOnboardingStepText();
+        }
+
+        private void RefreshOnboardingStepText()
+        {
+            if (runtimeOnboardingTitleText == null || runtimeOnboardingBodyText == null) return;
+            string sprintKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Sprint);
+            string flashKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Flashlight);
+            string interactKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Interact);
+            string crouchKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Crouch);
+
+            switch (onboardingStepIndex)
+            {
+                case 0:
+                    runtimeOnboardingTitleText.text = "조작 가이드  (1/4)  —  이동 · 시점";
+                    runtimeOnboardingBodyText.text = $"이동 [WASD]  ·  달리기 [{sprintKey}]  ·  시점 [마우스]";
+                    break;
+                case 1:
+                    runtimeOnboardingTitleText.text = "조작 가이드  (2/4)  —  전술 손전등";
+                    runtimeOnboardingBodyText.text = $"어두운 구역에서 손전등 켜기/끄기  [{flashKey}]";
+                    break;
+                case 2:
+                    runtimeOnboardingTitleText.text = "조작 가이드  (3/4)  —  탐색 · 상호작용";
+                    runtimeOnboardingBodyText.text = $"단서 서류 · 열쇠 · 단말기 조준 후  [{interactKey}]";
+                    break;
+                case 3:
+                    runtimeOnboardingTitleText.text = "조작 가이드  (4/4)  —  은신 · 일시정지";
+                    runtimeOnboardingBodyText.text = $"웅크리기 [{crouchKey}]  ·  일시정지 / 옵션 [ESC]";
+                    break;
+            }
+        }
+
+        private void UpdateOnboardingGuide()
+        {
+            if (runtimeOnboardingContainer == null || runtimeOnboardingGroup == null) return;
+            if (onboardingCompletedForSession || !ScotomaUserSettings.OnboardingHintsEnabled || onboardingStepIndex < 0 || onboardingStepIndex >= 4)
+            {
+                if (runtimeOnboardingContainer.activeSelf)
+                {
+                    runtimeOnboardingGroup.alpha = Mathf.MoveTowards(runtimeOnboardingGroup.alpha, 0.0f, Time.unscaledDeltaTime * 3.0f);
+                    if (runtimeOnboardingGroup.alpha <= 0.01f)
+                    {
+                        runtimeOnboardingContainer.SetActive(false);
+                    }
+                }
+                return;
+            }
+
+            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen;
+            if (overlayBlocking)
+            {
+                if (runtimeOnboardingContainer.activeSelf) runtimeOnboardingContainer.SetActive(false);
+                return;
+            }
+            if (!runtimeOnboardingContainer.activeSelf) runtimeOnboardingContainer.SetActive(true);
+
+            runtimeOnboardingGroup.alpha = Mathf.MoveTowards(runtimeOnboardingGroup.alpha, 1.0f, Time.unscaledDeltaTime * 3.5f);
+            onboardingStepElapsed += Time.deltaTime;
+
+            bool advance = false;
+            switch (onboardingStepIndex)
+            {
+                case 0:
+                    if (player != null && (player.transform.position - onboardingStartPos).sqrMagnitude >= 2.25f) advance = true;
+                    else if (onboardingStepElapsed >= 12.0f) advance = true;
+                    break;
+                case 1:
+                    if (ScotomaInput.FlashlightPressedThisFrame() || onboardingStepElapsed >= 12.0f) advance = true;
+                    break;
+                case 2:
+                    if (ScotomaInput.InteractPressedThisFrame() || (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.ReadDocumentCount > 0) || onboardingStepElapsed >= 14.0f) advance = true;
+                    break;
+                case 3:
+                    if (ScotomaInput.CrouchHeld() || onboardingStepElapsed >= 12.0f) advance = true;
+                    break;
+            }
+
+            if (advance)
+            {
+                onboardingStepIndex++;
+                onboardingStepElapsed = 0.0f;
+                if (onboardingStepIndex >= 4)
+                {
+                    onboardingCompletedForSession = true;
+                }
+                else
+                {
+                    RefreshOnboardingStepText();
+                }
+            }
+        }
+
+        #endregion
 
         /// <summary>
         /// 화면 하단 중앙에 시네마틱 독백 자막을 큐(Queue) 순차 재생으로 출력합니다.

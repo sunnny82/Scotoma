@@ -186,11 +186,21 @@ namespace Scotoma.UI
         private void OnEnable()
         {
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            ScotomaUserSettings.OnSettingsChanged += HandleSettingsChanged;
         }
 
         private void OnDisable()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+            ScotomaUserSettings.OnSettingsChanged -= HandleSettingsChanged;
+        }
+
+        private void HandleSettingsChanged()
+        {
+            if (isOpen && hasConfiguredPreset)
+            {
+                EvaluateAndRefresh(false);
+            }
         }
 
         private void OnDestroy()
@@ -386,6 +396,45 @@ namespace Scotoma.UI
 
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.BreakerToggle, worldPanelAnchor, 0.55f, 14.0f, 0.86f, 0.94f);
             EvaluateAndRefresh(false);
+            ConfigureGamepadFocusAndNavigation();
+        }
+
+        /// <summary>
+        /// 키보드/게임패드 전용 포커스 순회 및 초기 선택 보장 (G3-08).
+        /// </summary>
+        private void ConfigureGamepadFocusAndNavigation()
+        {
+            for (int i = 0; i < activeSwitchCount; i++)
+            {
+                Button btn = switchWidgets[i].Button;
+                if (btn == null) continue;
+                Navigation nav = new Navigation { mode = Navigation.Mode.Explicit };
+                if (i > 0) nav.selectOnLeft = switchWidgets[i - 1].Button;
+                if (i + 1 < activeSwitchCount) nav.selectOnRight = switchWidgets[i + 1].Button;
+                nav.selectOnDown = (i < activeSwitchCount - 1) ? resetButton : closeButton;
+                btn.navigation = nav;
+            }
+
+            if (resetButton != null)
+            {
+                Navigation rNav = new Navigation { mode = Navigation.Mode.Explicit };
+                rNav.selectOnUp = activeSwitchCount > 0 ? switchWidgets[0].Button : null;
+                rNav.selectOnRight = closeButton;
+                resetButton.navigation = rNav;
+            }
+
+            if (closeButton != null)
+            {
+                Navigation cNav = new Navigation { mode = Navigation.Mode.Explicit };
+                cNav.selectOnUp = activeSwitchCount > 0 ? switchWidgets[activeSwitchCount - 1].Button : null;
+                cNav.selectOnLeft = resetButton;
+                closeButton.navigation = cNav;
+            }
+
+            if (EventSystem.current != null && activeSwitchCount > 0 && switchWidgets[0].Button != null)
+            {
+                EventSystem.current.SetSelectedGameObject(switchWidgets[0].Button.gameObject);
+            }
         }
 
         public void ClosePuzzle()
@@ -622,51 +671,57 @@ namespace Scotoma.UI
 
         private void RefreshVisualState(string statusMessage, bool overloaded, bool solvedNow)
         {
+            bool useSymbols = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off;
+            ScotomaUserSettings.GetAccessibleSemanticColors(out Color accOk, out Color accWarn, out Color accDanger);
+            Color okColor = useSymbols ? accOk : new Color(0.20f, 0.92f, 0.46f, 1.0f);
+            Color warnColor = useSymbols ? accWarn : new Color(0.96f, 0.68f, 0.16f, 1.0f);
+            Color dangerColor = useSymbols ? accDanger : new Color(0.96f, 0.22f, 0.16f, 1.0f);
+
             if (panelBorderImage != null)
             {
                 panelBorderImage.color = solvedNow
-                    ? new Color(0.18f, 0.85f, 0.42f, 1.0f)
+                    ? okColor
                     : overloaded
-                        ? new Color(0.95f, 0.22f, 0.16f, 1.0f)
+                        ? dangerColor
                         : new Color(0.28f, 0.34f, 0.36f, 1.0f);
             }
 
             if (statusLampImage != null)
             {
                 statusLampImage.color = solvedNow
-                    ? new Color(0.18f, 0.96f, 0.42f, 1.0f)
+                    ? okColor
                     : overloaded
-                        ? new Color(1.0f, 0.20f, 0.14f, 1.0f)
+                        ? dangerColor
                         : currentLoadKw > 0
-                            ? new Color(0.95f, 0.66f, 0.16f, 1.0f)
-                            : new Color(0.88f, 0.22f, 0.18f, 1.0f);
+                            ? warnColor
+                            : dangerColor;
             }
 
             if (statusLampText != null)
             {
                 statusLampText.text = solvedNow
-                    ? "ONLINE"
+                    ? (useSymbols ? "✓ ONLINE" : "ONLINE")
                     : overloaded
-                        ? "OVERLOAD"
+                        ? (useSymbols ? "▲ OVERLOAD" : "OVERLOAD")
                         : currentLoadKw > 0
-                            ? "STANDBY"
-                            : "OFFLINE";
+                            ? (useSymbols ? "◆ STANDBY" : "STANDBY")
+                            : (useSymbols ? "✕ OFFLINE" : "OFFLINE");
                 statusLampText.color = solvedNow
-                    ? new Color(0.45f, 1.0f, 0.62f, 1.0f)
+                    ? okColor
                     : overloaded
-                        ? new Color(1.0f, 0.46f, 0.40f, 1.0f)
-                        : new Color(0.94f, 0.82f, 0.56f, 1.0f);
+                        ? dangerColor
+                        : warnColor;
             }
 
             if (loadReadoutText != null)
             {
                 loadReadoutText.text = "현재 부하  " + currentLoadKw + " / " + activeConfig.TargetLoadKw + " kW";
                 loadReadoutText.color = solvedNow
-                    ? new Color(0.40f, 1.0f, 0.58f, 1.0f)
+                    ? okColor
                     : overloaded
-                        ? new Color(1.0f, 0.34f, 0.28f, 1.0f)
+                        ? dangerColor
                         : currentLoadKw == activeConfig.TargetLoadKw
-                            ? new Color(1.0f, 0.78f, 0.30f, 1.0f)
+                            ? warnColor
                             : new Color(0.90f, 0.94f, 0.93f, 1.0f);
             }
 
@@ -679,11 +734,11 @@ namespace Scotoma.UI
                 gaugeFillRect.offsetMax = Vector2.zero;
 
                 gaugeFillImage.color = solvedNow
-                    ? new Color(0.20f, 0.88f, 0.44f, 1.0f)
+                    ? okColor
                     : overloaded
-                        ? new Color(0.96f, 0.22f, 0.16f, 1.0f)
+                        ? dangerColor
                         : currentLoadKw == activeConfig.TargetLoadKw
-                            ? new Color(0.96f, 0.68f, 0.16f, 1.0f)
+                            ? warnColor
                             : new Color(0.22f, 0.72f, 0.78f, 1.0f);
             }
 
@@ -756,18 +811,23 @@ namespace Scotoma.UI
                     : new Color(0.10f, 0.12f, 0.14f, 0.96f);
             }
 
+            bool useSymbols = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off;
+            ScotomaUserSettings.GetAccessibleSemanticColors(out Color accOk, out _, out Color accDanger);
+            Color onLedColor = useSymbols ? accOk : new Color(0.22f, 0.96f, 0.48f, 1.0f);
+            Color dangerLedColor = useSymbols ? accDanger : new Color(1.0f, 0.22f, 0.16f, 1.0f);
+
             if (w.TopLed != null)
             {
                 w.TopLed.color = isOn
-                    ? (overloaded ? new Color(1.0f, 0.22f, 0.16f, 1.0f) : new Color(0.22f, 0.96f, 0.48f, 1.0f))
+                    ? (overloaded ? dangerLedColor : onLedColor)
                     : new Color(0.34f, 0.14f, 0.14f, 1.0f);
             }
 
             if (w.StateBadgeText != null)
             {
-                w.StateBadgeText.text = isOn ? "ON" : "OFF";
+                w.StateBadgeText.text = isOn ? (useSymbols ? "● ON" : "ON") : (useSymbols ? "○ OFF" : "OFF");
                 w.StateBadgeText.color = isOn
-                    ? (overloaded ? new Color(1.0f, 0.42f, 0.36f, 1.0f) : new Color(0.42f, 1.0f, 0.62f, 1.0f))
+                    ? (overloaded ? dangerLedColor : onLedColor)
                     : new Color(0.60f, 0.64f, 0.66f, 1.0f);
             }
 
@@ -805,7 +865,7 @@ namespace Scotoma.UI
             CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             gameObject.AddComponent<GraphicRaycaster>();
 

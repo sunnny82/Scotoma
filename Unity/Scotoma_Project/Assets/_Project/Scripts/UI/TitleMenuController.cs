@@ -31,6 +31,8 @@ namespace Scotoma.UI
         private GameObject previousSelection;
         private Button runtimeContinueButton;
         private Button runtimeCreditsButton;
+        private Button runtimeConfirmButton;
+        private System.Action pendingDialogConfirmAction;
         private ScrollRect runtimeDialogScrollRect;
         private bool hasCachedNavLayoutMetrics;
         private float cachedNavBaseX;
@@ -41,6 +43,7 @@ namespace Scotoma.UI
 
         public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
         public bool HasRuntimeCreditsButton => runtimeCreditsButton != null && runtimeCreditsButton.gameObject.activeSelf;
+        public bool IsNewGameConfirmOpen => dialog != null && dialog.activeSelf && pendingDialogConfirmAction != null;
 
         private void Start()
         {
@@ -106,6 +109,29 @@ namespace Scotoma.UI
         }
 
         public void NewGame()
+        {
+            if (loading) return;
+            if (ScotomaSaveSystem.HasValidCheckpoint())
+            {
+                ShowConfirmDialog(
+                    "새 게임 시작",
+                    "저장된 체크포인트 진행 기록이 있습니다.\n새 게임을 시작하면 기존 체크포인트가 삭제되고 1층 로비부터 시작합니다.\n\n덮어쓰시겠습니까?",
+                    "새로 시작",
+                    StartNewGameConfirmed);
+                return;
+            }
+            StartNewGameConfirmed();
+        }
+
+        public void ConfirmPendingDialog()
+        {
+            System.Action action = pendingDialogConfirmAction;
+            pendingDialogConfirmAction = null;
+            if (dialog != null) dialog.SetActive(false);
+            action?.Invoke();
+        }
+
+        private void StartNewGameConfirmed()
         {
             if (loading) return;
             loading = true;
@@ -413,34 +439,109 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// MainNavigation에 LayoutGroup이 없는 절대 좌표 레이아웃일 때,
-        /// 런타임에 추가된 이어하기/크레딧 버튼이 '새 게임' 버튼과 겹치지 않도록 세로 간격을 재정렬합니다.
+        /// MainNavigation의 정식 VerticalLayoutGroup 정렬을 갱신하고(미부착 씬 폴백 포함),
+        /// 활성 버튼 간 명시적 수직 키보드/게임패드 포커스 순회를 구성합니다(G3-08).
         /// </summary>
         private void RelayoutNavigationButtons()
         {
             if (firstButton == null || firstButton.transform.parent == null) return;
             Transform parent = firstButton.transform.parent;
-            if (parent.GetComponent<LayoutGroup>() != null) return;
+            RectTransform parentRt = parent as RectTransform;
 
-            CacheNavigationLayoutMetrics();
+            if (parent.GetComponent<LayoutGroup>() != null)
+            {
+                EnsureButtonLayoutElements(parent);
+                if (parentRt != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(parentRt);
+                }
+            }
+            else
+            {
+                CacheNavigationLayoutMetrics();
 
-            int visibleIndex = 0;
+                int visibleIndex = 0;
+                for (int i = 0; i < parent.childCount; i++)
+                {
+                    Transform child = parent.GetChild(i);
+                    if (child == null || !child.gameObject.activeSelf) continue;
+                    RectTransform rt = child.GetComponent<RectTransform>();
+                    if (rt == null) continue;
+
+                    rt.anchoredPosition = new Vector2(cachedNavBaseX, cachedNavBaseY - visibleIndex * cachedNavRowStep);
+                    visibleIndex++;
+                }
+
+                if (parentRt != null && visibleIndex > 0)
+                {
+                    float neededHeight = Mathf.Max(cachedNavOriginalHeight, visibleIndex * cachedNavRowStep + 16.0f);
+                    parentRt.sizeDelta = new Vector2(parentRt.sizeDelta.x, neededHeight);
+                }
+            }
+
+            ConfigureExplicitNavigationChain(parent);
+        }
+
+        private void EnsureButtonLayoutElements(Transform parent)
+        {
+            float preferredHeight = 46.0f;
+            if (firstButton != null)
+            {
+                LayoutElement firstLe = firstButton.GetComponent<LayoutElement>();
+                if (firstLe != null && firstLe.preferredHeight > 20.0f)
+                {
+                    preferredHeight = firstLe.preferredHeight;
+                }
+                else
+                {
+                    RectTransform firstRt = firstButton.GetComponent<RectTransform>();
+                    if (firstRt != null && firstRt.sizeDelta.y > 20.0f)
+                    {
+                        preferredHeight = firstRt.sizeDelta.y;
+                    }
+                }
+            }
+
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child == null || child.GetComponent<Button>() == null) continue;
+                LayoutElement le = child.GetComponent<LayoutElement>();
+                if (le == null)
+                {
+                    le = child.gameObject.AddComponent<LayoutElement>();
+                }
+                if (le.minHeight < 36.0f) le.minHeight = 40.0f;
+                if (le.preferredHeight < 36.0f) le.preferredHeight = preferredHeight;
+            }
+        }
+
+        private static void ConfigureExplicitNavigationChain(Transform parent)
+        {
+            List<Button> activeButtons = new List<Button>(8);
             for (int i = 0; i < parent.childCount; i++)
             {
                 Transform child = parent.GetChild(i);
                 if (child == null || !child.gameObject.activeSelf) continue;
-                RectTransform rt = child.GetComponent<RectTransform>();
-                if (rt == null) continue;
-
-                rt.anchoredPosition = new Vector2(cachedNavBaseX, cachedNavBaseY - visibleIndex * cachedNavRowStep);
-                visibleIndex++;
+                Button btn = child.GetComponent<Button>();
+                if (btn != null && btn.interactable)
+                {
+                    activeButtons.Add(btn);
+                }
             }
 
-            RectTransform parentRt = parent as RectTransform;
-            if (parentRt != null && visibleIndex > 0)
+            int count = activeButtons.Count;
+            if (count <= 1) return;
+
+            for (int i = 0; i < count; i++)
             {
-                float neededHeight = Mathf.Max(cachedNavOriginalHeight, visibleIndex * cachedNavRowStep + 16.0f);
-                parentRt.sizeDelta = new Vector2(parentRt.sizeDelta.x, neededHeight);
+                Navigation nav = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = activeButtons[(i - 1 + count) % count],
+                    selectOnDown = activeButtons[(i + 1) % count]
+                };
+                activeButtons[i].navigation = nav;
             }
         }
 
@@ -449,9 +550,47 @@ namespace Scotoma.UI
             ShowDialog("게임 종료", "연구시설을 떠나 게임을 종료할까요?", false, true);
         }
 
+        private void ShowConfirmDialog(string heading, string body, string confirmLabel, System.Action onConfirm)
+        {
+            if (loading) return;
+            pendingDialogConfirmAction = onConfirm;
+            EnsureRuntimeConfirmButton();
+            ShowDialog(heading, body, false, false);
+            if (runtimeConfirmButton != null)
+            {
+                SetButtonLabelText(runtimeConfirmButton.gameObject, confirmLabel);
+                runtimeConfirmButton.gameObject.SetActive(true);
+            }
+            if (backButton != null) backButton.Select();
+        }
+
+        private void EnsureRuntimeConfirmButton()
+        {
+            if (runtimeConfirmButton != null || quitConfirmation == null) return;
+            GameObject clone = Instantiate(quitConfirmation.gameObject, quitConfirmation.transform.parent);
+            clone.name = "Btn_ConfirmAction_Runtime";
+            clone.transform.SetSiblingIndex(quitConfirmation.transform.GetSiblingIndex() + 1);
+            runtimeConfirmButton = clone.GetComponent<Button>();
+            if (runtimeConfirmButton != null)
+            {
+                runtimeConfirmButton.onClick = new Button.ButtonClickedEvent();
+                runtimeConfirmButton.onClick.AddListener(ConfirmPendingDialog);
+            }
+            clone.SetActive(false);
+        }
+
         private void ShowDialog(string heading, string body, bool volume, bool quit)
         {
             if (loading) return;
+            if (!quit && pendingDialogConfirmAction == null && runtimeConfirmButton != null)
+            {
+                runtimeConfirmButton.gameObject.SetActive(false);
+            }
+            if (quit)
+            {
+                pendingDialogConfirmAction = null;
+                if (runtimeConfirmButton != null) runtimeConfirmButton.gameObject.SetActive(false);
+            }
             previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (dialogTitle != null) dialogTitle.text = heading;
             if (dialogBody != null) dialogBody.text = body;
@@ -465,6 +604,8 @@ namespace Scotoma.UI
 
         public void CloseDialog()
         {
+            pendingDialogConfirmAction = null;
+            if (runtimeConfirmButton != null) runtimeConfirmButton.gameObject.SetActive(false);
             if (dialog != null) dialog.SetActive(false);
             if (navigation != null) navigation.SetActive(true);
             if (EventSystem.current != null)
