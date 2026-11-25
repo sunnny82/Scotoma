@@ -62,6 +62,11 @@ namespace Scotoma.Audio
         private static ScotomaAudioManager instance;
         public static ScotomaAudioManager Instance => instance;
 
+        /// <summary>
+        /// 접근성 환경음 자막(CC, G3-06) 연동용 0-GC 이벤트: (sfxId, worldPosition, isSpatial3D).
+        /// </summary>
+        public static event Action<ScotomaSfxId, Vector3, bool> OnCaptionableSfxPlayed;
+
         [Header("AudioMixer Bus Routing (G2-03)")]
         [SerializeField] private AudioMixer audioMixer;
         private AudioMixerGroup masterMixerGroup;
@@ -603,6 +608,11 @@ namespace Scotoma.Audio
             src.volume = 1.0f;
             src.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
             src.PlayOneShot(clip, finalVol);
+
+            if (!isUiSafeSfx)
+            {
+                OnCaptionableSfxPlayed?.Invoke(sfxId, Vector3.zero, false);
+            }
         }
 
         /// <summary>
@@ -633,6 +643,8 @@ namespace Scotoma.Audio
                 Source = src,
                 ReleaseTime = Time.unscaledTime + duration + 0.05f
             });
+
+            OnCaptionableSfxPlayed?.Invoke(sfxId, worldPosition, true);
         }
 
         /// <summary>

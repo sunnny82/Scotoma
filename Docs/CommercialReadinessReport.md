@@ -6,14 +6,14 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **최종 갱신 기준** | `2026-11-25` (Track 1·2 + Phase 1 P0 10건 전량 해소 + **Wave P1-1 4건 완료**: `G1-07` 미사용 레거시 `GameManager`/`BlastHatch`/`MapWalkthroughControls` 코드 및 5개 씬 직렬화 완전 제거, `G4-04` `FloorSceneMarkerRegistry` 구축·5개 게임플레이 씬 직렬화(런타임 `GameObject.Find` 0건), `G2-05` 정규 `Player`/`Keycard`/`Door` 프리팹 구축, `G1-09` 1~4F 동적 문·승강기·붕괴 계단 Occlusion 정규화·`StaticOcclusionCulling` 재베이크 및 수직 코어/NavGrid E2E 검증 — EditMode **16/16**, PlayMode **5/5** 전수 PASS) |
+| **최종 갱신 기준** | `2026-11-25` (Track 1·2 + Phase 1 P0 10건 전량 해소 + Wave P1-1 4건 완료 + **Wave P1-2 4건 완료**: `G1-06` 1F 4단계 비침습 온보딩 가이드·프롬프트 토글, `G3-05` 인게임 재시작/타이틀/종료 및 타이틀 `새 게임` 체크포인트 덮어쓰기 확인 모달, `G3-06` 멀미 완화(카메라 흔들림 85% 감소·색수차/렌즈 왜곡 0)·색각 보정 4종/기호·방향성 환경음 자막(CC), `G3-08` `Main.unity` `MainNavigation` 정식 `VerticalLayoutGroup`+`Expand` 스케일러 직렬화 및 `PauseAndOptionsUI`/`BreakerPuzzleUI` 패드·키보드 포커스 순회 구축 — EditMode **18/18**, PlayMode **6/6** 전수 PASS) |
 | **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 26개, 설치·검증 도구: `Tools/` 17개) |
 | **실측 엔진 및 파이프라인** | Unity `6000.6.0f1 (f7f8ed4d1e24)` (`ProjectSettings/ProjectVersion.txt:1–2`), Universal Render Pipeline `17.6.0` (`Packages/manifest.json`), UGUI `2.6.0`, Input System `1.19.0`, Test Framework `1.8.0` |
 | **목표 플랫폼 및 출시 기준** | PC(Windows) / Steam 정식 상용 출시 (유료 풀프라이스 또는 상업 인디 호러 패키지 기준) |
 | **점검 방법론** | `commercial-grade-project-advisor` **5대 프린시펄 전문가 관점**(① 제품 기획·UX/게임성, ② 시스템 아키텍트·테크 리드, ③ 성능·QA/안정성, ④ 보안·컴플라이언스·운영, ⑤ 상용화·비즈니스 전략) 기반 **6대 상용화 필수 영역** 전수 대조 검증 |
-| **검증 방식** | 저장소 내 런타임 C# 스크립트(35개), 에디터 C# 스크립트(53개), 자동화 테스트 C#(4개, 21개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` 헤드리스 EditMode(16/16)·PlayMode(5/5) 테스트 실측 결과 대조 |
+| **검증 방식** | 저장소 내 런타임 C# 스크립트(35개), 에디터 C# 스크립트(54개), 자동화 테스트 C#(5개, 24개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` EditMode(18/18)·PlayMode(6/6) 테스트 실측 결과 대조 |
 
-> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 완료된 Track 1·2·Wave P1-1 항목(`G1-07`, `G1-09`, `G2-05`, `G4-04`)은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 15건**입니다.
+> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 완료된 Track 1·2·Wave P1-1(`G1-07`, `G1-09`, `G2-05`, `G4-04`)·Wave P1-2(`G1-06`, `G3-05`, `G3-06`, `G3-08`) 항목은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 11건**입니다.
 
 ---
 
@@ -79,7 +79,12 @@
    - **레거시 컴포넌트·스크립트 완전 정리 (`G1-07`)**: 미사용 `GameManager.cs`·`BlastHatch.cs`·`MapWalkthroughControls.cs`(및 `.meta`)와 관련 데드 코드 참조를 제거하고, 5개 씬(`Entrance_Lobby`, `Floor2_ResearchLab`, `Floor3_ExperimentLab`, `Floor4_PatientWard`, `Map_Blockout_A`)에 직렬화되어 있던 `MapWalkthroughControls`를 완전 제거했습니다(Missing Script `0`건).
    - **명시적 층별 마커 레지스트리 전환 (`G4-04`)**: `FloorSceneMarkerRegistry.cs`를 구축하고 5개 게임플레이 씬(`1F` 17개·`2F` 10개·`3F` 16개·`4F` 14개·`RF` 3개)에 직렬화 바인딩하여 `LobbyPowerAndPuzzleController`·`FloorScenarioController`·`RooftopEscapeController`·`ClueDocumentBinder`의 런타임 `GameObject.Find` 폴백 실행 횟수 `0`건을 PlayMode에서 실측 검증했습니다.
    - **정규 핵심 프리팹 3종 구축 (`G2-05`)**: `Assets/_Project/Prefabs/`에 정규 `Player.prefab`, `Keycard.prefab`, `Door.prefab`과 영구 URP Lit 머티리얼(`Materials/Core/`)을 직렬화 구축했습니다.
-   - **1~4F 수직 코어·NavGrid·Occlusion 통합 검증 및 재베이크 (`G1-09`)**: 1~4F 동적 문·승강기·지하 붕괴 계단(`DynamicOccFix` 118건)의 정적 오클루더 플래그를 정규화하고 `Entrance_Lobby`·`Floor2_ResearchLab`·`Floor3_ExperimentLab`·`Floor4_PatientWard` 4개 씬의 `StaticOcclusionCulling`을 재베이크했으며, 3F(`2,399`셀)·4F(`3,635`셀) `RuntimeFloorNavGrid` 경로 탐색 및 1F 비상계단·지하 붕괴 바인딩을 EditMode **16/16**·PlayMode **5/5** 자동화 테스트로 검증했습니다.
+   - **1~4F 수직 코어·NavGrid·Occlusion 통합 검증 및 재베이크 (`G1-09`)**: 1~4F 동적 문·승강기·지하 붕괴 계단(`DynamicOccFix` 118건)의 정적 오클루더 플래그를 정규화하고 `Entrance_Lobby`·`Floor2_ResearchLab`·`Floor3_ExperimentLab`·`Floor4_PatientWard` 4개 씬의 `StaticOcclusionCulling`을 재베이크했으며, 3F(`2,399`셀)·4F(`3,635`셀) `RuntimeFloorNavGrid` 경로 탐색 및 1F 비상계단·지하 붕괴 바인딩을 검증했습니다.
+15. **Wave P1-2 완료 (`G1-06`, `G3-05`, `G3-06`, `G3-08`)**:
+   - **초반 3분 비침습 조작 온보딩 및 프롬프트 토글 (`G1-06`)**: `HUDController.cs`에 1F 로비 4단계 행동 연동 온보딩 가이드(`Runtime_Onboarding_Guide`: 이동/시점 → 손전등 → 상호작용 → 웅크리기/ESC, 리바인딩 키 동적 반영)와 `ScotomaUserSettings.ShowContextPrompts`/`OnboardingHintsEnabled` 옵션을 구축했습니다.
+   - **이탈·재시작 및 체크포인트 덮어쓰기 확인 모달 (`G3-05`)**: `PauseAndOptionsUI.cs`에 공용 `ConfirmModal` 오버레이를 추가해 체크포인트 재시작·1층 로비 재시작·타이틀 복귀·게임 종료에 확인 절차를 적용했고, `TitleMenuController.cs`의 `새 게임` 실행 시 유효 체크포인트가 존재하면 덮어쓰기 확인 모달을 띄우도록 보강했습니다.
+   - **접근성 옵션 3종 완비 (`G3-06`)**: `ScotomaUserSettings.cs`·`PlayerController.cs`·`HUDController.cs`·`BreakerPuzzleUI.cs`·`ScotomaAudioManager.cs`에 ① `현기증 흔들림/왜곡 감소`(카메라 흔들림 85% 감소, `ChromaticAberration`/`LensDistortion` 0화), ② `색각 보정 팔레트 · 기호` 4종(`Off`/적녹/청황/고대비 + 조준점·분전반 비색상 기호), ③ `환경음 · 괴물 자막(CC)`(0-GC 3슬롯 방향 화살표 `◀/▶/▲/▼` 연동)을 구현했습니다.
+   - **`MainNavigation` 정식 `VerticalLayoutGroup` 전환 및 패드 포커스 검수 (`G3-08`)**: `WaveP1_2SceneTools.cs`로 `Main.unity` `MainNavigation`에 `VerticalLayoutGroup`·`ContentSizeFitter`·버튼별 `LayoutElement` 및 `Expand` `CanvasScaler`를 영구 직렬화했고, `TitleMenuController`·`PauseAndOptionsUI`·`BreakerPuzzleUI`(`Expand` 전환 포함)에 명시적 키보드/게임패드 포커스 순회와 자동 초기 포커스를 적용해 EditMode **18/18**·PlayMode **6/6**을 통과했습니다.
 
 ### 2.3. 기획·문서와 실제 구현 간 주요 드리프트 (Documentation & Design Drift)
 
@@ -108,28 +113,24 @@
 
 | 상용화 점검 영역 | 전문가 주 관점 | P0 (출시 차단) | P1 (상용 품질) | P2 (고도화·운영) | 합계 |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 0 | 1 | 1 | **2** |
+| **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 0 | 0 | 1 | **1** |
 | **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 0 | 3 | 1 | **4** |
-| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 0 | 4 | 1 | **5** |
+| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 0 | 1 | 1 | **2** |
 | **영역 4. 기술 아키텍처·입력·저장·성능 최적화** | 시스템 아키텍트·성능 | 0 | 3 | 1 | **4** |
 | **영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인** | 성능·QA/안정성·운영 | 0 | 2 | 1 | **3** |
 | **영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비** | 보안/컴플라이언스·비즈니스 | 0 | 2 | 1 | **3** |
-| **잔여 총계** | — | **0** | **15** | **6** | **21** |
+| **잔여 총계** | — | **0** | **11** | **6** | **17** |
 
 ### 4.2. 전체 잔여·신규 식별 항목 인덱스
 
 | ID | 영역 | 등급 | 구분 | 항목명 | 핵심 근거 파일 |
 | :--- | :---: | :---: | :---: | :--- | :--- |
-| `G1-06` | 1 | **P1** | 잔여(축소) | 초반 3분 조작 튜토리얼·온보딩 가이드 보강 (`Runtime_Context_Prompt`는 반영 완료) | `HUDController.cs`, `LobbyPowerAndPuzzleController.cs` |
 | `G1-08` | 1 | **P2** | 잔여(축소) | 멀티 엔딩·수집 보상·타임어택 리플레이성 확장 *(3단계 난이도 프리셋 완료)* | `PauseAndOptionsUI.cs`, `FloorTransitionManager.cs` |
 | `G2-04` | 2 | **P1** | 잔여 | 좌/우 방향성(`CrossY`) 스테레오 괴물 청각 피드백 미연동 *(3D 괴물 발소리·호흡은 `G2-02`/`G2-03` 반영)* | `GazeDetector.cs`, `ScotomaAudioManager.cs` |
 | `G2-06` | 2 | **P1** | 잔여 | URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간 | `UniversalRendererData.asset`, `Floor4_PatientWard.unity`, `ProjectSettings.asset` |
 | `G2-07` | 2 | **P1** | 잔여 | 발소리 재질 분류의 씬 이름·하드코딩 좌표 박스 의존 | `PlayerController.cs` |
 | `G2-08` | 2 | **P2** | 잔여 | 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출 *(전술 손전등 1인칭 뷰모델 반영 완료)* | `PlayerController.cs`, `NecrosisSyringePickup.cs` |
 | `G3-04` | 3 | **P1** | 잔여 | 다국어 로컬라이제이션 시스템 부재 (`com.unity.localization` 없음, 한국어 하드코딩) | `Packages/manifest.json`, UI/Core 스크립트 전반 |
-| `G3-05` | 3 | **P1** | 잔여(갱신) | 인게임 종료·타이틀 복귀·재시작 및 타이틀 `새 게임` 체크포인트 덮어쓰기 확인 팝업 부재 | `PauseAndOptionsUI.cs`, `TitleMenuController.cs` |
-| `G3-06` | 3 | **P1** | 잔여(축소) | 접근성 옵션(환경음 자막 CC·색각 보정·4F 현기증/색수차·렌즈 왜곡 완화 토글) 부재 | `PlayerController.cs`, `ScotomaUserSettings.cs`, `PauseAndOptionsUI.cs` |
-| `G3-08` | 3 | **P1** | 잔여 | `MainNavigation` 정식 `VerticalLayoutGroup` 전환 및 신규 UI 다중 해상도·패드 포커스 전수 검수 | `Main.unity`, `TitleMenuController.cs`, `BreakerPuzzleUI.cs`, `PauseAndOptionsUI.cs` |
 | `G3-07` | 3 | **P2** | 잔여 | 추가 언어 확장(JP/ZH), TMP SDF 통합 및 커스텀 공포 커서 | `ProjectSettings.asset`, `Assets/_Project/UI/` |
 | `G4-05` | 4 | **P1** | 잔여(축소) | `ProjectSettings` Windows Standalone IL2CPP/코드 스트리핑 전환 *(`.asmdef` 4종 모듈 경계 구축 완료)* | `ProjectSettings.asset`, `link.xml` |
 | `G4-07` | 4 | **P1** | 잔여 | 셰이더/PSO 사전 웜업 부재 및 런타임 `Shader.Find`·`_EMISSION` 배리언트 스트리핑 리스크 | `GraphicsSettings.asset`, `UniversalRenderPipelineGlobalSettings.asset`, `FloorScenarioController.cs` 외 2개 |
@@ -147,13 +148,6 @@
 ## 5. 상용화 필수 체크리스트 영역별 상세 점검 (잔여 및 신규 과제)
 
 ### 영역 1. 게임플레이·콘텐츠·AI·레벨 완결성 *(렌즈: 제품 기획 & UX/게임성 디렉터)*
-
-#### [G1-06] `P1` — 초반 3분 온보딩·조작 튜토리얼 부족 및 No-HUD 프롬프트 비노출
-- **현황 및 검증 근거**:
-  - `HUDController.cs`에서 `useImmersiveNoHud = true`, `showTextPromptsInNoHud = false`가 기본값이어서 `ClueDocument`, `Keycard`, `MonsterAI`의 `[E]` 상호작용 안내 문구가 화면에 표시되지 않고 조준점 색상 변화만 나타납니다.
-  - 이동(`WASD`), 달리기(`Shift`), 웅크리기(`Ctrl`), 상호작용(`E`), 일시정지(`ESC`)에 대한 초반 키 가이드가 부재합니다.
-- **분류 사유 (P1)**: 첫 실행 유저가 상호작용·웅크리기·정면 사각지대 주사 기습 조작을 직관적으로 인지하지 못해 초반 이탈 위험이 높습니다.
-- **권장 조치**: 최소한의 컨텍스트 키 힌트(`[E]` 아이콘/텍스트 토글 옵션 또는 최초 1회 페이드 힌트)를 노출하고, 1F 로비 시작 30초 내 핵심 조작을 학습하는 비침습적 온보딩 가이드를 추가합니다.
 
 #### [G1-08] `P2` *(축소)* — 멀티 엔딩·수집 보상·타임어택 리플레이성 확장
 - **현황 및 검증 근거**: 3단계 난이도 프리셋(`탐색 / 표준 / 악몽`)은 Track 1-1에서 구현 완료되었습니다. `PauseAndOptionsUI.cs`는 단일 탈출 엔딩 패널(`VictoryCard`)만 제공하며 단서 100% 수집 보상·클리어 랭크는 미구현 상태입니다.
@@ -192,28 +186,6 @@
 - **현황 및 검증 근거**: `com.unity.localization` 패키지가 미설치되어 있으며, 단서 11종·독백·UI·크레딧·분전반 퍼즐 문자열 전체가 한국어로 하드코딩되어 있습니다.
 - **분류 사유 (P1)**: Steam 글로벌 출시 최소 기준인 영어(`en-US`) 지원이 불가능합니다.
 - **권장 조치**: `com.unity.localization`을 도입해 String Table 키 기반으로 분리하고 최소 `ko` + `en` 로케일 및 언어 선택 UI를 구축합니다.
-
-#### [G3-05] `P1` *(갱신)* — 인게임 종료·타이틀 복귀·재시작 및 타이틀 `새 게임` 체크포인트 덮어쓰기 확인 팝업 부재
-- **현황 및 검증 근거**:
-  - 단서 총량 표기 불일치(`10` vs `11`)는 `ClueDocumentBinder.TotalClueCount`로 통일 완료되었습니다.
-  - 그러나 인게임 일시정지/엔딩(`PauseAndOptionsUI.cs`)의 `게임 종료`·`타이틀 복귀`·`체크포인트 재시작` 버튼은 확인 팝업 없이 즉시 실행됩니다.
-  - 또한 `TitleMenuController.NewGame()`(`TitleMenuController.cs:101–112`)은 유효한 체크포인트(`이어하기`)가 존재할 때도 확인 모달 없이 즉시 `ScotomaSaveSystem.DeleteCheckpoint()`를 호출해 기존 세이브를 삭제합니다.
-- **분류 사유 (P1)**: 오클릭 한 번으로 수십 분 진행한 체크포인트나 세션을 즉시 잃는 치명적 UX 사고 위험이 있습니다.
-- **권장 조치**: 일시정지 메뉴의 이탈/재시작 버튼과 타이틀 `새 게임`(기존 체크포인트 존재 시)에 확인 모달을 추가합니다.
-
-#### [G3-06] `P1` *(축소)* — 접근성 옵션(환경음 자막 CC·색각 보정·4F 현기증/색수차·렌즈 왜곡 완화 토글) 부재
-- **현황 및 검증 근거**:
-  - 48–55 Hz `Focus` 고주파 흔들림은 제거 완료(`404ae8a`)되었습니다.
-  - 그러나 4F 유전자 변이 현기증의 `ChromaticAberration`·`LensDistortion`·`maxDizzyRollAngle/PitchSway`를 완화하는 멀미 방지 토글, 주요 효과음/환경음 자막(CC), 적/녹 LED 및 조준점 색각 보정 옵션이 아직 없습니다.
-- **분류 사유 (P1)**: 멀미·광과민성·색각/청각 장애 플레이어의 접근성과 Steam 접근성 태그 충족을 위한 상용 필수 요소입니다.
-- **권장 조치**: 옵션 메뉴에 `현기증 카메라 흔들림/왜곡 감소`, `색각 보정 팔레트/기호`, `환경음 자막(CC)` 토글을 추가합니다.
-
-#### [G3-08] `P1` *(신규)* — `MainNavigation` 정식 `VerticalLayoutGroup` 전환 및 신규 UI 다중 해상도·패드 포커스 전수 검수
-- **현황 및 검증 근거**:
-  - `0a64efa`에서 `TitleMenuController.RelayoutNavigationButtons()`로 `MainNavigation` 버튼 겹침을 런타임 해결했으나, `Main.unity` 자체는 여전히 `LayoutGroup` 없는 절대 좌표 구조입니다. 향후 다국어 번역이나 `이어하기` 포함 6개 버튼 배치 시 `1280×720`·`1280×800`(Steam Deck)·`21:9`·`32:9`에서 하단 여백 및 텍스트 줄바꿈 내구성이 검증되지 않았습니다.
-  - 최근 신규 구현된 `BreakerPuzzleUI`(5스위치 분전반)와 확장된 `PauseAndOptionsUI`(스크롤 옵션·크레딧·GameOver) 역시 키보드/게임패드 전용 포커스 순회 및 소형/초광폭 해상도 전수 검증이 필요합니다.
-- **분류 사유 (P1)**: 씬 레이아웃 구조가 코드 좌표 보정에 의존하면 다국어·해상도 변경 시 재발 위험이 크며, 신규 UI의 패드/키보드 접근성 완결성을 보장해야 합니다.
-- **권장 조치**: `Main.unity` `MainNavigation`에 정식 `VerticalLayoutGroup`을 도입(또는 씬/코드 일원화)하고, `1280×720`, `1280×800`, `1920×1080`, `2560×1080`, `3840×1080`에서 타이틀·분전반·옵션·크레딧·GameOver UI를 전수 검증합니다.
 
 #### [G3-07] `P2` — 추가 언어 확장(JP/ZH) 및 커스텀 공포 커서 적용
 - **현황 및 검증 근거**: `ProjectSettings.asset:17` `defaultCursor: {fileID: 0}`이며 `ja`/`zh-Hans` 번역 테이블이 없습니다.
@@ -291,5 +263,5 @@
 | 단계 | 목표 마일스톤 | 핵심 잔여·신규 실행 과제 (대상 ID) | 완료 게이트 (Exit Criteria) |
 | :--- | :--- | :--- | :--- |
 | **Phase 1: P0 차단 해소 (완료 — 잔여 0건 / 10건 전량 해소)** | **상용 출시 필수 차단 요소 전량 해결 완료** | *(전량 완료: Wave 1 `G2-01`·`G3-02`·`G6-01`·`G6-03`, Wave 2 `G4-02`·`G5-01`·`G5-02`, Wave 3 `G1-01`·`G2-02`·`G2-03`)* | 6개 스토리 씬 Play Mode 무결성 통과, 클린 클론 복원 E2E 통과, EditMode(13/13)·PlayMode(4/4) 전수 PASS, **P0 0건 달성 완료** |
-| **Phase 2: 상용 품질 & 플랫폼 고도화 (잔여 P1 15건 / Wave P1-1 4건 완료)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① 초반 3분 온보딩(`G1-06`), 종료·`새 게임` 덮어쓰기 확인 모달(`G3-05`), 접근성 토글(`G3-06`), `MainNavigation` `VerticalLayoutGroup`·다중 해상도/패드 검수(`G3-08`)<br>② 방향성 스테레오 괴물 오디오(`G2-04`), SSAO/Decal·4F 프로브·발소리 재질화(`G2-06`~`G2-07`)<br>③ 셰이더/PSO 웜업(`G4-07`), IL2CPP 전환(`G4-05`), 세이브 스키마 업그레이더(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), 텔레메트리/AI 고지·법무 문서(`G6-05`)<br>④ `com.unity.localization` 영문 현지화(`G3-04`), Steamworks SDK(`G6-04`) *(완료: Wave P1-1 `G1-07`, `G1-09`, `G2-05`, `G4-04`)* | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
+| **Phase 2: 상용 품질 & 플랫폼 고도화 (잔여 P1 11건 / Wave P1-1·P1-2 8건 완료)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① 방향성 스테레오 괴물 오디오(`G2-04`), SSAO/Decal·4F 프로브·발소리 재질화(`G2-06`~`G2-07`)<br>② 셰이더/PSO 웜업(`G4-07`), IL2CPP 전환(`G4-05`), 세이브 스키마 업그레이더(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), 텔레메트리/AI 고지·법무 문서(`G6-05`)<br>③ `com.unity.localization` 영문 현지화(`G3-04`), Steamworks SDK(`G6-04`) *(완료: Wave P1-1 `G1-07`, `G1-09`, `G2-05`, `G4-04` · Wave P1-2 `G1-06`, `G3-05`, `G3-06`, `G3-08`)* | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
 | **Phase 3: 출시 확장 & 운영 자동화 (P2 6건)** | **경쟁력 극대화 및 런칭 오퍼레이션 완비** | ① 1인칭 뷰모델/컷신 및 난이도/멀티 엔딩 리플레이 모드(`G1-08`, `G2-08`)<br>② CI/CD 자동 빌드·테스트·SteamPipe 배포(`.github/workflows`)(`G5-05`), Addressables/VRAM 최적화(`G4-06`)<br>③ Steam Deck 1280×800 검증, GRAC 심의, JP/ZH 확장 및 `AGENTS.md`/`README.md` 현행화(`G3-07`, `G6-06`) | Steam Next Fest 데모/정식 런칭, CI 원클릭 릴리즈 체계 가동 |
