@@ -426,24 +426,8 @@ namespace Scotoma.EditorScripts
                 kcSo.ApplyModifiedProperties();
             }
 
-            GameObject hatchObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hatchObj.name = "BlastHatch";
-            hatchObj.transform.SetParent(objectivesRoot.transform, false);
-            hatchObj.transform.position = new Vector3(0.0f, 1.25f, -13.8f);
-            hatchObj.transform.localScale = new Vector3(2.2f, 2.5f, 0.4f);
-
-            if (hatchMat != null && hatchObj.TryGetComponent<MeshRenderer>(out var hatchRend))
-            {
-                hatchRend.sharedMaterial = hatchMat;
-            }
-
-            BlastHatch hatchComp = hatchObj.AddComponent<BlastHatch>();
-            SerializedObject hatchSo = new SerializedObject(hatchComp);
-            hatchSo.FindProperty("holdDuration").floatValue = 2.0f;
-            hatchSo.ApplyModifiedProperties();
-
             SetupCanvasHUD();
-            Debug.Log("[HUDConfigurator] Phase 4 4-Zone Facility, Objectives (3 Keycards + BlastHatch), Flashlight & HUD configured and saved!");
+            Debug.Log("[HUDConfigurator] Phase 4 4-Zone Facility, Objectives, Flashlight & HUD configured and saved!");
         }
 
         /// <summary>

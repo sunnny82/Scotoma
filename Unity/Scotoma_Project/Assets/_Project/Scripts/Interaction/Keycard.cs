@@ -128,11 +128,6 @@ namespace Scotoma.Interaction
             isCollected = true;
             gameObject.SetActive(false);
 
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.AddKeycard();
-            }
-
             if (LobbyPowerAndPuzzleController.Instance != null)
             {
                 LobbyPowerAndPuzzleController.Instance.NotifyKeycardCollected(keycardRole);
