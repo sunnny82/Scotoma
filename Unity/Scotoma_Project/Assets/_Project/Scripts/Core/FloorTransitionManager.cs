@@ -243,6 +243,15 @@ namespace Scotoma.Core
             {
                 progress.HasFloor3To4FKeycard = true;
             }
+            if (floor >= FacilityFloor.RooftopHelipad)
+            {
+                progress.PowerState = FacilityPowerState.SecondBlackout_Emergency;
+                progress.HasMainEntrancePass = true;
+                progress.HasNecrosisSyringe = true;
+                progress.IsEmergencyStairwellUnlocked = true;
+                progress.IsMonsterDefeated = true;
+                progress.HasRooftopEscapeKey = true;
+            }
             OnProgressChanged?.Invoke(progress);
         }
 
@@ -351,47 +360,6 @@ namespace Scotoma.Core
 
             isTransitioning = false;
             activeTransitionCoroutine = null;
-        }
-
-        /// <summary>
-        /// 옥상 헬기장 씬 미제작 단계에서 4층 비상계단 방화문 + 옥상 열쇠 보유 시 최종 탈출 엔딩을 실행합니다.
-        /// </summary>
-        public void TriggerDirectRooftopEscapeFromStairwell()
-        {
-            if (isTransitioning || !progress.HasRooftopEscapeKey) return;
-            StartCoroutine(DirectRooftopEscapeRoutine());
-        }
-
-        private IEnumerator DirectRooftopEscapeRoutine()
-        {
-            isTransitioning = true;
-            PlayerController currentPlayer = FindAnyObjectByType<PlayerController>();
-            if (currentPlayer != null)
-            {
-                currentPlayer.CanMove = false;
-            }
-
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalGranted, 0.95f, 0.98f, 1.04f);
-            yield return FadeOverlay(0.0f, 1.0f, 0.85f);
-
-            progress.CurrentFloor = FacilityFloor.RooftopHelipad;
-            progress.HasEscapedRooftop = true;
-            if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
-            {
-                ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);
-            }
-            ScotomaSaveSystem.DeleteCheckpoint();
-            OnProgressChanged?.Invoke(progress);
-            OnRooftopEscapeEndingTriggered?.Invoke();
-
-            PauseAndOptionsUI.EnsureInstance().ShowEscapeEnding();
-
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.TriggerVictory();
-            }
-
-            isTransitioning = false;
         }
 
         /// <summary>
