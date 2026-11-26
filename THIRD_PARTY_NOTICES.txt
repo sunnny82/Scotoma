@@ -207,3 +207,25 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+--------------------------------------------------------------------------------
+FOOTSTEP AUDIO — ATTRIBUTION AND MODIFICATIONS
+--------------------------------------------------------------------------------
+- "Footsteps on different surfaces" by congusbongus:
+  https://opengameart.org/content/footsteps-on-different-surfaces
+  Distribution: https://github.com/cxong/cdogs-sdl/tree/master/sounds/footsteps
+- Concrete and tile: "footstep-concrete.wav" by swuing
+  https://freesound.org/people/swuing/sounds/38873/
+  Tile also uses "Squeaky footstep.wav" by ceberation
+  https://freesound.org/people/ceberation/sounds/235524/
+  License: CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+- Metal: "fboots on aluminum ladder 01" by Eelke
+  https://freesound.org/people/Eelke/sounds/462598/
+  License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+- Modifications: Selected five of the prepared variations per surface;
+  renamed files and adapted playback pitch, volume and selection in Unity.
+- Mat: "FootstepsCarpet.wav" by MindlessTrails
+  https://freesound.org/people/MindlessTrails/sounds/509534/
+  CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+  Modifications: Extracted five individual steps from the public preview,
+  converted to mono PCM WAV, faded and adjusted peak levels.
