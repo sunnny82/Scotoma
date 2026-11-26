@@ -2409,6 +2409,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 14737519}
+  - component: {fileID: 14737520}
   m_Layer: 0
   m_Name: Floors
   m_TagString: Untagged
@@ -2449,6 +2450,19 @@ Transform:
   - {fileID: 298339592}
   m_Father: {fileID: 1973356236}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &14737520
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 14737518}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 0
 --- !u!1 &14834716
 GameObject:
   m_ObjectHideFlags: 0
@@ -101573,6 +101587,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 705810152}
+  - component: {fileID: 705810153}
   m_Layer: 0
   m_Name: Emergency_Stairwell_2F
   m_TagString: Untagged
@@ -101643,6 +101658,19 @@ Transform:
   - {fileID: 272540320}
   m_Father: {fileID: 1080002488}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &705810153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 705810151}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 2
 --- !u!1 &706199871
 GameObject:
   m_ObjectHideFlags: 0
@@ -150986,6 +151014,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1080002488}
   - component: {fileID: 1080002487}
+  - component: {fileID: 1080002489}
   m_Layer: 0
   m_Name: Floor2_Vertical_Core
   m_TagString: Untagged
@@ -151024,6 +151053,19 @@ Transform:
   - {fileID: 1080323941}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1080002489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1080002486}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 0
 --- !u!1 &1080323940
 GameObject:
   m_ObjectHideFlags: 0
@@ -169696,6 +169738,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1223803208}
   - component: {fileID: 1223803209}
+  - component: {fileID: 1223803210}
   m_Layer: 0
   m_Name: Normal_Elevator_2F
   m_TagString: Untagged
@@ -169762,6 +169805,19 @@ MonoBehaviour:
   openingSeconds: 1.1
   cabinLight: {fileID: 1101827052}
   cabinCeilingPanel: {fileID: 69236653}
+--- !u!114 &1223803210
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1223803207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1224970708
 GameObject:
   m_ObjectHideFlags: 0

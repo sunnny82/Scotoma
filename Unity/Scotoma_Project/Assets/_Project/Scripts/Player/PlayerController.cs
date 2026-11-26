@@ -97,8 +97,6 @@ namespace Scotoma.Player
         private CharacterController characterController;
         private BasementMapTraversal basementTraversal;
         private PlayerFlashlightController flashlightController;
-        private bool isEntranceLobbyScene = false;
-        private bool isRooftopScene = false;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
@@ -117,7 +115,7 @@ namespace Scotoma.Player
         private float headBobTimer = 0.0f;
         private float footstepTimer = 0.0f;
         private Collider lastGroundCollider;
-        private SurfaceAudioKind cachedGroundSurface = SurfaceAudioKind.Tile;
+        private readonly RaycastHit[] footstepGroundHits = new RaycastHit[12];
         private Collider lastBumpedCollider;
         private SurfaceAudioKind cachedBumpSurface = SurfaceAudioKind.Concrete;
         private float lastBumpContactTime = -10.0f;
@@ -202,8 +200,6 @@ namespace Scotoma.Player
         {
             characterController = GetComponent<CharacterController>();
             basementTraversal = GetComponent<BasementMapTraversal>();
-            isEntranceLobbyScene = gameObject.scene.name == "Entrance_Lobby";
-            isRooftopScene = gameObject.scene.name == "Rooftop_Helipad";
             initialMutationStage = mutationStage;
 
             if (playerCamera == null)
@@ -655,33 +651,28 @@ namespace Scotoma.Player
 
         private ScotomaSfxId ResolveFloorFootstepSfx()
         {
-            Vector3 p = transform.position;
-
-            // Entrance_Lobby 전용 좌표 보정: 천장 환풍구 덕트/지하 철계단실(금속) 및 1층 현관 입구 매트
-            if (isEntranceLobbyScene)
+            // 실제 발 아래 가장 가까운 표면을 선택한다. 얇은 매트가 바닥과 함께 충돌해도 매트가 우선된다.
+            // 프레임마다 검사하지 않고 발걸음/착지 소리를 재생할 때만 고정 버퍼를 사용한다.
+            if (characterController != null)
             {
-                if (p.y > 4.2f || (p.x < -10.2f && p.x > -14.3f && p.y < -0.1f))
+                Bounds bounds = characterController.bounds;
+                Vector3 origin = new Vector3(bounds.center.x, bounds.min.y + 0.35f, bounds.center.z);
+                int count = Physics.RaycastNonAlloc(origin, Vector3.down, footstepGroundHits, 0.85f,
+                    ~0, QueryTriggerInteraction.Ignore);
+                float nearest = float.PositiveInfinity;
+                Collider surface = null;
+                for (int i = 0; i < count; i++)
                 {
-                    return ScotomaSfxId.FootstepMetal;
+                    RaycastHit hit = footstepGroundHits[i];
+                    Collider hitCol = hit.collider;
+                    if (hitCol == null || hit.normal.y <= 0.5f || hit.distance >= nearest ||
+                        hitCol.transform == transform || hitCol.transform.IsChildOf(transform)) continue;
+                    surface = hitCol;
+                    nearest = hit.distance;
                 }
-
-                if (Mathf.Abs(p.y) < 0.25f && Mathf.Abs(p.x) <= 3.0f && p.z >= -3.3f && p.z <= -0.6f)
-                {
-                    return ScotomaSfxId.FootstepMat;
-                }
+                if (surface != null) return SurfaceAudioTag.ResolveFootstep(surface);
             }
-
-            switch (cachedGroundSurface)
-            {
-                case SurfaceAudioKind.Metal:
-                    return ScotomaSfxId.FootstepMetal;
-                case SurfaceAudioKind.Mat:
-                    return ScotomaSfxId.FootstepMat;
-                case SurfaceAudioKind.Concrete:
-                    return ScotomaSfxId.FootstepConcrete;
-                default:
-                    return (isRooftopScene || p.y < -1.5f) ? ScotomaSfxId.FootstepConcrete : ScotomaSfxId.FootstepTile;
-            }
+            return SurfaceAudioTag.ResolveFootstep(lastGroundCollider);
         }
 
         /// <summary>
@@ -695,11 +686,7 @@ namespace Scotoma.Player
             // 1. 발밑 바닥 표면 판별 및 캐싱
             if (hit.normal.y > 0.55f)
             {
-                if (!ReferenceEquals(hitCol, lastGroundCollider))
-                {
-                    lastGroundCollider = hitCol;
-                    cachedGroundSurface = ClassifyColliderSurface(hitCol, hit.point, true);
-                }
+                lastGroundCollider = hitCol;
                 return;
             }
 
@@ -724,7 +711,7 @@ namespace Scotoma.Player
             if (!sameCollider)
             {
                 lastBumpedCollider = hitCol;
-                cachedBumpSurface = ClassifyColliderSurface(hitCol, hit.point, false);
+                cachedBumpSurface = ClassifyBumpSurface(hitCol);
             }
 
             lastBumpContactTime = now;
@@ -767,7 +754,7 @@ namespace Scotoma.Player
         };
         private static readonly string[] ConcreteKeywords = { "Electrical_Floor", "Basement", "Pit", "Concrete", "Pavement", "Road", "Sidewalk" };
 
-        private static SurfaceAudioKind ClassifyColliderSurface(Collider col, Vector3 pos, bool isFloor)
+        private static SurfaceAudioKind ClassifyBumpSurface(Collider col)
         {
             string objName = col.name;
             string parentName = col.transform.parent != null ? col.transform.parent.name : string.Empty;
@@ -787,7 +774,7 @@ namespace Scotoma.Player
                 return SurfaceAudioKind.Metal;
             }
 
-            if (!isFloor && ContainsAnyKeyword(objName, parentName, FurnitureKeywords))
+            if (ContainsAnyKeyword(objName, parentName, FurnitureKeywords))
             {
                 return SurfaceAudioKind.Furniture;
             }
@@ -795,12 +782,6 @@ namespace Scotoma.Player
             if (ContainsAnyKeyword(objName, parentName, ConcreteKeywords))
             {
                 return SurfaceAudioKind.Concrete;
-            }
-
-            if (isFloor)
-            {
-                if (pos.y > 4.2f) return SurfaceAudioKind.Metal;
-                return pos.y < -1.5f ? SurfaceAudioKind.Concrete : SurfaceAudioKind.Tile;
             }
 
             return SurfaceAudioKind.Concrete;
@@ -1101,7 +1082,8 @@ namespace Scotoma.Player
 
             // 3. No-HUD 포스트프로세싱(핏줄 비네트, 색수차, 시야 왜곡) 및 심장박동·이명 생체음 업데이트
             UpdateNoHudVisualFeedback(currentDizzinessIntensity);
-            ScotomaAudioManager.Instance?.SetPlayerBioAudioIntensity(currentDizzinessIntensity, sideExposure);
+            ScotomaAudioManager.Instance?.SetPlayerBioAudioIntensity(
+                currentDizzinessIntensity, sideExposure, gazeDetector != null ? gazeDetector.ListenerStereoCrossY : 0.0f);
         }
 
         /// <summary>

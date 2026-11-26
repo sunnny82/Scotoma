@@ -6749,6 +6749,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 99149353}
+  - component: {fileID: 99149354}
   m_Layer: 0
   m_Name: Lobby_Emergency_Stairwell
   m_TagString: Untagged
@@ -6802,6 +6803,19 @@ Transform:
   - {fileID: 113719276}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &99149354
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 99149352}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 2
 --- !u!1 &100384659
 GameObject:
   m_ObjectHideFlags: 0
@@ -8501,6 +8515,7 @@ GameObject:
   m_Component:
   - component: {fileID: 123285017}
   - component: {fileID: 123285018}
+  - component: {fileID: 123285019}
   m_Layer: 0
   m_Name: Next_Area_Elevator
   m_TagString: Untagged
@@ -8556,6 +8571,19 @@ MonoBehaviour:
   openingSeconds: 1.1
   cabinLight: {fileID: 1736809829}
   cabinCeilingPanel: {fileID: 1138997850}
+--- !u!114 &123285019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 123285016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &123584578
 GameObject:
   m_ObjectHideFlags: 0
@@ -15150,6 +15178,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 212875082}
     - targetCorrespondingSourceObject: {fileID: 8905539573148891148, guid: cb7b75046275d834181a988fa90d7180, type: 3}
       insertIndex: -1
       addedObject: {fileID: 212875080}
@@ -15186,6 +15217,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: ce5e735442e066948826bfdff0fbe2ec, type: 2}
+--- !u!1 &212875081 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+  m_PrefabInstance: {fileID: 212875077}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &212875082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 212875081}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &213512201
 GameObject:
   m_ObjectHideFlags: 0
@@ -17746,6 +17795,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 244574402}
     - targetCorrespondingSourceObject: {fileID: 8905539573148891148, guid: cb7b75046275d834181a988fa90d7180, type: 3}
       insertIndex: -1
       addedObject: {fileID: 244574400}
@@ -17782,6 +17834,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: ce5e735442e066948826bfdff0fbe2ec, type: 2}
+--- !u!1 &244574401 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+  m_PrefabInstance: {fileID: 244574397}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &244574402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 244574401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &244920573
 GameObject:
   m_ObjectHideFlags: 0
@@ -19173,6 +19243,7 @@ GameObject:
   - component: {fileID: 270598138}
   - component: {fileID: 270598137}
   - component: {fileID: 270598136}
+  - component: {fileID: 270598139}
   m_Layer: 0
   m_Name: Entry_Mat
   m_TagString: Untagged
@@ -19273,6 +19344,19 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 270598134}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &270598139
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270598134}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 3
 --- !u!1 &271861423
 GameObject:
   m_ObjectHideFlags: 0
@@ -50696,6 +50780,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 642294030}
+  - component: {fileID: 642294031}
   m_Layer: 0
   m_Name: Rear_Duct_Extension
   m_TagString: Untagged
@@ -50719,6 +50804,19 @@ Transform:
   - {fileID: 2018760874}
   m_Father: {fileID: 155835858}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &642294031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 642294029}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &645196299
 GameObject:
   m_ObjectHideFlags: 0
@@ -69275,6 +69373,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 870469802}
+  - component: {fileID: 870469803}
   m_Layer: 0
   m_Name: Lobby_Electrical_Room
   m_TagString: Untagged
@@ -69303,6 +69402,19 @@ Transform:
   - {fileID: 1167361954}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &870469803
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 870469801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 2
 --- !u!1 &872048433
 GameObject:
   m_ObjectHideFlags: 0
@@ -84974,6 +85086,7 @@ GameObject:
   - component: {fileID: 1016142073}
   - component: {fileID: 1016142072}
   - component: {fileID: 1016142071}
+  - component: {fileID: 1016142074}
   m_Layer: 0
   m_Name: Stairwell_Basement_Floor
   m_TagString: Untagged
@@ -85074,6 +85187,19 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1016142069}
   m_Mesh: {fileID: 4300000, guid: 41cedd1d28b2e6c42b717a12eaf2adfa, type: 2}
+--- !u!114 &1016142074
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1016142069}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 2
 --- !u!1 &1016160712
 GameObject:
   m_ObjectHideFlags: 0
@@ -88930,6 +89056,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1072110059}
+  - component: {fileID: 1072110060}
   m_Layer: 0
   m_Name: Lobby_Basement_Stairs
   m_TagString: Untagged
@@ -89019,6 +89146,19 @@ Transform:
   - {fileID: 1696233316}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1072110060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072110058}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1072956244
 GameObject:
   m_ObjectHideFlags: 0
@@ -91085,6 +91225,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1098424920}
     - targetCorrespondingSourceObject: {fileID: 8905539573148891148, guid: cb7b75046275d834181a988fa90d7180, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1098424918}
@@ -91121,6 +91264,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: ce5e735442e066948826bfdff0fbe2ec, type: 2}
+--- !u!1 &1098424919 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+  m_PrefabInstance: {fileID: 1098424915}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1098424920
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1098424919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1099066753
 GameObject:
   m_ObjectHideFlags: 0
@@ -91734,6 +91895,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1106181687}
     - targetCorrespondingSourceObject: {fileID: 8905539573148891148, guid: cb7b75046275d834181a988fa90d7180, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1106181685}
@@ -91770,6 +91934,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: ce5e735442e066948826bfdff0fbe2ec, type: 2}
+--- !u!1 &1106181686 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+  m_PrefabInstance: {fileID: 1106181682}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1106181687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106181686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1107994119
 GameObject:
   m_ObjectHideFlags: 0
@@ -97057,6 +97239,7 @@ GameObject:
   - component: {fileID: 1186068913}
   - component: {fileID: 1186068912}
   - component: {fileID: 1186068911}
+  - component: {fileID: 1186068914}
   m_Layer: 0
   m_Name: Shop_Floor_8x10m
   m_TagString: Untagged
@@ -97157,6 +97340,19 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1186068909}
   m_Mesh: {fileID: 4300000, guid: 5198cd69ea754cb4baa420b8fdf41dc4, type: 2}
+--- !u!114 &1186068914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1186068909}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 0
 --- !u!1 &1189007471
 GameObject:
   m_ObjectHideFlags: 0
@@ -98696,6 +98892,7 @@ GameObject:
   - component: {fileID: 1200801560}
   - component: {fileID: 1200801559}
   - component: {fileID: 1200801562}
+  - component: {fileID: 1200801563}
   m_Layer: 0
   m_Name: Lobby_Floor
   m_TagString: Untagged
@@ -98818,6 +99015,19 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 02c02c536e55db741bac6a1fe4fbf82b, type: 2}
+--- !u!114 &1200801563
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1200801557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 0
 --- !u!1 &1200983060
 GameObject:
   m_ObjectHideFlags: 0
@@ -102290,6 +102500,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1246862274}
+  - component: {fileID: 1246862275}
   m_Layer: 0
   m_Name: 09_Exterior_Context
   m_TagString: Untagged
@@ -102318,6 +102529,19 @@ Transform:
   - {fileID: 853121980}
   m_Father: {fileID: 427043273}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1246862275
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1246862273}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 2
 --- !u!1 &1249397798
 GameObject:
   m_ObjectHideFlags: 0
@@ -105983,6 +106207,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1291824939}
     - targetCorrespondingSourceObject: {fileID: 8905539573148891148, guid: cb7b75046275d834181a988fa90d7180, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1291824937}
@@ -106019,6 +106246,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: ce5e735442e066948826bfdff0fbe2ec, type: 2}
+--- !u!1 &1291824938 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+  m_PrefabInstance: {fileID: 1291824934}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1291824939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1291824938}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1291875724
 GameObject:
   m_ObjectHideFlags: 0
@@ -109932,6 +110177,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1354723070}
     - targetCorrespondingSourceObject: {fileID: 8905539573148891148, guid: cb7b75046275d834181a988fa90d7180, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1354723068}
@@ -109968,6 +110216,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: ce5e735442e066948826bfdff0fbe2ec, type: 2}
+--- !u!1 &1354723069 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3059907572614512816, guid: cb7b75046275d834181a988fa90d7180, type: 3}
+  m_PrefabInstance: {fileID: 1354723065}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1354723070
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1354723069}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1354787114
 GameObject:
   m_ObjectHideFlags: 0
@@ -121240,6 +121506,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1498230981}
+  - component: {fileID: 1498230982}
   m_Layer: 0
   m_Name: Ceiling_Return_Plenum
   m_TagString: Untagged
@@ -121280,6 +121547,19 @@ Transform:
   - {fileID: 681668967}
   m_Father: {fileID: 1684864958}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1498230982
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1498230980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &1499419245
 GameObject:
   m_ObjectHideFlags: 0
@@ -135792,6 +136072,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1684864958}
+  - component: {fileID: 1684864959}
   m_Layer: 0
   m_Name: Basement_Lift_And_Return
   m_TagString: Untagged
@@ -135893,6 +136174,19 @@ Transform:
   - {fileID: 232215299}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1684864959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1684864957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 2
 --- !u!1 &1685302796
 GameObject:
   m_ObjectHideFlags: 0
@@ -161653,6 +161947,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2009580735}
+  - component: {fileID: 2009580736}
   m_Layer: 0
   m_Name: Rear_Duct_Extension
   m_TagString: Untagged
@@ -161676,6 +161971,19 @@ Transform:
   - {fileID: 1099551711}
   m_Father: {fileID: 155835858}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2009580736
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2009580734}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1001 &2013175502
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -168114,6 +168422,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 279323500950788022, guid: 3a7a2ee7ea9b3b04bbf812cc8626cc35, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2060900330}
     - targetCorrespondingSourceObject: {fileID: 7286738898465465305, guid: 3a7a2ee7ea9b3b04bbf812cc8626cc35, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2060900328}
@@ -168150,6 +168461,24 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 071c42d017173ec4395dc4e3959ec71a, type: 2}
+--- !u!1 &2060900329 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 279323500950788022, guid: 3a7a2ee7ea9b3b04bbf812cc8626cc35, type: 3}
+  m_PrefabInstance: {fileID: 2060900325}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2060900330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060900329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c14c6a408582641b03b803dd4f43f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
+  surface: 1
 --- !u!1 &2061266622
 GameObject:
   m_ObjectHideFlags: 0

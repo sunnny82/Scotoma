@@ -36,6 +36,44 @@ namespace Scotoma.Tests.EditMode
         }
 
         [Test]
+        public void G2_04_ListenerStereoCrossY_UsesListenerYaw_NotMonsterForwardOrHeight()
+        {
+            Assert.AreEqual(1f, GazeDetector.CalculateListenerStereoCrossY(Vector3.forward, Vector3.right * 5f), 0.001f);
+            Assert.AreEqual(-1f, GazeDetector.CalculateListenerStereoCrossY(Vector3.forward, Vector3.left * 5f), 0.001f);
+            Assert.AreEqual(0f, GazeDetector.CalculateListenerStereoCrossY(Vector3.forward, Vector3.forward * 5f), 0.001f);
+            Assert.AreEqual(0f, GazeDetector.CalculateListenerStereoCrossY(Vector3.forward, Vector3.back * 5f), 0.001f);
+            Assert.AreEqual(1f, GazeDetector.CalculateListenerStereoCrossY(new Vector3(0f, 4f, 1f), new Vector3(2f, -9f, 0f)), 0.001f);
+            Assert.AreEqual(-1f, GazeDetector.CalculateListenerStereoCrossY(Vector3.back, Vector3.right * 5f), 0.001f);
+            Assert.AreEqual(0f, GazeDetector.CalculateListenerStereoCrossY(Vector3.forward, Vector3.up * 3f), 0.001f);
+        }
+        [Test]
+        public void G2_07_SurfaceAudio_FollowsExplicitHierarchy_RegardlessOfNameAndHeight()
+        {
+            GameObject parent = new GameObject("Concrete-looking but explicitly metal");
+            GameObject child = new GameObject("Mat-looking collider");
+            try
+            {
+                child.transform.SetParent(parent.transform);
+                child.transform.position = new Vector3(300f, 50f, -200f);
+                BoxCollider col = child.AddComponent<BoxCollider>();
+                Assert.AreEqual(Scotoma.Audio.ScotomaSfxId.FootstepTile, Scotoma.Audio.SurfaceAudioTag.ResolveFootstep(col));
+                var parentTag = parent.AddComponent<Scotoma.Audio.SurfaceAudioTag>();
+                var parentSerialized = new SerializedObject(parentTag);
+                parentSerialized.FindProperty("surface").enumValueIndex = (int)Scotoma.Audio.SurfaceAudioTag.SurfaceKind.Metal;
+                parentSerialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.AreEqual(Scotoma.Audio.ScotomaSfxId.FootstepMetal, Scotoma.Audio.SurfaceAudioTag.ResolveFootstep(col));
+                var childTag = child.AddComponent<Scotoma.Audio.SurfaceAudioTag>();
+                var childSerialized = new SerializedObject(childTag);
+                childSerialized.FindProperty("surface").enumValueIndex = (int)Scotoma.Audio.SurfaceAudioTag.SurfaceKind.Mat;
+                childSerialized.ApplyModifiedPropertiesWithoutUndo();
+                Assert.AreEqual(Scotoma.Audio.ScotomaSfxId.FootstepMat, Scotoma.Audio.SurfaceAudioTag.ResolveFootstep(col));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(parent);
+            }
+        }
+        [Test]
         public void GazeDetector_MonsterVisionZones_AndCrossY_RespectExactAngularBoundaries()
         {
             GameObject monsterObj = new GameObject("TestMonster");
