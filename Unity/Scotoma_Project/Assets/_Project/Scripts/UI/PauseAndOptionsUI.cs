@@ -137,7 +137,12 @@ namespace Scotoma.UI
         private readonly Text[] rebindButtonTexts = new Text[6];
         private int activeRebindIndex = -1;
 
+        private Text victoryStampText;
+        private Text victoryTitleText;
+        private Text victoryNarrativeText;
+        private Text victoryRankText;
         private Text victoryStatsText;
+        private Text speedrunTimerButtonText;
         private Text gameOverReasonText;
         private Text gameOverStatsText;
         private Action onGameOverRetryCallback;
@@ -207,11 +212,30 @@ namespace Scotoma.UI
 
         private void HandleLanguageChanged(ScotomaLanguage _)
         {
+            RefreshOverlayFontsForCurrentLanguage();
             ApplyLocalizedLabels();
             RefreshOptionControlsFromSettings();
             if (isOpen && mode == OverlayMode.PauseMain)
             {
                 RefreshPauseStatusSummary();
+            }
+            else if (isOpen && mode == OverlayMode.VictoryEnding)
+            {
+                RefreshVictorySummary();
+            }
+        }
+
+        private void RefreshOverlayFontsForCurrentLanguage()
+        {
+            titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            bodyFont = ScotomaUiTheme.GetTerminalFont(false);
+            if (backdropRoot == null) return;
+            Text[] texts = backdropRoot.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                Text t = texts[i];
+                if (t == null) continue;
+                t.font = t.fontSize >= 24 ? titleFont : bodyFont;
             }
         }
 
@@ -755,16 +779,62 @@ namespace Scotoma.UI
         {
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             int readCount = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.ReadDocumentCount : 0;
-            string timeLabel = FormatTime(ftm != null ? ftm.RunElapsedSeconds : Time.timeSinceLevelLoad);
+            float elapsed = ftm != null ? ftm.RunElapsedSeconds : Time.timeSinceLevelLoad;
             bool monsterDefeated = ftm != null && ftm.Progress.IsMonsterDefeated;
+            int deaths = ftm != null ? ftm.DeathCountThisRun : 0;
+
+            ScotomaRunClearRecord record = (ftm != null && ftm.HasLastClearRecord)
+                ? ftm.LastClearRecord
+                : ScotomaRunRanking.Evaluate(
+                    elapsed,
+                    ScotomaUserSettings.Difficulty,
+                    readCount,
+                    TotalClueCount,
+                    deaths,
+                    monsterDefeated);
+
+            string timeLabel = FormatTime(record.ClearElapsedSeconds);
+            string diffName = ScotomaDifficulty.GetProfile(record.Difficulty).DisplayName;
+            string bestLabel = string.Empty;
+            if (ScotomaSaveSystem.TryLoadCareerRecords(out CareerRecordsData career) && career != null && career.BestClearTimeSeconds > 0.0f)
+            {
+                bestLabel = $"   |   개인 최고:  {FormatTime(career.BestClearTimeSeconds)}";
+            }
+
+            if (victoryStampText != null)
+            {
+                victoryStampText.text = record.EndingType == ScotomaEndingType.TrueEnding_FullArchive
+                    ? "TRUE ENDING // PROJECT SCOTOMA EXPOSED"
+                    : record.EndingType == ScotomaEndingType.NightmareSurvivor
+                        ? "NIGHTMARE SURVIVOR // CONTAINMENT BREACHED"
+                        : "ESCAPE CONFIRMED // ROOFTOP HELIPAD";
+            }
+
+            if (victoryTitleText != null)
+            {
+                victoryTitleText.text = ScotomaRunRanking.GetEndingTitle(record.EndingType);
+            }
+
+            if (victoryNarrativeText != null)
+            {
+                victoryNarrativeText.text = ScotomaRunRanking.GetEndingNarrative(record.EndingType);
+            }
+
+            if (victoryRankText != null)
+            {
+                victoryRankText.text = $"{ScotomaRunRanking.GetRankBadgeText(record.Rank)}   ·   {(record.IsZeroDeath ? "NO-DEATH CLEAR" : $"사망 {record.DeathCount}회")}";
+                victoryRankText.color = ScotomaRunRanking.GetRankAccentColor(record.Rank);
+            }
 
             if (victoryStatsText != null)
             {
-                string diffName = ScotomaUserSettings.CurrentDifficultyProfile.DisplayName;
+                string rewardLine = record.IsTrueEnding
+                    ? "해금 보상:  기밀 부록 #09 (타이틀 → 격리 기록 열람 가능) · 타임어택 모드"
+                    : "해금 힌트:  단서 8/8 수집 + 변이체 처치 시 진엔딩 및 기밀 부록 해금";
                 victoryStatsText.text =
-                    $"난이도:  {diffName}   |   탈출 소요 시간:  {timeLabel}\n" +
-                    $"수집한 연구 단서:  {readCount} / {TotalClueCount}\n" +
-                    $"격리실 선행 변이체 처치:  {(monsterDefeated ? "완료 (NC-7 괴사 주사)" : "우회 탈출")}";
+                    $"난이도:  {diffName}   |   탈출 시간:  {timeLabel}{bestLabel}\n" +
+                    $"수집 단서:  {record.CollectedClueCount} / {record.TotalClueCount}   |   변이체 처치:  {(record.MonsterDefeated ? "완료 (NC-7)" : "우회")}\n" +
+                    rewardLine;
             }
         }
 
@@ -1136,9 +1206,8 @@ namespace Scotoma.UI
 
         private void OnCycleLanguageClicked()
         {
-            ScotomaUserSettings.Language = ScotomaUserSettings.Language == ScotomaLanguage.Korean
-                ? ScotomaLanguage.English
-                : ScotomaLanguage.Korean;
+            ScotomaUserSettings.Language = ScotomaLocalization.NextLanguage(ScotomaUserSettings.Language);
+            RefreshOverlayFontsForCurrentLanguage();
             ApplyLocalizedLabels();
             RefreshOptionControlsFromSettings();
             PlayUiClick(1.04f);
@@ -1147,6 +1216,13 @@ namespace Scotoma.UI
         private void OnToggleCrashDiagnosticsClicked()
         {
             ScotomaUserSettings.CrashDiagnosticsEnabled = !ScotomaUserSettings.CrashDiagnosticsEnabled;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
+        private void OnToggleSpeedrunTimerClicked()
+        {
+            ScotomaUserSettings.ShowSpeedrunTimer = !ScotomaUserSettings.ShowSpeedrunTimer;
             RefreshOptionControlsFromSettings();
             PlayUiClick(1.02f);
         }
@@ -1252,6 +1328,7 @@ namespace Scotoma.UI
             if (onboardingHintsButtonText != null) onboardingHintsButtonText.text = ScotomaUserSettings.OnboardingHintsEnabled ? "켜짐 (초반 가이드 표시)" : "꺼짐 (OFF)";
             if (languageButtonText != null) languageButtonText.text = ScotomaLocalization.GetLanguageDisplayName(ScotomaUserSettings.Language);
             if (crashDiagnosticsButtonText != null) crashDiagnosticsButtonText.text = ScotomaUserSettings.CrashDiagnosticsEnabled ? "켜짐 (로컬 크래시 로그 기록)" : "꺼짐 (OFF — 기본값)";
+            if (speedrunTimerButtonText != null) speedrunTimerButtonText.text = ScotomaUserSettings.ShowSpeedrunTimer ? "켜짐 (우상단 타임어택 표시)" : "꺼짐 (No-HUD 기본)";
 
             RefreshRebindButtonLabels();
 
@@ -1397,6 +1474,7 @@ namespace Scotoma.UI
             optionsFirstControlButton = CreateCycleRow(scrollContent, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
             difficultySummaryText = CreateLabel(scrollContent, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             CreateCycleRow(scrollContent, "언어 (Language)", useBody, "한국어 (KO)", out languageButtonText, OnCycleLanguageClicked);
+            CreateCycleRow(scrollContent, "타임어택 타이머 HUD", useBody, "꺼짐 (No-HUD 기본)", out speedrunTimerButtonText, OnToggleSpeedrunTimerClicked);
             CreateCycleRow(scrollContent, "크래시 진단 로그 (옵트인)", useBody, "꺼짐 (OFF — 기본값)", out crashDiagnosticsButtonText, OnToggleCrashDiagnosticsClicked);
 
             CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
@@ -1656,16 +1734,17 @@ namespace Scotoma.UI
 
         private GameObject BuildVictoryPanel(Transform parent, Font useTitle, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "VictoryCard", 640.0f, 540.0f, new Color(0.86f, 0.72f, 0.32f, 0.92f));
-            CreateLabel(card.transform, "VicStamp", "ESCAPE CONFIRMED // ROOFTOP HELIPAD", useBody, 16, FontStyle.Bold, new Color(0.96f, 0.82f, 0.42f, 1.0f), TextAnchor.MiddleCenter, 24.0f);
-            CreateLabel(card.transform, "VicTitle", "연구소 탈출 성공", useTitle, 38, FontStyle.Bold, new Color(0.98f, 0.98f, 0.96f, 1.0f), TextAnchor.MiddleCenter, 54.0f);
+            GameObject card = CreateCardShell(parent, "VictoryCard", 680.0f, 610.0f, new Color(0.86f, 0.72f, 0.32f, 0.92f));
+            victoryStampText = CreateLabel(card.transform, "VicStamp", "ESCAPE CONFIRMED // ROOFTOP HELIPAD", useBody, 16, FontStyle.Bold, new Color(0.96f, 0.82f, 0.42f, 1.0f), TextAnchor.MiddleCenter, 24.0f);
+            victoryTitleText = CreateLabel(card.transform, "VicTitle", "연구소 탈출 성공", useTitle, 34, FontStyle.Bold, new Color(0.98f, 0.98f, 0.96f, 1.0f), TextAnchor.MiddleCenter, 48.0f);
+            victoryRankText = CreateLabel(card.transform, "VicRank", "RANK A", useTitle, 24, FontStyle.Bold, new Color(0.42f, 0.94f, 0.84f, 1.0f), TextAnchor.MiddleCenter, 34.0f);
             CreateDivider(card.transform, new Color(0.75f, 0.64f, 0.34f, 0.65f));
 
-            CreateLabel(card.transform, "VicNarrative", "옥상 헬기장 방화문을 열고 유전자 조작 연구소에서 벗어났습니다.\n변이체의 시야 사각지대를 뚫고 살아남은 기록이 보존됩니다.", useBody, 19, FontStyle.Normal, new Color(0.84f, 0.88f, 0.90f, 1.0f), TextAnchor.MiddleCenter, 66.0f);
-            victoryStatsText = CreateLabel(card.transform, "VicStats", "", useBody, 19, FontStyle.Bold, new Color(0.58f, 0.92f, 0.88f, 1.0f), TextAnchor.MiddleCenter, 96.0f);
+            victoryNarrativeText = CreateLabel(card.transform, "VicNarrative", "옥상 헬기장 방화문을 열고 유전자 조작 연구소에서 벗어났습니다.\n변이체의 시야 사각지대를 뚫고 살아남은 기록이 보존됩니다.", useBody, 17, FontStyle.Normal, new Color(0.84f, 0.88f, 0.90f, 1.0f), TextAnchor.MiddleCenter, 74.0f);
+            victoryStatsText = CreateLabel(card.transform, "VicStats", "", useBody, 17, FontStyle.Bold, new Color(0.58f, 0.92f, 0.88f, 1.0f), TextAnchor.MiddleCenter, 102.0f);
 
-            victoryPrimaryButton = CreateMenuButton(card.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 50.0f, new Color(0.14f, 0.36f, 0.35f, 0.98f), new Color(0.20f, 0.52f, 0.50f, 1.0f), TextAnchor.MiddleCenter, 19, RequestRestartFromLobby);
-            CreateMenuButton(card.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 48.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, RequestReturnToTitle);
+            victoryPrimaryButton = CreateMenuButton(card.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 48.0f, new Color(0.14f, 0.36f, 0.35f, 0.98f), new Color(0.20f, 0.52f, 0.50f, 1.0f), TextAnchor.MiddleCenter, 19, RequestRestartFromLobby);
+            CreateMenuButton(card.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, RequestReturnToTitle);
             CreateMenuButton(card.transform, "Btn_VicQuit", "게임 종료", 44.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
 
             return card;

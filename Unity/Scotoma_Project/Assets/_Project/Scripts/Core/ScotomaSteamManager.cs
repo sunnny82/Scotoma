@@ -16,7 +16,10 @@ namespace Scotoma.Core
         ACH_OBTAIN_NC7_SYRINGE = 4,
         ACH_DEFEAT_MONSTER_4F = 5,
         ACH_ESCAPE_ROOFTOP = 6,
-        ACH_COLLECT_ALL_CLUES = 7
+        ACH_COLLECT_ALL_CLUES = 7,
+        ACH_TRUE_ENDING = 8,
+        ACH_SPEEDRUN_RANK_S = 9,
+        ACH_NIGHTMARE_CLEAR = 10
     }
 
     /// <summary>

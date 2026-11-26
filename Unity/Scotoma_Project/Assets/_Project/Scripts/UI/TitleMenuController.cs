@@ -59,6 +59,17 @@ namespace Scotoma.UI
 
         private void HandleLanguageChanged(ScotomaLanguage _)
         {
+            Font bodyFont = ScotomaUiTheme.GetTerminalFont(false);
+            if (navigation != null && bodyFont != null)
+            {
+                Text[] navTexts = navigation.GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < navTexts.Length; i++)
+                {
+                    if (navTexts[i] != null) navTexts[i].font = bodyFont;
+                }
+            }
+            if (dialogTitle != null && bodyFont != null) dialogTitle.font = ScotomaUiTheme.GetTerminalFont(true);
+            if (dialogBody != null && bodyFont != null) dialogBody.font = bodyFont;
             RefreshSaveSlotButtonLabel();
             RefreshContinueButtonVisibility();
             if (runtimeCreditsButton != null)
@@ -181,19 +192,38 @@ namespace Scotoma.UI
         public void OpenArchive()
         {
             List<ClueDocumentData> archiveClues = CollectMergedArchiveClues();
-            if (archiveClues.Count > 0)
+            bool hasCareer = ScotomaSaveSystem.TryLoadCareerRecords(out CareerRecordsData career) && career != null && career.TotalClears > 0;
+            if (archiveClues.Count > 0 || hasCareer)
             {
                 StringBuilder sb = new StringBuilder();
+                if (hasCareer)
+                {
+                    int bestSec = Mathf.Max(0, Mathf.FloorToInt(career.BestClearTimeSeconds));
+                    string bestStr = $"{bestSec / 60:00}:{bestSec % 60:00}";
+                    int endingsCount = (career.UnlockedStandardEnding ? 1 : 0) +
+                                       (career.UnlockedTrueEnding ? 1 : 0) +
+                                       (career.UnlockedNightmareEnding ? 1 : 0);
+                    sb.AppendLine($"[생존 기록]  총 탈출 {career.TotalClears}회  |  최고 랭크 {ScotomaRunRanking.GetRankBadgeText(career.HighestRank)}  |  최단 {bestStr}");
+                    sb.AppendLine($"[해금 엔딩]  {endingsCount} / 3  (일반: {(career.UnlockedStandardEnding ? "해금" : "미달성")} · 진엔딩: {(career.UnlockedTrueEnding ? "해금" : "미달성")} · 악몽: {(career.UnlockedNightmareEnding ? "해금" : "미달성")})\n");
+                }
+
                 sb.AppendLine($"수집된 연구소 단서  ({archiveClues.Count} / {ClueDocumentBinder.TotalClueCount})\n");
                 for (int i = 0; i < archiveClues.Count; i++)
                 {
                     sb.AppendLine($"{i + 1:00}. {archiveClues[i].Title}");
                 }
-                ShowDialog("격리 기록", sb.ToString().TrimEnd(), false, false);
+
+                if (hasCareer && career.UnlockedTrueEnding)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine(ScotomaRunRanking.GetTrueEndingClassifiedEpilogue());
+                }
+
+                ShowDialog(ScotomaLocalization.Get("title.archive", "격리 기록"), sb.ToString().TrimEnd(), false, false);
                 return;
             }
 
-            ShowDialog("격리 기록", "열람 예시   /   사건 기록 01\n\n정전 직후, 연구동의 모든 출입문이 잠겼다.\n복도 끝 관찰실에서 아직 빛이 새어 나온다.", false, false);
+            ShowDialog(ScotomaLocalization.Get("title.archive", "격리 기록"), "열람 예시   /   사건 기록 01\n\n정전 직후, 연구동의 모든 출입문이 잠겼다.\n복도 끝 관찰실에서 아직 빛이 새어 나온다.", false, false);
         }
 
         private static List<ClueDocumentData> CollectMergedArchiveClues()

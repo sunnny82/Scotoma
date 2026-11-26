@@ -16,7 +16,7 @@
 - 동기화 대상: `scotoma_checkpoint.json` (Slot 0), `scotoma_checkpoint_slot1.json` (Slot 1), `scotoma_checkpoint_slot2.json` (Slot 2), `scotoma_clue_archive.json`
 - `ScotomaSaveSystem`은 로컬 원자적 쓰기 성공 시 `ScotomaSteamManager.TryWriteCloudFile()`을 호출해 Steam Remote Storage에 미러링합니다.
 
-## 4. 도전과제 8종 (Steamworks Partner 등록 ID)
+## 4. 도전과제 11종 (Steamworks Partner 등록 ID)
 | API Name | 해금 조건 |
 | :--- | :--- |
 | `ACH_POWER_RESTORED_1F` | B1 주분전반 60 kW 퍼즐 해결 및 1차 전력 복구 |
@@ -27,6 +27,9 @@
 | `ACH_DEFEAT_MONSTER_4F` | 4층 격리실 변이체 정면 사각지대 주사 처치 |
 | `ACH_ESCAPE_ROOFTOP` | 옥상 헬기장 구조 헬기 탈출 완료 |
 | `ACH_COLLECT_ALL_CLUES` | 연구소 단서 8종 전수 수집 완료 |
+| `ACH_TRUE_ENDING` | 단서 8종 전수 수집 + 변이체 처치 진엔딩 달성 (G1-08) |
+| `ACH_SPEEDRUN_RANK_S` | 타임어택 클리어 랭크 S 달성 (무사망·15분 기준, G1-08) |
+| `ACH_NIGHTMARE_CLEAR` | 악몽 난이도 완주 탈출 달성 (G1-08) |
 
 ## 5. Steam Overlay 자동 일시정지
 - `GameOverlayActivated_t` 콜백 수신 시 `ScotomaSteamManager.NotifyOverlayActivated(true)`가 `PauseAndOptionsUI.Instance.HandleApplicationFocusLost()`를 즉시 호출하여 게임 시간(`Time.timeScale = 0`)과 오디오를 정지합니다.

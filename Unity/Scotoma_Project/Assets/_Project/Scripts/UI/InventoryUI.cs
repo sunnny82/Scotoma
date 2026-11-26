@@ -111,6 +111,17 @@ namespace Scotoma.UI
 
         private void HandleLanguageChanged(ScotomaLanguage _)
         {
+            titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            bodyFont = ScotomaUiTheme.GetTerminalFont(false);
+            if (backdropRoot != null)
+            {
+                Text[] texts = backdropRoot.GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < texts.Length; i++)
+                {
+                    if (texts[i] == null) continue;
+                    texts[i].font = texts[i].fontSize >= 24 ? titleFont : bodyFont;
+                }
+            }
             ApplyLocalizedChrome();
             if (isOpen) RefreshTabHeaders();
         }

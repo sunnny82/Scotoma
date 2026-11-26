@@ -41,6 +41,7 @@ namespace Scotoma.Core
         private const string PrefOnboardingHints = "Scotoma_OnboardingHints";
         private const string PrefLanguage = "Scotoma_Language";
         private const string PrefCrashDiagnostics = "Scotoma_CrashDiagnosticsOptIn";
+        private const string PrefShowSpeedrunTimer = "Scotoma_ShowSpeedrunTimer";
 
         public const float DefaultMouseSensitivity = 2.0f;
         public const float MinMouseSensitivity = 0.4f;
@@ -80,6 +81,7 @@ namespace Scotoma.Core
         private static bool onboardingHintsEnabled = true;
         private static ScotomaLanguage language = ScotomaLanguage.Korean;
         private static bool crashDiagnosticsEnabled = false;
+        private static bool showSpeedrunTimer = false;
         private static Vector2Int[] cachedResolutions;
         private static readonly List<DisplayInfo> displayLayoutBuffer = new List<DisplayInfo>(4);
 
@@ -153,8 +155,9 @@ namespace Scotoma.Core
             onboardingHintsEnabled = PlayerPrefs.GetInt(PrefOnboardingHints, 1) != 0;
             int defaultLang = (int)ScotomaLocalization.DetectSystemDefaultLanguage();
             int rawLang = PlayerPrefs.GetInt(PrefLanguage, defaultLang);
-            language = rawLang == (int)ScotomaLanguage.English ? ScotomaLanguage.English : ScotomaLanguage.Korean;
+            language = ScotomaLocalization.NormalizeLanguage(rawLang);
             crashDiagnosticsEnabled = PlayerPrefs.GetInt(PrefCrashDiagnostics, 0) != 0;
+            showSpeedrunTimer = PlayerPrefs.GetInt(PrefShowSpeedrunTimer, 0) != 0;
         }
 
         public static float MouseSensitivity
@@ -496,9 +499,15 @@ namespace Scotoma.Core
             if (list.Count == 0)
             {
                 list.Add(new Vector2Int(1280, 720));
+                list.Add(new Vector2Int(1280, 800));
                 list.Add(new Vector2Int(1600, 900));
                 list.Add(new Vector2Int(1920, 1080));
                 list.Add(new Vector2Int(2560, 1440));
+            }
+            else if (seen.Add(((long)1280 << 32) | 800u))
+            {
+                // G6-06: Steam Deck 네이티브 16:10(1280×800) 해상도를 항상 선택 가능하게 보장
+                list.Add(new Vector2Int(1280, 800));
             }
 
             list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
@@ -630,7 +639,7 @@ namespace Scotoma.Core
             set
             {
                 EnsureLoaded();
-                ScotomaLanguage norm = value == ScotomaLanguage.English ? ScotomaLanguage.English : ScotomaLanguage.Korean;
+                ScotomaLanguage norm = ScotomaLocalization.NormalizeLanguage((int)value);
                 if (language == norm) return;
                 language = norm;
                 PlayerPrefs.SetInt(PrefLanguage, (int)language);
@@ -650,6 +659,63 @@ namespace Scotoma.Core
                 PlayerPrefs.SetInt(PrefCrashDiagnostics, crashDiagnosticsEnabled ? 1 : 0);
                 OnSettingsChanged?.Invoke();
             }
+        }
+
+        public static bool ShowSpeedrunTimer
+        {
+            get { EnsureLoaded(); return showSpeedrunTimer; }
+            set
+            {
+                EnsureLoaded();
+                if (showSpeedrunTimer == value) return;
+                showSpeedrunTimer = value;
+                PlayerPrefs.SetInt(PrefShowSpeedrunTimer, showSpeedrunTimer ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Steam Deck / SteamOS 휴대용 기기 실행 환경 여부를 감지합니다 (G6-06).
+        /// </summary>
+        public static bool IsSteamDeckEnvironment()
+        {
+            string deckEnv = Environment.GetEnvironmentVariable("SteamDeck");
+            if (!string.IsNullOrEmpty(deckEnv) && deckEnv != "0") return true;
+            string gpu = SystemInfo.graphicsDeviceName ?? string.Empty;
+            if (gpu.IndexOf("AMD Custom GPU 0405", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                gpu.IndexOf("AMD Custom GPU 0932", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                gpu.IndexOf("Vangogh", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+            string model = SystemInfo.deviceModel ?? string.Empty;
+            return model.IndexOf("Jupiter", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   model.IndexOf("Galileo", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Steam Deck 검증 프리셋(1280×800 16:10, 60 FPS 제한, Medium/High URP 품질, 75° FOV)을 적용합니다 (G6-06).
+        /// </summary>
+        public static void ApplySteamDeckRecommendedProfile()
+        {
+            EnsureLoaded();
+            resolutionWidth = 1280;
+            resolutionHeight = 800;
+            windowMode = FullScreenMode.FullScreenWindow;
+            vSyncEnabled = true;
+            targetFpsCap = 60;
+            qualityLevel = Mathf.Clamp(2, 0, Mathf.Max(0, QualitySettings.names.Length - 1));
+            fieldOfView = 75.0f;
+
+            PlayerPrefs.SetInt(PrefResWidth, resolutionWidth);
+            PlayerPrefs.SetInt(PrefResHeight, resolutionHeight);
+            PlayerPrefs.SetInt(PrefWindowMode, (int)windowMode);
+            PlayerPrefs.SetInt(PrefVSync, 1);
+            PlayerPrefs.SetInt(PrefFpsCap, targetFpsCap);
+            PlayerPrefs.SetInt(PrefQualityLevel, qualityLevel);
+            PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
+            ApplyDisplayAndGraphicsSettings(true);
+            OnSettingsChanged?.Invoke();
         }
 
         public static string GetColorblindModeLabel(ScotomaColorblindMode mode)
@@ -724,6 +790,7 @@ namespace Scotoma.Core
             onboardingHintsEnabled = true;
             language = ScotomaLanguage.Korean;
             crashDiagnosticsEnabled = false;
+            showSpeedrunTimer = false;
 
             PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
             PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
@@ -744,6 +811,7 @@ namespace Scotoma.Core
             PlayerPrefs.SetInt(PrefOnboardingHints, 1);
             PlayerPrefs.SetInt(PrefLanguage, (int)language);
             PlayerPrefs.SetInt(PrefCrashDiagnostics, 0);
+            PlayerPrefs.SetInt(PrefShowSpeedrunTimer, 0);
             ScotomaLocalization.SetLanguage(language);
 
             if (ScotomaAudioManager.Instance != null)

@@ -935,6 +935,7 @@ namespace Scotoma.Monster
             }
 
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.SyringeInjectDefeat, transform.position, 0.95f, 18.0f, 0.96f, 1.04f);
+            PlayerViewmodelController.ActiveInstance?.PlaySyringeInjectCutscene(transform);
             FloorTransitionManager.Instance?.RecordMonsterDefeated();
             OnMonsterDefeated?.Invoke();
             return true;

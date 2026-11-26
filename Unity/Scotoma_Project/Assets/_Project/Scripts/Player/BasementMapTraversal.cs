@@ -247,6 +247,7 @@ namespace Scotoma.Player
                 if (Vector3.Dot(eye.forward, toHatch) < 0.65f) return false;
             }
 
+            PlayerViewmodelController.ActiveInstance?.PlayVentBreakAnimation();
             StartTrackedTraversal(BreakVentHatchRoutine());
             return true;
         }
