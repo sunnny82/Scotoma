@@ -1,0 +1,97 @@
+name: Scotoma Release — Windows x64 IL2CPP & SteamPipe
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Semantic version (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+      upload_to_steam:
+        description: "Upload build to SteamPipe after build succeeds"
+        type: boolean
+        default: false
+      steam_branch:
+        description: "Target SteamPipe branch (e.g. beta, internal)"
+        required: false
+        default: "beta"
+
+jobs:
+  build-and-publish:
+    name: Build Windows x64 IL2CPP & SteamPipe Upload
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve Release Version
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = "${{ github.event.inputs.release_version }}"
+          if ([string]::IsNullOrWhiteSpace($ver)) {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore External Licensed Assets (G5-01)
+        env:
+          SCOTOMA_ASSET_BUNDLE_URL: ${{ secrets.SCOTOMA_ASSET_BUNDLE_URL }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SCOTOMA_ASSET_BUNDLE_URL)) {
+            throw "SCOTOMA_ASSET_BUNDLE_URL secret is required for release builds."
+          }
+          python Tools/scotoma_external_assets.py restore --source $env:SCOTOMA_ASSET_BUNDLE_URL
+          python Tools/scotoma_external_assets.py verify
+
+      - name: Build Windows x64 IL2CPP Release
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: auto
+          projectPath: Unity/Scotoma_Project
+          targetPlatform: StandaloneWindows64
+          buildName: SCOTOMA
+          buildsPath: Builds
+          versioning: Custom
+          version: ${{ steps.meta.outputs.version }}
+          buildMethod: Scotoma.EditorScripts.ScotomaBuildPipeline.BuildWindows64Release
+          customParameters: -outputPath "${{ github.workspace }}/Builds/Windows64_Release/SCOTOMA.exe" -buildVersion "${{ steps.meta.outputs.version }}"
+
+      - name: Verify Legal Notices Bundled (G6-02 & G6-05)
+        shell: pwsh
+        run: |
+          foreach ($f in @("THIRD_PARTY_NOTICES.txt", "EULA.md", "PRIVACY_POLICY.md")) {
+            $p = Join-Path "Builds/Windows64_Release" $f
+            if (-not (Test-Path $p)) { throw "Missing bundled legal document: $p" }
+          }
+
+      - name: Upload Windows x64 Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCOTOMA-Win64-v${{ steps.meta.outputs.version }}
+          path: Builds/Windows64_Release
+
+      - name: Upload to SteamPipe (Optional / Tag Release)
+        if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.upload_to_steam }}
+        uses: game-ci/steam-deploy@v3
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          configVdf: ${{ secrets.STEAM_CONFIG_VDF }}
+          appId: ${{ secrets.STEAM_APP_ID }}
+          buildDescription: "SCOTOMA: Blind Angle v${{ steps.meta.outputs.version }} (${{ github.sha }})"
+          rootPath: Builds/Windows64_Release
+          depot1Path: .
+          releaseBranch: ${{ inputs.steam_branch || 'beta' }}

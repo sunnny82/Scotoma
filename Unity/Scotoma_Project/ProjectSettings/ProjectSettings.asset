@@ -14,8 +14,8 @@ PlayerSettings:
   accelerometerFrequency: 60
   companyName: Scotoma Studio
   productName: SCOTOMA
-  defaultCursor: {fileID: 0}
-  cursorHotspot: {x: 0, y: 0}
+  defaultCursor: {fileID: 2800000, guid: fefa29867b0f1de449cb5fc333c0ab6c, type: 3}
+  cursorHotspot: {x: 6, y: 6}
   m_SplashScreenBackgroundColor: {r: 0.03137255, g: 0.043137256, b: 0.05490196, a: 1}
   m_ShowUnitySplashScreen: 1
   m_ShowUnitySplashLogo: 0

@@ -1153,6 +1153,7 @@ namespace Scotoma.Core
 
             isBasementDoorUnlocked = true;
             SetBasementDoorOpen(true, false);
+            PlayerViewmodelController.ActiveInstance?.PlayKeyUnlockAnimation(false);
             FloorTransitionManager.Instance?.RecordBasementDoorUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, basementDoorCenter, 0.85f, 16.0f, 0.96f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, basementDoorCenter, 0.82f, 18.0f, 0.88f, 0.96f);
@@ -1378,6 +1379,10 @@ namespace Scotoma.Core
         {
             elevatorLedLastSuccess = success;
             elevatorLedPulseTimer = 1.4f;
+            if (success)
+            {
+                PlayerViewmodelController.ActiveInstance?.PlayKeycardSwipeAnimation();
+            }
 
             Vector3 ledPos = elevatorCallLedLight != null ? elevatorCallLedLight.transform.position : new Vector3(2.95f, 1.25f, 15.72f);
             ScotomaAudioManager.Instance?.PlaySfx3D(
@@ -1443,6 +1448,7 @@ namespace Scotoma.Core
             if (currentPowerState == FacilityPowerState.SecondBlackout_Emergency) return;
 
             isEmergencyStairwellUnlocked = true;
+            PlayerViewmodelController.ActiveInstance?.PlayKeycardSwipeAnimation();
             SyncEmergencyStairEntry();
             ApplyPowerStateToEnvironment(FacilityPowerState.SecondBlackout_Emergency, false);
             FloorTransitionManager.Instance?.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);

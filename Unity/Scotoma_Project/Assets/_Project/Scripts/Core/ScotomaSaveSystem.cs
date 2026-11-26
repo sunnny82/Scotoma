@@ -32,6 +32,22 @@ namespace Scotoma.Core
         public List<ClueDocumentData> Clues = new List<ClueDocumentData>();
     }
 
+    [Serializable]
+    public sealed class CareerRecordsData
+    {
+        public int SchemaVersion = 2;
+        public string SavedUtcIso = string.Empty;
+        public string Checksum = string.Empty;
+        public int TotalClears = 0;
+        public bool UnlockedStandardEnding = false;
+        public bool UnlockedTrueEnding = false;
+        public bool UnlockedNightmareEnding = false;
+        public ScotomaClearRank HighestRank = ScotomaClearRank.C;
+        public float BestClearTimeSeconds = 0.0f;
+        public float BestNightmareTimeSeconds = 0.0f;
+        public ScotomaRunClearRecord LastClearRecord;
+    }
+
     /// <summary>
     /// Application.persistentDataPath 기반 원자적 JSON 체크포인트 세이브/로드(멀티 슬롯 0~2, 스키마 v1→v2 자동 업그레이더) 및
     /// 전역 수집 단서 아카이브 영구 저장소 (백업 폴백·SHA-256 무결성 검증·Steam Cloud 미러링·NaN 방어 포함).
@@ -44,6 +60,7 @@ namespace Scotoma.Core
         private const string PrefActiveSaveSlot = "Scotoma_ActiveSaveSlot";
         private const string CheckpointFileName = "scotoma_checkpoint.json";
         private const string ArchiveFileName = "scotoma_clue_archive.json";
+        private const string CareerFileName = "scotoma_career_records.json";
         private const string LegacyMigrationMarkerFileName = "scotoma_legacy_migrated_v1.flag";
         private const string LegacyCompanyFolder = "DefaultCompany";
         private const string LegacyProductFolder = "Scotoma_Project";
@@ -86,6 +103,8 @@ namespace Scotoma.Core
         public static string CheckpointBackupPath => CheckpointFilePath + ".bak";
         public static string ArchiveFilePath => Path.Combine(SaveDirectory, ArchiveFileName);
         public static string ArchiveBackupPath => ArchiveFilePath + ".bak";
+        public static string CareerFilePath => Path.Combine(SaveDirectory, CareerFileName);
+        public static string CareerBackupPath => CareerFilePath + ".bak";
 
         /// <summary>
         /// 자동화 테스트 전용 격리 저장 디렉터리 설정 (null 전달 시 기본 persistentDataPath 복원).
@@ -343,6 +362,129 @@ namespace Scotoma.Core
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// G1-08: 멀티 엔딩 해금·최고 클리어 랭크·최단 타임어택 기록을 원자적 저장하고 Steam Cloud에 미러링합니다.
+        /// </summary>
+        public static bool RecordRunClear(ScotomaRunClearRecord record, out CareerRecordsData updatedCareer)
+        {
+            EnsureLegacySaveMigrated();
+            if (!TryLoadCareerRecords(out CareerRecordsData career) || career == null)
+            {
+                career = new CareerRecordsData();
+            }
+
+            career.SchemaVersion = CurrentSchemaVersion;
+            career.SavedUtcIso = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+            career.TotalClears = Mathf.Max(0, career.TotalClears) + 1;
+            career.LastClearRecord = record;
+
+            if (record.EndingType == ScotomaEndingType.TrueEnding_FullArchive)
+            {
+                career.UnlockedTrueEnding = true;
+                career.UnlockedStandardEnding = true;
+            }
+            else if (record.EndingType == ScotomaEndingType.NightmareSurvivor)
+            {
+                career.UnlockedNightmareEnding = true;
+                career.UnlockedStandardEnding = true;
+            }
+            else
+            {
+                career.UnlockedStandardEnding = true;
+            }
+
+            if (record.Difficulty == ScotomaDifficultyLevel.Nightmare)
+            {
+                career.UnlockedNightmareEnding = true;
+            }
+
+            if (career.TotalClears == 1 || record.Rank > career.HighestRank)
+            {
+                career.HighestRank = record.Rank;
+            }
+
+            float clearSec = SanitizeFloat(record.ClearElapsedSeconds, 0.0f, 360000.0f, 0.0f);
+            if (clearSec > 0.0f && (career.BestClearTimeSeconds <= 0.0f || clearSec < career.BestClearTimeSeconds))
+            {
+                career.BestClearTimeSeconds = clearSec;
+            }
+
+            if (record.Difficulty == ScotomaDifficultyLevel.Nightmare && clearSec > 0.0f &&
+                (career.BestNightmareTimeSeconds <= 0.0f || clearSec < career.BestNightmareTimeSeconds))
+            {
+                career.BestNightmareTimeSeconds = clearSec;
+            }
+
+            updatedCareer = career;
+            try
+            {
+                career.Checksum = ComputeCareerChecksum(career);
+                string json = JsonUtility.ToJson(career, true);
+                WriteAtomicWithBackup(CareerFilePath, CareerBackupPath, json);
+                ScotomaSteamManager.Instance?.TryWriteCloudFile(CareerFileName, json);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ScotomaSaveSystem] 커리어 클리어 기록 저장 실패: {ex.Message}");
+                return false;
+            }
+        }
+
+        public static bool TryLoadCareerRecords(out CareerRecordsData data)
+        {
+            EnsureLegacySaveMigrated();
+            if (TryReadAndVerifyCareerFile(CareerFilePath, out data) ||
+                TryReadAndVerifyCareerFile(CareerBackupPath, out data))
+            {
+                return data != null;
+            }
+
+            data = null;
+            return false;
+        }
+
+        public static bool HasUnlockedTrueEnding()
+        {
+            return TryLoadCareerRecords(out CareerRecordsData career) && career != null && career.UnlockedTrueEnding;
+        }
+
+        private static bool TryReadAndVerifyCareerFile(string path, out CareerRecordsData data)
+        {
+            data = null;
+            if (!File.Exists(path)) return false;
+
+            try
+            {
+                string json = File.ReadAllText(path, Encoding.UTF8);
+                if (string.IsNullOrWhiteSpace(json)) return false;
+
+                CareerRecordsData parsed = JsonUtility.FromJson<CareerRecordsData>(json);
+                if (parsed == null || parsed.SchemaVersion < MinSupportedSchemaVersion || parsed.SchemaVersion > CurrentSchemaVersion) return false;
+
+                string expected = ComputeCareerChecksum(parsed);
+                if (!string.Equals(parsed.Checksum, expected, StringComparison.Ordinal)) return false;
+
+                parsed.BestClearTimeSeconds = SanitizeFloat(parsed.BestClearTimeSeconds, 0.0f, 360000.0f, 0.0f);
+                parsed.BestNightmareTimeSeconds = SanitizeFloat(parsed.BestNightmareTimeSeconds, 0.0f, 360000.0f, 0.0f);
+                data = parsed;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string ComputeCareerChecksum(CareerRecordsData data)
+        {
+            string savedChecksum = data.Checksum;
+            data.Checksum = string.Empty;
+            string payload = JsonUtility.ToJson(data, false);
+            data.Checksum = savedChecksum;
+            return ComputeSha256Hex(payload);
         }
 
         public static string FormatCheckpointSummary(CheckpointSaveData data)

@@ -153,7 +153,14 @@ namespace Scotoma.UI
         private Vector3 onboardingStartPos;
         private bool onboardingCompletedForSession = false;
 
+        // G1-08 타임어택 스피드런 타이머 (0-GC, 옵션 활성화 시에만 우상단 표시)
+        private GameObject runtimeSpeedrunContainer;
+        private Text runtimeSpeedrunText;
+        private int lastSpeedrunWholeSecond = -1;
+        private readonly System.Text.StringBuilder speedrunBuilder = new System.Text.StringBuilder(32);
+
         public bool IsMonologueActive => monologueActive;
+        public bool IsSpeedrunTimerVisible => runtimeSpeedrunContainer != null && runtimeSpeedrunContainer.activeSelf;
         public string CurrentMonologueText => currentMonologueLine;
         public int QueuedMonologueCount => monologueQueue.Count;
         public float CurrentMonologueHoldDuration => monologueHoldDuration;
@@ -275,6 +282,7 @@ namespace Scotoma.UI
             InitializeRuntimeContextPrompt();
             InitializeRuntimeClosedCaptions();
             InitializeRuntimeOnboardingGuide();
+            InitializeRuntimeSpeedrunTimer();
             ApplyAccessibilitySettings();
             ApplyImmersiveNoHudVisibility();
         }
@@ -295,6 +303,13 @@ namespace Scotoma.UI
 
         private void HandleLanguageChanged(ScotomaLanguage _)
         {
+            runtimeMonologueFont = ScotomaUiTheme.GetTerminalFont(false);
+            if (runtimeMonologueText != null) runtimeMonologueText.font = runtimeMonologueFont;
+            if (runtimeContextPromptText != null) runtimeContextPromptText.font = runtimeMonologueFont;
+            if (runtimeClosedCaptionText != null) runtimeClosedCaptionText.font = runtimeMonologueFont;
+            if (runtimeOnboardingTitleText != null) runtimeOnboardingTitleText.font = ScotomaUiTheme.GetTerminalFont(true);
+            if (runtimeOnboardingBodyText != null) runtimeOnboardingBodyText.font = runtimeMonologueFont;
+            if (runtimeSpeedrunText != null) runtimeSpeedrunText.font = runtimeMonologueFont;
             if (onboardingStepIndex >= 0 && onboardingStepIndex < 4)
             {
                 RefreshOnboardingStepText();
@@ -381,6 +396,7 @@ namespace Scotoma.UI
             UpdateMonologueFade();
             UpdateClosedCaptions();
             UpdateOnboardingGuide();
+            UpdateSpeedrunTimer();
 
             if (!useImmersiveNoHud)
             {
@@ -1727,6 +1743,78 @@ namespace Scotoma.UI
                 targetRightColor.a = rightAlpha;
                 rightEdgeIndicator.color = targetRightColor;
             }
+        }
+
+        private void InitializeRuntimeSpeedrunTimer()
+        {
+            if (!Application.isPlaying || runtimeSpeedrunContainer != null) return;
+
+            Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
+            runtimeSpeedrunContainer = new GameObject("Runtime_Speedrun_Timer");
+            runtimeSpeedrunContainer.transform.SetParent(parentTransform, false);
+
+            RectTransform rt = runtimeSpeedrunContainer.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1.0f, 1.0f);
+            rt.anchorMax = new Vector2(1.0f, 1.0f);
+            rt.pivot = new Vector2(1.0f, 1.0f);
+            rt.anchoredPosition = new Vector2(-24.0f, -22.0f);
+            rt.sizeDelta = new Vector2(196.0f, 36.0f);
+
+            Image bg = runtimeSpeedrunContainer.AddComponent<Image>();
+            bg.color = new Color(0.03f, 0.045f, 0.055f, 0.72f);
+            bg.raycastTarget = false;
+
+            GameObject txtObj = new GameObject("SpeedrunTimer_Text");
+            txtObj.transform.SetParent(runtimeSpeedrunContainer.transform, false);
+            RectTransform trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(8.0f, 2.0f);
+            trt.offsetMax = new Vector2(-8.0f, -2.0f);
+
+            runtimeSpeedrunText = txtObj.AddComponent<Text>();
+            runtimeSpeedrunText.font = ScotomaUiTheme.GetTerminalFont(false);
+            runtimeSpeedrunText.fontSize = 18;
+            runtimeSpeedrunText.fontStyle = FontStyle.Bold;
+            runtimeSpeedrunText.color = new Color(0.62f, 0.94f, 0.88f, 0.94f);
+            runtimeSpeedrunText.alignment = TextAnchor.MiddleRight;
+            runtimeSpeedrunText.raycastTarget = false;
+            runtimeSpeedrunText.text = "TIME  00:00";
+
+            runtimeSpeedrunContainer.SetActive(ScotomaUserSettings.ShowSpeedrunTimer);
+        }
+
+        private void UpdateSpeedrunTimer()
+        {
+            if (runtimeSpeedrunContainer == null || runtimeSpeedrunText == null) return;
+
+            bool shouldShow = ScotomaUserSettings.ShowSpeedrunTimer &&
+                              !PauseAndOptionsUI.IsOpen &&
+                              !DocumentReaderUI.IsReading &&
+                              !InventoryUI.IsOpen;
+            if (runtimeSpeedrunContainer.activeSelf != shouldShow)
+            {
+                runtimeSpeedrunContainer.SetActive(shouldShow);
+            }
+            if (!shouldShow) return;
+
+            float elapsed = FloorTransitionManager.Instance != null
+                ? FloorTransitionManager.Instance.RunElapsedSeconds
+                : Time.timeSinceLevelLoad;
+            int wholeSec = Mathf.Max(0, Mathf.FloorToInt(elapsed));
+            if (wholeSec == lastSpeedrunWholeSecond) return;
+
+            lastSpeedrunWholeSecond = wholeSec;
+            int mins = wholeSec / 60;
+            int secs = wholeSec % 60;
+            speedrunBuilder.Length = 0;
+            speedrunBuilder.Append("TIME  ");
+            if (mins < 10) speedrunBuilder.Append('0');
+            speedrunBuilder.Append(mins);
+            speedrunBuilder.Append(':');
+            if (secs < 10) speedrunBuilder.Append('0');
+            speedrunBuilder.Append(secs);
+            runtimeSpeedrunText.text = speedrunBuilder.ToString();
         }
 
         public void OnClickStart()
