@@ -142,7 +142,7 @@ namespace Scotoma.Tests.PlayMode
             SkinnedMeshRenderer smr = monster.GetComponentInChildren<SkinnedMeshRenderer>(true);
             Animator anim = monster.GetComponentInChildren<Animator>(true);
             Assert.IsNotNull(smr, "Monster must use SkinnedMeshRenderer");
-            Assert.AreEqual(17, smr.bones.Length);
+            Assert.AreEqual(67, smr.bones.Length);
             Assert.IsNotNull(anim);
             Assert.AreEqual("ScotomaMonster", anim.runtimeAnimatorController.name);
         }

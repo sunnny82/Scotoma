@@ -102,6 +102,8 @@ namespace Scotoma.Monster
         private static readonly int AnimSyringeHitHash = Animator.StringToHash("TriggerSyringeHit");
         private static readonly int AnimDeathHash = Animator.StringToHash("TriggerDeath");
         private Camera cachedPlayerCamera;
+        private bool playingCapture;
+        private static readonly int CaptureStateHash = Animator.StringToHash("Base Layer.PlayerCaught");
         private bool lastCatchWasProximity = false;
         private bool lastCatchWasAudio = false;
         private float syringeFrontBlindProximityRadius = 0.85f;
@@ -176,7 +178,7 @@ namespace Scotoma.Monster
 
         public string GetInteractPrompt()
         {
-            if (currentState == MonsterState.Defeated || !canBeInjectedWithSyringe)
+            if (playingCapture || currentState == MonsterState.Defeated || !canBeInjectedWithSyringe)
             {
                 return string.Empty;
             }
@@ -189,7 +191,7 @@ namespace Scotoma.Monster
 
         public bool CanInteract()
         {
-            if (currentState == MonsterState.Defeated || !canBeInjectedWithSyringe || playerTarget == null)
+            if (playingCapture || currentState == MonsterState.Defeated || !canBeInjectedWithSyringe || playerTarget == null)
             {
                 return false;
             }
@@ -383,7 +385,8 @@ namespace Scotoma.Monster
             }
 
             monsterAnimator.SetInteger(AnimStateHash, stateCode);
-            monsterAnimator.SetFloat(AnimSpeedHash, moveSpeed);
+            // 실제 이동 속도를 부드럽게 전달해 걷기/달리기 재생 템포를 맞춘다.
+            monsterAnimator.SetFloat(AnimSpeedHash, Mathf.Max(0f, moveSpeed), 0.08f, Time.deltaTime);
         }
 
         private void UpdateMonsterSpatialAudio(float moveSpeed)
@@ -463,8 +466,25 @@ namespace Scotoma.Monster
             focusTeleportDelay = Mathf.Max(minFocusTeleportDelay, baseFocusTeleportDelay - (currentEscalationLevel * focusDelayDecreasePerKeycard));
         }
 
+        public float BeginCapture()
+        {
+            playingCapture = true;
+            Vector3 towardPlayer = playerTarget.position - transform.position;
+            towardPlayer.y = 0f;
+            if (towardPlayer.sqrMagnitude > 0.0001f)
+                transform.rotation = Quaternion.LookRotation(towardPlayer);
+            if (!monsterAnimator || !monsterAnimator.isActiveAndEnabled ||
+                !monsterAnimator.runtimeAnimatorController || !monsterAnimator.HasState(0, CaptureStateHash))
+                return 0f;
+
+            monsterAnimator.Play(CaptureStateHash, 0, 0f);
+            monsterAnimator.Update(0f);
+            return monsterAnimator.GetCurrentAnimatorStateInfo(0).length;
+        }
+
         private void Update()
         {
+            if (playingCapture) return;
             if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen)
             {
                 return;
@@ -1105,6 +1125,7 @@ namespace Scotoma.Monster
         /// </summary>
         public void ResetMonster(Vector3 spawnPosition, Quaternion spawnRotation)
         {
+            playingCapture = false;
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
             lastKnownPlayerPosition = spawnPosition;
