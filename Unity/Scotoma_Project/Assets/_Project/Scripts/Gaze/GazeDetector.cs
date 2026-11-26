@@ -68,6 +68,7 @@ namespace Scotoma.Gaze
 
         private readonly RaycastHit[] losHitBuffer = new RaycastHit[12];
         private Transform cachedPlayerRoot;
+        private Scotoma.Monster.MonsterAI trackedMonster;
         private int lastEvaluatedFrame = -1;
 
         // 신규 프로퍼티 (괴물 기준 시야 및 근접 판정)
@@ -111,7 +112,12 @@ namespace Scotoma.Gaze
         public Transform MonsterTarget
         {
             get => monsterTarget;
-            set => monsterTarget = value;
+            set
+            {
+                monsterTarget = value;
+                trackedMonster = monsterTarget != null ? monsterTarget.GetComponent<Scotoma.Monster.MonsterAI>() : null;
+                lastEvaluatedFrame = -1;
+            }
         }
 
         public Camera PlayerCamera
@@ -123,6 +129,7 @@ namespace Scotoma.Gaze
         private void Awake()
         {
             cachedPlayerRoot = transform.root;
+            MonsterTarget = monsterTarget;
             if (playerCamera == null)
             {
                 playerCamera = Camera.main;
@@ -148,7 +155,7 @@ namespace Scotoma.Gaze
             float sideVisionRange,
             float proximityRadius)
         {
-            monsterTarget = targetMonster;
+            MonsterTarget = targetMonster;
             frontBlindHalfAngle = Mathf.Clamp(frontBlindAngle, 1.0f, 89.0f);
             rearBlindStartAngle = Mathf.Clamp(rearBlindAngle, frontBlindHalfAngle + 5.0f, 179.0f);
             maxSideVisionRange = Mathf.Max(1.0f, sideVisionRange);
@@ -181,7 +188,8 @@ namespace Scotoma.Gaze
         public void EvaluateGaze()
         {
             lastEvaluatedFrame = Time.frameCount;
-            if (playerCamera == null || monsterTarget == null || !monsterTarget.gameObject.activeInHierarchy)
+            if (playerCamera == null || monsterTarget == null || !monsterTarget.gameObject.activeInHierarchy ||
+                (trackedMonster != null && trackedMonster.IsDefeated))
             {
                 currentState = GazeState.Lost;
                 currentMonsterZone = MonsterVisionZone.Occluded;

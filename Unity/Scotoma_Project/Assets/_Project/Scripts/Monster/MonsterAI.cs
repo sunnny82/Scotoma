@@ -709,6 +709,27 @@ namespace Scotoma.Monster
             }
         }
 
+        private bool ChooseNextPatrolWaypoint()
+        {
+            int chosen = -1;
+            int eligible = 0;
+            for (int i = 0; i < patrolWaypoints.Length; i++)
+            {
+                Transform waypoint = patrolWaypoints[i];
+                if (i == currentWaypointIndex || waypoint == null) continue;
+
+                Vector3 offset = waypoint.position - transform.position;
+                offset.y = 0.0f;
+                if (offset.sqrMagnitude < 0.1225f) continue;
+
+                if (UnityEngine.Random.Range(0, ++eligible) == 0) chosen = i;
+            }
+
+            if (chosen < 0) return false;
+            currentWaypointIndex = chosen;
+            return true;
+        }
+
         private void ExecutePatrol()
         {
             // 웨이포인트 도달 후 난이도별 짧은 정지/대기 리듬을 주어 정면 맹점 판독 및 4F 주사 타이밍을 제공
@@ -727,8 +748,8 @@ namespace Scotoma.Monster
 
                 if ((transform.position - targetPoint).sqrMagnitude < 0.1225f)
                 {
-                    currentWaypointIndex = (currentWaypointIndex + 1) % patrolWaypoints.Length;
-                    patrolPauseTimer = patrolWaypointPauseSeconds;
+                    ChooseNextPatrolWaypoint();
+                    patrolPauseTimer = patrolWaypointPauseSeconds * UnityEngine.Random.Range(0.65f, 1.35f);
                     return;
                 }
             }
@@ -873,6 +894,18 @@ namespace Scotoma.Monster
             }
 
             currentState = MonsterState.Defeated;
+            currentVisionZone = MonsterVisionZone.Occluded;
+            currentDistanceToPlayer = 999.0f;
+            currentAngleToPlayer = 180.0f;
+            sideExposureTimer = 0.0f;
+            chaseMemoryTimer = 0.0f;
+            currentFocusTimer = 0.0f;
+            currentMoveSpeed = 0.0f;
+            activeNavPath.Clear();
+            if (gazeDetector != null && gazeDetector.MonsterTarget == transform)
+            {
+                gazeDetector.EvaluateGaze();
+            }
             hasDroppedRooftopKey = true;
 
             bool hasAnimator = monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null;
@@ -929,9 +962,11 @@ namespace Scotoma.Monster
                         if (currentState == MonsterState.Patrolling && consecutiveStuckCount >= 2 &&
                             patrolWaypoints != null && patrolWaypoints.Length > 1)
                         {
-                            currentWaypointIndex = (currentWaypointIndex + 1) % patrolWaypoints.Length;
-                            desiredGoal = patrolWaypoints[currentWaypointIndex].position;
-                            desiredGoal.y = currentPos.y;
+                            if (ChooseNextPatrolWaypoint())
+                            {
+                                desiredGoal = patrolWaypoints[currentWaypointIndex].position;
+                                desiredGoal.y = currentPos.y;
+                            }
                             consecutiveStuckCount = 0;
                         }
                     }
