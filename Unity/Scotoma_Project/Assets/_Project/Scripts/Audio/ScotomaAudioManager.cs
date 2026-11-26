@@ -139,6 +139,7 @@ namespace Scotoma.Audio
         private float currentRooftopBlend = 0.0f;
         private float targetHeartbeatIntensity = 0.0f;
         private float targetTinnitusIntensity = 0.0f;
+        private float targetTinnitusPan = 0.0f;
         private bool isEmergencyBlackout = false;
         private bool isWorldAudioPaused = false;
         private bool disposed = false;
@@ -254,6 +255,16 @@ namespace Scotoma.Audio
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            // 영속 오디오 매니저가 이전 층의 시야 위험 방향을 물려주지 않도록 초기화.
+            targetHeartbeatIntensity = 0.0f;
+            targetTinnitusIntensity = 0.0f;
+            targetTinnitusPan = 0.0f;
+            if (heartbeatSource != null) heartbeatSource.volume = 0.0f;
+            if (tinnitusSource != null)
+            {
+                tinnitusSource.volume = 0.0f;
+                tinnitusSource.panStereo = 0.0f;
+            }
             ConfigureSceneReverbZone(scene);
             SetRooftopAmbienceActive(scene.name == "Rooftop_Helipad");
         }
@@ -565,10 +576,14 @@ namespace Scotoma.Audio
         /// 플레이어의 현기증/호흡곤란 강도(0~1)와 괴물 측면 시야 노출 경계 위험도(0~1)에 따라
         /// 심장박동 및 신경성 이명 루프의 목표 강도를 갱신합니다.
         /// </summary>
-        public void SetPlayerBioAudioIntensity(float dizzinessIntensity, float sideExposureDanger)
+        public void SetPlayerBioAudioIntensity(float dizzinessIntensity, float sideExposureDanger, float listenerCrossY = 0.0f)
         {
             targetHeartbeatIntensity = Mathf.Clamp01(Mathf.Max(dizzinessIntensity, sideExposureDanger * 0.85f));
             targetTinnitusIntensity = Mathf.Clamp01(sideExposureDanger);
+            // 위험 신호의 좌우감은 주되, 한쪽 귀를 완전히 소거하거나 기존 최대 음량을 높이지 않는다.
+            targetTinnitusPan = targetTinnitusIntensity > 0.05f && !float.IsNaN(listenerCrossY)
+                ? Mathf.Clamp(listenerCrossY, -1.0f, 1.0f) * 0.8f
+                : 0.0f;
         }
 
         /// <summary>
@@ -656,6 +671,7 @@ namespace Scotoma.Audio
         {
             targetHeartbeatIntensity = 0.0f;
             targetTinnitusIntensity = 0.0f;
+            targetTinnitusPan = 0.0f;
             targetPoweredBlend = 0.0f;
             currentPoweredBlend = 0.0f;
             targetRooftopBlend = 0.0f;
@@ -669,7 +685,11 @@ namespace Scotoma.Audio
             activeSpatialSources.Clear();
 
             if (heartbeatSource != null) heartbeatSource.volume = 0.0f;
-            if (tinnitusSource != null) tinnitusSource.volume = 0.0f;
+            if (tinnitusSource != null)
+            {
+                tinnitusSource.volume = 0.0f;
+                tinnitusSource.panStereo = 0.0f;
+            }
             ApplyAmbienceVolumes();
         }
 
@@ -773,6 +793,8 @@ namespace Scotoma.Audio
                 {
                     tinnitusSource.volume = Mathf.MoveTowards(tinnitusSource.volume, targetTinVol, dt * 1.4f);
                 }
+                // 좌우 전환 및 위험 해제 시 짧은 보간으로 급격한 귀 전환 방지.
+                tinnitusSource.panStereo = Mathf.MoveTowards(tinnitusSource.panStereo, targetTinnitusPan, dt * 4.0f);
             }
         }
 

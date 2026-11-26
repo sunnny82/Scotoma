@@ -6,14 +6,14 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **최종 갱신 기준** | `2026-11-26` (Track 1·2 + Phase 1 P0 10건 + Wave P1-1 4건 + Wave P1-2 4건 + 최신 통합 커밋(`297a9f20`, `deb22b85`) + **단서·인벤토리·체크포인트·2차 정전 개편 완료**: 중복 단서 11→8종 통합, 핵심 서사·2차 정전 단서 2조각 부분 열람/복원, `[Q]` 3탭 인벤토리(`InventoryUI`, `Time.timeScale=0`·리바인딩·패드), 게임오버 시 `FloorEntrySnapshot` 롤백(아이템·미완성 조각 초기화, 완성 단서 유지), 2차 정전 전용 3F 단일 괴사 주사기·단서 및 4F→3F 비상계단 하행 — EditMode **19/19**, PlayMode **7/7** 전수 PASS) |
+| **최종 갱신 기준** | `2026-11-26` (Track 1·2 + Phase 1 P0 10건 + Wave P1-1 4건 + Wave P1-2 4건 + 최신 통합 커밋(`297a9f20`, `deb22b85`) + **단서·인벤토리·체크포인트·2차 정전 개편 완료**: 중복 단서 11→8종 통합, 핵심 서사·2차 정전 단서 2조각 부분 열람/복원, `[Q]` 3탭 인벤토리(`InventoryUI`, `Time.timeScale=0`·리바인딩·패드), 게임오버 시 `FloorEntrySnapshot` 롤백(아이템·미완성 조각 초기화, 완성 단서 유지), 2차 정전 전용 3F 단일 괴사 주사기·단서 및 4F→3F 비상계단 하행 — EditMode **19/19**, PlayMode **7/7** 전수 PASS; 후속 `G2-04`·`G2-07` 오디오 개선 관련 EditMode 6/6 및 1F·3F Play Mode 검증 완료) |
 | **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 26개, 설치·검증 도구: `Tools/` 17개) |
 | **실측 엔진 및 파이프라인** | Unity `6000.6.0f1 (f7f8ed4d1e24)` (`ProjectSettings/ProjectVersion.txt:1–2`), Universal Render Pipeline `17.6.0` (`Packages/manifest.json`), UGUI `2.6.0`, Input System `1.19.0`, Test Framework `1.8.0` |
 | **목표 플랫폼 및 출시 기준** | PC(Windows) / Steam 정식 상용 출시 (유료 풀프라이스 또는 상업 인디 호러 패키지 기준) |
 | **점검 방법론** | `commercial-grade-project-advisor` **5대 프린시펄 전문가 관점**(① 제품 기획·UX/게임성, ② 시스템 아키텍트·테크 리드, ③ 성능·QA/안정성, ④ 보안·컴플라이언스·운영, ⑤ 상용화·비즈니스 전략) 기반 **6대 상용화 필수 영역** 전수 대조 검증 |
 | **검증 방식** | 저장소 내 런타임 C# 스크립트(36개), 에디터 C# 스크립트(54개), 자동화 테스트 C#(5개, 26개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` EditMode(19/19)·PlayMode(7/7) 테스트 실측 결과 대조 |
 
-> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 완료된 Track 1·2·Wave P1-1(`G1-07`, `G1-09`, `G2-05`, `G4-04`)·Wave P1-2(`G1-06`, `G3-05`, `G3-06`, `G3-08`) 항목은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 11건**입니다.
+> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 완료된 Track 1·2·Wave P1-1(`G1-07`, `G1-09`, `G2-05`, `G4-04`)·Wave P1-2(`G1-06`, `G3-05`, `G3-06`, `G3-08`) 항목은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다. 이번 오디오 품질 개선으로 `G2-04`·`G2-07`도 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 9건**입니다.
 
 ---
 
@@ -95,6 +95,11 @@
    - **게임오버 시 층 진입 스냅샷 롤백 (`FloorTransitionManager.cs`, `ScotomaSaveSystem.cs`, `FloorScenarioController.cs`)**: 층 진입 시 `FloorEntrySnapshot`을 캡처해 게임오버 재도전 시 해당 층에서 획득한 아이템과 미완성 단서 조각만 롤백하고 완성한 단서는 유지하도록 체크포인트를 개편했습니다.
    - **2차 정전 전용 3F 단일 괴사 주사기 및 4F→3F 비상계단 하행 (`FloorScenarioController.cs`, `ClueDocumentBinder.cs`)**: 4F 백업 주사기를 제거하고 2차 정전(`SecondBlackout_Emergency`) 시에만 3F 약물 준비실 괴사 주사기와 `3F_Prep_NC7_Syringe` 단서가 해금되도록 변경했으며, 3F 첫 조우 독백 수정·1차 방문 시 4F 주사기 프롬프트 차단·2차 정전 중 4F→3F 비상계단 하행 허용을 적용해 EditMode **19/19**·PlayMode **7/7**을 통과했습니다.
 
+18. **방향성 이명 및 바닥 재질 기반 발걸음 완료 (`G2-04`, `G2-07`, 2026-11-26)**:
+   - `GazeDetector.ListenerStereoCrossY`가 카메라의 수평 방향 기준 좌우 위치를 계산하고 `ScotomaAudioManager`의 이명 루프 `panStereo`를 최대 ±0.8까지 부드럽게 보간합니다. 심장박동은 중앙을 유지하고 위험 해제·씬 전환·런 초기화 시 이명과 패닝을 리셋합니다. 기존 최대 이명 음량(0.24)은 유지했습니다.
+   - `SurfaceAudioTag`를 5개 스토리 씬의 33개 표면/그룹에 직렬화하여 바닥 재질을 지정했습니다. `PlayerController`는 발걸음/착지 재생 시 고정 버퍼 레이캐스트로 가장 가까운 실제 바닥을 선택하며, 씬 이름·높이·좌표 박스에 의존하지 않습니다. 미지정 표면은 타일, 부모 태그와 가까운 자식 태그가 있을 경우 자식 우선입니다.
+   - **검증**: Unity 컴파일 성공, 관련 EditMode 6/6 PASS(신규 방향/재질 테스트 2종 포함). 1F 매트·로비/상점 타일·지하 콘크리트·철계단·비상계단·환풍구 콜라이더와 3F 승강기·복도 표면을 Play Mode로 확인했습니다. 이명 좌/우 -0.8/+0.8, 양쪽 목표 음량 0.24, 위험 해제/리셋 0, 두 씬의 새 콘솔 오류 0건. 헤드폰 청취 감각 및 장시간 완주 평가는 후속 외부 플레이테스트에서 진행합니다.
+
 ### 2.3. 기획·문서와 실제 구현 간 주요 드리프트 (Documentation & Design Drift)
 
 | 구분 | 문서 명세 (`AGENTS.md`, 기획서, 가이드) | 실제 프로젝트 구현 상태 |
@@ -123,21 +128,19 @@
 | 상용화 점검 영역 | 전문가 주 관점 | P0 (출시 차단) | P1 (상용 품질) | P2 (고도화·운영) | 합계 |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 0 | 0 | 1 | **1** |
-| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 0 | 3 | 1 | **4** |
+| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 0 | 1 | 1 | **2** |
 | **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 0 | 1 | 1 | **2** |
 | **영역 4. 기술 아키텍처·입력·저장·성능 최적화** | 시스템 아키텍트·성능 | 0 | 3 | 1 | **4** |
 | **영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인** | 성능·QA/안정성·운영 | 0 | 2 | 1 | **3** |
 | **영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비** | 보안/컴플라이언스·비즈니스 | 0 | 2 | 1 | **3** |
-| **잔여 총계** | — | **0** | **11** | **6** | **17** |
+| **잔여 총계** | — | **0** | **9** | **6** | **15** |
 
 ### 4.2. 전체 잔여·신규 식별 항목 인덱스
 
 | ID | 영역 | 등급 | 구분 | 항목명 | 핵심 근거 파일 |
 | :--- | :---: | :---: | :---: | :--- | :--- |
 | `G1-08` | 1 | **P2** | 잔여(축소) | 멀티 엔딩·수집 보상·타임어택 리플레이성 확장 *(3단계 난이도 프리셋 완료)* | `PauseAndOptionsUI.cs`, `FloorTransitionManager.cs` |
-| `G2-04` | 2 | **P1** | 잔여 | 좌/우 방향성(`CrossY`) 스테레오 괴물 청각 피드백 미연동 *(3D 괴물 발소리·호흡은 `G2-02`/`G2-03` 반영)* | `GazeDetector.cs`, `ScotomaAudioManager.cs` |
 | `G2-06` | 2 | **P1** | 잔여 | URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간 | `UniversalRendererData.asset`, `Floor4_PatientWard.unity`, `ProjectSettings.asset` |
-| `G2-07` | 2 | **P1** | 잔여 | 발소리 재질 분류의 씬 이름·하드코딩 좌표 박스 의존 *(재질별 변형 음원 20종 교체 완료)* | `PlayerController.cs` |
 | `G2-08` | 2 | **P2** | 잔여 | 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출 *(손전등 모형 제거로 전 액션 조명/카메라 연출 상태)* | `PlayerController.cs`, `NecrosisSyringePickup.cs` |
 | `G3-04` | 3 | **P1** | 잔여 | 다국어 로컬라이제이션 시스템 부재 (`com.unity.localization` 없음, 한국어 하드코딩) | `Packages/manifest.json`, UI/Core 스크립트 전반 |
 | `G3-07` | 3 | **P2** | 잔여 | 추가 언어 확장(JP/ZH), TMP SDF 통합 및 커스텀 공포 커서 | `ProjectSettings.asset`, `Assets/_Project/UI/` |
@@ -167,20 +170,10 @@
 
 ### 영역 2. 시청각 연출·게임 필·에셋 품질 *(렌즈: 제품 기획 & 아트/오디오 디렉터)*
 
-#### [G2-04] `P1` — 좌/우 방향성(`CrossY`) 스테레오 괴물 청각 피드백 미연동
-- **현황 및 검증 근거**: `G2-02`/`G2-03`에서 괴물 본체 3D 공간 발소리·호흡(`spatialVoiceSource`·`PlaySfx3D`)은 연동 완료되었으나, `GazeDetector.cs`가 계산하는 `monsterCrossY`/`crossY` 기반 좌/우 스테레오 패닝(`panStereo`) 신경음·이명 피드백은 아직 스칼라 볼륨만 조절합니다.
-- **분류 사유 (P1)**: 시야를 돌리지 않고 괴물의 좌/우 위치와 측면 시야 경계를 청각으로 인지하는 핵심 호러 게임 필 보강 과제입니다.
-- **권장 조치**: `ScotomaAudioManager.SetPlayerBioAudioIntensity()`에 `CrossY` 기반 좌/우 스테레오 패닝 및 측면 경계 신경음 피드백을 연동합니다.
-
 #### [G2-06] `P1` — URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간
 - **현황 및 검증 근거**: `UniversalRendererData.asset`의 `m_RendererFeatures: []`(SSAO/Decal 비활성), `Floor4_PatientWard.unity` `ReflectionProbe` 0개, `UniversalRenderPipelineAsset.asset` 추가 광원 그림자·소프트 섀도우 비활성, `ProjectSettings.asset` `m_ActiveColorSpace: 0`(Gamma) 상태입니다.
 - **분류 사유 (P1)**: 호러 환경의 깊이감(접촉 그림자, 얼룩 데칼, 반사 프로브)이 상용 URP 수준에 미치지 못합니다.
 - **권장 조치**: `UniversalRendererData`에 SSAO/Decal Renderer Feature를 추가하고 4F에 ReflectionProbe를 배치하며, Linear 색공간 전환 및 그림자 예산을 프로파일링 후 결정합니다.
-
-#### [G2-07] `P1` — 발소리 재질 분류의 씬 이름·하드코딩 좌표 박스 의존
-- **현황 및 검증 근거**: `PlayerController.ResolveFloorFootstepSfx()`가 `Entrance_Lobby` 좌표 박스 하드코딩과 콜라이더 이름 문자열 매칭에 의존합니다.
-- **분류 사유 (P1)**: 2F/옥상 신규 씬 및 수직 코어 추가 시 발소리 재질 오탐이 발생합니다.
-- **권장 조치**: `PhysicsMaterial` 또는 전용 `SurfaceAudioTag` 컴포넌트 매핑 테이블 기반으로 전환합니다.
 
 #### [G2-08] `P2` — 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출
 - **현황 및 검증 근거**: 주사기 처치·키카드 인증·환풍구 파손 등 모든 액션이 1인칭 팔/아이템 메쉬 없이 카메라 흔들림으로만 표현됩니다.
@@ -272,5 +265,5 @@
 | 단계 | 목표 마일스톤 | 핵심 잔여·신규 실행 과제 (대상 ID) | 완료 게이트 (Exit Criteria) |
 | :--- | :--- | :--- | :--- |
 | **Phase 1: P0 차단 해소 (완료 — 잔여 0건 / 10건 전량 해소)** | **상용 출시 필수 차단 요소 전량 해결 완료** | *(전량 완료: Wave 1 `G2-01`·`G3-02`·`G6-01`·`G6-03`, Wave 2 `G4-02`·`G5-01`·`G5-02`, Wave 3 `G1-01`·`G2-02`·`G2-03`)* | 6개 스토리 씬 Play Mode 무결성 통과, 클린 클론 복원 E2E 통과, EditMode(13/13)·PlayMode(4/4) 전수 PASS, **P0 0건 달성 완료** |
-| **Phase 2: 상용 품질 & 플랫폼 고도화 (잔여 P1 11건 / Wave P1-1·P1-2 8건 완료)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① 방향성 스테레오 괴물 오디오(`G2-04`), SSAO/Decal·4F 프로브·발소리 재질화(`G2-06`~`G2-07`)<br>② 셰이더/PSO 웜업(`G4-07`), IL2CPP 전환(`G4-05`), 세이브 스키마 업그레이더(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), 텔레메트리/AI 고지·법무 문서(`G6-05`)<br>③ `com.unity.localization` 영문 현지화(`G3-04`), Steamworks SDK(`G6-04`) *(완료: Wave P1-1 `G1-07`, `G1-09`, `G2-05`, `G4-04` · Wave P1-2 `G1-06`, `G3-05`, `G3-06`, `G3-08`)* | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
+| **Phase 2: 상용 품질 & 플랫폼 고도화 (잔여 P1 9건 / 10건 완료)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① SSAO/Decal·4F 프로브 및 색공간 프로파일링(`G2-06`)<br>② 셰이더/PSO 웜업(`G4-07`), IL2CPP 전환(`G4-05`), 세이브 스키마 업그레이더(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), 텔레메트리/AI 고지·법무 문서(`G6-05`)<br>③ `com.unity.localization` 영문 현지화(`G3-04`), Steamworks SDK(`G6-04`) *(완료: Wave P1-1 `G1-07`, `G1-09`, `G2-05`, `G4-04` · Wave P1-2 `G1-06`, `G3-05`, `G3-06`, `G3-08` · 오디오 `G2-04`, `G2-07`)* | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
 | **Phase 3: 출시 확장 & 운영 자동화 (P2 6건)** | **경쟁력 극대화 및 런칭 오퍼레이션 완비** | ① 1인칭 뷰모델/컷신 및 난이도/멀티 엔딩 리플레이 모드(`G1-08`, `G2-08`)<br>② CI/CD 자동 빌드·테스트·SteamPipe 배포(`.github/workflows`)(`G5-05`), Addressables/VRAM 최적화(`G4-06`)<br>③ Steam Deck 1280×800 검증, GRAC 심의, JP/ZH 확장 및 `AGENTS.md`/`README.md` 현행화(`G3-07`, `G6-06`) | Steam Next Fest 데모/정식 런칭, CI 원클릭 릴리즈 체계 가동 |
