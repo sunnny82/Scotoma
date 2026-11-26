@@ -116,7 +116,6 @@ namespace Scotoma.Player
         private readonly Collider[] crouchClearanceBuffer = new Collider[16];
         private float headBobTimer = 0.0f;
         private float footstepTimer = 0.0f;
-        private bool footstepLeftToggle = false;
         private Collider lastGroundCollider;
         private SurfaceAudioKind cachedGroundSurface = SurfaceAudioKind.Tile;
         private Collider lastBumpedCollider;
@@ -572,7 +571,9 @@ namespace Scotoma.Player
             }
 
             // 이동 중 걸음걸이 타이머 및 재질별 발소리 갱신 (걷기 / 달리기 / 웅크리기 차등 적용)
-            if (isGrounded && inputMagnitude > 0.1f)
+            Vector3 movementVelocity = characterController.velocity;
+            movementVelocity.y = 0.0f;
+            if (characterController.isGrounded && inputMagnitude > 0.1f && movementVelocity.sqrMagnitude > 0.01f)
             {
                 if (!isCrouched)
                 {
@@ -604,28 +605,27 @@ namespace Scotoma.Player
             if (ScotomaAudioManager.Instance == null) return;
 
             ScotomaSfxId sfx = ResolveFloorFootstepSfx();
-            footstepLeftToggle = !footstepLeftToggle;
 
             float vol;
             float pitchMin;
             float pitchMax;
             if (isCrouched)
             {
-                vol = 0.32f;
-                pitchMin = footstepLeftToggle ? 0.84f : 0.88f;
-                pitchMax = footstepLeftToggle ? 0.90f : 0.94f;
+                vol = 0.25f;
+                pitchMin = 0.94f;
+                pitchMax = 1.00f;
             }
             else if (isSprinting)
             {
-                vol = 0.88f;
-                pitchMin = footstepLeftToggle ? 1.02f : 1.08f;
-                pitchMax = footstepLeftToggle ? 1.09f : 1.16f;
+                vol = 0.74f;
+                pitchMin = 1.01f;
+                pitchMax = 1.07f;
             }
             else
             {
-                vol = isDizzyExhausted ? 0.46f : 0.62f;
-                pitchMin = footstepLeftToggle ? 0.93f : 0.99f;
-                pitchMax = footstepLeftToggle ? 1.00f : 1.06f;
+                vol = isDizzyExhausted ? 0.42f : 0.57f;
+                pitchMin = 0.97f;
+                pitchMax = 1.03f;
             }
 
             ScotomaAudioManager.Instance.PlaySfx2D(sfx, vol, pitchMin, pitchMax);
