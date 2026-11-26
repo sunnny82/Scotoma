@@ -12,7 +12,7 @@ namespace Scotoma.Core
     /// </summary>
     public sealed class ClueDocumentBinder : MonoBehaviour
     {
-        public const int TotalClueCount = 11;
+        public const int TotalClueCount = 8;
 
         private static ClueDocumentBinder instance;
         public static ClueDocumentBinder Instance => instance;
@@ -187,6 +187,7 @@ namespace Scotoma.Core
 
         private void BindResearchLab2FClues(bool useBlockoutFallbackCoords)
         {
+            // 2F 유일 단서(중복 NC-7 약물 프로토콜은 2차 정전 3F 단서로 통합): 시야 사각지대(Scotoma) 관찰 보고서
             BindDocumentToFirstProp(
                 new[] { "Clue_2F_Vision_Report", "Hall_Duty_Log", "Research_Desk_Log", "Office_Binder" },
                 useBlockoutFallbackCoords,
@@ -206,94 +207,109 @@ namespace Scotoma.Core
                     DiagramCaption = "[임상 도식] 붉은색: 측면 감지 구역(±20°~160°) / 청록색: 정면 맹점(±20°) / 점선: 근접 1.5m",
                     DiagramType = ClueDiagramType.ScotomaVisionDiagram
                 });
-
-            BindDocumentToFirstProp(
-                new[] { "Clue_2F_Necrosis_Protocol", "Observation_Logbook", "Analysis_Report", "Lab_Clipboard" },
-                useBlockoutFallbackCoords,
-                new Vector3(5.39f, 0.80f, 34.50f),
-                new ClueDocumentData
-                {
-                    DocumentId = "2F_Necrosis_Drug_Protocol",
-                    ClassificationStamp = "RESTRICTED // CONTAINMENT COUNTERMEASURE",
-                    Title = "폭주 대응 약물 — 변이 세포 괴사제(NC-7)",
-                    MetadataLine = "문서번호: SC-2F-11  |  위치: 2층 관찰 기록실",
-                    BodyText =
-                        "변이 피실험체는 일반 물리 충격으로 제압할 수 없다.\n" +
-                        "3층 약물 준비실에서 배합 중인 고농도 [변이 세포 괴사 약물(NC-7)] 주사기를\n" +
-                        "피실험체의 정면 흉부(심장부)에 직접 주입해야만 신경 폭주를 즉각 정지시킬 수 있다.\n\n" +
-                        "옆으로 우회하면 즉시 측면 시야에 발각되므로,\n" +
-                        "반드시 정면 사각지대(±20°) 일직선상으로 접근해 근접 접촉(1.5m) 직전에서 주입할 것.",
-                    DiagramType = ClueDiagramType.None
-                });
         }
 
         private void BindExperimentLab3FClues()
         {
-            // 1. 관찰·통제실 바인더 (4층 키카드 옆): 괴물 정면 사각지대(Scotoma) 핵심 도식 + 생존 법칙
-            BindDocumentToProp(
-                "Control_Log_Binder",
-                new Vector3(9.65f, 0.82f, 15.95f),
-                new ClueDocumentData
-                {
-                    DocumentId = "3F_Control_Scotoma_Diagram",
-                    ClassificationStamp = "TOP SECRET // SCOTOMA VISION ANALYSIS",
-                    Title = "피실험체 시야 사각지대(Scotoma) 긴급 경보",
-                    MetadataLine = "문서번호: SC-3F-01  |  위치: 3층 관찰·통제실",
-                    BodyText =
-                        "복도에 풀려난 선행 피실험체는 발소리에는 전혀 반응하지 않는다.\n" +
-                        "그러나 얼굴 양옆으로 돌출된 안구 탓에 좌우 측면(±20°~160°)에 스치기만 해도 즉시 돌진한다.\n\n" +
-                        "살아남으려면 본능과 반대로 행동하라.\n" +
-                        "• 옆으로 피하지 말고, 오히려 괴물의 [정면 일직선(±20° 맹점)] 축에 서거나 엄폐물 뒤로 숨어라.\n" +
-                        "• 단, 정면 맹점이라도 1.5m 안쪽까지 몸이 닿으면 즉시 발각된다.",
-                    DiagramCaption = "[임상 도식] 적색: 양옆 초광각 시야(위험)  |  청록색: 정면 사각지대 ±20°(맹점)  |  황색 점선: 1.5m 근접 경고",
-                    DiagramType = ClueDiagramType.ScotomaVisionDiagram
-                });
+            // 1. 핵심 서사 단서 (2조각 복원): 강제 투약 피실험자 단계별 부작용 기록 + 3F 현장 사각지대 메모 통합
+            ClueDocumentData sideEffectsDoc = new ClueDocumentData
+            {
+                DocumentId = "3F_Mutation_SideEffects",
+                ClassificationStamp = "CLINICAL CHART // SUBJECT SYMPTOM LOG",
+                Title = "강제 투약 피실험자 단계별 부작용 기록",
+                MetadataLine = "피실험자: 무단 침입 기자(4F 수용)  |  위치: 3층 투약실·통제실",
+                BodyText =
+                    "4층 병실에서 강제 주입된 초기 변이 혈청의 시간 경과별 반응 예측:\n\n" +
+                    "[1단계 — 약 10분 경과 (현재 3층 시점)]\n" +
+                    "하지 근육의 급성 경직이 시작되어 도약(점프)이 완전히 불가능해진다.\n" +
+                    "낮은 장애물을 넘을 수 없으므로 웅크리기(Ctrl)와 서쪽 우회 통로를 이용해야 한다.\n\n" +
+                    "[2단계 — 약 20분 경과 (4층 진입 시점)]\n" +
+                    "폐포 위축과 안압 상승으로 장거리 질주가 불가능해진다.\n" +
+                    "2~3초 이상 뛰면 극심한 현기증과 호흡곤란으로 발이 묶이므로 짧은 질주와 엄폐를 반복해야 한다.\n\n" +
+                    "※ 통제실 현장 추기: 복도 변이체는 양옆 시야가 넓고 정면 중앙(±20°)이 맹점이다. 엄폐물과 정면 축을 활용할 것.",
+                DiagramType = ClueDiagramType.None
+            };
 
-            // 2. 약물 준비실 기록지 (주사기 바로 옆): 변이 세포 괴사 약물(NC-7) 사용법
-            BindDocumentToProp(
-                "Preparation_Log",
-                new Vector3(-7.35f, 0.85f, 26.87f),
-                new ClueDocumentData
-                {
-                    DocumentId = "3F_Prep_NC7_Syringe",
-                    ClassificationStamp = "BIO-LAB FORMULA // NC-7 NECROSIS AGENT",
-                    Title = "변이 세포 괴사 약물(NC-7) 투여 지침",
-                    MetadataLine = "배치 코드: NC7-B04  |  위치: 3층 약물 준비실",
-                    BodyText =
-                        "조제 완료된 [변이 세포 괴사 약물 주사기]를 작업대 위에 보관했다.\n" +
-                        "4층 격리실로 이동한 폭주 개체를 완전히 무력화할 수 있는 유일한 수단이다.\n\n" +
-                        "투여 절차:\n" +
-                        "1. 주사기를 확보한 상태로 4층 격리실의 괴물과 대치한다.\n" +
-                        "2. 측면 시야를 피해 괴물의 [정면 사각지대] 사거리 이내로 파고든다.\n" +
-                        "3. 조준점 하단 안내가 뜨면 [E] 키를 눌러 심장부에 약물을 즉시 주입한다.",
-                    DiagramType = ClueDiagramType.None
-                });
-
-            // 3. 투약 실험실 차트: 주인공이 겪는 1단계(점프 불가) -> 2단계(호흡곤란) 유전자 주사 부작용
-            BindDocumentToProp(
+            BindFragmentToProp(
                 "Dosing_Subject_Record",
                 new Vector3(7.35f, 0.82f, 27.10f),
-                new ClueDocumentData
+                new ClueFragmentData
                 {
-                    DocumentId = "3F_Mutation_SideEffects",
-                    ClassificationStamp = "CLINICAL CHART // SUBJECT SYMPTOM LOG",
-                    Title = "강제 투약 피실험자 단계별 부작용 기록",
-                    MetadataLine = "피실험자: 무단 침입 기자(4F 수용)  |  위치: 3층 투약 실험실",
-                    BodyText =
-                        "4층 병실에서 강제 주입된 초기 변이 혈청의 시간 경과별 반응 예측:\n\n" +
-                        "[1단계 — 약 10분 경과 (현재 3층 시점)]\n" +
-                        "하지 근육의 급성 경직이 시작되어 도약(점프)이 완전히 불가능해진다.\n" +
-                        "낮은 장애물을 넘을 수 없으므로 웅크리기(Ctrl)와 서쪽 우회 통로를 이용해야 한다.\n\n" +
-                        "[2단계 — 약 20분 경과 (4층 진입 시점)]\n" +
-                        "폐포 위축과 안압 상승으로 장거리 질주가 불가능해진다.\n" +
-                        "2~3초 이상 뛰면 극심한 현기증과 호흡곤란으로 발이 묶이므로 짧은 질주와 엄폐를 반복해야 한다.",
-                    DiagramType = ClueDiagramType.None
+                    FragmentId = "3F_Mutation_SideEffects#1",
+                    ParentDocumentId = sideEffectsDoc.DocumentId,
+                    FragmentIndex = 1,
+                    TotalFragments = 2,
+                    FragmentExcerpt = "[1단계 — 약 10분 경과]\n하지 근육 급성 경직으로 점프 불가. 웅크리기(Ctrl)와 서쪽 우회 통로를 활용할 것.",
+                    ParentDocument = sideEffectsDoc
                 });
+
+            BindFragmentToProp(
+                "Control_Log_Binder",
+                new Vector3(9.65f, 0.82f, 15.95f),
+                new ClueFragmentData
+                {
+                    FragmentId = "3F_Mutation_SideEffects#2",
+                    ParentDocumentId = sideEffectsDoc.DocumentId,
+                    FragmentIndex = 2,
+                    TotalFragments = 2,
+                    FragmentExcerpt = "[2단계 — 약 20분 경과]\n2~3초 이상 질주 시 현기증·호흡곤란 발현.\n※ 통제실 추기: 복도 변이체는 양옆 시야가 넓고 정면(±20°)이 맹점이다.",
+                    ParentDocument = sideEffectsDoc
+                });
+
+            // 2. 2차 정전 전용 핵심 단서 (2조각 복원): 변이 세포 괴사 약물(NC-7) 투여 지침
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            bool isSecondBlackout = ftm != null && ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
+            if (isSecondBlackout)
+            {
+                ClueDocumentData nc7Doc = new ClueDocumentData
+                {
+                    DocumentId = "3F_Prep_NC7_Syringe",
+                    ClassificationStamp = "BIO-LAB FORMULA // CODE BLACK UNLOCKED",
+                    Title = "변이 세포 괴사 약물(NC-7) 비상 해제 및 투여 지침",
+                    MetadataLine = "배치 코드: NC7-B04  |  위치: 3층 약물 준비실",
+                    BodyText =
+                        "Code Black(2차 정전) 발령 시 3층 약물 준비실의 저온 약품 보관함 전자 잠금이 비상 해제된다.\n" +
+                        "보관된 고농도 [변이 세포 괴사 약물(NC-7) 주사기]는 4층 격리실 폭주 개체를 무력화할 유일한 수단이다.\n\n" +
+                        "투여 절차:\n" +
+                        "1. 3층 약물 준비실에서 괴사 주사기를 확보한 뒤 비상계단으로 4층 격리실에 진입한다.\n" +
+                        "2. 측면 시야(±20°~160°)를 피해 괴물의 [정면 사각지대(±20°)] 일직선상으로 접근한다.\n" +
+                        "3. 사거리 내 조준점 안내가 뜨면 [E] 키를 눌러 심장부에 즉시 주입한다.",
+                    DiagramCaption = "[최종 대응 도식] 측면(적색) 회피 -> 정면 맹점(청록) 접근 -> [E] 즉발 주사기 처치",
+                    DiagramType = ClueDiagramType.ScotomaVisionDiagram
+                };
+
+                BindFragmentToProp(
+                    "Preparation_Log",
+                    new Vector3(-7.35f, 0.85f, 26.87f),
+                    new ClueFragmentData
+                    {
+                        FragmentId = "3F_Prep_NC7_Syringe#1",
+                        ParentDocumentId = nc7Doc.DocumentId,
+                        FragmentIndex = 1,
+                        TotalFragments = 2,
+                        FragmentExcerpt = "Code Black(2차 정전) 발령 시 3층 약물 준비실 저온 보관함 잠금이 비상 해제된다.\n고농도 [변이 세포 괴사 약물(NC-7) 주사기]를 확보할 것.",
+                        ParentDocument = nc7Doc
+                    });
+
+                BindFragmentToProp(
+                    "West_Bypass_Upper",
+                    new Vector3(-6.75f, 0.85f, 19.0f),
+                    new ClueFragmentData
+                    {
+                        FragmentId = "3F_Prep_NC7_Syringe#2",
+                        ParentDocumentId = nc7Doc.DocumentId,
+                        FragmentIndex = 2,
+                        TotalFragments = 2,
+                        FragmentExcerpt = "투여 절차: 측면 시야를 피해 4층 격리실 괴물의 [정면 사각지대(±20°)]로 파고들어 [E] 키로 심장부에 즉시 주입한다.",
+                        ParentDocument = nc7Doc
+                    },
+                    true);
+            }
         }
 
         private void BindPatientWard4FClues()
         {
-            // 1. 4층 초입 버려진 메모: 1층 정문 출입증 위치(간호기록실) 안내
+            // 1. 4층 초입 버려진 메모 (필수 진행 단서 -> 단일 문서 즉시 열람): 1층 정문 출입증 위치 안내
             BindDocumentToProp(
                 "Abandoned_Patient_Memo",
                 new Vector3(1.82f, 0.83f, 17.95f),
@@ -312,44 +328,92 @@ namespace Scotoma.Core
                     DiagramType = ClueDiagramType.None
                 });
 
-            // 2. 간호기록실 펼쳐진 차트 (정문 출입증 옆): 격리실 괴물 & 옥상 열쇠 최종 클라이맥스 단서 + 도식
-            BindDocumentToProp(
+            // 2. 핵심 서사 단서 (2조각 복원): 격리실 습격 보고 및 옥상 열쇠·2차 정전 3F 주사기 안내 (구 4F 백업 주사기 단서 통합 제거)
+            ClueDocumentData isolationDoc = new ClueDocumentData
+            {
+                DocumentId = "4F_Isolation_RooftopKey_Chart",
+                ClassificationStamp = "WARD RECORD // ISOLATION INCIDENT",
+                Title = "격리실 습격 보고 및 옥상 열쇠 행방",
+                MetadataLine = "문서번호: SC-4F-09  |  위치: 4층 간호기록실·간호 스테이션",
+                BodyText =
+                    "Code Black(2차 정전) 발령 시 정문은 봉쇄되지만, 동쪽 비상계단과 3층 약물 준비실 저온 보관함 잠금이 함께 해제된다.\n" +
+                    "유일한 탈출구인 [옥상 헬기장 열쇠]를 갖고 있던 보안 주임이 중앙 동쪽 [격리실(Isolation)] 안에서 괴물에게 습격당했다.\n\n" +
+                    "열쇠는 지금도 격리실 괴물의 몸에 걸려 있다.\n" +
+                    "2차 정전 발동 후 비상계단으로 3층 약물 준비실에 들러 [괴사 약물 주사기]를 확보한 뒤,\n" +
+                    "4층 격리실 괴물의 정면 사각지대(±20°)로 접근해 쓰러뜨리고 옥상 열쇠를 회수하라.",
+                DiagramType = ClueDiagramType.None
+            };
+
+            BindFragmentToProp(
                 "Open_Records",
                 new Vector3(-5.55f, 0.83f, 38.14f),
-                new ClueDocumentData
+                new ClueFragmentData
                 {
-                    DocumentId = "4F_Isolation_RooftopKey_Chart",
-                    ClassificationStamp = "WARD RECORD // ISOLATION INCIDENT",
-                    Title = "격리실 습격 보고 및 옥상 열쇠 행방",
-                    MetadataLine = "문서번호: SC-4F-09  |  위치: 4층 간호기록실",
-                    BodyText =
-                        "Code Black 발령 시 정문은 2차 정전으로 봉쇄될 가능성이 높다.\n" +
-                        "유일한 탈출구인 [옥상 헬기장 열쇠]를 갖고 있던 보안 주임이\n" +
-                        "중앙 동쪽 [격리실(Isolation)] 안에서 괴물에게 습격당했다.\n\n" +
-                        "열쇠는 지금도 격리실 괴물의 몸에 걸려 있다.\n" +
-                        "[괴사 약물 주사기]를 확보한 뒤, 괴물의 정면 사각지대(±20°)로 접근해\n" +
-                        "괴물을 쓰러뜨리고 옥상 열쇠를 회수해 동쪽 비상계단으로 올라가야 한다.",
-                    DiagramCaption = "[최종 대응 도식] 측면(적색) 회피 -> 정면 맹점(청록) 접근 -> [E] 즉발 주사기 처치",
-                    DiagramType = ClueDiagramType.ScotomaVisionDiagram
+                    FragmentId = "4F_Isolation_RooftopKey_Chart#1",
+                    ParentDocumentId = isolationDoc.DocumentId,
+                    FragmentIndex = 1,
+                    TotalFragments = 2,
+                    FragmentExcerpt = "Code Black 발령 시 정문이 봉쇄되고 비상계단이 열린다.\n[옥상 헬기장 열쇠]를 가진 보안 주임이 4층 중앙 동쪽 [격리실]에서 괴물에게 습격당했다.",
+                    ParentDocument = isolationDoc
                 });
 
-            // 3. 간호 스테이션 인수인계서 (백업 주사기 옆): 비상용 괴사 약물 비치 안내
-            BindDocumentToProp(
+            BindFragmentToProp(
                 "Shift_Handover_Notes",
                 new Vector3(4.48f, 0.84f, 35.38f),
-                new ClueDocumentData
+                new ClueFragmentData
                 {
-                    DocumentId = "4F_Duty_Backup_Syringe",
-                    ClassificationStamp = "NURSING STATION // SHIFT HANDOVER",
-                    Title = "야간 당직 인수인계서 — 비상 약물 비치",
-                    MetadataLine = "위치: 4층 간호 스테이션 카운터",
-                    BodyText =
-                        "3층 약물 준비실 접근이 막힐 상황에 대비해,\n" +
-                        "비상용 [변이 세포 괴사 약물(NC-7) 주사기] 1개를 여기 간호 스테이션 카운터에 추가 비치함.\n\n" +
-                        "격리실 변이체가 폭주할 경우 절대 옆을 지나치지 말고,\n" +
-                        "정면 사각지대(±20°)를 유지하며 주사기를 사용할 것.",
-                    DiagramType = ClueDiagramType.None
+                    FragmentId = "4F_Isolation_RooftopKey_Chart#2",
+                    ParentDocumentId = isolationDoc.DocumentId,
+                    FragmentIndex = 2,
+                    TotalFragments = 2,
+                    FragmentExcerpt = "2차 정전 시 3층 약물 준비실 저온 보관함 잠금이 해제된다.\n비상계단으로 3층에서 [괴사 약물 주사기]를 확보해 4층 괴물의 정면 사각지대(±20°)로 처치하고 옥상 열쇠를 회수하라.",
+                    ParentDocument = isolationDoc
                 });
+        }
+
+        private void BindFragmentToProp(string propName, Vector3 fallbackPos, ClueFragmentData fragment, bool spawnPaperVisual = false)
+        {
+            DocumentReaderUI reader = DocumentReaderUI.Instance;
+            if (reader != null && (reader.HasReadDocument(fragment.ParentDocumentId) || reader.HasCollectedFragment(fragment.FragmentId)))
+            {
+                return;
+            }
+            GameObject existingProp = !string.IsNullOrEmpty(propName) ? FloorSceneMarkerRegistry.ResolveObject(propName) : null;
+            Vector3 worldPos = existingProp != null ? existingProp.transform.position : fallbackPos;
+            SpawnFragmentNodeAt(worldPos, fragment, spawnPaperVisual);
+        }
+
+        private void SpawnFragmentNodeAt(Vector3 worldPos, ClueFragmentData fragment, bool spawnPaperVisual)
+        {
+            GameObject node = new GameObject("Runtime_ClueFragment_" + fragment.FragmentId);
+            node.transform.SetParent(transform, false);
+            node.transform.position = worldPos + (spawnPaperVisual ? Vector3.zero : Vector3.up * 0.04f);
+            runtimeNodes.Add(node);
+
+            if (spawnPaperVisual)
+            {
+                SpawnRuntimePaperVisual(node.transform);
+            }
+
+            BoxCollider triggerBox = node.AddComponent<BoxCollider>();
+            triggerBox.isTrigger = true;
+            triggerBox.size = new Vector3(0.32f, 0.20f, 0.30f);
+
+            GameObject lightObj = new GameObject("Unread_Clue_Glint");
+            lightObj.transform.SetParent(node.transform, false);
+            lightObj.transform.localPosition = new Vector3(0.0f, 0.14f, 0.0f);
+
+            Light glintLight = lightObj.AddComponent<Light>();
+            glintLight.type = LightType.Point;
+            glintLight.color = new Color(0.95f, 0.78f, 0.42f);
+            glintLight.range = 0.72f;
+            glintLight.intensity = 0.48f;
+            glintLight.shadows = LightShadows.None;
+            glintLight.enabled = true;
+
+            ClueDocument clue = node.AddComponent<ClueDocument>();
+            clue.ConfigureFragment(fragment, glintLight);
+            boundDocuments.Add(clue);
         }
 
         private void BindDocumentToFirstProp(string[] candidatePropNames, bool allowFallbackCoord, Vector3 fallbackPos, ClueDocumentData data)

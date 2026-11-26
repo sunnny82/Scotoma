@@ -363,7 +363,7 @@ namespace Scotoma.Audio
         private void Update()
         {
             // 일시정지·문서 열람·창 포커스 이탈 시 AudioListener.pause를 연동해 고주파 이명음과 앰비언스를 정지(G2-09)
-            bool shouldPauseWorldAudio = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || !Application.isFocused;
+            bool shouldPauseWorldAudio = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || InventoryUI.IsOpen || !Application.isFocused;
             if (shouldPauseWorldAudio != isWorldAudioPaused)
             {
                 isWorldAudioPaused = shouldPauseWorldAudio;

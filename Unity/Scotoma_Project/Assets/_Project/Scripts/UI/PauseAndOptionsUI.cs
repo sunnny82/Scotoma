@@ -121,7 +121,7 @@ namespace Scotoma.UI
         private Text closedCaptionsButtonText;
         private Text contextPromptsButtonText;
         private Text onboardingHintsButtonText;
-        private readonly Text[] rebindButtonTexts = new Text[5];
+        private readonly Text[] rebindButtonTexts = new Text[6];
         private int activeRebindIndex = -1;
 
         private Text victoryStatsText;
@@ -213,7 +213,7 @@ namespace Scotoma.UI
         {
             if (!Application.isPlaying) return;
             if (isOpen) return;
-            if (DocumentReaderUI.IsReading) return;
+            if (DocumentReaderUI.IsReading || InventoryUI.IsOpen) return;
             if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning) return;
             if (RooftopEscapeController.IsEscapeSequenceRunning) return;
             if (!IsGameplayScene()) return;
@@ -298,7 +298,8 @@ namespace Scotoma.UI
         private void Update()
         {
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
-                BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
+                BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame ||
+                InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame)
             {
                 return;
             }
@@ -406,6 +407,22 @@ namespace Scotoma.UI
                 OpenPauseMenu();
             }
 
+            InventoryUI inv = InventoryUI.EnsureInstance();
+            if (inv != null)
+            {
+                if (pauseMainPanel != null) pauseMainPanel.SetActive(false);
+                inv.OpenFromPauseMenu(InventoryUI.InventoryTab.CompletedClues, () =>
+                {
+                    if (isOpen && mode == OverlayMode.PauseMain && pauseMainPanel != null)
+                    {
+                        pauseMainPanel.SetActive(true);
+                        SelectDefaultFocusForMode(OverlayMode.PauseMain);
+                    }
+                });
+                PlayUiClick(1.04f);
+                return;
+            }
+
             RebuildArchiveList();
             SetOverlayMode(OverlayMode.Archive);
             PlayUiClick(1.04f);
@@ -496,6 +513,7 @@ namespace Scotoma.UI
             EnsureEventSystemExists();
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+            InventoryUI.Instance?.ForceCloseImmediate(false);
 
             onGameOverRetryCallback = null;
             isOpen = true;
@@ -515,6 +533,7 @@ namespace Scotoma.UI
             EnsureEventSystemExists();
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+            InventoryUI.Instance?.ForceCloseImmediate(false);
 
             onGameOverRetryCallback = onRetryCheckpoint;
             isOpen = true;
@@ -728,7 +747,7 @@ namespace Scotoma.UI
                 gameOverStatsText.text =
                     $"위치:  {floorLabel}   |   난이도:  {diffTag}\n" +
                     $"경과 시간:  {timeLabel}   |   수집 단서:  {readCount} / {TotalClueCount}\n" +
-                    "※ 체크포인트 재도전 시 획득한 키카드와 단서 기록은 유지됩니다.";
+                    "※ 체크포인트 재도전 시 이 층에서 얻은 아이템과 미완성 조각은 초기화됩니다. (완성 단서는 유지)";
             }
         }
 

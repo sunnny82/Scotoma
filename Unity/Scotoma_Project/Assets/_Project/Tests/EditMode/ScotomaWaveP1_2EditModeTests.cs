@@ -79,5 +79,15 @@ namespace Scotoma.Tests.EditMode
             Assert.AreEqual(CanvasScaler.ScaleMode.ScaleWithScreenSize, scaler.uiScaleMode);
             Assert.AreEqual(CanvasScaler.ScreenMatchMode.Expand, scaler.screenMatchMode);
         }
+
+        [Test]
+        public void ClueConsolidation_And_InventoryInputAction_AreConfigured()
+        {
+            Assert.AreEqual(8, ClueDocumentBinder.TotalClueCount);
+            ScotomaInput.EnsureInitialized();
+            var invAction = ScotomaInput.GetRebindableAction(ScotomaRebindableAction.Inventory);
+            Assert.IsNotNull(invAction, "Inventory InputAction must exist and be rebindable");
+            Assert.AreEqual("Q", ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Inventory));
+        }
     }
 }
