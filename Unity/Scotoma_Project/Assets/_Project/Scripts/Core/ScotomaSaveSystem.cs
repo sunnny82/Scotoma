@@ -309,10 +309,14 @@ namespace Scotoma.Core
                 if (parsed == null || parsed.SchemaVersion != CurrentSchemaVersion) return false;
 
                 string expectedChecksum = ComputeCheckpointChecksum(parsed);
-                if (!string.Equals(parsed.Checksum, expectedChecksum, StringComparison.Ordinal))
+                bool checksumMatches = string.Equals(parsed.Checksum, expectedChecksum, StringComparison.Ordinal);
+                if (!checksumMatches && parsed.Progress.BasementKeySpawnSlot == 0 &&
+                    !json.Contains("\"BasementKeySpawnSlot\""))
                 {
-                    return false;
+                    // 이전 스키마 1 저장 파일은 무작위 열쇠 위치 필드가 없었다.
+                    checksumMatches = string.Equals(parsed.Checksum, ComputeCheckpointChecksum(parsed, true), StringComparison.Ordinal);
                 }
+                if (!checksumMatches) return false;
 
                 parsed.RunElapsedSeconds = SanitizeFloat(parsed.RunElapsedSeconds, 0.0f, 360000.0f, 0.0f);
                 if (parsed.CollectedClues == null)
@@ -412,12 +416,16 @@ namespace Scotoma.Core
             return list;
         }
 
-        private static string ComputeCheckpointChecksum(CheckpointSaveData data)
+        private static string ComputeCheckpointChecksum(CheckpointSaveData data, bool legacyWithoutKeySpawnSlot = false)
         {
             string savedChecksum = data.Checksum;
             data.Checksum = string.Empty;
             string payload = JsonUtility.ToJson(data, false);
             data.Checksum = savedChecksum;
+            if (legacyWithoutKeySpawnSlot)
+            {
+                payload = payload.Replace("\"BasementKeySpawnSlot\":0,", string.Empty);
+            }
             return ComputeSha256Hex(payload);
         }
 

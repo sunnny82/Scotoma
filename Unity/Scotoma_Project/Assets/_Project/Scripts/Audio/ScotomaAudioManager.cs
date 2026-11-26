@@ -129,6 +129,8 @@ namespace Scotoma.Audio
         private ObjectPool<AudioSource> spatialSourcePool;
         private readonly List<ActiveSpatialEntry> activeSpatialSources = new List<ActiveSpatialEntry>(16);
         private readonly AudioClip[] resolvedSfxClips = new AudioClip[SfxCount];
+        private readonly AudioClip[][] footstepVariants = new AudioClip[4][];
+        private readonly int[] lastFootstepVariant = { -1, -1, -1, -1 };
         private readonly List<AudioClip> generatedFallbackClips = new List<AudioClip>(20);
 
         private float targetPoweredBlend = 0.0f;
@@ -576,7 +578,7 @@ namespace Scotoma.Audio
         {
             if (disposed || uiAndPlayer2DSource == null) return;
 
-            AudioClip clip = GetResolvedSfxClip(sfxId);
+            AudioClip clip = ResolvePlaybackSfxClip(sfxId);
             if (clip == null) return;
 
             float busGain = mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
@@ -622,7 +624,7 @@ namespace Scotoma.Audio
         {
             if (disposed || isWorldAudioPaused || spatialSourcePool == null) return;
 
-            AudioClip clip = GetResolvedSfxClip(sfxId);
+            AudioClip clip = ResolvePlaybackSfxClip(sfxId);
             if (clip == null) return;
 
             float busGain = mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
@@ -669,6 +671,45 @@ namespace Scotoma.Audio
             if (heartbeatSource != null) heartbeatSource.volume = 0.0f;
             if (tinnitusSource != null) tinnitusSource.volume = 0.0f;
             ApplyAmbienceVolumes();
+        }
+
+        private static int FootstepSurfaceIndex(ScotomaSfxId id)
+        {
+            switch (id)
+            {
+                case ScotomaSfxId.FootstepTile: return 0;
+                case ScotomaSfxId.FootstepMetal: return 1;
+                case ScotomaSfxId.FootstepConcrete: return 2;
+                case ScotomaSfxId.FootstepMat: return 3;
+                default: return -1;
+            }
+        }
+
+        private void LoadFootstepVariants(ScotomaSfxId id, string surface)
+        {
+            int index = FootstepSurfaceIndex(id);
+            AudioClip[] variants = Resources.LoadAll<AudioClip>(SfxResourcePrefix + "Footsteps/" + surface);
+            footstepVariants[index] = variants;
+            if (variants.Length > 0)
+            {
+                resolvedSfxClips[(int)id] = variants[0];
+            }
+        }
+
+        private AudioClip ResolvePlaybackSfxClip(ScotomaSfxId id)
+        {
+            int surface = FootstepSurfaceIndex(id);
+            if (surface < 0 || footstepVariants[surface] == null || footstepVariants[surface].Length < 2)
+            {
+                return GetResolvedSfxClip(id);
+            }
+
+            AudioClip[] choices = footstepVariants[surface];
+            int previous = lastFootstepVariant[surface];
+            int next = UnityEngine.Random.Range(0, previous < 0 ? choices.Length : choices.Length - 1);
+            if (previous >= 0 && next >= previous) next++;
+            lastFootstepVariant[surface] = next;
+            return choices[next];
         }
 
         private AudioClip GetResolvedSfxClip(ScotomaSfxId sfxId)
@@ -760,6 +801,10 @@ namespace Scotoma.Audio
             resolvedSfxClips[(int)ScotomaSfxId.FootstepMetal] = LoadResourceAudioClip(footstepMetalClip, SfxResourcePrefix + "SFX_FootstepMetal") ?? SynthesizeFootstep("Fallback_Footstep_Metal", 1);
             resolvedSfxClips[(int)ScotomaSfxId.FootstepConcrete] = LoadResourceAudioClip(footstepConcreteClip, SfxResourcePrefix + "SFX_FootstepConcrete") ?? SynthesizeFootstep("Fallback_Footstep_Concrete", 2);
             resolvedSfxClips[(int)ScotomaSfxId.FootstepMat] = LoadResourceAudioClip(footstepMatClip, SfxResourcePrefix + "SFX_FootstepMat") ?? SynthesizeFootstep("Fallback_Footstep_Mat", 3);
+            LoadFootstepVariants(ScotomaSfxId.FootstepTile, "Tile");
+            LoadFootstepVariants(ScotomaSfxId.FootstepMetal, "Metal");
+            LoadFootstepVariants(ScotomaSfxId.FootstepConcrete, "Concrete");
+            LoadFootstepVariants(ScotomaSfxId.FootstepMat, "Mat");
             resolvedSfxClips[(int)ScotomaSfxId.JumpTakeoff] = LoadResourceAudioClip(jumpTakeoffClip, SfxResourcePrefix + "SFX_JumpTakeoff") ?? SynthesizeJumpTakeoff("Fallback_Jump_Takeoff");
             resolvedSfxClips[(int)ScotomaSfxId.LandingThud] = LoadResourceAudioClip(landingThudClip, SfxResourcePrefix + "SFX_LandingThud") ?? SynthesizeLandingThud("Fallback_Landing_Thud");
             resolvedSfxClips[(int)ScotomaSfxId.BumpWallConcrete] = LoadResourceAudioClip(bumpWallConcreteClip, SfxResourcePrefix + "SFX_BumpWallConcrete") ?? SynthesizeObjectBump("Fallback_Bump_Concrete", 0);

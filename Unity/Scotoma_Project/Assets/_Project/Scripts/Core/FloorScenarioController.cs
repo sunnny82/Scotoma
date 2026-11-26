@@ -555,7 +555,7 @@ namespace Scotoma.Core
             // 4층행 보안 키카드 스폰 (관찰·통제실 마커 위치)
             if (!progress.HasFloor3To4FKeycard)
             {
-                Vector3 keyPos = FindMarkerPosition("Floor4_Keycard_Position_NotImplemented", new Vector3(10.0f, 1.0f, 13.0f));
+                Vector3 keyPos = FindMarkerPosition("Floor4_Keycard_Position_NotImplemented", new Vector3(10.95f, 0.832f, 15.82f));
                 floorObjectiveKeycard = SpawnRuntimeKeycard(
                     "Runtime_Keycard_3F_To_4F",
                     keyPos,

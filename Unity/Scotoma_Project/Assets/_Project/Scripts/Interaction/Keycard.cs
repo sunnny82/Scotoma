@@ -141,6 +141,12 @@ namespace Scotoma.Interaction
             OnKeycardCollected?.Invoke(this);
         }
 
+        public void ResetInteractable(Vector3 spawnPosition)
+        {
+            initialPosition = spawnPosition;
+            ResetInteractable();
+        }
+
         public void ResetInteractable()
         {
             isCollected = false;
