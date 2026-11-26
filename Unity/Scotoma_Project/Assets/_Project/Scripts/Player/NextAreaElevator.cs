@@ -17,6 +17,13 @@ namespace Scotoma.Player
         [SerializeField] private UnityEvent departureRequested = new UnityEvent();
         [SerializeField] private float openingDistance = .84f;
         [SerializeField] private float openingSeconds = 1.1f;
+        [SerializeField] private Light cabinLight;
+        [SerializeField] private Renderer cabinCeilingPanel;
+
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        private MaterialPropertyBlock cabinLightProperties;
+        private float originalCabinLightIntensity;
+        private float lastCabinLightLevel = -1.0f;
 
         private Vector3 leftClosed, rightClosed;
         private float opening;
@@ -63,8 +70,33 @@ namespace Scotoma.Player
             targetOpen = false;
         }
 
+        public void SyncCabinLightVisual()
+        {
+            if (cabinLight == null || cabinCeilingPanel == null) return;
+
+            Material material = cabinCeilingPanel.sharedMaterial;
+            if (material == null || !material.HasProperty(EmissionColor)) return;
+
+            float level = cabinLight.enabled && originalCabinLightIntensity > 0.0f
+                ? Mathf.Clamp01(cabinLight.intensity / originalCabinLightIntensity)
+                : 0.0f;
+            if (Mathf.Approximately(lastCabinLightLevel, level)) return;
+
+            cabinLightProperties ??= new MaterialPropertyBlock();
+            cabinCeilingPanel.GetPropertyBlock(cabinLightProperties);
+            cabinLightProperties.SetColor(EmissionColor, material.GetColor(EmissionColor) * level);
+            cabinCeilingPanel.SetPropertyBlock(cabinLightProperties);
+            lastCabinLightLevel = level;
+        }
+
         private void Awake()
         {
+            if (cabinLight != null)
+            {
+                originalCabinLightIntensity = cabinLight.intensity;
+                SyncCabinLightVisual();
+            }
+
             if (leftDoor == null || rightDoor == null)
             {
                 enabled = false;
