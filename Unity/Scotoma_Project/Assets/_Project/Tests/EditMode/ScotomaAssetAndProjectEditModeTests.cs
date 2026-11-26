@@ -39,7 +39,7 @@ namespace Scotoma.Tests.EditMode
         }
 
         [Test]
-        public void G2_02_ScotomaMonsterPrefab_HasSkinnedMesh_17Bones_AndValidAnimator()
+        public void G2_02_ScotomaMonsterPrefab_HasPatient207Rig_AndValidAnimator()
         {
             GameObject prefab = Resources.Load<GameObject>("Prefabs/ScotomaMonster");
             Assert.IsNotNull(prefab);
@@ -49,7 +49,7 @@ namespace Scotoma.Tests.EditMode
             MonsterAI ai = prefab.GetComponent<MonsterAI>();
             Assert.IsNotNull(smr);
             Assert.IsNotNull(smr.sharedMesh);
-            Assert.AreEqual(17, smr.bones.Length);
+            Assert.AreEqual(67, smr.bones.Length);
             Assert.Greater(smr.sharedMesh.vertexCount, 2000);
             Assert.IsNotNull(anim);
             Assert.IsNotNull(ai);

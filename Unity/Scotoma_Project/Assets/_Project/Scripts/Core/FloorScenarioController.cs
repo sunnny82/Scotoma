@@ -1171,14 +1171,42 @@ namespace Scotoma.Core
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 1.0f, 0.84f, 0.92f);
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.76f, 0.84f);
 
-            FloorTransitionManager ftm = FloorTransitionManager.Instance;
-            if (ftm != null)
+            float duration = runtimeMonster != null ? runtimeMonster.BeginCapture() : 0f;
+            Transform view = playerCamera != null ? playerCamera.transform : null;
+            Vector3 savedPosition = view != null ? view.localPosition : Vector3.zero;
+            Quaternion savedRotation = view != null ? view.localRotation : Quaternion.identity;
+            bool resumeController = player != null && player.enabled;
+            if (resumeController) player.enabled = false;
+            try
             {
-                yield return ftm.PlayExternalFade(0.0f, 1.0f, 0.42f);
+                const float fadeSeconds = 0.42f;
+                if (view != null && duration > fadeSeconds)
+                {
+                    Vector3 eyeStart = view.position;
+                    Quaternion rotationStart = view.rotation;
+                    Transform monster = runtimeMonster.transform;
+                    Vector3 face = monster.position + Vector3.up * 1.78f;
+                    Vector3 nearFace = face + monster.forward * 0.24f;
+                    for (float elapsed = 0f; elapsed < duration - fadeSeconds; elapsed += Time.deltaTime)
+                    {
+                        float pull = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(duration * 0.65f, duration - fadeSeconds, elapsed));
+                        view.position = Vector3.Lerp(eyeStart, nearFace, pull);
+                        Vector3 toFace = face - view.position;
+                        if (toFace.sqrMagnitude > 0.0001f)
+                            view.rotation = Quaternion.Slerp(rotationStart, Quaternion.LookRotation(toFace), Mathf.Clamp01(elapsed / 0.22f));
+                        yield return null;
+                    }
+                }
+                FloorTransitionManager ftm = FloorTransitionManager.Instance;
+                if (ftm != null)
+                    yield return ftm.PlayExternalFade(0f, 1f, fadeSeconds);
+                else
+                    yield return WaitUnscaledSeconds(fadeSeconds);
             }
-            else
+            finally
             {
-                yield return WaitUnscaledSeconds(0.42f);
+                if (view != null) view.SetLocalPositionAndRotation(savedPosition, savedRotation);
+                if (resumeController && player != null) player.enabled = true;
             }
 
             ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;

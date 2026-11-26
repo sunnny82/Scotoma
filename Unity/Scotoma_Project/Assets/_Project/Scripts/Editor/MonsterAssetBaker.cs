@@ -27,6 +27,12 @@ namespace Scotoma.EditorScripts
                 return;
             }
 
+            if (!prefabAsset.TryGetComponent<ScotomaMonsterRigBuilder>(out _))
+            {
+                Debug.Log("The active monster uses an imported skinned mesh.");
+                return;
+            }
+
             if (!Directory.Exists(MeshAssetDir))
             {
                 Directory.CreateDirectory(MeshAssetDir);

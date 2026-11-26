@@ -92,26 +92,28 @@ namespace Scotoma.EditorScripts
                 ? $"[PASS] G2-03 AudioMixer 5버스·5파라미터 컴파일 및 48kHz 마스터링 음원 정상 (Loops {loaded48k}/{loopNames.Length}, SFX {sfx48k}/{sfxNames.Length})"
                 : $"[FAIL] G2-03 AudioMixerCompiled={mixerCompiled} [{mixerFailReason}], Loops={loaded48k}/{loopNames.Length}, SFX={sfx48k}/{sfxNames.Length}");
 
-            // 5. G2-02: Skinned Monster Prefab + Animator + 7 Non-Empty AnimationClips
+            // 5. G2-02: Skinned Monster Prefab + Animator + 8 Non-Empty AnimationClips
             GameObject monsterPrefab = Resources.Load<GameObject>("Prefabs/ScotomaMonster");
             SkinnedMeshRenderer smr = monsterPrefab != null ? monsterPrefab.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
             Animator anim = monsterPrefab != null ? monsterPrefab.GetComponentInChildren<Animator>(true) : null;
             MonsterAI ai = monsterPrefab != null ? monsterPrefab.GetComponent<MonsterAI>() : null;
+            AnimatorController monsterController = anim != null ? anim.runtimeAnimatorController as AnimatorController : null;
+            string[] clipNames = { "Idle", "Patrol", "Chase", "Search", "FirstEncounter", "SyringeHit", "Death", "PlayerCaught" };
             int validClips = 0;
-            string[] clipNames = { "Monster_Idle", "Monster_Patrol", "Monster_Chase", "Monster_Search", "Monster_FirstEncounter", "Monster_SyringeHit", "Monster_Death" };
-            for (int i = 0; i < clipNames.Length; i++)
+            if (monsterController != null)
             {
-                AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/_Project/Animations/Monster/" + clipNames[i] + ".anim");
-                if (clip != null && AnimationUtility.GetCurveBindings(clip).Length > 0)
+                foreach (string name in clipNames)
                 {
-                    validClips++;
+                    var state = System.Array.Find(monsterController.layers[0].stateMachine.states, s => s.state.name == name);
+                    if (state.state != null && state.state.motion is AnimationClip clip &&
+                        clip.name == name && AnimationUtility.GetCurveBindings(clip).Length > 0)
+                        validClips++;
                 }
             }
-            AnimatorController monsterController = anim != null ? anim.runtimeAnimatorController as AnimatorController : null;
             string animatorError = string.Empty;
             bool controllerValid = MonsterAssetBaker.ValidateAnimatorController(monsterController, out animatorError);
 
-            bool monsterOk = monsterPrefab != null && smr != null && smr.bones != null && smr.bones.Length == 17 &&
+            bool monsterOk = monsterPrefab != null && smr != null && smr.bones != null && smr.bones.Length == 67 &&
                              smr.sharedMesh != null && anim != null && controllerValid && ai != null && validClips == clipNames.Length;
             if (!monsterOk) failures++;
             sb.AppendLine(monsterOk
