@@ -56,9 +56,13 @@ namespace Scotoma.UI
 
         private readonly HashSet<string> readDocumentIds = new HashSet<string>();
         private readonly List<ClueDocumentData> collectedClues = new List<ClueDocumentData>(12);
+        private readonly HashSet<string> collectedFragmentIds = new HashSet<string>();
+        private readonly List<ClueFragmentData> collectedFragments = new List<ClueFragmentData>(16);
 
         public int ReadDocumentCount => readDocumentIds.Count;
         public IReadOnlyList<ClueDocumentData> CollectedClues => collectedClues;
+        public IReadOnlyList<ClueFragmentData> CollectedFragments => collectedFragments;
+        public int CollectedFragmentCount => collectedFragments.Count;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BootstrapBeforeSceneLoad()
@@ -155,41 +159,220 @@ namespace Scotoma.UI
             return !string.IsNullOrEmpty(documentId) && readDocumentIds.Contains(documentId);
         }
 
+        public bool HasCollectedFragment(string fragmentId)
+        {
+            return !string.IsNullOrEmpty(fragmentId) && collectedFragmentIds.Contains(fragmentId);
+        }
+
+        public int GetCollectedFragmentCountForDocument(string parentDocumentId)
+        {
+            if (string.IsNullOrEmpty(parentDocumentId)) return 0;
+            int count = 0;
+            for (int i = 0; i < collectedFragments.Count; i++)
+            {
+                if (string.Equals(collectedFragments[i].ParentDocumentId, parentDocumentId, System.StringComparison.Ordinal))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public List<ClueFragmentData> CopyCollectedFragments()
+        {
+            return new List<ClueFragmentData>(collectedFragments);
+        }
+
+        public List<string> CopyCollectedFragmentIds()
+        {
+            return new List<string>(collectedFragmentIds);
+        }
+
         public void ResetReadHistory()
         {
             readDocumentIds.Clear();
             collectedClues.Clear();
+            collectedFragmentIds.Clear();
+            collectedFragments.Clear();
             ForceCloseImmediate();
         }
 
         /// <summary>
-        /// 세이브 파일에서 현재 런의 단서 열람 이력을 복원합니다(G4-01 이어하기 연동).
+        /// 세이브 파일에서 현재 런의 완성 단서 및 미완성 조각 이력을 복원합니다.
         /// </summary>
-        public void RestoreReadHistory(IReadOnlyList<ClueDocumentData> savedClues)
+        public void RestoreReadHistory(IReadOnlyList<ClueDocumentData> savedClues, IReadOnlyList<ClueFragmentData> savedFragments = null)
         {
             readDocumentIds.Clear();
             collectedClues.Clear();
-            if (savedClues == null) return;
+            collectedFragmentIds.Clear();
+            collectedFragments.Clear();
 
-            for (int i = 0; i < savedClues.Count; i++)
+            if (savedClues != null)
             {
-                ClueDocumentData clue = savedClues[i];
-                if (string.IsNullOrEmpty(clue.DocumentId)) continue;
-                if (readDocumentIds.Add(clue.DocumentId))
+                for (int i = 0; i < savedClues.Count; i++)
                 {
-                    collectedClues.Add(clue);
+                    ClueDocumentData clue = savedClues[i];
+                    if (string.IsNullOrEmpty(clue.DocumentId)) continue;
+                    if (readDocumentIds.Add(clue.DocumentId))
+                    {
+                        collectedClues.Add(clue);
+                    }
+                }
+            }
+
+            if (savedFragments != null)
+            {
+                for (int i = 0; i < savedFragments.Count; i++)
+                {
+                    ClueFragmentData frag = savedFragments[i];
+                    if (string.IsNullOrEmpty(frag.FragmentId) || string.IsNullOrEmpty(frag.ParentDocumentId)) continue;
+                    if (readDocumentIds.Contains(frag.ParentDocumentId)) continue;
+                    if (collectedFragmentIds.Add(frag.FragmentId))
+                    {
+                        collectedFragments.Add(frag);
+                    }
                 }
             }
         }
 
+        /// <summary>
+        /// 게임오버 시 미완성 단서 조각만 층 진입 시점 스냅샷으로 롤백하고, 이미 완성된 단서는 유지합니다.
+        /// </summary>
+        public void RollbackIncompleteFragmentsToSnapshot(IReadOnlyCollection<string> snapshotFragmentIds)
+        {
+            HashSet<string> keep = snapshotFragmentIds != null
+                ? new HashSet<string>(snapshotFragmentIds)
+                : new HashSet<string>();
+
+            for (int i = collectedFragments.Count - 1; i >= 0; i--)
+            {
+                if (!keep.Contains(collectedFragments[i].FragmentId))
+                {
+                    collectedFragmentIds.Remove(collectedFragments[i].FragmentId);
+                    collectedFragments.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 단서 조각을 수집합니다. 마지막 조각까지 모이면 완성 문서를 자동 복원해 열람하고,
+        /// 미완성 상태면 현재까지 수집한 부분 텍스트를 미리보기 열람합니다.
+        /// </summary>
+        public bool CollectFragment(ClueFragmentData fragment, bool openReaderUi = true)
+        {
+            if (string.IsNullOrEmpty(fragment.ParentDocumentId) || string.IsNullOrEmpty(fragment.FragmentId))
+            {
+                return false;
+            }
+
+            if (HasReadDocument(fragment.ParentDocumentId))
+            {
+                if (openReaderUi) OpenDocument(fragment.ParentDocument);
+                return true;
+            }
+
+            if (collectedFragmentIds.Add(fragment.FragmentId))
+            {
+                collectedFragments.Add(fragment);
+            }
+
+            int gathered = GetCollectedFragmentCountForDocument(fragment.ParentDocumentId);
+            int total = Mathf.Max(1, fragment.TotalFragments);
+            if (gathered >= total)
+            {
+                // 전 조각 수집 완료 -> 미완성 조각 목록에서 제거하고 완성 문서로 승격
+                for (int i = collectedFragments.Count - 1; i >= 0; i--)
+                {
+                    if (string.Equals(collectedFragments[i].ParentDocumentId, fragment.ParentDocumentId, System.StringComparison.Ordinal))
+                    {
+                        collectedFragmentIds.Remove(collectedFragments[i].FragmentId);
+                        collectedFragments.RemoveAt(i);
+                    }
+                }
+
+                ClueDocumentData completed = fragment.ParentDocument;
+                if (openReaderUi)
+                {
+                    OpenDocument(completed);
+                }
+                else if (readDocumentIds.Add(completed.DocumentId))
+                {
+                    collectedClues.Add(completed);
+                    ScotomaSaveSystem.SaveGlobalClueArchive(collectedClues);
+                }
+                return true;
+            }
+
+            if (openReaderUi)
+            {
+                OpenFragmentPreviewForDocument(fragment.ParentDocumentId);
+            }
+            return false;
+        }
+
+        public void OpenFragmentPreviewForDocument(string parentDocumentId)
+        {
+            if (string.IsNullOrEmpty(parentDocumentId)) return;
+            List<ClueFragmentData> parts = new List<ClueFragmentData>(4);
+            for (int i = 0; i < collectedFragments.Count; i++)
+            {
+                if (string.Equals(collectedFragments[i].ParentDocumentId, parentDocumentId, System.StringComparison.Ordinal))
+                {
+                    parts.Add(collectedFragments[i]);
+                }
+            }
+            if (parts.Count == 0) return;
+
+            parts.Sort((a, b) => a.FragmentIndex.CompareTo(b.FragmentIndex));
+            ClueDocumentData parent = parts[0].ParentDocument;
+            int total = Mathf.Max(1, parts[0].TotalFragments);
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(512);
+            sb.AppendLine($"[찢어진 단서 조각 복원 중 — {parts.Count} / {total} 조각 확보]\n");
+            for (int slot = 1; slot <= total; slot++)
+            {
+                ClueFragmentData found = default;
+                bool hasSlot = false;
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    if (parts[i].FragmentIndex == slot)
+                    {
+                        found = parts[i];
+                        hasSlot = true;
+                        break;
+                    }
+                }
+                sb.AppendLine(hasSlot
+                    ? $"[조각 {slot}/{total}]\n{found.FragmentExcerpt}"
+                    : $"[조각 {slot}/{total}]\n(찢겨 나가 판독 불가 — 남은 단서 조각을 찾으면 복원됩니다)");
+                if (slot < total) sb.AppendLine();
+            }
+
+            ClueDocumentData preview = new ClueDocumentData
+            {
+                DocumentId = string.Empty, // 미리보기는 완성 단서로 등록하지 않음
+                ClassificationStamp = "FRAGMENT // " + (string.IsNullOrEmpty(parent.ClassificationStamp) ? "INCOMPLETE" : parent.ClassificationStamp),
+                Title = $"{parent.Title}  (조각 {parts.Count}/{total})",
+                MetadataLine = parent.MetadataLine,
+                BodyText = sb.ToString().TrimEnd(),
+                DiagramType = ClueDiagramType.None
+            };
+            OpenDocumentInternal(preview, false);
+        }
+
         public void OpenDocument(ClueDocumentData data)
+        {
+            OpenDocumentInternal(data, true);
+        }
+
+        private void OpenDocumentInternal(ClueDocumentData data, bool recordAsCompleted)
         {
             if (panelRoot == null)
             {
                 BuildRuntimeReaderCanvas();
             }
 
-            bool isNewlyDiscovered = !string.IsNullOrEmpty(data.DocumentId) && readDocumentIds.Add(data.DocumentId);
+            bool isNewlyDiscovered = recordAsCompleted && !string.IsNullOrEmpty(data.DocumentId) && readDocumentIds.Add(data.DocumentId);
             if (isNewlyDiscovered)
             {
                 collectedClues.Add(data);
@@ -249,7 +432,7 @@ namespace Scotoma.UI
                 footerText.text = "휠 / Page Up·Down · 스크롤    [E / ESC / 우클릭] 닫기";
             }
 
-            openedFromPauseMenu = PauseAndOptionsUI.IsOpen;
+            openedFromPauseMenu = PauseAndOptionsUI.IsOpen || InventoryUI.IsOpen;
             if (!openedFromPauseMenu)
             {
                 cachedPlayer = FindAnyObjectByType<PlayerController>();

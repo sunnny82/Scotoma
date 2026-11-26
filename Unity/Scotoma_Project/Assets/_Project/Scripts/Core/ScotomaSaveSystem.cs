@@ -19,6 +19,7 @@ namespace Scotoma.Core
         public float RunElapsedSeconds = 0.0f;
         public bool LastArrivalViaStairwell = false;
         public List<ClueDocumentData> CollectedClues = new List<ClueDocumentData>();
+        public List<ClueFragmentData> CollectedFragments = new List<ClueFragmentData>();
     }
 
     [Serializable]
@@ -152,7 +153,8 @@ namespace Scotoma.Core
             RunProgressState progress,
             float runElapsedSeconds,
             bool lastArrivalViaStairwell,
-            IReadOnlyList<ClueDocumentData> collectedClues)
+            IReadOnlyList<ClueDocumentData> collectedClues,
+            IReadOnlyList<ClueFragmentData> collectedFragments = null)
         {
             EnsureLegacySaveMigrated();
             try
@@ -164,7 +166,8 @@ namespace Scotoma.Core
                     Progress = progress,
                     RunElapsedSeconds = SanitizeFloat(runElapsedSeconds, 0.0f, 360000.0f, 0.0f),
                     LastArrivalViaStairwell = lastArrivalViaStairwell,
-                    CollectedClues = CopyClueList(collectedClues)
+                    CollectedClues = CopyClueList(collectedClues),
+                    CollectedFragments = collectedFragments != null ? new List<ClueFragmentData>(collectedFragments) : new List<ClueFragmentData>()
                 };
 
                 data.Checksum = ComputeCheckpointChecksum(data);
