@@ -385,7 +385,8 @@ namespace Scotoma.Monster
             }
 
             monsterAnimator.SetInteger(AnimStateHash, stateCode);
-            monsterAnimator.SetFloat(AnimSpeedHash, moveSpeed);
+            // 실제 이동 속도를 부드럽게 전달해 걷기/달리기 재생 템포를 맞춘다.
+            monsterAnimator.SetFloat(AnimSpeedHash, Mathf.Max(0f, moveSpeed), 0.08f, Time.deltaTime);
         }
 
         private void UpdateMonsterSpatialAudio(float moveSpeed)

@@ -520,7 +520,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -6344118387111502496, guid: 55fa288493c6aa4439d1e098ce411b7a, type: 3}
+  m_Motion: {fileID: 7400000, guid: 98ff48bf30f0cc7498a663eda22d2965, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -534,7 +534,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Patrol
-  m_Speed: 1
+  m_Speed: 0.43478262
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: 11010020}
@@ -545,13 +545,13 @@ AnimatorState:
   m_IKOnFeet: 0
   m_WriteDefaultValues: 1
   m_Mirror: 0
-  m_SpeedParameterActive: 0
+  m_SpeedParameterActive: 1
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -660486057030559984, guid: 55fa288493c6aa4439d1e098ce411b7a, type: 3}
+  m_Motion: {fileID: 7400000, guid: ed0c3fe193514124aad0bcedd5696f2f, type: 2}
   m_Tag: 
-  m_SpeedParameter: 
+  m_SpeedParameter: Speed
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
@@ -563,7 +563,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Chase
-  m_Speed: 1
+  m_Speed: 0.23094688
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: 11010030}
@@ -574,13 +574,13 @@ AnimatorState:
   m_IKOnFeet: 0
   m_WriteDefaultValues: 1
   m_Mirror: 0
-  m_SpeedParameterActive: 0
+  m_SpeedParameterActive: 1
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 876428802609772393, guid: 55fa288493c6aa4439d1e098ce411b7a, type: 3}
+  m_Motion: {fileID: 7400000, guid: b8c2d384e7ca5814c8808e705aa3a68d, type: 2}
   m_Tag: 
-  m_SpeedParameter: 
+  m_SpeedParameter: Speed
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
@@ -607,7 +607,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -3036290944347990767, guid: 55fa288493c6aa4439d1e098ce411b7a, type: 3}
+  m_Motion: {fileID: 7400000, guid: 7ed07b9cb98b1aa41b2b0fe173cd674e, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

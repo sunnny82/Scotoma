@@ -59,6 +59,56 @@ namespace Scotoma.Tests.EditMode
         }
 
         [Test]
+        public void MonsterLocomotion_LoopClips_HaveNoHipDiscontinuity_AndKeepSpecialClips()
+        {
+            var prefab = Resources.Load<GameObject>("Prefabs/ScotomaMonster");
+            Animator animator = prefab.GetComponentInChildren<Animator>(true);
+            Assert.IsFalse(animator.applyRootMotion);
+            Transform hips = animator.transform.Find("Armature/Hips");
+            Assert.IsNotNull(hips);
+            var controller = (AnimatorController)animator.runtimeAnimatorController;
+            int fixedLoops = 0, sourceSpecials = 0;
+            foreach (var child in controller.layers[0].stateMachine.states)
+            {
+                AnimatorState state = child.state;
+                var clip = state.motion as AnimationClip;
+                Assert.IsNotNull(clip, state.name);
+                if (state.name == "Idle" || state.name == "Patrol" || state.name == "Chase" || state.name == "Search")
+                {
+                    Assert.AreEqual(state.name + "_InPlace", clip.name);
+                    Assert.IsTrue(clip.isLooping);
+                    Vector3 first = Vector3.zero, last = Vector3.zero;
+                    int count = 0;
+                    foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+                    {
+                        if (binding.path != "Armature/Hips" || !binding.propertyName.StartsWith("m_LocalPosition.")) continue;
+                        int axis = binding.propertyName.EndsWith(".x") ? 0 : binding.propertyName.EndsWith(".y") ? 1 : 2;
+                        var curve = AnimationUtility.GetEditorCurve(clip, binding);
+                        first[axis] = curve.Evaluate(0f);
+                        last[axis] = curve.Evaluate(clip.length);
+                        count++;
+                    }
+                    Assert.AreEqual(3, count);
+                    Assert.Less(hips.parent.TransformVector(last - first).magnitude, 0.005f, state.name + " loop seam");
+                    if (state.name == "Patrol" || state.name == "Chase")
+                    {
+                        Assert.IsTrue(state.speedParameterActive);
+                        Assert.AreEqual("Speed", state.speedParameter);
+                    }
+                    fixedLoops++;
+                }
+                else if (state.name == "FirstEncounter" || state.name == "PlayerCaught" || state.name == "Death" || state.name == "SyringeHit")
+                {
+                    Assert.AreEqual(state.name, clip.name);
+                    StringAssert.EndsWith(".fbx", AssetDatabase.GetAssetPath(clip));
+                    Assert.IsFalse(state.speedParameterActive);
+                    sourceSpecials++;
+                }
+            }
+            Assert.AreEqual(4, fixedLoops);
+            Assert.AreEqual(4, sourceSpecials);
+        }
+        [Test]
         public void G2_03_AudioMixer_And_32_Mastered48kHzClips_AreReady()
         {
             AudioMixer mixer = Resources.Load<AudioMixer>("Audio/ScotomaAudioMixer");
