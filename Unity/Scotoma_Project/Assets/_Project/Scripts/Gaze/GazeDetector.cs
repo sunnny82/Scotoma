@@ -70,6 +70,7 @@ namespace Scotoma.Gaze
         private Transform cachedPlayerRoot;
         private Scotoma.Monster.MonsterAI trackedMonster;
         private int lastEvaluatedFrame = -1;
+        private float listenerStereoCrossY;
 
         // 신규 프로퍼티 (괴물 기준 시야 및 근접 판정)
         public MonsterVisionZone CurrentMonsterZone => currentMonsterZone;
@@ -101,6 +102,8 @@ namespace Scotoma.Gaze
         public GazeState CurrentState => currentState;
         public float CurrentDot => currentDot;
         public float CrossY => crossY;
+        // Listener 기준 좌우: 괴물 자신의 시야 방향(MonsterCrossY)과는 구별한다.
+        public float ListenerStereoCrossY => listenerStereoCrossY;
         public bool IsOccluded => isOccluded;
 
         public bool CheckLineOfSight
@@ -195,6 +198,7 @@ namespace Scotoma.Gaze
                 currentMonsterZone = MonsterVisionZone.Occluded;
                 currentDot = -1.0f;
                 crossY = 0.0f;
+                listenerStereoCrossY = 0.0f;
                 monsterToPlayerDot = -1.0f;
                 monsterToPlayerAngle = 180.0f;
                 monsterCrossY = 0.0f;
@@ -213,6 +217,7 @@ namespace Scotoma.Gaze
             toMonsterFlat.y = 0.0f;
             float flatDistSqr = toMonsterFlat.sqrMagnitude;
             distanceToMonster = Mathf.Sqrt(flatDistSqr);
+            listenerStereoCrossY = CalculateListenerStereoCrossY(playerCamera.transform.forward, monsterTarget.position - cameraPos);
 
             Vector3 toMonster3D = monsterEyePos - cameraPos;
             float dist3DSqr = toMonster3D.sqrMagnitude;
@@ -313,6 +318,15 @@ namespace Scotoma.Gaze
             {
                 currentState = GazeState.Lost;
             }
+        }
+
+        /// <summary>높이와 카메라 피치에 관계없이 청취자의 수평 좌우 방향을 반환한다.</summary>
+        public static float CalculateListenerStereoCrossY(Vector3 forward, Vector3 targetOffset)
+        {
+            forward.y = 0.0f;
+            targetOffset.y = 0.0f;
+            if (forward.sqrMagnitude < 0.0001f || targetOffset.sqrMagnitude < 0.0001f) return 0.0f;
+            return Mathf.Clamp(Vector3.Cross(forward.normalized, targetOffset.normalized).y, -1.0f, 1.0f);
         }
 
         private void CalculateSideExposureDanger()
