@@ -20,32 +20,47 @@ namespace Scotoma.EditorScripts
             if (report == null) return;
             if ((report.summary.options & BuildOptions.IncludeTestAssemblies) != 0) return;
 
-            string sourcePath = ResolveNoticesSourcePath();
-            if (string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath))
-            {
-                Debug.LogWarning("[Scotoma Build] THIRD_PARTY_NOTICES.txt 원본을 찾지 못해 빌드 출력 폴더에 복사하지 못했습니다.");
-                return;
-            }
-
             string outputPath = report.summary.outputPath;
             if (string.IsNullOrEmpty(outputPath)) return;
 
             string targetDir = Directory.Exists(outputPath) ? outputPath : Path.GetDirectoryName(outputPath);
             if (string.IsNullOrEmpty(targetDir) || !Directory.Exists(targetDir)) return;
 
-            string destinationPath = Path.Combine(targetDir, "THIRD_PARTY_NOTICES.txt");
+            CopyLegalDocumentIfFound(targetDir, "THIRD_PARTY_NOTICES.txt", true);
+            CopyLegalDocumentIfFound(targetDir, "EULA.md", false);
+            CopyLegalDocumentIfFound(targetDir, "PRIVACY_POLICY.md", false);
+        }
+
+        private static void CopyLegalDocumentIfFound(string targetDir, string fileName, bool warnIfMissing)
+        {
+            string sourcePath = ResolveLegalDocumentPath(fileName);
+            if (string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath))
+            {
+                if (warnIfMissing)
+                {
+                    Debug.LogWarning($"[Scotoma Build] {fileName} 원본을 찾지 못해 빌드 출력 폴더에 복사하지 못했습니다.");
+                }
+                return;
+            }
+
+            string destinationPath = Path.Combine(targetDir, fileName);
             try
             {
                 File.Copy(sourcePath, destinationPath, true);
-                Debug.Log($"[Scotoma Build] 라이선스 고지서 자동 동봉 완료: {destinationPath}");
+                Debug.Log($"[Scotoma Build] 법무/라이선스 문서 자동 동봉 완료: {destinationPath}");
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[Scotoma Build] THIRD_PARTY_NOTICES.txt 복사 실패: {ex.Message}");
+                Debug.LogWarning($"[Scotoma Build] {fileName} 복사 실패: {ex.Message}");
             }
         }
 
         public static string ResolveNoticesSourcePath()
+        {
+            return ResolveLegalDocumentPath("THIRD_PARTY_NOTICES.txt");
+        }
+
+        public static string ResolveLegalDocumentPath(string fileName)
         {
             // Application.dataPath = <repo>/Unity/Scotoma_Project/Assets
             DirectoryInfo assetsDir = new DirectoryInfo(Application.dataPath);
@@ -55,13 +70,13 @@ namespace Scotoma.EditorScripts
 
             if (repoRoot != null)
             {
-                string repoCandidate = Path.Combine(repoRoot.FullName, "THIRD_PARTY_NOTICES.txt");
+                string repoCandidate = Path.Combine(repoRoot.FullName, fileName);
                 if (File.Exists(repoCandidate)) return repoCandidate;
             }
 
             if (projectDir != null)
             {
-                string projectCandidate = Path.Combine(projectDir.FullName, "THIRD_PARTY_NOTICES.txt");
+                string projectCandidate = Path.Combine(projectDir.FullName, fileName);
                 if (File.Exists(projectCandidate)) return projectCandidate;
             }
 

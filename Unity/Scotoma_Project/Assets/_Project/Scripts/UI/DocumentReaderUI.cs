@@ -299,6 +299,10 @@ namespace Scotoma.UI
                 {
                     collectedClues.Add(completed);
                     ScotomaSaveSystem.SaveGlobalClueArchive(collectedClues);
+                    if (readDocumentIds.Count >= ClueDocumentBinder.TotalClueCount)
+                    {
+                        ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_COLLECT_ALL_CLUES);
+                    }
                 }
                 return true;
             }
@@ -380,6 +384,10 @@ namespace Scotoma.UI
                 if (SceneManager.GetActiveScene().name != "Main")
                 {
                     FloorTransitionManager.Instance?.SaveCurrentCheckpoint();
+                }
+                if (readDocumentIds.Count >= ClueDocumentBinder.TotalClueCount)
+                {
+                    ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_COLLECT_ALL_CLUES);
                 }
             }
 

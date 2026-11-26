@@ -12,7 +12,8 @@ namespace Scotoma.Core
     [Serializable]
     public sealed class CheckpointSaveData
     {
-        public int SchemaVersion = 1;
+        public int SchemaVersion = 2;
+        public int SlotIndex = 0;
         public string SavedUtcIso = string.Empty;
         public string Checksum = string.Empty;
         public RunProgressState Progress = RunProgressState.CreateInitial();
@@ -25,19 +26,22 @@ namespace Scotoma.Core
     [Serializable]
     public sealed class GlobalClueArchiveData
     {
-        public int SchemaVersion = 1;
+        public int SchemaVersion = 2;
         public string SavedUtcIso = string.Empty;
         public string Checksum = string.Empty;
         public List<ClueDocumentData> Clues = new List<ClueDocumentData>();
     }
 
     /// <summary>
-    /// Application.persistentDataPath 기반 원자적 JSON 체크포인트 세이브/로드 및
-    /// 전역 수집 단서 아카이브 영구 저장소 (백업 폴백·SHA-256 무결성 검증·NaN 방어 포함).
+    /// Application.persistentDataPath 기반 원자적 JSON 체크포인트 세이브/로드(멀티 슬롯 0~2, 스키마 v1→v2 자동 업그레이더) 및
+    /// 전역 수집 단서 아카이브 영구 저장소 (백업 폴백·SHA-256 무결성 검증·Steam Cloud 미러링·NaN 방어 포함).
     /// </summary>
     public static class ScotomaSaveSystem
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
+        public const int MinSupportedSchemaVersion = 1;
+        public const int MaxSaveSlots = 3;
+        private const string PrefActiveSaveSlot = "Scotoma_ActiveSaveSlot";
         private const string CheckpointFileName = "scotoma_checkpoint.json";
         private const string ArchiveFileName = "scotoma_clue_archive.json";
         private const string LegacyMigrationMarkerFileName = "scotoma_legacy_migrated_v1.flag";
@@ -46,11 +50,39 @@ namespace Scotoma.Core
 
         private static string customDirectoryOverride = null;
         private static bool legacyMigrationChecked = false;
+        private static int activeSlotIndex = -1;
+
+        public static int ActiveSlotIndex
+        {
+            get
+            {
+                if (activeSlotIndex < 0)
+                {
+                    activeSlotIndex = Mathf.Clamp(PlayerPrefs.GetInt(PrefActiveSaveSlot, 0), 0, MaxSaveSlots - 1);
+                }
+                return activeSlotIndex;
+            }
+            set
+            {
+                int clamped = Mathf.Clamp(value, 0, MaxSaveSlots - 1);
+                activeSlotIndex = clamped;
+                PlayerPrefs.SetInt(PrefActiveSaveSlot, clamped);
+            }
+        }
 
         public static string SaveDirectory =>
             !string.IsNullOrEmpty(customDirectoryOverride) ? customDirectoryOverride : Application.persistentDataPath;
 
-        public static string CheckpointFilePath => Path.Combine(SaveDirectory, CheckpointFileName);
+        public static string GetCheckpointFileNameForSlot(int slotIndex)
+        {
+            int clamped = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
+            return clamped == 0 ? CheckpointFileName : $"scotoma_checkpoint_slot{clamped}.json";
+        }
+
+        public static string GetCheckpointFilePathForSlot(int slotIndex) =>
+            Path.Combine(SaveDirectory, GetCheckpointFileNameForSlot(slotIndex));
+
+        public static string CheckpointFilePath => GetCheckpointFilePathForSlot(ActiveSlotIndex);
         public static string CheckpointBackupPath => CheckpointFilePath + ".bak";
         public static string ArchiveFilePath => Path.Combine(SaveDirectory, ArchiveFileName);
         public static string ArchiveBackupPath => ArchiveFilePath + ".bak";
@@ -146,7 +178,12 @@ namespace Scotoma.Core
 
         public static bool HasValidCheckpoint()
         {
-            return TryLoadCheckpoint(out _);
+            return HasValidCheckpoint(ActiveSlotIndex);
+        }
+
+        public static bool HasValidCheckpoint(int slotIndex)
+        {
+            return TryLoadCheckpointFromSlot(slotIndex, out _);
         }
 
         public static bool SaveCheckpoint(
@@ -156,12 +193,25 @@ namespace Scotoma.Core
             IReadOnlyList<ClueDocumentData> collectedClues,
             IReadOnlyList<ClueFragmentData> collectedFragments = null)
         {
+            return SaveCheckpointToSlot(ActiveSlotIndex, progress, runElapsedSeconds, lastArrivalViaStairwell, collectedClues, collectedFragments);
+        }
+
+        public static bool SaveCheckpointToSlot(
+            int slotIndex,
+            RunProgressState progress,
+            float runElapsedSeconds,
+            bool lastArrivalViaStairwell,
+            IReadOnlyList<ClueDocumentData> collectedClues,
+            IReadOnlyList<ClueFragmentData> collectedFragments = null)
+        {
             EnsureLegacySaveMigrated();
+            int safeSlot = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
             try
             {
                 CheckpointSaveData data = new CheckpointSaveData
                 {
                     SchemaVersion = CurrentSchemaVersion,
+                    SlotIndex = safeSlot,
                     SavedUtcIso = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                     Progress = progress,
                     RunElapsedSeconds = SanitizeFloat(runElapsedSeconds, 0.0f, 360000.0f, 0.0f),
@@ -172,27 +222,38 @@ namespace Scotoma.Core
 
                 data.Checksum = ComputeCheckpointChecksum(data);
                 string json = JsonUtility.ToJson(data, true);
-                WriteAtomicWithBackup(CheckpointFilePath, CheckpointBackupPath, json);
+                string path = GetCheckpointFilePathForSlot(safeSlot);
+                WriteAtomicWithBackup(path, path + ".bak", json);
+                ScotomaSteamManager.Instance?.TryWriteCloudFile(GetCheckpointFileNameForSlot(safeSlot), json);
                 return true;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[ScotomaSaveSystem] 체크포인트 저장 실패: {ex.Message}");
+                Debug.LogWarning($"[ScotomaSaveSystem] 체크포인트 저장 실패(slot={safeSlot}): {ex.Message}");
                 return false;
             }
         }
 
         public static bool TryLoadCheckpoint(out CheckpointSaveData data)
         {
+            return TryLoadCheckpointFromSlot(ActiveSlotIndex, out data);
+        }
+
+        public static bool TryLoadCheckpointFromSlot(int slotIndex, out CheckpointSaveData data)
+        {
             EnsureLegacySaveMigrated();
-            if (TryReadAndVerifyCheckpointFile(CheckpointFilePath, out data))
+            int safeSlot = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
+            string path = GetCheckpointFilePathForSlot(safeSlot);
+            string backupPath = path + ".bak";
+
+            if (TryReadAndVerifyCheckpointFile(path, safeSlot, out data))
             {
                 return true;
             }
 
-            if (TryReadAndVerifyCheckpointFile(CheckpointBackupPath, out data))
+            if (TryReadAndVerifyCheckpointFile(backupPath, safeSlot, out data))
             {
-                Debug.LogWarning("[ScotomaSaveSystem] 기본 체크포인트 손상 감지 — 백업 파일(.bak)에서 복구했습니다.");
+                Debug.LogWarning($"[ScotomaSaveSystem] 슬롯 {safeSlot + 1} 체크포인트 손상 감지 — 백업 파일(.bak)에서 복구했습니다.");
                 return true;
             }
 
@@ -202,10 +263,18 @@ namespace Scotoma.Core
 
         public static void DeleteCheckpoint()
         {
+            DeleteCheckpoint(ActiveSlotIndex);
+        }
+
+        public static void DeleteCheckpoint(int slotIndex)
+        {
             EnsureLegacySaveMigrated();
-            TryDeleteFile(CheckpointFilePath);
-            TryDeleteFile(CheckpointBackupPath);
-            TryDeleteFile(CheckpointFilePath + ".tmp");
+            int safeSlot = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
+            string path = GetCheckpointFilePathForSlot(safeSlot);
+            TryDeleteFile(path);
+            TryDeleteFile(path + ".bak");
+            TryDeleteFile(path + ".tmp");
+            ScotomaSteamManager.Instance?.DeleteCloudFile(GetCheckpointFileNameForSlot(safeSlot));
         }
 
         public static bool SaveGlobalClueArchive(IReadOnlyList<ClueDocumentData> newlyCollectedClues)
@@ -298,7 +367,7 @@ namespace Scotoma.Core
             return $"{floorTag} · {mins:00}:{secs:00}";
         }
 
-        private static bool TryReadAndVerifyCheckpointFile(string path, out CheckpointSaveData data)
+        private static bool TryReadAndVerifyCheckpointFile(string path, int expectedSlot, out CheckpointSaveData data)
         {
             data = null;
             if (!File.Exists(path)) return false;
@@ -309,28 +378,28 @@ namespace Scotoma.Core
                 if (string.IsNullOrWhiteSpace(json)) return false;
 
                 CheckpointSaveData parsed = JsonUtility.FromJson<CheckpointSaveData>(json);
-                if (parsed == null || parsed.SchemaVersion != CurrentSchemaVersion) return false;
+                if (parsed == null || parsed.SchemaVersion < MinSupportedSchemaVersion || parsed.SchemaVersion > CurrentSchemaVersion) return false;
 
                 string expectedChecksum = ComputeCheckpointChecksum(parsed);
                 bool checksumMatches = string.Equals(parsed.Checksum, expectedChecksum, StringComparison.Ordinal);
-                if (!checksumMatches && parsed.Progress.BasementKeySpawnSlot == 0 &&
+                if (!checksumMatches && parsed.SchemaVersion == 1 && !json.Contains("\"SlotIndex\""))
+                {
+                    checksumMatches = string.Equals(parsed.Checksum, ComputeCheckpointChecksum(parsed, !json.Contains("\"BasementKeySpawnSlot\""), true), StringComparison.Ordinal);
+                }
+                else if (!checksumMatches && parsed.Progress.BasementKeySpawnSlot == 0 &&
                     !json.Contains("\"BasementKeySpawnSlot\""))
                 {
                     // 이전 스키마 1 저장 파일은 무작위 열쇠 위치 필드가 없었다.
-                    checksumMatches = string.Equals(parsed.Checksum, ComputeCheckpointChecksum(parsed, true), StringComparison.Ordinal);
+                    checksumMatches = string.Equals(parsed.Checksum, ComputeCheckpointChecksum(parsed, true, false), StringComparison.Ordinal);
                 }
                 if (!checksumMatches) return false;
 
-                parsed.RunElapsedSeconds = SanitizeFloat(parsed.RunElapsedSeconds, 0.0f, 360000.0f, 0.0f);
-                if (parsed.CollectedClues == null)
-                {
-                    parsed.CollectedClues = new List<ClueDocumentData>();
-                }
                 if (parsed.Progress.HasEscapedRooftop)
                 {
                     return false;
                 }
 
+                UpgradeCheckpointSchemaIfNeeded(parsed, expectedSlot);
                 data = parsed;
                 return true;
             }
@@ -338,6 +407,43 @@ namespace Scotoma.Core
             {
                 return false;
             }
+        }
+
+        private static bool TryReadAndVerifyCheckpointFile(string path, out CheckpointSaveData data)
+        {
+            return TryReadAndVerifyCheckpointFile(path, 0, out data);
+        }
+
+        /// <summary>
+        /// 구버전 세이브(SchemaVersion 1 → 2)를 무손실 업그레이드하고 중복 폐기 단서 ID 및 누락 컬렉션을 정규화합니다(G4-08).
+        /// </summary>
+        public static bool UpgradeCheckpointSchemaIfNeeded(CheckpointSaveData data, int slotIndex = 0)
+        {
+            if (data == null) return false;
+
+            bool upgraded = false;
+            data.RunElapsedSeconds = SanitizeFloat(data.RunElapsedSeconds, 0.0f, 360000.0f, 0.0f);
+            if (data.CollectedClues == null) data.CollectedClues = new List<ClueDocumentData>();
+            if (data.CollectedFragments == null) data.CollectedFragments = new List<ClueFragmentData>();
+
+            if (data.SchemaVersion < 2)
+            {
+                // v1 → v2: 통합 제거된 구 중복 단서 ID를 정리하고 슬롯 인덱스·스키마 버전을 갱신
+                for (int i = data.CollectedClues.Count - 1; i >= 0; i--)
+                {
+                    string id = data.CollectedClues[i].DocumentId;
+                    if (id == "2F_Necrosis_Drug_Protocol" || id == "3F_Control_Scotoma_Diagram" || id == "4F_Duty_Backup_Syringe")
+                    {
+                        data.CollectedClues.RemoveAt(i);
+                    }
+                }
+                data.SlotIndex = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
+                data.SchemaVersion = CurrentSchemaVersion;
+                data.Checksum = ComputeCheckpointChecksum(data);
+                upgraded = true;
+            }
+
+            return upgraded;
         }
 
         private static bool TryReadAndVerifyArchiveFile(string path, out GlobalClueArchiveData data)
@@ -351,7 +457,7 @@ namespace Scotoma.Core
                 if (string.IsNullOrWhiteSpace(json)) return false;
 
                 GlobalClueArchiveData parsed = JsonUtility.FromJson<GlobalClueArchiveData>(json);
-                if (parsed == null || parsed.SchemaVersion != CurrentSchemaVersion) return false;
+                if (parsed == null || parsed.SchemaVersion < MinSupportedSchemaVersion || parsed.SchemaVersion > CurrentSchemaVersion) return false;
 
                 string expectedChecksum = ComputeArchiveChecksum(parsed);
                 if (!string.Equals(parsed.Checksum, expectedChecksum, StringComparison.Ordinal))
@@ -362,6 +468,10 @@ namespace Scotoma.Core
                 if (parsed.Clues == null)
                 {
                     parsed.Clues = new List<ClueDocumentData>();
+                }
+                if (parsed.SchemaVersion < CurrentSchemaVersion)
+                {
+                    parsed.SchemaVersion = CurrentSchemaVersion;
                 }
 
                 data = parsed;
@@ -419,7 +529,7 @@ namespace Scotoma.Core
             return list;
         }
 
-        private static string ComputeCheckpointChecksum(CheckpointSaveData data, bool legacyWithoutKeySpawnSlot = false)
+        private static string ComputeCheckpointChecksum(CheckpointSaveData data, bool legacyWithoutKeySpawnSlot = false, bool legacyV1WithoutSlotOrFragments = false)
         {
             string savedChecksum = data.Checksum;
             data.Checksum = string.Empty;
@@ -428,6 +538,11 @@ namespace Scotoma.Core
             if (legacyWithoutKeySpawnSlot)
             {
                 payload = payload.Replace("\"BasementKeySpawnSlot\":0,", string.Empty);
+            }
+            if (legacyV1WithoutSlotOrFragments)
+            {
+                payload = payload.Replace("\"SlotIndex\":0,", string.Empty);
+                payload = payload.Replace(",\"CollectedFragments\":[]", string.Empty);
             }
             return ComputeSha256Hex(payload);
         }
