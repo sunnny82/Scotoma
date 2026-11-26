@@ -37,6 +37,7 @@ namespace Scotoma.Core
         public FacilityPowerState PowerState;
 
         // 인벤토리 플래그
+        public int BasementKeySpawnSlot;  // 0이면 미선택, 1부터 상점 내 위치 번호
         public bool HasBasementDoorKey;     // 1F 상점 구역 획득 -> 지하 전기실 입구 물리 열쇠
         public bool HasLobby1FKeycard;      // 1F 로비 키카드 (직원 게이트 통과 + 2F 엘리베이터 겸용)
         public bool HasFloor2To3FKeycard;   // 2F 연구실 획득 -> 3F행 키카드
@@ -487,6 +488,16 @@ namespace Scotoma.Core
             }
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
+        }
+
+        public int ResolveBasementKeySpawnIndex(int candidateCount)
+        {
+            if (candidateCount <= 0) return -1;
+            if (progress.BasementKeySpawnSlot < 1 || progress.BasementKeySpawnSlot > candidateCount)
+            {
+                progress.BasementKeySpawnSlot = UnityEngine.Random.Range(1, candidateCount + 1);
+            }
+            return progress.BasementKeySpawnSlot - 1;
         }
 
         public void RecordNecrosisSyringeCollected()
