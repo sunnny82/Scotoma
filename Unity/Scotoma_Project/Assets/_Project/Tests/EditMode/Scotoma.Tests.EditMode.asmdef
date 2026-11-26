@@ -7,6 +7,7 @@
         "Scotoma.Runtime",
         "Scotoma.Editor",
         "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime",
         "UnityEngine.UI"
     ],
     "includePlatforms": [

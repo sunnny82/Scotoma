@@ -433,5 +433,70 @@ namespace Scotoma.Tests.PlayMode
 
             reader.ResetReadHistory();
         }
+
+        [UnityTest]
+        public IEnumerator Phase2_AllRemainingP1_Runtime_E2E()
+        {
+            // 1. G4-07 Shader registry warmup & serialized material instantiation
+            Assert.IsTrue(ScotomaShaderRegistry.HasWarmedUp, "ScotomaShaderRegistry must warm up variants on startup");
+            Assert.IsNotNull(ScotomaShaderRegistry.Instance, "ScotomaShaderRegistry.asset must load from Resources");
+            Material runtimeEmissionMat = ScotomaShaderRegistry.CreateLitMaterialInstance("PM_Test_Emission", true);
+            Assert.IsNotNull(runtimeEmissionMat);
+            Assert.IsTrue(runtimeEmissionMat.IsKeywordEnabled("_EMISSION"));
+            Object.Destroy(runtimeEmissionMat);
+
+            // 2. G6-04 Steam manager bootstrap, achievement unlock, Rich Presence, and Overlay auto-pause
+            yield return LoadSceneAndWaitFrames("Entrance_Lobby", 4);
+            ScotomaSteamManager steam = ScotomaSteamManager.EnsureInstance();
+            Assert.IsNotNull(steam);
+            Assert.IsTrue(steam.IsSteamReady);
+            steam.UnlockAchievement(ScotomaAchievementId.ACH_POWER_RESTORED_1F);
+            Assert.IsTrue(steam.IsAchievementUnlocked(ScotomaAchievementId.ACH_POWER_RESTORED_1F));
+            steam.UpdateRichPresenceForFloor(FacilityFloor.Lobby1F, false);
+            Assert.IsTrue(steam.CurrentRichPresence.Contains("1F Main Lobby"));
+
+            // Overlay activation triggers automatic game pause
+            PauseAndOptionsUI pauseUi = PauseAndOptionsUI.EnsureInstance();
+            pauseUi.ForceCloseImmediate(false);
+            yield return null;
+            steam.NotifyOverlayActivated(true);
+            yield return null;
+            Assert.IsTrue(PauseAndOptionsUI.IsOpen, "Steam Overlay activation must auto-pause gameplay");
+            Assert.AreEqual(0.0f, Time.timeScale, 0.001f);
+            pauseUi.ResumeGame();
+            yield return null;
+            Assert.IsFalse(PauseAndOptionsUI.IsOpen);
+
+            // 3. G3-04 Live KO <-> EN localization switching
+            ScotomaUserSettings.Language = ScotomaLanguage.English;
+            Assert.AreEqual("Paused", ScotomaLocalization.Get("pause.title"));
+            ScotomaUserSettings.Language = ScotomaLanguage.Korean;
+            Assert.AreEqual("일시정지", ScotomaLocalization.Get("pause.title"));
+
+            // 4. G4-08 Multi-slot save + Steam Cloud mirror + TitleMenu save slot button
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ScotomaPM_P1_" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(tempDir);
+            try
+            {
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(tempDir);
+                ScotomaSaveSystem.ActiveSlotIndex = 1;
+                RunProgressState p = RunProgressState.CreateInitial();
+                p.CurrentFloor = FacilityFloor.ExperimentLab3F;
+                Assert.IsTrue(ScotomaSaveSystem.SaveCheckpoint(p, 95.0f, false, null));
+                Assert.IsTrue(steam.TryReadCloudFile(ScotomaSaveSystem.GetCheckpointFileNameForSlot(1), out string cloudJson));
+                Assert.IsTrue(cloudJson.Contains("\"SlotIndex\": 1") || cloudJson.Contains("\"SlotIndex\":1"));
+
+                yield return LoadSceneAndWaitFrames("Main", 4);
+                TitleMenuController title = Object.FindAnyObjectByType<TitleMenuController>();
+                Assert.IsNotNull(title);
+                Assert.IsTrue(title.HasRuntimeSaveSlotButton, "Title menu must expose runtime save slot selector button");
+            }
+            finally
+            {
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
+                ScotomaSaveSystem.ActiveSlotIndex = 0;
+                try { System.IO.Directory.Delete(tempDir, true); } catch { }
+            }
+        }
     }
 }

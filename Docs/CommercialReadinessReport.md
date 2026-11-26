@@ -6,14 +6,14 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **최종 갱신 기준** | `2026-11-26` (Track 1·2 + Phase 1 P0 10건 + Wave P1-1 4건 + Wave P1-2 4건 + 최신 통합 커밋(`297a9f20`, `deb22b85`) + **단서·인벤토리·체크포인트·2차 정전 개편 완료**: 중복 단서 11→8종 통합, 핵심 서사·2차 정전 단서 2조각 부분 열람/복원, `[Q]` 3탭 인벤토리(`InventoryUI`, `Time.timeScale=0`·리바인딩·패드), 게임오버 시 `FloorEntrySnapshot` 롤백(아이템·미완성 조각 초기화, 완성 단서 유지), 2차 정전 전용 3F 단일 괴사 주사기·단서 및 4F→3F 비상계단 하행 — EditMode **19/19**, PlayMode **7/7** 전수 PASS; 후속 `G2-04`·`G2-07` 오디오 개선 관련 EditMode 6/6 및 1F·3F Play Mode 검증 완료) |
-| **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 26개, 설치·검증 도구: `Tools/` 17개) |
+| **최종 갱신 기준** | `2026-11-26` (**Phase 1 P0 10건 + Phase 2 P1 19건 전량 해소 완료**: Track 1·2, Wave P1-1 4건, Wave P1-2 4건, 오디오 `G2-04`·`G2-07` 2건, 단서·인벤토리·롤백·2차 정전 개편, 및 **잔여 P1 9건 전량 완료(`G2-06`·`G3-04`·`G4-05`·`G4-07`·`G4-08`·`G5-03`·`G5-04`·`G6-04`·`G6-05`)** — EditMode **30/30**, PlayMode **8/8** 전수 PASS, 콘솔 오류 **0건**) |
+| **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 28개, 법무 문서: `EULA.md`·`PRIVACY_POLICY.md`·`THIRD_PARTY_NOTICES.txt`, 설치·검증 도구: `Tools/` 17개) |
 | **실측 엔진 및 파이프라인** | Unity `6000.6.0f1 (f7f8ed4d1e24)` (`ProjectSettings/ProjectVersion.txt:1–2`), Universal Render Pipeline `17.6.0` (`Packages/manifest.json`), UGUI `2.6.0`, Input System `1.19.0`, Test Framework `1.8.0` |
 | **목표 플랫폼 및 출시 기준** | PC(Windows) / Steam 정식 상용 출시 (유료 풀프라이스 또는 상업 인디 호러 패키지 기준) |
 | **점검 방법론** | `commercial-grade-project-advisor` **5대 프린시펄 전문가 관점**(① 제품 기획·UX/게임성, ② 시스템 아키텍트·테크 리드, ③ 성능·QA/안정성, ④ 보안·컴플라이언스·운영, ⑤ 상용화·비즈니스 전략) 기반 **6대 상용화 필수 영역** 전수 대조 검증 |
-| **검증 방식** | 저장소 내 런타임 C# 스크립트(36개), 에디터 C# 스크립트(54개), 자동화 테스트 C#(5개, 26개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` EditMode(19/19)·PlayMode(7/7) 테스트 실측 결과 대조 |
+| **검증 방식** | 저장소 내 런타임 C# 스크립트(40개), 에디터 C# 스크립트(56개), 자동화 테스트 C#(6개, 38개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` EditMode(**30/30**)·PlayMode(**8/8**) 테스트 실측 결과 대조 |
 
-> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 완료된 Track 1·2·Wave P1-1(`G1-07`, `G1-09`, `G2-05`, `G4-04`)·Wave P1-2(`G1-06`, `G3-05`, `G3-06`, `G3-08`) 항목은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다. 이번 오디오 품질 개선으로 `G2-04`·`G2-07`도 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 9건**입니다.
+> **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 **Phase 2(P1) 19개 항목 전량**(Wave P1-1 `G1-07`·`G1-09`·`G2-05`·`G4-04`, Wave P1-2 `G1-06`·`G3-05`·`G3-06`·`G3-08`, 오디오 `G2-04`·`G2-07`, 잔여 P1 일괄 `G2-06`·`G3-04`·`G4-05`·`G4-07`·`G4-08`·`G5-03`·`G5-04`·`G6-04`·`G6-05`)을 모두 완료하여 Section 2.2 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 0건, 잔여 P2는 6건**입니다.
 
 ---
 
@@ -21,7 +21,7 @@
 
 ### 2.1. 실측 코드·에셋 현황 요약
 - **스크립트 구성 (`Assets/_Project/Scripts/` & `Tests/`)**:
-  - 런타임 C# 스크립트 **36개** (`Core`, `Player`, `UI`, `Interaction`, `Monster`, `Gaze`, `Audio`, `Utils`), 에디터 C# 스크립트 **54개**, 자동화 테스트 스크립트 **5개**(EditMode 19개 + PlayMode 7개 = **26개 테스트 케이스 100% PASS**), 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
+  - 런타임 C# 스크립트 **40개** (`Core`, `Player`, `UI`, `Interaction`, `Monster`, `Gaze`, `Audio`, `Utils`), 에디터 C# 스크립트 **56개**, 자동화 테스트 스크립트 **6개**(EditMode 30개 + PlayMode 8개 = **38개 테스트 케이스 100% PASS**), 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
   - **모듈 경계 / 테스트 / 입력 / 오디오 인프라**: `.asmdef` **4개**(`Scotoma.Runtime`, `Scotoma.Editor`, `Scotoma.Tests.EditMode`, `Scotoma.Tests.PlayMode`), `com.unity.test-framework 1.8.0` 등록 완료, `Assets/_Project/Settings/ScotomaControls.inputactions` + `Resources/Input/ScotomaInputRegistry.asset` + `activeInputHandler: 1`(Input System Only) 전환 완료. 오디오는 `Assets/_Project/Resources/Audio/`에 48kHz 마스터링 `.wav` **32종**(스테레오 루프 5종 + SFX 27종) + 바닥 재질별 변형 발소리 **20종**(`SFX/Footsteps/`: Concrete/Metal/Tile `.ogg` 각 5종, Mat `.wav` 5종, 총 **52종**) 및 5버스 `ScotomaAudioMixer.mixer` 구축·검증 완료.
 - **씬 및 에셋 구성 (`Assets/`)**:
   - `_Project/Scenes/*.unity` **8개**: `Main.unity`, `Entrance_Lobby.unity`, `Floor2_ResearchLab.unity`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity`, `Rooftop_Helipad.unity` (**6개 스토리 씬 전체 빌드 등록 완결**), `Map_Blockout_A.unity`, `Map_Work.unity` (2개 미등록 개발용 씬). 이 외 서드파티 데모 씬 5개 존재.
@@ -96,9 +96,19 @@
    - **2차 정전 전용 3F 단일 괴사 주사기 및 4F→3F 비상계단 하행 (`FloorScenarioController.cs`, `ClueDocumentBinder.cs`)**: 4F 백업 주사기를 제거하고 2차 정전(`SecondBlackout_Emergency`) 시에만 3F 약물 준비실 괴사 주사기와 `3F_Prep_NC7_Syringe` 단서가 해금되도록 변경했으며, 3F 첫 조우 독백 수정·1차 방문 시 4F 주사기 프롬프트 차단·2차 정전 중 4F→3F 비상계단 하행 허용을 적용해 EditMode **19/19**·PlayMode **7/7**을 통과했습니다.
 
 18. **방향성 이명 및 바닥 재질 기반 발걸음 완료 (`G2-04`, `G2-07`, 2026-11-26)**:
-   - `GazeDetector.ListenerStereoCrossY`가 카메라의 수평 방향 기준 좌우 위치를 계산하고 `ScotomaAudioManager`의 이명 루프 `panStereo`를 최대 ±0.8까지 부드럽게 보간합니다. 심장박동은 중앙을 유지하고 위험 해제·씬 전환·런 초기화 시 이명과 패닝을 리셋합니다. 기존 최대 이명 음량(0.24)은 유지했습니다.
+   - `GazeDetector.ListenerStereoCrossY`가 카메라의 수평 방향 기준 좌우 위치를 계산하고 `ScotomaAudioManager`의 이명 루프 `panStereo`를 최대 ±0.8까지 부드럽게 보간합니다. 위험 해제·씬 전환·런 초기화 시 이명과 패닝을 리셋합니다. 기존 최대 이명 음량(0.24)은 유지했습니다.
    - `SurfaceAudioTag`를 5개 스토리 씬의 33개 표면/그룹에 직렬화하여 바닥 재질을 지정했습니다. `PlayerController`는 발걸음/착지 재생 시 고정 버퍼 레이캐스트로 가장 가까운 실제 바닥을 선택하며, 씬 이름·높이·좌표 박스에 의존하지 않습니다. 미지정 표면은 타일, 부모 태그와 가까운 자식 태그가 있을 경우 자식 우선입니다.
-   - **검증**: Unity 컴파일 성공, 관련 EditMode 6/6 PASS(신규 방향/재질 테스트 2종 포함). 1F 매트·로비/상점 타일·지하 콘크리트·철계단·비상계단·환풍구 콜라이더와 3F 승강기·복도 표면을 Play Mode로 확인했습니다. 이명 좌/우 -0.8/+0.8, 양쪽 목표 음량 0.24, 위험 해제/리셋 0, 두 씬의 새 콘솔 오류 0건. 헤드폰 청취 감각 및 장시간 완주 평가는 후속 외부 플레이테스트에서 진행합니다.
+19. **Phase 2 잔여 P1 9건 전량 완료 (`G2-06`, `G3-04`, `G4-05`, `G4-07`, `G4-08`, `G5-03`, `G5-04`, `G6-04`, `G6-05`, 2026-11-26) — Phase 2(P1) 100% 완결**:
+   - **URP 렌더링·조명 품질 고도화 (`G2-06`)**: `Phase2P1SetupTools.cs`로 `UniversalRendererData.asset`에 `ScreenSpaceAmbientOcclusion`·`DecalRendererFeature`를 활성 추가하고, High/VeryHigh/Ultra URP 자산에 소프트 섀도우·추가 광원 그림자·ReflectionProbe 블렌딩/박스 프로젝션을 활성화했으며, `Floor4_PatientWard.unity`에 `ReflectionProbe` 3종(복도/격리실/간호스테이션) 배치 및 `ColorSpace.Linear`·`lightsUseLinearIntensity` 전환을 완료했습니다.
+   - **KO/EN 다국어 로컬라이제이션 시스템 (`G3-04`)**: `ScotomaLocalization.cs` + `Resources/Localization/strings_ko.json`·`strings_en.json`(44키 1:1 동수)을 구축하고 `ScotomaUserSettings.Language` 영속화 및 `PauseAndOptionsUI`(언어 전환 행)·`TitleMenuController`·`InventoryUI`·`HUDController` 실시간 언어 갱신을 연동했습니다.
+   - **Windows Standalone IL2CPP·스트리핑 전환 (`G4-05`)**: `Assets/_Project/link.xml`(런타임/InputSystem/URP/UGUI 보존)을 추가하고 `ProjectSettings.asset` Windows Standalone을 `ScriptingImplementation.IL2CPP`, `ManagedStrippingLevel.Low`, `Il2CppCompilerConfiguration.Release`, `MethodOnly` 스택트레이스로 전환했습니다.
+   - **셰이더/PSO 사전 웜업 및 런타임 `Shader.Find` 제거 (`G4-07`)**: `ScotomaShaderRegistry.cs` + `Resources/Materials/ScotomaShaderRegistry.asset` + 템플릿 머티리얼 3종(`_EMISSION` 키워드 보존) + `Settings/ScotomaPreloadVariants.shadervariants`(`GraphicsSettings.m_PreloadedShaders` 등록, 시작 시 `WarmUp`)을 구축하고 `ScotomaPropFactory`·`ClueDocumentBinder`·`BasementStairCollapseEffect`의 런타임 `Shader.Find` 호출을 `0`건으로 제거했습니다.
+   - **세이브 스키마 업그레이더(v1→v2) 및 멀티 슬롯 3종 (`G4-08`)**: `ScotomaSaveSystem.cs`를 `SchemaVersion = 2`·`MaxSaveSlots = 3`(슬롯 0~2 독립 체크포인트)으로 확장하고 구 v1 세이브 자동 업그레이드(폐기 중복 단서 ID 정리·누락 컬렉션/NaN 정규화)와 `TitleMenuController` 저장 슬롯 순환 UI(`Btn_SaveSlot_Runtime`)를 구현했습니다.
+   - **크래시 리포팅 활성화·옵트인 진단 로그·디버그 격리 (`G5-03`)**: `ProjectSettings.asset` `enableCrashReportAPI: 1` 활성화, PII 없는 옵트인 로컬 JSON 예외 수집기 `ScotomaCrashDiagnostics.cs`(기본 OFF, 최대 10건 순환, 옵션 UI 토글 연동) 구현 및 `FloorScenarioController.SyncStandaloneProgressIfNeeded` `#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_INCLUDE_TESTS` 릴리즈 격리를 완료했습니다.
+   - **릴리즈 빌드 위생 가드 (`G5-04`)**: `ReleaseBuildHygieneGuard.cs`(`IPreprocessBuildWithReport`)를 추가해 `G5-01` 외부 에셋 매니페스트 무결성을 해치지 않으면서 미출시 개발/데모 씬(`Map_Blockout_A`, `SampleScene`, `Dnk_Dev`, `RetroStyleGames` 등)이 정식 릴리즈 Build Settings(스토리 씬 6종) 및 `Resources/`에 혼입되는 것을 빌드 시점에 자동 차단합니다.
+   - **Steamworks SDK 통합 레이어 (`G6-04`)**: `ScotomaSteamManager.cs`(`ISteamPlatformBackend`, `#if STEAMWORKS_NET` 네이티브 백엔드 + 오프라인 로컬 폴백, 도전과제 8종, Steam Cloud 세이브 미러링, Steam Overlay 자동 일시정지, 층별 Rich Presence)와 `Docs/SteamworksIntegration.md`를 구축하고 `FloorTransitionManager`·`DocumentReaderUI`·`ScotomaSaveSystem`에 전 구간 연동했습니다.
+   - **텔레메트리 차단·AI 패키지 정리·법무 문서 동봉 (`G6-05`)**: `submitAnalytics: 0`, `SENTIS_ANALYTICS_ENABLED` 제거, 미사용 `com.unity.ai.inference` 패키지 제거, `EditorPipelineConfig.json` `"m_EvalTelemetryEnabled": false` 적용, 루트 `EULA.md`·`PRIVACY_POLICY.md` 및 `Docs/SteamComplianceAndAIDisclosure.md` 작성, `ThirdPartyNoticesBuildPostprocessor.cs` 3종 법무 문서 자동 동봉 확장을 완료했습니다.
+   - **통합 검증**: Unity `6000.6.0f1` 컴파일 오류 `0`건, 콘솔 오류 `0`건, EditMode **30/30 PASS**, PlayMode **8/8 PASS**(`Phase2_AllRemainingP1_Runtime_E2E` 포함).
 
 ### 2.3. 기획·문서와 실제 구현 간 주요 드리프트 (Documentation & Design Drift)
 
@@ -128,31 +138,22 @@
 | 상용화 점검 영역 | 전문가 주 관점 | P0 (출시 차단) | P1 (상용 품질) | P2 (고도화·운영) | 합계 |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | **영역 1. 게임플레이·콘텐츠·AI·레벨 완결성** | 제품 기획·UX/게임성 | 0 | 0 | 1 | **1** |
-| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 0 | 1 | 1 | **2** |
-| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 0 | 1 | 1 | **2** |
-| **영역 4. 기술 아키텍처·입력·저장·성능 최적화** | 시스템 아키텍트·성능 | 0 | 3 | 1 | **4** |
-| **영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인** | 성능·QA/안정성·운영 | 0 | 2 | 1 | **3** |
-| **영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비** | 보안/컴플라이언스·비즈니스 | 0 | 2 | 1 | **3** |
-| **잔여 총계** | — | **0** | **9** | **6** | **15** |
+| **영역 2. 시청각 연출·게임 필·에셋 품질** | 제품 기획·아트/오디오 | 0 | 0 | 1 | **1** |
+| **영역 3. UI/UX·설정·접근성·로컬라이제이션** | 제품 기획·플랫폼 UX | 0 | 0 | 1 | **1** |
+| **영역 4. 기술 아키텍처·입력·저장·성능 최적화** | 시스템 아키텍트·성능 | 0 | 0 | 1 | **1** |
+| **영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인** | 성능·QA/안정성·운영 | 0 | 0 | 1 | **1** |
+| **영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비** | 보안/컴플라이언스·비즈니스 | 0 | 0 | 1 | **1** |
+| **잔여 총계** | — | **0** | **0** | **6** | **6** |
 
-### 4.2. 전체 잔여·신규 식별 항목 인덱스
+### 4.2. 전체 잔여 항목 인덱스 (P2 6건)
 
 | ID | 영역 | 등급 | 구분 | 항목명 | 핵심 근거 파일 |
 | :--- | :---: | :---: | :---: | :--- | :--- |
 | `G1-08` | 1 | **P2** | 잔여(축소) | 멀티 엔딩·수집 보상·타임어택 리플레이성 확장 *(3단계 난이도 프리셋 완료)* | `PauseAndOptionsUI.cs`, `FloorTransitionManager.cs` |
-| `G2-06` | 2 | **P1** | 잔여 | URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간 | `UniversalRendererData.asset`, `Floor4_PatientWard.unity`, `ProjectSettings.asset` |
 | `G2-08` | 2 | **P2** | 잔여 | 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출 *(손전등 모형 제거로 전 액션 조명/카메라 연출 상태)* | `PlayerController.cs`, `NecrosisSyringePickup.cs` |
-| `G3-04` | 3 | **P1** | 잔여 | 다국어 로컬라이제이션 시스템 부재 (`com.unity.localization` 없음, 한국어 하드코딩) | `Packages/manifest.json`, UI/Core 스크립트 전반 |
 | `G3-07` | 3 | **P2** | 잔여 | 추가 언어 확장(JP/ZH), TMP SDF 통합 및 커스텀 공포 커서 | `ProjectSettings.asset`, `Assets/_Project/UI/` |
-| `G4-05` | 4 | **P1** | 잔여(축소) | `ProjectSettings` Windows Standalone IL2CPP/코드 스트리핑 전환 *(`.asmdef` 4종 모듈 경계 구축 완료)* | `ProjectSettings.asset`, `link.xml` |
-| `G4-07` | 4 | **P1** | 잔여 | 셰이더/PSO 사전 웜업 부재 및 런타임 `Shader.Find`·`_EMISSION` 배리언트 스트리핑 리스크 | `GraphicsSettings.asset`, `UniversalRenderPipelineGlobalSettings.asset`, `FloorScenarioController.cs` 외 2개 |
-| `G4-08` | 4 | **P1** | 잔여(축소) | `ScotomaSaveSystem` 스키마 버전 업그레이더·멀티 슬롯 확장 *(구 경로 자동 마이그레이션·손상 복구 테스트 완료)* | `ScotomaSaveSystem.cs`, `ScotomaUserSettings.cs` |
 | `G4-06` | 4 | **P2** | 잔여 | Addressables 스트리밍·텍스처/메모리 예산 최적화 및 `TagManager` 정리 | `Assets/`, `TagManager.asset`, `Packages/manifest.json` |
-| `G5-03` | 5 | **P1** | 잔여 | 크래시 리포팅 비활성·예외 원격 수집 부재 및 디버그 경로 분리 미비 | `ProjectSettings.asset`, `FloorTransitionManager.cs` |
-| `G5-04` | 5 | **P1** | 잔여(축소) | 미출시 데모 씬·블록아웃·대용량 외부 팩 격리 및 정리 *(학사 문서·중복 압축·빈 폴더·임시 파일 정리 완료)* | `Assets/Dnk_Dev/`, `Assets/RetroStyleGames/`, `Map_Blockout_A.unity` |
 | `G5-05` | 5 | **P2** | 잔여 | CI/CD 자동 빌드·테스트·SteamPipe 업로드 파이프라인 구축 | 저장소 루트(`.github/` 부재) |
-| `G6-04` | 6 | **P1** | 잔여 | Steamworks SDK 미연동 (Steam Cloud, 도전과제, 오버레이 일시정지, Rich Presence) | `Packages/manifest.json`, `Assets/` (`Plugins/` 부재) |
-| `G6-05` | 6 | **P1** | 잔여 | 활성 텔레메트리(`submitAnalytics: 1`)·Steam AI 고지/`NoAI` 심사·미사용 AI 패키지 및 EULA/개인정보방침 | `manifest.json`, `ProjectSettings.asset`, `EditorPipelineConfig.json`, `FreeStreetLitterSampler`, `GasStation` |
 | `G6-06` | 6 | **P2** | 잔여 | Steam Deck 검증(1280×800), 연령등급(GRAC), 루트 문서(`AGENTS.md`/`README.md`) 현행화 | `AGENTS.md`, `c:\Scotoma\` 루트 |
 
 ---
@@ -170,11 +171,6 @@
 
 ### 영역 2. 시청각 연출·게임 필·에셋 품질 *(렌즈: 제품 기획 & 아트/오디오 디렉터)*
 
-#### [G2-06] `P1` — URP RendererFeatures(SSAO/Decal) 공백, 4F ReflectionProbe 0개 및 Gamma 색공간
-- **현황 및 검증 근거**: `UniversalRendererData.asset`의 `m_RendererFeatures: []`(SSAO/Decal 비활성), `Floor4_PatientWard.unity` `ReflectionProbe` 0개, `UniversalRenderPipelineAsset.asset` 추가 광원 그림자·소프트 섀도우 비활성, `ProjectSettings.asset` `m_ActiveColorSpace: 0`(Gamma) 상태입니다.
-- **분류 사유 (P1)**: 호러 환경의 깊이감(접촉 그림자, 얼룩 데칼, 반사 프로브)이 상용 URP 수준에 미치지 못합니다.
-- **권장 조치**: `UniversalRendererData`에 SSAO/Decal Renderer Feature를 추가하고 4F에 ReflectionProbe를 배치하며, Linear 색공간 전환 및 그림자 예산을 프로파일링 후 결정합니다.
-
 #### [G2-08] `P2` — 1인칭 팔/아이템 뷰모델 및 시네마틱 컷신 연출
 - **현황 및 검증 근거**: 주사기 처치·키카드 인증·환풍구 파손 등 모든 액션이 1인칭 팔/아이템 메쉬 없이 카메라 흔들림으로만 표현됩니다.
 - **분류 사유 (P2)**: 몰입감과 트레일러 비주얼 퀄리티를 끌어올리는 폴라싱 과제입니다.
@@ -183,11 +179,6 @@
 ---
 
 ### 영역 3. UI/UX·설정·접근성·로컬라이제이션 *(렌즈: 제품 기획 & 플랫폼 UX 디렉터)*
-
-#### [G3-04] `P1` — 다국어 로컬라이제이션 미구축 (한국어 문자열 전면 하드코딩)
-- **현황 및 검증 근거**: `com.unity.localization` 패키지가 미설치되어 있으며, 단서 11종·독백·UI·크레딧·분전반 퍼즐 문자열 전체가 한국어로 하드코딩되어 있습니다.
-- **분류 사유 (P1)**: Steam 글로벌 출시 최소 기준인 영어(`en-US`) 지원이 불가능합니다.
-- **권장 조치**: `com.unity.localization`을 도입해 String Table 키 기반으로 분리하고 최소 `ko` + `en` 로케일 및 언어 선택 UI를 구축합니다.
 
 #### [G3-07] `P2` — 추가 언어 확장(JP/ZH) 및 커스텀 공포 커서 적용
 - **현황 및 검증 근거**: `ProjectSettings.asset:17` `defaultCursor: {fileID: 0}`이며 `ja`/`zh-Hans` 번역 테이블이 없습니다.
@@ -198,23 +189,6 @@
 
 ### 영역 4. 기술 아키텍처·입력·저장·성능 최적화 *(렌즈: 시스템 아키텍트 & 성능 엔지니어)*
 
-#### [G4-05] `P1` *(축소)* — `ProjectSettings` Windows Standalone IL2CPP/코드 스트리핑 미설정
-- **현황 및 검증 근거**: `.asmdef` 4종(`Scotoma.Runtime`, `Scotoma.Editor`, `Scotoma.Tests.EditMode`, `Scotoma.Tests.PlayMode`) 모듈 경계 분리는 Wave 2에서 완료되었습니다. 다만 `ProjectSettings.asset` Windows Standalone `scriptingBackend`/`managedStrippingLevel`은 아직 기본값(Mono) 상태입니다.
-- **분류 사유 (P1)**: Mono 배포는 역컴파일·성능 면에서 불리합니다.
-- **권장 조치**: Windows Standalone을 **IL2CPP**(`link.xml` 포함)로 전환하고 스트리핑 회귀 테스트를 통과시킵니다.
-
-#### [G4-07] `P1` — 셰이더/PSO 사전 웜업 부재 및 런타임 `Shader.Find`·`_EMISSION` 배리언트 스트리핑 리스크
-- **현황 및 검증 근거**: `GraphicsSettings.asset`의 `m_PreloadedShaders: []`, `m_GraphicsStateCollection: {fileID: 0}`, `m_StripUnusedVariants: 1` 상태에서 `FloorScenarioController`, `LobbyPowerAndPuzzleController`, `ClueDocumentBinder`가 런타임 `Shader.Find("Universal Render Pipeline/Lit")` 및 `_EMISSION`을 동적 호출합니다.
-- **분류 사유 (P1)**: IL2CPP/릴리즈 빌드에서 미참조 `_EMISSION` 배리언트 스트리핑(핑크/무발광) 또는 최초 조우 시 PSO 컴파일 히치를 유발합니다.
-- **권장 조치**: 런타임 `Shader.Find`를 직렬화 머티리얼 참조로 교체하고, PlayMode 트레이스 기반 `ShaderVariantCollection`/`GraphicsStateCollection`을 사전 웜업합니다.
-
-#### [G4-08] `P1` *(축소)* — `ScotomaSaveSystem` 스키마 버전 업그레이더·멀티 슬롯 확장
-- **현황 및 검증 근거**:
-  - `G6-03`에서 `ProjectSettings.asset`이 `Scotoma Studio/SCOTOMA`로 확정되었으며 `ScotomaSaveSystem.EnsureLegacySaveMigrated()`를 통해 구 경로(`DefaultCompany/Scotoma_Project`) 체크포인트·단서 아카이브 최초 1회 자동 마이그레이션(영구 마커 기반 재복구 방지 포함)이 구현 완료되었습니다.
-  - 다만 향후 패치 및 멀티 슬롯 확장 시 이전 버전 JSON(`SchemaVersion`)을 단계적으로 변환하는 버전별 스키마 업그레이더는 아직 없습니다.
-- **분류 사유 (P1)**: 출시 후 대규모 패치 시 스키마 변경으로 기존 유저 세이브가 무효화되지 않도록 버전 마이그레이션 경로가 필요합니다.
-- **권장 조치**: `ScotomaSaveSystem`에 버전별 스키마 업그레이더 및 손상 복구 자동화 테스트(`G5-02` 연계)를 추가합니다.
-
 #### [G4-06] `P2` — Addressables 비동기 스트리밍·텍스처/메모리 예산 최적화 및 `TagManager` 정리
 - **현황 및 검증 근거**: `com.unity.addressables` 미설치, `TagManager.asset` 기본 태그/레이어 상태이며 신규 수직 코어 메시 추가 이후 층별 VRAM 프로파일링이 미수행 상태입니다.
 - **분류 사유 (P2)**: 콘텐츠 확장 시 로딩 스파이크·VRAM 사용량을 관리하기 위한 최적화 단계입니다.
@@ -224,16 +198,6 @@
 
 ### 영역 5. QA·안정성·자동화 테스트·빌드/CI 파이프라인 *(렌즈: 성능 & 품질/운영 엔지니어)*
 
-#### [G5-03] `P1` — 크래시 리포팅 비활성·원격 예외 로깅 부재 및 디버그 코드 분리 미비
-- **현황 및 검증 근거**: `ProjectSettings.asset:330` `enableCrashReportAPI: 0`, 크래시 수집 SDK 부재, `FloorTransitionManager.SyncCurrentFloorFromDirectSceneLaunch` 등 에디터 편의 로직이 Release 가드 없이 혼재합니다.
-- **분류 사유 (P1)**: 출시 후 유저 PC 크래시 추적·핫픽스가 불가능합니다.
-- **권장 조치**: 크래시/진단 로그 수집 체계(옵트인)를 연동하고 디버그 전용 진입 경로를 `#if UNITY_EDITOR || DEVELOPMENT_BUILD`로 엄격 분리합니다.
-
-#### [G5-04] `P1` *(축소)* — 미출시 데모 씬·블록아웃·대용량 외부 팩 격리 및 정리
-- **현황 및 검증 근거**: 학사 양식 문서(`Docs/03_중간보고서_양식.docx`), 중복 압축(`KitchenSink.zip`), 빈 레거시 최상위 폴더 4종(`Assets/Materials|Prefabs|Scenes|Scripts`), 로컬 임시 아카이브(`Temp/` ~239 MB) 및 `cmd.log`는 정리 완료되었습니다. 미출시 씬(`Map_Work.unity`, 서드파티 데모 씬 5종)과 대용량 외부 팩(`Assets/Dnk_Dev/`, `Assets/RetroStyleGames/`) 격리는 씬·에셋 승인 후 진행 대상입니다. *(참고: `Map_Blockout_A.unity`는 `G1-01` 2F 승격 후 정리 대상)*
-- **분류 사유 (P1)**: 셰이더 컴파일 시간 증가, 참조 누수 및 라이선스 범위 혼선을 방지해야 합니다.
-- **권장 조치**: 씬·에셋 정리 승인 시 실사용 에셋만 남기고 미사용 데모 씬·외부 스크립트를 정리/격리합니다.
-
 #### [G5-05] `P2` — CI/CD 자동 빌드·테스트·SteamPipe 업로드 파이프라인 구축
 - **현황 및 검증 근거**: `.github/workflows/` 및 headless Unity CLI 빌드·SteamPipe 업로드 자동화가 부재합니다.
 - **분류 사유 (P2)**: 반복 배포 품질과 릴리즈 자동화를 위한 운영 성숙도 과제입니다.
@@ -242,16 +206,6 @@
 ---
 
 ### 영역 6. 플랫폼(Steam)·법무/라이선스·스토어 출시 준비 *(렌즈: 보안·컴플라이언스·상용화 전략가)*
-
-#### [G6-04] `P1` — Steamworks SDK 미연동 (Steam Cloud, 도전과제, 오버레이, 리치 프레즌스)
-- **현황 및 검증 근거**: `Steamworks.NET` 또는 `Facepunch.Steamworks` 연동이 부재합니다.
-- **분류 사유 (P1)**: Steam Cloud 세이브, 도전과제, Steam Overlay 자동 일시정지는 Steam 패키지 구매자의 핵심 기대 요소입니다.
-- **권장 조치**: Steamworks SDK를 통합해 AppID 초기화, Cloud 세이브(`ScotomaSaveSystem` 연동), 도전과제, 오버레이 일시정지 콜백을 구현합니다.
-
-#### [G6-05] `P1` — 활성 텔레메트리(`submitAnalytics: 1`)·Steam AI 고지/`NoAI` 심사·미사용 AI 패키지 및 EULA/개인정보방침
-- **현황 및 검증 근거**: `ProjectSettings.asset:98` `submitAnalytics: 1`, `EditorPipelineConfig.json:7` `"m_EvalTelemetryEnabled": true`, `GasStation` AI 보조 워크플로 고지 vs `LaboratoryCabinet` `NoAI` 제한(`MedicalTrolley`는 자체 에셋 교체 완료), 미사용 `com.unity.ai.inference`·`SENTIS_ANALYTICS_ENABLED` 심볼, 루트 `EULA`/`PRIVACY_POLICY.md` 부재 상태입니다.
-- **분류 사유 (P1)**: 활성 텔레메트리 개인정보 컴플라이언스 및 Steam AI Disclosure 정확한 기재·`NoAI` 준수는 스토어 심사 필수 요건입니다.
-- **권장 조치**: 텔레메트리 비활성/동의 감사, `PRIVACY_POLICY.md`·`EULA` 작성, Steam AI 고지 확정 및 `NoAI` 에셋 분리, 미사용 `com.unity.ai.inference`/`SENTIS_ANALYTICS_ENABLED` 제거.
 
 #### [G6-06] `P2` — Steam Deck 검증(1280×800), 연령등급(GRAC), 루트 문서(`AGENTS.md`/`README.md`) 현행화
 - **현황 및 검증 근거**: GRAC/IARC 등급 분류 및 Steam Deck 1280×800 검증이 미수행이며, 루트 `README.md`/`CHANGELOG.md` 부재 및 `AGENTS.md` 구버전 드리프트가 남아 있습니다.
@@ -264,6 +218,6 @@
 
 | 단계 | 목표 마일스톤 | 핵심 잔여·신규 실행 과제 (대상 ID) | 완료 게이트 (Exit Criteria) |
 | :--- | :--- | :--- | :--- |
-| **Phase 1: P0 차단 해소 (완료 — 잔여 0건 / 10건 전량 해소)** | **상용 출시 필수 차단 요소 전량 해결 완료** | *(전량 완료: Wave 1 `G2-01`·`G3-02`·`G6-01`·`G6-03`, Wave 2 `G4-02`·`G5-01`·`G5-02`, Wave 3 `G1-01`·`G2-02`·`G2-03`)* | 6개 스토리 씬 Play Mode 무결성 통과, 클린 클론 복원 E2E 통과, EditMode(13/13)·PlayMode(4/4) 전수 PASS, **P0 0건 달성 완료** |
-| **Phase 2: 상용 품질 & 플랫폼 고도화 (잔여 P1 9건 / 10건 완료)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보** | ① SSAO/Decal·4F 프로브 및 색공간 프로파일링(`G2-06`)<br>② 셰이더/PSO 웜업(`G4-07`), IL2CPP 전환(`G4-05`), 세이브 스키마 업그레이더(`G4-08`), 크래시 리포팅·데모/외부팩 정리(`G5-03`, `G5-04`), 텔레메트리/AI 고지·법무 문서(`G6-05`)<br>③ `com.unity.localization` 영문 현지화(`G3-04`), Steamworks SDK(`G6-04`) *(완료: Wave P1-1 `G1-07`, `G1-09`, `G2-05`, `G4-04` · Wave P1-2 `G1-06`, `G3-05`, `G3-06`, `G3-08` · 오디오 `G2-04`, `G2-07`)* | 외부 Playtest(비한국어 OS 포함) 완주율·프레임 목표 달성, IL2CPP 빌드 크래시·PSO 히치 0건, Steam 체크리스트·개인정보 컴플라이언스 통과 |
+| **Phase 1: P0 차단 해소 (완료 — 잔여 0건 / 10건 전량 해소)** | **상용 출시 필수 차단 요소 전량 해결 완료** | *(전량 완료: Wave 1 `G2-01`·`G3-02`·`G6-01`·`G6-03`, Wave 2 `G4-02`·`G5-01`·`G5-02`, Wave 3 `G1-01`·`G2-02`·`G2-03`)* | 6개 스토리 씬 Play Mode 무결성 통과, 클린 클론 복원 E2E 통과, EditMode·PlayMode 전수 PASS, **P0 0건 달성 완료** |
+| **Phase 2: 상용 품질 & 플랫폼 고도화 (완료 — 잔여 0건 / 19건 전량 해소)** | **Steam 글로벌 패키지 수준 UX·시청각·안정성 확보 완료** | *(전량 완료: Wave P1-1 `G1-07`·`G1-09`·`G2-05`·`G4-04` · Wave P1-2 `G1-06`·`G3-05`·`G3-06`·`G3-08` · 오디오 `G2-04`·`G2-07` · 잔여 P1 9건 `G2-06`·`G3-04`·`G4-05`·`G4-07`·`G4-08`·`G5-03`·`G5-04`·`G6-04`·`G6-05`)* | EditMode **30/30**·PlayMode **8/8** 전수 PASS, 콘솔 오류 `0`건, **P1 0건 달성 완료** |
 | **Phase 3: 출시 확장 & 운영 자동화 (P2 6건)** | **경쟁력 극대화 및 런칭 오퍼레이션 완비** | ① 1인칭 뷰모델/컷신 및 난이도/멀티 엔딩 리플레이 모드(`G1-08`, `G2-08`)<br>② CI/CD 자동 빌드·테스트·SteamPipe 배포(`.github/workflows`)(`G5-05`), Addressables/VRAM 최적화(`G4-06`)<br>③ Steam Deck 1280×800 검증, GRAC 심의, JP/ZH 확장 및 `AGENTS.md`/`README.md` 현행화(`G3-07`, `G6-06`) | Steam Next Fest 데모/정식 런칭, CI 원클릭 릴리즈 체계 가동 |

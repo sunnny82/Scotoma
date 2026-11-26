@@ -121,6 +121,19 @@ namespace Scotoma.UI
         private Text closedCaptionsButtonText;
         private Text contextPromptsButtonText;
         private Text onboardingHintsButtonText;
+        private Text languageButtonText;
+        private Text crashDiagnosticsButtonText;
+        private Text pauseTitleText;
+        private Text pauseResumeLabel;
+        private Text pauseOptionsLabel;
+        private Text pauseCreditsLabel;
+        private Text pauseRestartFloorLabel;
+        private Text pauseRestartLobbyLabel;
+        private Text pauseReturnTitleLabel;
+        private Text pauseQuitLabel;
+        private Text optionsTitleText;
+        private Text optionsResetLabel;
+        private Text optionsBackLabel;
         private readonly Text[] rebindButtonTexts = new Text[6];
         private int activeRebindIndex = -1;
 
@@ -168,6 +181,7 @@ namespace Scotoma.UI
             instance = this;
             DontDestroyOnLoad(gameObject);
             BuildOverlayCanvas();
+            ApplyLocalizedLabels();
             InitializeRuntimeBrightnessVolume();
             ApplyBrightnessExposure();
         }
@@ -176,6 +190,7 @@ namespace Scotoma.UI
         {
             SceneManager.sceneLoaded += HandleSceneLoaded;
             ScotomaUserSettings.OnSettingsChanged += ApplyBrightnessExposure;
+            ScotomaLocalization.OnLanguageChanged += HandleLanguageChanged;
             SubscribeTransitionEvents();
         }
 
@@ -183,10 +198,36 @@ namespace Scotoma.UI
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             ScotomaUserSettings.OnSettingsChanged -= ApplyBrightnessExposure;
+            ScotomaLocalization.OnLanguageChanged -= HandleLanguageChanged;
             if (FloorTransitionManager.Instance != null)
             {
                 FloorTransitionManager.Instance.OnRooftopEscapeEndingTriggered -= HandleRooftopEscapeEnding;
             }
+        }
+
+        private void HandleLanguageChanged(ScotomaLanguage _)
+        {
+            ApplyLocalizedLabels();
+            RefreshOptionControlsFromSettings();
+            if (isOpen && mode == OverlayMode.PauseMain)
+            {
+                RefreshPauseStatusSummary();
+            }
+        }
+
+        private void ApplyLocalizedLabels()
+        {
+            if (pauseTitleText != null) pauseTitleText.text = ScotomaLocalization.Get("pause.title", "일시정지");
+            if (pauseResumeLabel != null) pauseResumeLabel.text = ScotomaLocalization.Get("pause.resume", "계속하기  [ESC]");
+            if (pauseOptionsLabel != null) pauseOptionsLabel.text = ScotomaLocalization.Get("pause.options", "환경 설정  (화면 · 접근성 · 음량 · 조작)");
+            if (pauseCreditsLabel != null) pauseCreditsLabel.text = ScotomaLocalization.Get("pause.credits", "크레딧 및 라이선스 고지");
+            if (pauseRestartFloorLabel != null) pauseRestartFloorLabel.text = ScotomaLocalization.Get("pause.restart_floor", "현재 층 체크포인트 재시작");
+            if (pauseRestartLobbyLabel != null) pauseRestartLobbyLabel.text = ScotomaLocalization.Get("pause.restart_lobby", "처음부터 다시 시작 (1층 로비)");
+            if (pauseReturnTitleLabel != null) pauseReturnTitleLabel.text = ScotomaLocalization.Get("pause.return_title", "타이틀 메뉴로 돌아가기");
+            if (pauseQuitLabel != null) pauseQuitLabel.text = ScotomaLocalization.Get("pause.quit", "게임 종료");
+            if (optionsTitleText != null) optionsTitleText.text = ScotomaLocalization.Get("options.title", "환경 설정 (디스플레이 · 그래픽 · 오디오 · 조작)");
+            if (optionsResetLabel != null) optionsResetLabel.text = ScotomaLocalization.Get("options.reset", "기본값 복원");
+            if (optionsBackLabel != null) optionsBackLabel.text = ScotomaLocalization.Get("options.back", "저장 후 돌아가기  [ESC]");
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -1093,6 +1134,23 @@ namespace Scotoma.UI
             PlayUiClick(1.02f);
         }
 
+        private void OnCycleLanguageClicked()
+        {
+            ScotomaUserSettings.Language = ScotomaUserSettings.Language == ScotomaLanguage.Korean
+                ? ScotomaLanguage.English
+                : ScotomaLanguage.Korean;
+            ApplyLocalizedLabels();
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.04f);
+        }
+
+        private void OnToggleCrashDiagnosticsClicked()
+        {
+            ScotomaUserSettings.CrashDiagnosticsEnabled = !ScotomaUserSettings.CrashDiagnosticsEnabled;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
         private void InitializeRuntimeBrightnessVolume()
         {
             if (brightnessVolumeObj != null) return;
@@ -1192,6 +1250,8 @@ namespace Scotoma.UI
             if (closedCaptionsButtonText != null) closedCaptionsButtonText.text = ScotomaUserSettings.ClosedCaptionsEnabled ? "켜짐 (환경음 자막 ON)" : "꺼짐 (OFF)";
             if (contextPromptsButtonText != null) contextPromptsButtonText.text = ScotomaUserSettings.ShowContextPrompts ? "켜짐 ([E] 프롬프트 표시)" : "꺼짐 (순수 조준점)";
             if (onboardingHintsButtonText != null) onboardingHintsButtonText.text = ScotomaUserSettings.OnboardingHintsEnabled ? "켜짐 (초반 가이드 표시)" : "꺼짐 (OFF)";
+            if (languageButtonText != null) languageButtonText.text = ScotomaLocalization.GetLanguageDisplayName(ScotomaUserSettings.Language);
+            if (crashDiagnosticsButtonText != null) crashDiagnosticsButtonText.text = ScotomaUserSettings.CrashDiagnosticsEnabled ? "켜짐 (로컬 크래시 로그 기록)" : "꺼짐 (OFF — 기본값)";
 
             RefreshRebindButtonLabels();
 
@@ -1297,21 +1357,28 @@ namespace Scotoma.UI
         {
             GameObject card = CreateCardShell(parent, "PauseMainCard", 560.0f, 700.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
             CreateLabel(card.transform, "PauseStamp", "SCOTOMA // SYSTEM PAUSED", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            CreateLabel(card.transform, "PauseTitle", "일시정지", useTitle, 32, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 44.0f);
+            pauseTitleText = CreateLabel(card.transform, "PauseTitle", "일시정지", useTitle, 32, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 44.0f);
             pauseStatusText = CreateLabel(card.transform, "PauseStatus", "", useBody, 16, FontStyle.Normal, new Color(0.70f, 0.76f, 0.78f, 1.0f), TextAnchor.UpperLeft, 48.0f);
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
             pauseResumeButton = CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 50.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
-            CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (화면 · 접근성 · 음량 · 조작)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
+            pauseResumeLabel = pauseResumeButton.GetComponentInChildren<Text>();
+            Button optionsBtn = CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (화면 · 접근성 · 음량 · 조작)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
+            pauseOptionsLabel = optionsBtn.GetComponentInChildren<Text>();
 
             Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
             archiveButtonLabel = archiveBtn.GetComponentInChildren<Text>();
 
-            CreateMenuButton(card.transform, "Btn_Credits", "크레딧 및 라이선스 고지", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 18, OpenCreditsTab);
-            CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartCurrentFloor);
-            CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartFromLobby);
-            CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 44.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, RequestReturnToTitle);
-            CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 42.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
+            Button creditsBtn = CreateMenuButton(card.transform, "Btn_Credits", "크레딧 및 라이선스 고지", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 18, OpenCreditsTab);
+            pauseCreditsLabel = creditsBtn.GetComponentInChildren<Text>();
+            Button restartFloorBtn = CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartCurrentFloor);
+            pauseRestartFloorLabel = restartFloorBtn.GetComponentInChildren<Text>();
+            Button restartLobbyBtn = CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartFromLobby);
+            pauseRestartLobbyLabel = restartLobbyBtn.GetComponentInChildren<Text>();
+            Button returnTitleBtn = CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 44.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, RequestReturnToTitle);
+            pauseReturnTitleLabel = returnTitleBtn.GetComponentInChildren<Text>();
+            Button quitBtn = CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 42.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
+            pauseQuitLabel = quitBtn.GetComponentInChildren<Text>();
 
             return card;
         }
@@ -1320,15 +1387,17 @@ namespace Scotoma.UI
         {
             GameObject card = CreateCardShell(parent, "OptionsCard", 740.0f, 780.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
             CreateLabel(card.transform, "OptStamp", "SCOTOMA // CONFIGURATION", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            CreateLabel(card.transform, "OptTitle", "환경 설정 (디스플레이 · 그래픽 · 오디오 · 조작)", useTitle, 26, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
+            optionsTitleText = CreateLabel(card.transform, "OptTitle", "환경 설정 (디스플레이 · 그래픽 · 오디오 · 조작)", useTitle, 26, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
             Transform scrollContent = CreateScrollableContainer(card.transform, "OptionsScroll", 545.0f, out optionsScrollRect);
 
-            // 0. 게임플레이 · 난이도 프리셋 섹션 (#12)
-            CreateLabel(scrollContent, "SecGameplay", "[ 게임플레이 · 난이도 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            // 0. 게임플레이 · 난이도 · 언어 섹션 (#12 / G3-04 / G5-03)
+            CreateLabel(scrollContent, "SecGameplay", "[ 게임플레이 · 언어 · 진단 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             optionsFirstControlButton = CreateCycleRow(scrollContent, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
             difficultySummaryText = CreateLabel(scrollContent, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            CreateCycleRow(scrollContent, "언어 (Language)", useBody, "한국어 (KO)", out languageButtonText, OnCycleLanguageClicked);
+            CreateCycleRow(scrollContent, "크래시 진단 로그 (옵트인)", useBody, "꺼짐 (OFF — 기본값)", out crashDiagnosticsButtonText, OnToggleCrashDiagnosticsClicked);
 
             CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 
@@ -1439,9 +1508,11 @@ namespace Scotoma.UI
             GameObject actionRow = CreateHorizontalRow(card.transform, "OptionsFooterRow", 48.0f);
             Button resetBtn = CreateMenuButton(actionRow.transform, "Btn_ResetOpt", "기본값 복원", 46.0f, new Color(0.18f, 0.14f, 0.14f, 0.96f), new Color(0.34f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnResetOptionsClicked);
             resetBtn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+            optionsResetLabel = resetBtn.GetComponentInChildren<Text>();
 
             Button backBtn = CreateMenuButton(actionRow.transform, "Btn_BackFromOpt", "저장 후 돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 18, CloseSubPanel);
             backBtn.GetComponent<LayoutElement>().flexibleWidth = 1.3f;
+            optionsBackLabel = backBtn.GetComponentInChildren<Text>();
 
             return card;
         }

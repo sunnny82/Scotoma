@@ -30,6 +30,7 @@ namespace Scotoma.UI
 
         private GameObject previousSelection;
         private Button runtimeContinueButton;
+        private Button runtimeSaveSlotButton;
         private Button runtimeCreditsButton;
         private Button runtimeConfirmButton;
         private System.Action pendingDialogConfirmAction;
@@ -42,8 +43,29 @@ namespace Scotoma.UI
         private bool loading;
 
         public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
+        public bool HasRuntimeSaveSlotButton => runtimeSaveSlotButton != null && runtimeSaveSlotButton.gameObject.activeSelf;
         public bool HasRuntimeCreditsButton => runtimeCreditsButton != null && runtimeCreditsButton.gameObject.activeSelf;
         public bool IsNewGameConfirmOpen => dialog != null && dialog.activeSelf && pendingDialogConfirmAction != null;
+
+        private void OnEnable()
+        {
+            ScotomaLocalization.OnLanguageChanged += HandleLanguageChanged;
+        }
+
+        private void OnDisable()
+        {
+            ScotomaLocalization.OnLanguageChanged -= HandleLanguageChanged;
+        }
+
+        private void HandleLanguageChanged(ScotomaLanguage _)
+        {
+            RefreshSaveSlotButtonLabel();
+            RefreshContinueButtonVisibility();
+            if (runtimeCreditsButton != null)
+            {
+                SetButtonLabelText(runtimeCreditsButton.gameObject, ScotomaLocalization.Get("title.credits", "크레딧"));
+            }
+        }
 
         private void Start()
         {
@@ -56,10 +78,12 @@ namespace Scotoma.UI
             BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
             InventoryUI.Instance?.ForceCloseImmediate(false);
             ScotomaAudioManager.Instance?.ResetAudioState();
+            ScotomaSteamManager.Instance?.UpdateRichPresenceForFloor((FacilityFloor)(-1), false);
 
             EnsureScrollableDialogBody();
             CacheNavigationLayoutMetrics();
             SetupContinueButtonIfCheckpointExists();
+            SetupSaveSlotButton();
             SetupCreditsButton();
             RelayoutNavigationButtons();
 
@@ -233,7 +257,8 @@ namespace Scotoma.UI
             if (ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData saved))
             {
                 runtimeContinueButton.gameObject.SetActive(true);
-                SetButtonLabelText(runtimeContinueButton.gameObject, "이어하기  (" + ScotomaSaveSystem.FormatCheckpointSummary(saved) + ")");
+                string contPrefix = ScotomaLocalization.Get("title.continue", "이어하기");
+                SetButtonLabelText(runtimeContinueButton.gameObject, contPrefix + "  (" + ScotomaSaveSystem.FormatCheckpointSummary(saved) + ")");
             }
             else
             {
@@ -241,6 +266,48 @@ namespace Scotoma.UI
             }
 
             RelayoutNavigationButtons();
+        }
+
+        private void SetupSaveSlotButton()
+        {
+            if (firstButton == null || firstButton.transform.parent == null || runtimeSaveSlotButton != null) return;
+
+            Transform parent = firstButton.transform.parent;
+            GameObject templateObj = FindSecondaryButtonTemplate(parent);
+            GameObject cloneObj = Instantiate(templateObj, parent);
+            cloneObj.name = "Btn_SaveSlot_Runtime";
+            int insertIdx = firstButton.transform.GetSiblingIndex() + 1;
+            cloneObj.transform.SetSiblingIndex(insertIdx);
+
+            runtimeSaveSlotButton = cloneObj.GetComponent<Button>();
+            if (runtimeSaveSlotButton != null)
+            {
+                runtimeSaveSlotButton.onClick = new Button.ButtonClickedEvent();
+                runtimeSaveSlotButton.onClick.AddListener(CycleSaveSlot);
+            }
+
+            RefreshSaveSlotButtonLabel();
+        }
+
+        public void CycleSaveSlot()
+        {
+            if (loading) return;
+            ScotomaSaveSystem.ActiveSlotIndex = (ScotomaSaveSystem.ActiveSlotIndex + 1) % ScotomaSaveSystem.MaxSaveSlots;
+            ScotomaUserSettings.Save();
+            RefreshSaveSlotButtonLabel();
+            RefreshContinueButtonVisibility();
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalGranted, 0.22f, 1.04f, 1.06f);
+        }
+
+        private void RefreshSaveSlotButtonLabel()
+        {
+            if (runtimeSaveSlotButton == null) return;
+            int slot = ScotomaSaveSystem.ActiveSlotIndex;
+            string prefix = ScotomaLocalization.Get("title.slot_prefix", "저장 슬롯");
+            string status = ScotomaSaveSystem.TryLoadCheckpointFromSlot(slot, out CheckpointSaveData saved)
+                ? ScotomaSaveSystem.FormatCheckpointSummary(saved)
+                : (ScotomaLocalization.CurrentLanguage == ScotomaLanguage.English ? "Empty" : "비어 있음");
+            SetButtonLabelText(runtimeSaveSlotButton.gameObject, $"{prefix} {slot + 1}/{ScotomaSaveSystem.MaxSaveSlots}  ({status})");
         }
 
         private void EnsureScrollableDialogBody()
@@ -358,7 +425,7 @@ namespace Scotoma.UI
                 runtimeCreditsButton.onClick.AddListener(OpenCredits);
             }
 
-            SetButtonLabelText(cloneObj, "크레딧");
+            SetButtonLabelText(cloneObj, ScotomaLocalization.Get("title.credits", "크레딧"));
         }
 
         private GameObject FindSecondaryButtonTemplate(Transform navParent)

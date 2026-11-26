@@ -153,6 +153,8 @@ namespace Scotoma.Audio
         public AudioMixerGroup BioMixerGroup => bioMixerGroup;
         public bool IsMixerParametersBound => mixerParametersBound;
         public float EffectiveSfxBusGain => mixerParametersBound ? 1.0f : (sfxVolume * masterVolume);
+        public float TargetTinnitusPan => targetTinnitusPan;
+        public float CurrentTinnitusPan => tinnitusSource != null ? tinnitusSource.panStereo : 0.0f;
 
         public AudioClip GetSfxClip(ScotomaSfxId sfxId)
         {
@@ -782,6 +784,7 @@ namespace Scotoma.Audio
                     heartbeatSource.volume = Mathf.MoveTowards(heartbeatSource.volume, targetHeartVol, dt * 1.6f);
                 }
                 heartbeatSource.pitch = Mathf.Lerp(0.95f, 1.32f, targetHeartbeatIntensity);
+                heartbeatSource.panStereo = Mathf.MoveTowards(heartbeatSource.panStereo, targetTinnitusPan * 0.30f, dt * 3.0f);
             }
 
             if (tinnitusSource != null)
