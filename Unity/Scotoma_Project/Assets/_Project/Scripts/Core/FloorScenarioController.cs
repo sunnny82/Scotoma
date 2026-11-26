@@ -303,6 +303,8 @@ namespace Scotoma.Core
             {
                 PlayerFlashlightController.ActiveInstance?.SyncForPowerState(powerState, false);
             }
+
+            if (floorNextAreaElevator != null) floorNextAreaElevator.SyncCabinLightVisual();
         }
 
         private void RestoreUpperFloorLighting()
@@ -314,6 +316,7 @@ namespace Scotoma.Core
                 l.enabled = upperOriginalLightEnabled[i];
                 l.intensity = upperOriginalLightIntensities[i];
             }
+            if (floorNextAreaElevator != null) floorNextAreaElevator.SyncCabinLightVisual();
             upperFacilityLights.Clear();
             upperOriginalLightIntensities.Clear();
             upperOriginalLightEnabled.Clear();

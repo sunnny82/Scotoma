@@ -8554,6 +8554,8 @@ MonoBehaviour:
       m_Calls: []
   openingDistance: 0.84
   openingSeconds: 1.1
+  cabinLight: {fileID: 1736809829}
+  cabinCeilingPanel: {fileID: 1138997850}
 --- !u!1 &123584578
 GameObject:
   m_ObjectHideFlags: 0
@@ -93736,7 +93738,7 @@ PrefabInstance:
     - target: {fileID: 7035371406130424120, guid: cdfefbdb52898204facc0b9f86755ba4, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 6c805f4a3e546c8459e55f4276627cf3, type: 2}
+      objectReference: {fileID: 2100000, guid: 8af11e8bed65c814895d56518c2224e2, type: 2}
     - target: {fileID: 7401176313823131895, guid: cdfefbdb52898204facc0b9f86755ba4, type: 3}
       propertyPath: m_DynamicOccludee
       value: 0
@@ -93753,6 +93755,11 @@ PrefabInstance:
 --- !u!4 &1138997849 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6941721710131153474, guid: cdfefbdb52898204facc0b9f86755ba4, type: 3}
+  m_PrefabInstance: {fileID: 1138997848}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &1138997850 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 7035371406130424120, guid: cdfefbdb52898204facc0b9f86755ba4, type: 3}
   m_PrefabInstance: {fileID: 1138997848}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1141404595
@@ -139413,7 +139420,7 @@ Transform:
   m_GameObject: {fileID: 1736809827}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.9, y: 2.15, z: 19.3}
+  m_LocalPosition: {x: 2.9, y: 2.2, z: 19.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -139429,9 +139436,9 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 0.7, g: 0.77, b: 0.75, a: 1}
-  m_Intensity: 0.65
-  m_Range: 3
+  m_Color: {r: 0.82, g: 0.9, b: 1, a: 1}
+  m_Intensity: 2.4
+  m_Range: 2.8
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
