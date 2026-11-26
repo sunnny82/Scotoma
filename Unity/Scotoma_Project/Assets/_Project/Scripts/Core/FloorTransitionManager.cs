@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -106,6 +107,9 @@ namespace Scotoma.Core
         private bool isTransitioning = false;
         private bool lastArrivalViaStairwell = false;
         private float runElapsedSeconds = 0.0f;
+        private RunProgressState floorEntryProgressSnapshot;
+        private bool hasFloorEntrySnapshot = false;
+        private readonly List<string> floorEntryFragmentIdsSnapshot = new List<string>(8);
         private CanvasGroup runtimeFadeGroup;
         private GameObject runtimeFadeCanvasObj;
         private Coroutine activeTransitionCoroutine;
@@ -221,6 +225,55 @@ namespace Scotoma.Core
             FloorScenarioController.EnsureForActiveScene();
             ClueDocumentBinder.EnsureForActiveScene();
             ApplyPersistentStateToActiveScene();
+            if (scene.name != "Main")
+            {
+                CaptureFloorEntrySnapshot();
+            }
+        }
+
+        /// <summary>
+        /// 현재 층 진입 시점의 아이템·진행 상태 및 미완성 단서 조각 스냅샷을 저장합니다.
+        /// 게임오버 시 이 스냅샷으로 롤백하되, 이미 완성한 단서는 유지합니다.
+        /// </summary>
+        public void CaptureFloorEntrySnapshot()
+        {
+            floorEntryProgressSnapshot = progress;
+            hasFloorEntrySnapshot = true;
+            floorEntryFragmentIdsSnapshot.Clear();
+            DocumentReaderUI reader = DocumentReaderUI.Instance;
+            if (reader != null)
+            {
+                IReadOnlyList<ClueFragmentData> frags = reader.CollectedFragments;
+                for (int i = 0; i < frags.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(frags[i].FragmentId))
+                    {
+                        floorEntryFragmentIdsSnapshot.Add(frags[i].FragmentId);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 게임오버 시 현재 층에서 새로 획득한 아이템과 미완성 단서 조각만 층 진입 시점으로 롤백합니다.
+        /// 완성한 단서 문서와 이전 층 진행 상태는 그대로 유지됩니다.
+        /// </summary>
+        public void RollbackCurrentFloorItemsAndIncompleteFragments()
+        {
+            if (hasFloorEntrySnapshot)
+            {
+                bool keepSeenEncounter = progress.HasSeenFirstEncounter3F;
+                progress = floorEntryProgressSnapshot;
+                if (keepSeenEncounter)
+                {
+                    progress.HasSeenFirstEncounter3F = true;
+                }
+            }
+
+            DocumentReaderUI.Instance?.RollbackIncompleteFragmentsToSnapshot(floorEntryFragmentIdsSnapshot);
+            ApplyPersistentStateToActiveScene();
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
         }
 
         /// <summary>
@@ -272,7 +325,8 @@ namespace Scotoma.Core
             if (SceneManager.GetActiveScene().name == "Main") return;
 
             var clues = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.CollectedClues : null;
-            ScotomaSaveSystem.SaveCheckpoint(progress, runElapsedSeconds, lastArrivalViaStairwell, clues);
+            var frags = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.CollectedFragments : null;
+            ScotomaSaveSystem.SaveCheckpoint(progress, runElapsedSeconds, lastArrivalViaStairwell, clues, frags);
             if (clues != null && clues.Count > 0)
             {
                 ScotomaSaveSystem.SaveGlobalClueArchive(clues);
@@ -312,7 +366,7 @@ namespace Scotoma.Core
             runElapsedSeconds = saveData.RunElapsedSeconds;
             lastArrivalViaStairwell = saveData.LastArrivalViaStairwell;
 
-            DocumentReaderUI.EnsureInstance()?.RestoreReadHistory(saveData.CollectedClues);
+            DocumentReaderUI.EnsureInstance()?.RestoreReadHistory(saveData.CollectedClues, saveData.CollectedFragments);
             ScotomaAudioManager.Instance?.ResetAudioState();
 
             FacilityFloor targetFloor = progress.CurrentFloor;

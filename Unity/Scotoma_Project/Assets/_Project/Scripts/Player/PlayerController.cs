@@ -311,6 +311,7 @@ namespace Scotoma.Player
                     !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
                     !DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                     !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
+                    !InventoryUI.IsOpen && Time.frameCount != InventoryUI.LastClosedFrame &&
                     (basementTraversal == null || !basementTraversal.IsBusy) &&
                     ScotomaInput.PrimaryClickPressedThisFrame() &&
                     (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))

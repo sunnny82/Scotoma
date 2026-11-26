@@ -6,12 +6,12 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| **최종 갱신 기준** | `2026-11-26` (Track 1·2 + Phase 1 P0 10건 전량 해소 + Wave P1-1 4건 + Wave P1-2 4건 완료 + **최신 통합 커밋(`297a9f20`, `deb22b85`) 반영**: 지하 환풍구 복귀 사다리·로비 표면 정리, 상층 승강기 외형 통일·객실 조명/정전 발광 패널·2F 보안실 바닥 보수, 병원문/방화문 프리팹 교체, `SharedPropLods` 거리별 소품 LOD·그림자 최적화, 손전등 모형 제거(조명 전용화), 바닥 재질별 변형 발소리 20종 교체·크레딧 반영, 조준점·문서 스크롤 개선, 1F 지하실 열쇠 무작위 배치·3F 키카드 위치 보정, 괴물 순찰 무작위화·처치 후 탐지 차단 — EditMode **18/18**, PlayMode **6/6**) |
+| **최종 갱신 기준** | `2026-11-26` (Track 1·2 + Phase 1 P0 10건 + Wave P1-1 4건 + Wave P1-2 4건 + 최신 통합 커밋(`297a9f20`, `deb22b85`) + **단서·인벤토리·체크포인트·2차 정전 개편 완료**: 중복 단서 11→8종 통합, 핵심 서사·2차 정전 단서 2조각 부분 열람/복원, `[Q]` 3탭 인벤토리(`InventoryUI`, `Time.timeScale=0`·리바인딩·패드), 게임오버 시 `FloorEntrySnapshot` 롤백(아이템·미완성 조각 초기화, 완성 단서 유지), 2차 정전 전용 3F 단일 괴사 주사기·단서 및 4F→3F 비상계단 하행 — EditMode **19/19**, PlayMode **7/7** 전수 PASS) |
 | **점검 대상 저장소** | `c:\Scotoma` (Unity 프로젝트: `Unity/Scotoma_Project/`, 문서: `Docs/` 26개, 설치·검증 도구: `Tools/` 17개) |
 | **실측 엔진 및 파이프라인** | Unity `6000.6.0f1 (f7f8ed4d1e24)` (`ProjectSettings/ProjectVersion.txt:1–2`), Universal Render Pipeline `17.6.0` (`Packages/manifest.json`), UGUI `2.6.0`, Input System `1.19.0`, Test Framework `1.8.0` |
 | **목표 플랫폼 및 출시 기준** | PC(Windows) / Steam 정식 상용 출시 (유료 풀프라이스 또는 상업 인디 호러 패키지 기준) |
 | **점검 방법론** | `commercial-grade-project-advisor` **5대 프린시펄 전문가 관점**(① 제품 기획·UX/게임성, ② 시스템 아키텍트·테크 리드, ③ 성능·QA/안정성, ④ 보안·컴플라이언스·운영, ⑤ 상용화·비즈니스 전략) 기반 **6대 상용화 필수 영역** 전수 대조 검증 |
-| **검증 방식** | 저장소 내 런타임 C# 스크립트(35개), 에디터 C# 스크립트(54개), 자동화 테스트 C#(5개, 24개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` EditMode(18/18)·PlayMode(6/6) 테스트 실측 결과 대조 |
+| **검증 방식** | 저장소 내 런타임 C# 스크립트(36개), 에디터 C# 스크립트(54개), 자동화 테스트 C#(5개, 26개 케이스), `.asmdef`(4개), `ProjectSettings/*.asset`, `Packages/manifest.json`, `.unity` 씬(8개) 및 Unity `6000.6.0f1` EditMode(19/19)·PlayMode(7/7) 테스트 실측 결과 대조 |
 
 > **참고**: 본 문서는 **현재 시점 기준 잔여 미구현·결함 및 신규 도출 과제**만 관리합니다. **Phase 1(P0) 10개 항목 전량** 및 완료된 Track 1·2·Wave P1-1(`G1-07`, `G1-09`, `G2-05`, `G4-04`)·Wave P1-2(`G1-06`, `G3-05`, `G3-06`, `G3-08`) 항목은 체크리스트에서 제거하고 Section 2.2 구현 기준선으로 이관했습니다. 현재 **잔여 P0는 0건, 잔여 P1은 11건**입니다.
 
@@ -21,7 +21,7 @@
 
 ### 2.1. 실측 코드·에셋 현황 요약
 - **스크립트 구성 (`Assets/_Project/Scripts/` & `Tests/`)**:
-  - 런타임 C# 스크립트 **35개** (`Core`, `Player`, `UI`, `Interaction`, `Monster`, `Gaze`, `Audio`, `Utils`), 에디터 C# 스크립트 **54개**, 자동화 테스트 스크립트 **5개**(EditMode 18개 + PlayMode 6개 = **24개 테스트 케이스**), 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
+  - 런타임 C# 스크립트 **36개** (`Core`, `Player`, `UI`, `Interaction`, `Monster`, `Gaze`, `Audio`, `Utils`), 에디터 C# 스크립트 **54개**, 자동화 테스트 스크립트 **5개**(EditMode 19개 + PlayMode 7개 = **26개 테스트 케이스 100% PASS**), 서드파티 C# 스크립트 **2개**(`GasStationCarAlarm.cs`, `GasStationCarryable.cs`).
   - **모듈 경계 / 테스트 / 입력 / 오디오 인프라**: `.asmdef` **4개**(`Scotoma.Runtime`, `Scotoma.Editor`, `Scotoma.Tests.EditMode`, `Scotoma.Tests.PlayMode`), `com.unity.test-framework 1.8.0` 등록 완료, `Assets/_Project/Settings/ScotomaControls.inputactions` + `Resources/Input/ScotomaInputRegistry.asset` + `activeInputHandler: 1`(Input System Only) 전환 완료. 오디오는 `Assets/_Project/Resources/Audio/`에 48kHz 마스터링 `.wav` **32종**(스테레오 루프 5종 + SFX 27종) + 바닥 재질별 변형 발소리 **20종**(`SFX/Footsteps/`: Concrete/Metal/Tile `.ogg` 각 5종, Mat `.wav` 5종, 총 **52종**) 및 5버스 `ScotomaAudioMixer.mixer` 구축·검증 완료.
 - **씬 및 에셋 구성 (`Assets/`)**:
   - `_Project/Scenes/*.unity` **8개**: `Main.unity`, `Entrance_Lobby.unity`, `Floor2_ResearchLab.unity`, `Floor3_ExperimentLab.unity`, `Floor4_PatientWard.unity`, `Rooftop_Helipad.unity` (**6개 스토리 씬 전체 빌드 등록 완결**), `Map_Blockout_A.unity`, `Map_Work.unity` (2개 미등록 개발용 씬). 이 외 서드파티 데모 씬 5개 존재.
@@ -89,6 +89,11 @@
    - **맵 동선·외형 및 승강기 조명 보강 (`f1825eea`, `e173325c`, `d0d7714c`, `d4a22afc`)**: 지하 승강기 우회로를 제거하고 환풍구 하단 사다리 복귀 동선·로비 안내 데스크/지하 통로 표면 겹침을 정비했으며, 2~4층 승강기 문·객실 모델을 로비 기준으로 통일하고 객실 조명 및 정전 연동 발광 패널을 추가했습니다. 2층 보안실 바닥 빈 공간을 메우고(`Floor2SecurityRepair`) 기존 문 외형을 병원 문·방화문 프리팹으로 교체한 뒤 1~4F Occlusion을 갱신했습니다.
    - **소품 LOD·그림자 최적화 및 손전등 경량화 (`4364e063`, `4fca886d`)**: 자판기·병실 수납장·커튼에 거리별 상세도 메시(`SharedPropLods` 5종)를 적용하고 반복 소품/소형 장식의 실시간 그림자 비용을 절감했으며, 1인칭 손전등 모형을 제거해 조명 전용으로 단순화했습니다.
    - **발소리 음원 교체·UI 개선·열쇠/순찰 무작위화 (`8f1dce1e`, `b949076b`, `623348c1`, `c84626dc`)**: 바닥 재질별 변형 발소리 20종(`Concrete`/`Mat`/`Metal`/`Tile` 각 5종)으로 교체하고 `AssetCredits.md`·`THIRD_PARTY_NOTICES.txt`·`ScotomaCreditsCatalog.cs` 라이선스 고지를 반영했습니다. `HUDController` 상호작용 조준점과 `DocumentReaderUI` 단서 스크롤을 개선하고, 1F 지하실 열쇠 무작위 배치(세이브 연동)·3F 키카드 위치 보정, `MonsterAI` 순찰 동선 무작위화 및 처치 완료 후 `GazeDetector`/`MonsterAI` 탐지 차단을 적용했습니다.
+17. **단서 통합·조각화, `[Q]` 인벤토리, 게임오버 층 롤백 및 2차 정전 주사기 동선 개편 (2026-11-26)**:
+   - **중복 단서 통합 및 핵심 서사·2차 정전 단서 조각화 (`ClueDocumentBinder.cs`, `ClueDocument.cs`, `DocumentReaderUI.cs`)**: 중복 시야각·주사기 단서 3종을 제거해 총 단서를 **8종**(`TotalClueCount = 8`)으로 정규화했습니다. 필수 진행/생존 단서는 단일 문서 즉시 열람을 유지하고, 핵심 서사·2차 정전 단서 3종(`3F_Mutation_SideEffects`, `3F_Prep_NC7_Syringe`, `4F_Isolation_RooftopKey_Chart`)을 2조각 수집형(`ClueFragmentData`)으로 전환해 1조각 획득 시 부분 열람, 전 조각 수집 시 완전판 자동 복원을 구현했습니다.
+   - **`[Q]` 인벤토리 오버레이 및 입력/일시정지 통합 (`InventoryUI.cs`, `ScotomaControls.inputactions`, `ScotomaInput.cs`, `PauseAndOptionsUI.cs`, `HUDController.cs`, `ScotomaAudioManager.cs`)**: `Inventory` 액션(`[Q]`·게임패드 `D-Pad Up`·리바인딩 지원)과 `Time.timeScale = 0` 일시정지 3탭 인벤토리(보유 아이템 / 완성 단서 / 단서 조각)를 구축하고 일시정지 메뉴의 단서 기록 탭과 통합했습니다.
+   - **게임오버 시 층 진입 스냅샷 롤백 (`FloorTransitionManager.cs`, `ScotomaSaveSystem.cs`, `FloorScenarioController.cs`)**: 층 진입 시 `FloorEntrySnapshot`을 캡처해 게임오버 재도전 시 해당 층에서 획득한 아이템과 미완성 단서 조각만 롤백하고 완성한 단서는 유지하도록 체크포인트를 개편했습니다.
+   - **2차 정전 전용 3F 단일 괴사 주사기 및 4F→3F 비상계단 하행 (`FloorScenarioController.cs`, `ClueDocumentBinder.cs`)**: 4F 백업 주사기를 제거하고 2차 정전(`SecondBlackout_Emergency`) 시에만 3F 약물 준비실 괴사 주사기와 `3F_Prep_NC7_Syringe` 단서가 해금되도록 변경했으며, 3F 첫 조우 독백 수정·1차 방문 시 4F 주사기 프롬프트 차단·2차 정전 중 4F→3F 비상계단 하행 허용을 적용해 EditMode **19/19**·PlayMode **7/7**을 통과했습니다.
 
 ### 2.3. 기획·문서와 실제 구현 간 주요 드리프트 (Documentation & Design Drift)
 

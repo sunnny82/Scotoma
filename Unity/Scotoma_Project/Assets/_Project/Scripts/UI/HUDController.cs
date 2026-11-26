@@ -658,7 +658,8 @@ namespace Scotoma.UI
                                Cursor.lockState == CursorLockMode.Locked &&
                                !DocumentReaderUI.IsReading &&
                                !PauseAndOptionsUI.IsOpen &&
-                               !BreakerPuzzleUI.IsOpen;
+                               !BreakerPuzzleUI.IsOpen &&
+                               !InventoryUI.IsOpen;
 
             string prompt = string.Empty;
             bool available = false;
@@ -903,7 +904,7 @@ namespace Scotoma.UI
                 return;
             }
 
-            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen;
+            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || InventoryUI.IsOpen;
             if (runtimeClosedCaptionContainer != null && runtimeClosedCaptionContainer.activeSelf == overlayBlocking)
             {
                 runtimeClosedCaptionContainer.SetActive(!overlayBlocking);
@@ -1039,7 +1040,7 @@ namespace Scotoma.UI
                 return;
             }
 
-            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen;
+            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || InventoryUI.IsOpen;
             if (overlayBlocking)
             {
                 if (runtimeOnboardingContainer.activeSelf) runtimeOnboardingContainer.SetActive(false);
@@ -1170,7 +1171,7 @@ namespace Scotoma.UI
             if (!monologueActive || runtimeMonologueGroup == null || runtimeMonologueContainer == null) return;
 
             // 일시정지·문서 열람·분전반 퍼즐 중에는 자막을 숨기고 타이머를 일시 정지해 닫은 뒤 이어서 읽을 수 있게 보존
-            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen;
+            bool overlayBlocking = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || InventoryUI.IsOpen;
             if (overlayBlocking)
             {
                 if (runtimeMonologueContainer.activeSelf)
@@ -1317,7 +1318,8 @@ namespace Scotoma.UI
             bool showReticle = Cursor.lockState == CursorLockMode.Locked &&
                                !DocumentReaderUI.IsReading &&
                                !PauseAndOptionsUI.IsOpen &&
-                               !BreakerPuzzleUI.IsOpen;
+                               !BreakerPuzzleUI.IsOpen &&
+                               !InventoryUI.IsOpen;
             if (crosshairDot.gameObject.activeSelf != showReticle)
             {
                 crosshairDot.gameObject.SetActive(showReticle);
