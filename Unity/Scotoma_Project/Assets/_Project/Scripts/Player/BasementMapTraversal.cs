@@ -45,6 +45,8 @@ namespace Scotoma.Player
 
         // 사다리 수동 등반 상태
         private bool isClimbingLadder;
+        private const float LadderInteractRange = 1.45f;
+
         private float ladderAxisX;
         private float ladderAxisZ;
         private float ladderMinY;
@@ -213,13 +215,11 @@ namespace Scotoma.Player
             if (busy || isClimbingLadder || (!rearServiceLadder && !LiftAtUpper)) return false;
             if (cabinLadderBottom == null || cabinLadderTop == null) return false;
 
-            float lowerDist = Vector3.Distance(transform.position, cabinLadderBottom.position);
-            float upperDist = Vector3.Distance(transform.position, cabinLadderTop.position);
-            float minDist = Mathf.Min(lowerDist, upperDist);
-            if (minDist > 1.45f) return false;
-
+            float lowerDist = (transform.position - cabinLadderBottom.position).sqrMagnitude;
+            float upperDist = (transform.position - cabinLadderTop.position).sqrMagnitude;
             bool fromBottom = lowerDist <= upperDist;
-            if (!IsFacingLadderInteractPoint(fromBottom)) return false;
+            if (!TryGetLadderAimPoint(transform.position, eye != null ? eye.position.y : transform.position.y, fromBottom, out Vector3 target)) return false;
+            if (eye != null && Vector3.Dot(eye.forward, (target - eye.position).normalized) < 0.60f) return false;
 
             StartTrackedTraversal(MountLadderRoutine(fromBottom));
             return true;
@@ -251,14 +251,27 @@ namespace Scotoma.Player
             return true;
         }
 
-        private bool IsFacingLadderInteractPoint(bool fromBottom)
+        public bool TryGetLadderAimPoint(Vector3 playerPosition, float eyeY, bool fromBottom, out Vector3 target)
         {
-            if (eye == null) return true;
-            Vector3 target = fromBottom
-                ? new Vector3(cabinLadderBottom.position.x, Mathf.Clamp(eye.position.y, cabinLadderBottom.position.y + 0.5f, cabinLadderBottom.position.y + 2.5f), cabinLadderBottom.position.z + 0.15f)
-                : new Vector3(cabinLadderBottom.position.x - 0.35f, cabinLadderTop.position.y - 0.15f, cabinLadderBottom.position.z);
-            Vector3 toTarget = (target - eye.position).normalized;
-            return Vector3.Dot(eye.forward, toTarget) >= 0.60f;
+            target = default;
+            if (cabinLadderBottom == null || cabinLadderTop == null) return false;
+
+            Vector3 bottom = cabinLadderBottom.position;
+            Vector3 top = cabinLadderTop.position;
+            Vector3 anchor = fromBottom ? bottom : top;
+            if ((playerPosition - anchor).sqrMagnitude > LadderInteractRange * LadderInteractRange) return false;
+
+            if (fromBottom)
+            {
+                target = bottom + cabinLadderBottom.forward * 0.15f;
+                target.y = Mathf.Clamp(eyeY, bottom.y + 0.5f, bottom.y + 2.5f);
+            }
+            else
+            {
+                target = Vector3.Lerp(top, bottom, 0.70f);
+                target.y = top.y - 0.15f;
+            }
+            return true;
         }
 
         private Vector3 GetHatchWorldCenter()
@@ -286,8 +299,7 @@ namespace Scotoma.Player
             ladderAxisZ = cabinLadderBottom.position.z;
             ladderMinY = cabinLadderBottom.position.y;
             ladderMaxY = cabinLadderTop.position.y;
-            // 뒤편 철제 사다리 발판은 북쪽(+Z) 벽면에 부착되어 있으므로 정면(+Z, Yaw 0°)을 바라보며 등반
-            ladderFacingYaw = 0.0f;
+            ladderFacingYaw = cabinLadderBottom.eulerAngles.y;
 
             float targetY = fromBottom ? (ladderMinY + 0.10f) : (ladderMaxY - 0.18f);
             Vector3 startPos = transform.position;
@@ -475,7 +487,7 @@ namespace Scotoma.Player
             Vector3 startPos = transform.position;
             Vector3 targetPos = cabinLadderTop.position;
             float startEyeY = eye != null ? eye.localPosition.y : 0.66f;
-            float finalYaw = ladderFacingYaw + ladderYawOffset;
+            float finalYaw = rearServiceLadder ? ladderFacingYaw : ladderFacingYaw + ladderYawOffset;
             Quaternion startBodyRot = transform.rotation;
             Quaternion targetBodyRot = Quaternion.Euler(0.0f, finalYaw, 0.0f);
             float startYawOffset = ladderYawOffset;
@@ -533,7 +545,7 @@ namespace Scotoma.Player
             isClimbingLadder = false;
 
             Vector3 startPos = transform.position;
-            Vector3 targetPos = new Vector3(ladderAxisX, ladderMinY, ladderAxisZ - 0.18f);
+            Vector3 targetPos = new Vector3(ladderAxisX, ladderMinY, ladderAxisZ) - cabinLadderBottom.forward * 0.18f;
             float startEyeY = eye != null ? eye.localPosition.y : eyePosition.y;
             float finalYaw = ladderFacingYaw + ladderYawOffset;
             Quaternion startBodyRot = transform.rotation;
@@ -584,7 +596,7 @@ namespace Scotoma.Player
             isClimbingLadder = false;
 
             float finalYaw = ladderFacingYaw + ladderYawOffset;
-            transform.position = new Vector3(ladderAxisX, climbY, ladderAxisZ - 0.24f);
+            transform.position = new Vector3(ladderAxisX, climbY, ladderAxisZ) - cabinLadderBottom.forward * 0.24f;
             transform.rotation = Quaternion.Euler(0.0f, finalYaw, 0.0f);
             SetCrouched(false);
             controller.enabled = true;
