@@ -566,8 +566,9 @@ namespace Scotoma.Core
                 floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
             }
 
-            // 변이 세포 괴사 약물 주사기 배치 (약물 준비실 Prepared_Syringe_01 연동)
-            if (!progress.HasNecrosisSyringe)
+            // 변이 세포 괴사 약물 주사기 배치 (2차 정전 Code Black 비상 해제 시 3F 약물 준비실 단일 위치에만 스폰)
+            bool isSecondBlackout3F = progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
+            if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
             {
                 BindOrSpawnNecrosisSyringe("Prepared_Syringe_01", new Vector3(-6.81f, 0.90f, 26.70f));
             }
@@ -602,7 +603,11 @@ namespace Scotoma.Core
                 runtimeMonster.enabled = false;
                 waitingForFirstEncounter = true;
                 firstEncounterDelayTimer = 1.05f;
-                QueueDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 내 변이를 멈출 괴사 약물과 4층행 키카드를 찾아야 해.", 0.35f, 5.2f);
+                QueueDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 우선 4층행 보안 키카드를 찾아 위로 올라가야 해.", 0.35f, 5.2f);
+            }
+            else if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
+            {
+                QueueDelayedMonologue("2차 정전으로 3층 약물 준비실 보관함 잠금이 풀렸을 거야... 괴사 약물 주사기를 챙겨 4층으로 올라가자.", 0.4f, 5.2f);
             }
             else
             {
@@ -655,12 +660,8 @@ namespace Scotoma.Core
                 floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
             }
 
-            // 3층에서 주사기를 지나쳤거나 4층을 단독 테스트하는 경우 소프트락 방지를 위해 간호 스테이션 카운터에 백업 주사기 배치
-            if (!progress.HasNecrosisSyringe)
-            {
-                Vector3 counterPos = FindMarkerPosition("Duty_Counter", new Vector3(3.82f, 0.0f, 35.60f));
-                BindOrSpawnNecrosisSyringe(null, new Vector3(counterPos.x, 0.96f, counterPos.z));
-            }
+            // 괴사 주사기는 2차 정전 시 3F 약물 준비실 단일 위치에서만 획득 (4F 백업 주사기 제거, 4F→3F 비상계단 하행 지원)
+            bool isSecondBlackout4F = progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
 
             // 옥상 열쇠 준비 (괴물 처치 시 드롭, 이미 처치되었으나 미회수 상태면 격리실 바닥에 활성화)
             Vector3 isolationPos = FindMarkerPosition("Isolation_Monster_And_Rooftop_Key_Future", new Vector3(4.95f, 0.0f, 24.95f));
@@ -677,7 +678,7 @@ namespace Scotoma.Core
                 runtimeRooftopKey.gameObject.SetActive(progress.IsMonsterDefeated);
             }
 
-            // 4층 클라이맥스 괴물 스폰 (격리실 중심 순찰, 정면 사각지대 ±20° 주사 처치 가능)
+            // 4층 클라이맥스 괴물 스폰 (격리실 중심 순찰, 2차 정전 이후에만 정면 사각지대 ±20° 주사 처치 허용)
             if (!progress.IsMonsterDefeated)
             {
                 monsterSpawnPosition = new Vector3(isolationPos.x, 0.0f, isolationPos.z);
@@ -695,7 +696,7 @@ namespace Scotoma.Core
                     monsterSpawnPosition,
                     monsterSpawnRotation,
                     waypoints4F,
-                    true,
+                    isSecondBlackout4F,
                     true,
                     runtimeRooftopKey != null ? runtimeRooftopKey.gameObject : null);
                 runtimeMonster.PlayerHasNecrosisSyringe = progress.HasNecrosisSyringe;
@@ -751,6 +752,8 @@ namespace Scotoma.Core
         public void RestartCurrentFloorCheckpoint()
         {
             if (player == null || isRespawning) return;
+            FloorTransitionManager.Instance?.RollbackCurrentFloorItemsAndIncompleteFragments();
+            RestoreCurrentFloorPickupsAfterRollback();
             TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
             player.ClearInjuryState();
             player.SetMutationStageByFloor((int)activeFloor, false);
@@ -758,6 +761,37 @@ namespace Scotoma.Core
             {
                 runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
             }
+            RefreshPortalLedStates();
+        }
+
+        private void RestoreCurrentFloorPickupsAfterRollback()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
+
+            if (floorObjectiveKeycard != null)
+            {
+                bool shouldBeOwned = (activeFloor == FacilityFloor.ResearchLab2F && progress.HasFloor2To3FKeycard) ||
+                                     (activeFloor == FacilityFloor.ExperimentLab3F && progress.HasFloor3To4FKeycard) ||
+                                     (activeFloor == FacilityFloor.PatientWard4F && progress.HasMainEntrancePass);
+                if (!shouldBeOwned)
+                {
+                    floorObjectiveKeycard.ResetInteractable();
+                }
+            }
+
+            if (runtimeSyringePickup != null && !progress.HasNecrosisSyringe)
+            {
+                runtimeSyringePickup.ResetInteractable();
+            }
+
+            if (runtimeRooftopKey != null && !progress.HasRooftopEscapeKey)
+            {
+                runtimeRooftopKey.ResetInteractable();
+                runtimeRooftopKey.gameObject.SetActive(progress.IsMonsterDefeated);
+            }
+
+            ClueDocumentBinder.Instance?.ResetAllBoundDocuments();
         }
 
         private void UpdateFirstEncounterTrigger()
@@ -960,16 +994,22 @@ namespace Scotoma.Core
 
             if (activeFloor == FacilityFloor.PatientWard4F)
             {
-                if (!ftm.Progress.HasRooftopEscapeKey)
+                if (ftm.Progress.HasRooftopEscapeKey)
+                {
+                    TriggerStairFeedback(true);
+                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
+                }
+                else if (ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency && !ftm.Progress.HasNecrosisSyringe)
+                {
+                    // 2차 정전 중 3층 약물 준비실 주사기를 지나쳐 4층에 왔을 때 비상계단으로 3층 하행 허용
+                    TriggerStairFeedback(true);
+                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.ExperimentLab3F);
+                }
+                else
                 {
                     TriggerStairFeedback(false);
                     ftm.RecordCheckedLockedRooftopDoor();
                     HUDController.Instance?.ShowMonologue("옥상 헬기장 방화문이 잠겨 있어... 열쇠는 4층 격리실 괴물에게 있다. 괴사 주사기로 정면 사각지대를 노려 처치하자!", 5.5f);
-                }
-                else
-                {
-                    TriggerStairFeedback(true);
-                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
                 }
             }
         }
@@ -1171,6 +1211,10 @@ namespace Scotoma.Core
         {
             isRespawning = true;
 
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            ftm?.RollbackCurrentFloorItemsAndIncompleteFragments();
+            RestoreCurrentFloorPickupsAfterRollback();
+
             TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
             if (player != null)
             {
@@ -1183,8 +1227,8 @@ namespace Scotoma.Core
             {
                 runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
             }
+            RefreshPortalLedStates();
 
-            FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm != null)
             {
                 yield return ftm.PlayExternalFade(1.0f, 0.0f, 0.40f);

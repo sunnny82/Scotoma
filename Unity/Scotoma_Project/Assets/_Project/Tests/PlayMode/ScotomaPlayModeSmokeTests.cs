@@ -9,6 +9,7 @@ using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Scotoma.Audio;
 using Scotoma.Core;
+using Scotoma.Interaction;
 using Scotoma.Monster;
 using Scotoma.UI;
 
@@ -329,6 +330,108 @@ namespace Scotoma.Tests.PlayMode
             breakerUi.ForceCloseImmediate(false);
 
             ScotomaUserSettings.ResetToDefaults();
+        }
+
+        [UnityTest]
+        public IEnumerator ClueFragments_InventoryUI_CheckpointRollback_And_SecondBlackoutSyringe_E2E()
+        {
+            // 1. Clue consolidation & Fragment partial -> complete assembly
+            Assert.AreEqual(8, ClueDocumentBinder.TotalClueCount, "Consolidated clue count must be 8");
+            DocumentReaderUI reader = DocumentReaderUI.EnsureInstance();
+            reader.ResetReadHistory();
+
+            ClueDocumentData testParent = new ClueDocumentData
+            {
+                DocumentId = "Test_Frag_Doc",
+                Title = "테스트 조각 문서",
+                BodyText = "전체 복원 본문"
+            };
+            ClueFragmentData frag1 = new ClueFragmentData
+            {
+                FragmentId = "Test_Frag_Doc#1",
+                ParentDocumentId = testParent.DocumentId,
+                FragmentIndex = 1,
+                TotalFragments = 2,
+                FragmentExcerpt = "첫 번째 조각 내용",
+                ParentDocument = testParent
+            };
+            ClueFragmentData frag2 = new ClueFragmentData
+            {
+                FragmentId = "Test_Frag_Doc#2",
+                ParentDocumentId = testParent.DocumentId,
+                FragmentIndex = 2,
+                TotalFragments = 2,
+                FragmentExcerpt = "두 번째 조각 내용",
+                ParentDocument = testParent
+            };
+
+            bool done1 = reader.CollectFragment(frag1, false);
+            Assert.IsFalse(done1, "1/2 fragment must remain incomplete");
+            Assert.IsFalse(reader.HasReadDocument(testParent.DocumentId));
+            Assert.AreEqual(1, reader.CollectedFragmentCount);
+
+            // 2. FloorEntrySnapshot rollback: rolls back items & incomplete fragments, preserves completed clues
+            yield return LoadSceneAndWaitFrames("Floor3_ExperimentLab", 4);
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            Assert.IsNotNull(ftm);
+
+            // On 1st visit (PowerRestored), 3F must NOT spawn NecrosisSyringePickup
+            Assert.IsNull(Object.FindAnyObjectByType<Scotoma.Interaction.NecrosisSyringePickup>(), "1st visit 3F must not spawn syringe before 2nd blackout");
+
+            ftm.CaptureFloorEntrySnapshot();
+            // Simulate picking up 3F->4F keycard, 1 incomplete fragment, AND 1 completed clue on 3F
+            ftm.RecordKeycardCollected(Scotoma.Interaction.KeycardRole.Floor3_ToElevator4F);
+            ClueDocumentData completedDoc = new ClueDocumentData { DocumentId = "Test_Completed_On_3F", Title = "완성 단서", BodyText = "본문" };
+            reader.OpenDocument(completedDoc);
+            reader.ForceCloseImmediate();
+            ClueFragmentData incompleteOn3F = new ClueFragmentData
+            {
+                FragmentId = "Test_3F_Incomplete#1",
+                ParentDocumentId = "Test_3F_Incomplete",
+                FragmentIndex = 1,
+                TotalFragments = 2,
+                FragmentExcerpt = "3층 미완성 조각",
+                ParentDocument = new ClueDocumentData { DocumentId = "Test_3F_Incomplete", Title = "미완성", BodyText = "전체" }
+            };
+            reader.CollectFragment(incompleteOn3F, false);
+            Assert.IsTrue(ftm.Progress.HasFloor3To4FKeycard);
+            Assert.IsTrue(reader.HasCollectedFragment(incompleteOn3F.FragmentId));
+
+            // Trigger rollback (simulating GameOver checkpoint retry)
+            ftm.RollbackCurrentFloorItemsAndIncompleteFragments();
+            Assert.IsFalse(ftm.Progress.HasFloor3To4FKeycard, "Item acquired on current floor must roll back on GameOver");
+            Assert.IsFalse(reader.HasCollectedFragment(incompleteOn3F.FragmentId), "Incomplete fragment acquired on current floor must roll back on GameOver");
+            Assert.IsTrue(reader.HasReadDocument(completedDoc.DocumentId), "Completed clue must be preserved after GameOver rollback");
+
+            // Complete frag2 -> assembles into completed clue
+            bool done2 = reader.CollectFragment(frag2, false);
+            Assert.IsTrue(done2, "2/2 fragment must assemble complete document");
+            Assert.IsTrue(reader.HasReadDocument(testParent.DocumentId));
+
+            // 3. InventoryUI Q-key overlay opens, pauses timeScale, switches 3 tabs, and closes cleanly
+            InventoryUI inv = InventoryUI.EnsureInstance();
+            inv.OpenInventory(InventoryUI.InventoryTab.Items);
+            yield return null;
+            Assert.IsTrue(InventoryUI.IsOpen);
+            Assert.AreEqual(0.0f, Time.timeScale, 0.001f, "InventoryUI must pause Time.timeScale");
+            inv.SelectTab(InventoryUI.InventoryTab.CompletedClues);
+            inv.SelectTab(InventoryUI.InventoryTab.Fragments);
+            inv.CloseInventory();
+            yield return null;
+            Assert.IsFalse(InventoryUI.IsOpen);
+            Assert.Greater(Time.timeScale, 0.5f);
+
+            // 4. 2nd Blackout on 3F spawns NecrosisSyringePickup & 4F removes backup syringe
+            ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+            yield return LoadSceneAndWaitFrames("Floor3_ExperimentLab", 4);
+            Assert.IsNotNull(Object.FindAnyObjectByType<Scotoma.Interaction.NecrosisSyringePickup>(), "2nd blackout 3F must spawn NecrosisSyringePickup");
+            Assert.IsTrue(ftm.CanTravelByEmergencyStairwell(FacilityFloor.PatientWard4F));
+
+            yield return LoadSceneAndWaitFrames("Floor4_PatientWard", 4);
+            Assert.IsNull(Object.FindAnyObjectByType<Scotoma.Interaction.NecrosisSyringePickup>(), "4F must not spawn backup syringe (3F single location)");
+            Assert.IsTrue(ftm.CanTravelByEmergencyStairwell(FacilityFloor.ExperimentLab3F), "4F must allow emergency stairwell descent to 3F during 2nd blackout");
+
+            reader.ResetReadHistory();
         }
     }
 }

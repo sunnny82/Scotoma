@@ -54,6 +54,7 @@ namespace Scotoma.UI
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
             BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
+            InventoryUI.Instance?.ForceCloseImmediate(false);
             ScotomaAudioManager.Instance?.ResetAudioState();
 
             EnsureScrollableDialogBody();

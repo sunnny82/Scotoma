@@ -15,7 +15,8 @@ namespace Scotoma.Core
         Sprint = 1,
         Crouch = 2,
         Jump = 3,
-        Flashlight = 4
+        Flashlight = 4,
+        Inventory = 5
     }
 
     /// <summary>
@@ -45,6 +46,7 @@ namespace Scotoma.Core
         private static InputAction crouchAction;
         private static InputAction jumpAction;
         private static InputAction flashlightAction;
+        private static InputAction inventoryAction;
         private static InputAction pauseAction;
         private static InputAction primaryClickAction;
         private static InputAction secondaryCancelAction;
@@ -147,6 +149,7 @@ namespace Scotoma.Core
             crouchAction = null;
             jumpAction = null;
             flashlightAction = null;
+            inventoryAction = null;
             pauseAction = null;
             primaryClickAction = null;
             secondaryCancelAction = null;
@@ -175,6 +178,7 @@ namespace Scotoma.Core
                 crouchAction = playerMap.FindAction("Crouch", false);
                 jumpAction = playerMap.FindAction("Jump", false);
                 flashlightAction = playerMap.FindAction("Flashlight", false);
+                inventoryAction = playerMap.FindAction("Inventory", false);
                 pauseAction = playerMap.FindAction("Pause", false);
                 primaryClickAction = playerMap.FindAction("PrimaryClick", false);
                 secondaryCancelAction = playerMap.FindAction("SecondaryCancel", false);
@@ -267,6 +271,13 @@ namespace Scotoma.Core
         {
             EnsureInitialized();
             return !IsRebinding && flashlightAction != null && flashlightAction.WasPressedThisFrame();
+        }
+
+        public static bool InventoryPressedThisFrame()
+        {
+            EnsureInitialized();
+            if (IsRebinding || Time.frameCount == lastRebindEndFrame) return false;
+            return inventoryAction != null && inventoryAction.WasPressedThisFrame();
         }
 
         public static bool PausePressedThisFrame()
@@ -364,6 +375,7 @@ namespace Scotoma.Core
                 case ScotomaRebindableAction.Crouch: return crouchAction;
                 case ScotomaRebindableAction.Jump: return jumpAction;
                 case ScotomaRebindableAction.Flashlight: return flashlightAction;
+                case ScotomaRebindableAction.Inventory: return inventoryAction;
                 default: return null;
             }
         }
@@ -377,6 +389,7 @@ namespace Scotoma.Core
                 case ScotomaRebindableAction.Crouch: return "웅크리기 (Ctrl)";
                 case ScotomaRebindableAction.Jump: return "점프 (Space)";
                 case ScotomaRebindableAction.Flashlight: return "손전등 점등/소등";
+                case ScotomaRebindableAction.Inventory: return "인벤토리 / 단서 열기 (Q)";
                 default: return target.ToString();
             }
         }
@@ -625,6 +638,10 @@ namespace Scotoma.Core
             InputAction flashlight = pMap.AddAction("Flashlight", InputActionType.Button);
             flashlight.AddBinding("<Keyboard>/f", groups: "Keyboard&Mouse");
             flashlight.AddBinding("<Gamepad>/buttonNorth", groups: "Gamepad");
+
+            InputAction inventory = pMap.AddAction("Inventory", InputActionType.Button);
+            inventory.AddBinding("<Keyboard>/q", groups: "Keyboard&Mouse");
+            inventory.AddBinding("<Gamepad>/dpad/up", groups: "Gamepad");
 
             InputAction pause = pMap.AddAction("Pause", InputActionType.Button);
             pause.AddBinding("<Keyboard>/escape", groups: "Keyboard&Mouse");
