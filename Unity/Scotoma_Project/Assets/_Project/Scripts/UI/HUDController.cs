@@ -37,16 +37,16 @@ namespace Scotoma.UI
         [SerializeField] private bool showTextPromptsInNoHud = false;
         [SerializeField] private Image reticleOuterRing;
         [SerializeField] private Color idleReticleColor = new Color(0.90f, 0.94f, 0.96f, 0.34f);
-        [SerializeField] private Color availableReticleColor = new Color(0.55f, 0.96f, 0.88f, 0.92f);
-        [SerializeField] private Color lockedReticleColor = new Color(1.0f, 0.40f, 0.18f, 0.88f);
-        [SerializeField] private float idleDotSize = 12.0f;            // 1080p 기준 평상시 조준점 지름 (화면 높이 약 1.1%)
-        [SerializeField] private float activeDotSize = 16.0f;          // 1080p 기준 상호작용 조준 시 지름 (화면 높이 약 1.5%)
-        [SerializeField] private float outerRingSize = 44.0f;          // 1080p 기준 상호작용 외곽 링 지름 (화면 높이 약 4.1%)
+        [SerializeField] private Color availableReticleColor = new Color(0.92f, 0.90f, 0.83f, 0.86f);
+        [SerializeField] private Color lockedReticleColor = new Color(0.76f, 0.39f, 0.33f, 0.88f);
+        [SerializeField] private float idleDotSize = 7.0f;            // 1080p 기준 평상시 조준점 지름 (화면 높이 약 1.1%)
+        [SerializeField] private float activeDotSize = 9.0f;          // 1080p 기준 상호작용 조준 시 지름 (화면 높이 약 1.5%)
+        [SerializeField] private float outerRingSize = 28.0f;          // 1080p 기준 상호작용 외곽 링 지름 (화면 높이 약 4.1%)
         [SerializeField] private float reticleTransitionSpeed = 12.0f;
         [SerializeField] private float idleFarAlpha = 0.28f;           // 허공이나 먼 벽(>2.5m) 주시 시 은은한 투명도 (28%)
         [SerializeField] private float idleNearAlpha = 0.62f;          // 벽이나 사물 2.5m 이내 근접 시 또렷하게 떠오르는 투명도 (62%)
         [SerializeField] private float proximityFadeDistance = 2.5f;   // 거리 비례 투명도 반응 시작 거리 (2.5m)
-        [SerializeField] private float minIdleScreenHeightRatio = 0.012f; // 화면 세로 높이 대비 조준점 기준 비율 (1.2%)
+        [SerializeField] private float minIdleScreenHeightRatio = 0.007f; // 화면 세로 높이 대비 조준점 기준 비율 (1.2%)
 
         [Header("Eye Strain UI (Legacy Compatible)")]
         [SerializeField] private Slider eyeStrainSlider;
@@ -258,10 +258,11 @@ namespace Scotoma.UI
                 player.BlinkOverlay = blinkOverlay;
             }
 
-            // 기존 씬에 직렬화된 너무 작은 구버전 조준점 수치(5px 등)가 로드되어도 씬 수정 없이 자동 보정
-            if (idleDotSize < 10.0f) idleDotSize = 12.0f;
-            if (activeDotSize < 14.0f) activeDotSize = 16.0f;
-            if (outerRingSize < 36.0f) outerRingSize = 44.0f;
+            // 기존 씬의 큰 조준점 수치도 작은 몰입형 UI 규격으로 맞춘다.
+            idleDotSize = 7.0f;
+            activeDotSize = 9.0f;
+            outerRingSize = 28.0f;
+            minIdleScreenHeightRatio = 0.007f;
             if (idleFarAlpha < 0.24f) idleFarAlpha = 0.28f;
             if (idleNearAlpha < 0.50f) idleNearAlpha = 0.62f;
 
@@ -293,8 +294,16 @@ namespace Scotoma.UI
         private void ApplyAccessibilitySettings()
         {
             ScotomaUserSettings.GetAccessibleSemanticColors(out Color avail, out _, out Color locked);
-            availableReticleColor = avail;
-            lockedReticleColor = locked;
+            if (ScotomaUserSettings.ColorblindMode == ScotomaColorblindMode.Off)
+            {
+                availableReticleColor = new Color(0.92f, 0.90f, 0.83f, 0.86f);
+                lockedReticleColor = new Color(0.76f, 0.39f, 0.33f, 0.88f);
+            }
+            else
+            {
+                availableReticleColor = avail;
+                lockedReticleColor = locked;
+            }
 
             if (!ScotomaUserSettings.ClosedCaptionsEnabled && runtimeClosedCaptionContainer != null)
             {
@@ -406,7 +415,7 @@ namespace Scotoma.UI
 
             // 어두운 배경과 밝은 배경 모두에서 또렷하도록 은은한 다크 테두리(Halo)가 포함된 고해상도 원형/링 스프라이트 생성
             runtimeDotSprite = CreateProceduralCircleSprite(64, 0.0f, 0.72f, true);
-            runtimeRingSprite = CreateProceduralCircleSprite(96, 0.66f, 0.88f, true);
+            runtimeRingSprite = CreateInteractionRingSprite(96);
 
             Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
             float scaledDot = idleDotSize * aspectReticleScale;
@@ -500,7 +509,7 @@ namespace Scotoma.UI
             // 실제 화면 세로 높이 대비 일정 비율(minIdleScreenHeightRatio)을 유지하도록 보정
             float desiredCanvasDot = (h * minIdleScreenHeightRatio) / Mathf.Max(0.1f, canvasScaleFactor);
             // 아주 작은 에디터 창에서도 물리 픽셀 최소 8px 이상 시인성 확보
-            float minReadableCanvasDot = 8.0f / Mathf.Max(0.1f, canvasScaleFactor);
+            float minReadableCanvasDot = 5.0f / Mathf.Max(0.1f, canvasScaleFactor);
             float targetBaseDot = Mathf.Max(desiredCanvasDot, minReadableCanvasDot);
             aspectReticleScale = Mathf.Clamp(targetBaseDot / Mathf.Max(1.0f, idleDotSize), 0.85f, 3.0f);
 
@@ -1207,6 +1216,36 @@ namespace Scotoma.UI
             }
         }
 
+        private static Sprite CreateInteractionRingSprite(int resolution)
+        {
+            var texture = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
+            {
+                name = "Runtime_Interaction_Segments",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color32[resolution * resolution];
+            float center = (resolution - 1) * 0.5f;
+            for (int y = 0; y < resolution; y++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float radiusError = Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - 0.72f);
+                    float angle = Mathf.Abs(Mathf.DeltaAngle(0.0f, Mathf.Repeat(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg + 45.0f, 90.0f) - 45.0f));
+                    float arc = 1.0f - Mathf.SmoothStep(0.0f, 1.0f, Mathf.InverseLerp(13.0f, 17.0f, angle));
+                    float line = (1.0f - Mathf.SmoothStep(0.0f, 1.0f, Mathf.InverseLerp(0.035f, 0.075f, radiusError))) * arc;
+                    float halo = (1.0f - Mathf.SmoothStep(0.0f, 1.0f, Mathf.InverseLerp(0.075f, 0.12f, radiusError))) * arc * 0.45f;
+                    byte rgb = (byte)Mathf.RoundToInt(Mathf.Lerp(16.0f, 255.0f, line));
+                    pixels[y * resolution + x] = new Color32(rgb, rgb, rgb, (byte)Mathf.RoundToInt(Mathf.Max(line, halo) * 255.0f));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, resolution, resolution), new Vector2(0.5f, 0.5f));
+        }
+
         private static Sprite CreateProceduralCircleSprite(int resolution, float innerRadiusRatio, float outerRadiusRatio, bool addContrastHalo)
         {
             Texture2D tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
@@ -1307,10 +1346,9 @@ namespace Scotoma.UI
                     targetRingColor = availableReticleColor;
                     targetDotDiameter = scaledActiveDot;
                     // 홀드 중에는 외곽 링이 중심점으로 수축하며 게이지 역할을 대신함
-                    float pulse = Mathf.Sin(Time.time * 6.0f) * 0.05f;
                     targetRingScale = holdRatio > 0.01f
-                        ? Mathf.Lerp(1.18f, 0.55f, holdRatio)
-                        : (1.05f + pulse);
+                        ? Mathf.Lerp(1.0f, 0.55f, holdRatio)
+                        : 1.0f;
                     targetRingOpacity = availableReticleColor.a;
                     break;
 
@@ -1318,7 +1356,7 @@ namespace Scotoma.UI
                     targetDotColor = lockedReticleColor;
                     targetRingColor = lockedReticleColor;
                     targetDotDiameter = scaledActiveDot * 0.92f;
-                    targetRingScale = 0.95f;
+                    targetRingScale = 0.84f;
                     targetRingOpacity = lockedReticleColor.a * 0.88f;
                     break;
 

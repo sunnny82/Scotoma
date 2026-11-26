@@ -80,6 +80,20 @@ namespace Scotoma.UI
                 "4) The name(s) of the Copyright Holder(s) or the Author(s) shall not be used to promote, endorse or advertise any Modified Version.\n" +
                 "5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license.\n\n" +
                 "THE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND.\n" +
+                "\n[발걸음 효과음 / Footstep audio]\n" +
+                "\"Footsteps on different surfaces\" by congusbongus\n" +
+                "https://opengameart.org/content/footsteps-on-different-surfaces\n" +
+                "콘크리트·타일: swuing (footstep-concrete.wav), ceberation (Squeaky footstep.wav), CC BY 3.0\n" +
+                "https://freesound.org/people/swuing/sounds/38873/\n" +
+                "https://freesound.org/people/ceberation/sounds/235524/\n" +
+                "https://creativecommons.org/licenses/by/3.0/\n" +
+                "철판: Eelke (fboots on aluminum ladder 01), CC BY 4.0\n" +
+                "https://freesound.org/people/Eelke/sounds/462598/\n" +
+                "https://creativecommons.org/licenses/by/4.0/\n" +
+                "매트: MindlessTrails (FootstepsCarpet.wav), CC0 1.0\n" +
+                "https://freesound.org/people/MindlessTrails/sounds/509534/\n" +
+                "https://creativecommons.org/publicdomain/zero/1.0/\n" +
+                "변경: 개별 소리 선택·분리, 파일명 및 재생 규칙 변경, 매트 모노 변환·페이드 및 레벨 보정.\n\n" +
                 "※ 전체 라이선스 원문은 게임 설치 폴더의 THIRD_PARTY_NOTICES.txt에 동봉되어 있습니다.";
         }
     }
