@@ -97,6 +97,7 @@ namespace Scotoma.Player
         private CharacterController characterController;
         private BasementMapTraversal basementTraversal;
         private PlayerFlashlightController flashlightController;
+        private PlayerViewmodelController viewmodelController;
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
@@ -161,6 +162,7 @@ namespace Scotoma.Player
         public bool IsInjured => isInjured;
         public float InjuryRemaining => injuryRemainingTimer;
         public bool IsMotionReductionActive => ScotomaUserSettings.ReduceMotionSickness;
+        public PlayerViewmodelController ViewmodelController => viewmodelController;
         public float ActiveChromaticAberrationIntensity => runtimeChromaticAberration != null ? runtimeChromaticAberration.intensity.value : 0.0f;
         public float ActiveLensDistortionIntensity => runtimeLensDistortion != null ? runtimeLensDistortion.intensity.value : 0.0f;
 
@@ -257,6 +259,11 @@ namespace Scotoma.Player
                 if (flashlightController == null)
                 {
                     flashlightController = gameObject.AddComponent<PlayerFlashlightController>();
+                }
+                viewmodelController = GetComponent<PlayerViewmodelController>();
+                if (viewmodelController == null)
+                {
+                    viewmodelController = gameObject.AddComponent<PlayerViewmodelController>();
                 }
             }
         }

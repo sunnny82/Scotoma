@@ -807,6 +807,7 @@ namespace Scotoma.Core
                 waitingForFirstEncounter = false;
                 runtimeMonster.enabled = true;
                 runtimeMonster.TriggerFirstEncounter();
+                PlayerViewmodelController.ActiveInstance?.PlayFirstEncounterCutscene(runtimeMonster.transform);
                 HUDController.Instance?.ShowMonologue("저 괴물... 눈이 양옆으로 벌어져 있어. 정면은 보지 못하는 건가?", 5.2f);
             }
         }
@@ -999,6 +1000,7 @@ namespace Scotoma.Core
                 if (ftm.Progress.HasRooftopEscapeKey)
                 {
                     TriggerStairFeedback(true);
+                    PlayerViewmodelController.ActiveInstance?.PlayKeyUnlockAnimation(true);
                     ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
                 }
                 else if (ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency && !ftm.Progress.HasNecrosisSyringe)
@@ -1049,6 +1051,10 @@ namespace Scotoma.Core
         {
             elevatorLedSuccess = granted;
             elevatorLedPulseTimer = 1.4f;
+            if (granted)
+            {
+                PlayerViewmodelController.ActiveInstance?.PlayKeycardSwipeAnimation();
+            }
             ScotomaAudioManager.Instance?.PlaySfx3D(
                 granted ? ScotomaSfxId.TerminalGranted : ScotomaSfxId.TerminalDenied,
                 elevatorPortalPosition,

@@ -1,0 +1,15 @@
+"AppBuild"
+{
+	"AppID" "480" // Replace with your assigned Steamworks AppID before production upload
+	"Desc" "SCOTOMA: Blind Angle — Windows x64 IL2CPP Release Build"
+	"BuildOutput" "../../Builds/SteamPipeOutput"
+	"ContentRoot" "../../Builds/Windows64_Release"
+	"SetLive" "beta" // Target Steamworks branch (never push directly to default without QA sign-off)
+	"Preview" "0"
+	"Local" ""
+
+	"Depots"
+	{
+		"481" "depot_build_win64.vdf" // Replace with your assigned Windows x64 DepotID
+	}
+}
