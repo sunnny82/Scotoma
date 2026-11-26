@@ -1332,6 +1332,7 @@ namespace Scotoma.Core
                     l.intensity = originalLightIntensities[i] * RestoredLightBoost * factor;
                 }
             }
+            if (lobbyElevator != null) lobbyElevator.SyncCabinLightVisual();
         }
 
         /// <summary>
@@ -1758,6 +1759,7 @@ namespace Scotoma.Core
                     l.intensity = isPowered ? (originalLightIntensities[i] * RestoredLightBoost) : 0.0f;
                 }
             }
+            if (lobbyElevator != null) lobbyElevator.SyncCabinLightVisual();
 
             for (int i = 0; i < emergencyWallLights.Count; i++)
             {
