@@ -228,6 +228,13 @@ namespace Scotoma.Core
             if (scene.name != "Main")
             {
                 CaptureFloorEntrySnapshot();
+                ScotomaSteamManager.Instance?.UpdateRichPresenceForFloor(
+                    progress.CurrentFloor,
+                    progress.PowerState == FacilityPowerState.SecondBlackout_Emergency);
+                if (progress.CurrentFloor >= FacilityFloor.ResearchLab2F)
+                {
+                    ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_REACH_FLOOR_2);
+                }
             }
         }
 
@@ -562,6 +569,7 @@ namespace Scotoma.Core
             {
                 monster.PlayerHasNecrosisSyringe = true;
             }
+            ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_OBTAIN_NC7_SYRINGE);
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
@@ -569,10 +577,18 @@ namespace Scotoma.Core
         public void RecordPowerState(FacilityPowerState powerState)
         {
             progress.PowerState = powerState;
-            if (powerState == FacilityPowerState.SecondBlackout_Emergency)
+            if (powerState == FacilityPowerState.PowerRestored)
+            {
+                ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_POWER_RESTORED_1F);
+            }
+            else if (powerState == FacilityPowerState.SecondBlackout_Emergency)
             {
                 progress.IsEmergencyStairwellUnlocked = true;
+                ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_SECOND_BLACKOUT);
             }
+            ScotomaSteamManager.Instance?.UpdateRichPresenceForFloor(
+                progress.CurrentFloor,
+                powerState == FacilityPowerState.SecondBlackout_Emergency);
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
@@ -601,6 +617,7 @@ namespace Scotoma.Core
         public void RecordFirstEncounterSeen()
         {
             progress.HasSeenFirstEncounter3F = true;
+            ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_SURVIVE_FIRST_ENCOUNTER);
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
@@ -608,6 +625,7 @@ namespace Scotoma.Core
         public void RecordMonsterDefeated()
         {
             progress.IsMonsterDefeated = true;
+            ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_DEFEAT_MONSTER_4F);
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
@@ -629,6 +647,7 @@ namespace Scotoma.Core
             }
 
             progress.HasEscapedRooftop = true;
+            ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_ESCAPE_ROOFTOP);
             if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
             {
                 ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);

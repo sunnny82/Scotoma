@@ -366,14 +366,16 @@ namespace Scotoma.Core
 
         private void SyncStandaloneProgressIfNeeded(FacilityFloor floor)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_INCLUDE_TESTS
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null) return;
 
-            // 에디터에서 3F/4F 씬을 단독 실행(Direct Play)한 경우에도 정상 테스트 가능하도록 기본 전력·층 상태 정합
+            // 에디터·개발 빌드에서 3F/4F 씬을 단독 실행(Direct Play)한 경우에만 테스트용 기본 전력·층 상태 정합 (G5-03 릴리즈 격리)
             if (ftm.CurrentFloor != floor)
             {
                 ftm.SyncCurrentFloorFromDirectSceneLaunch(floor);
             }
+#endif
         }
 
         #region 2F Research Lab Setup (Plug-and-Play Auto Binding)

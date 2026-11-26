@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Scotoma.Core;
 
 namespace Scotoma.Interaction
 {
@@ -14,17 +15,13 @@ namespace Scotoma.Interaction
         private static Shader cachedLitShader;
 
         /// <summary>
-        /// URP Lit 셰이더를 정적 캐싱하여 런타임 반복 Shader.Find 탐색 비용을 제거합니다.
+        /// 직렬화 레지스트리(ScotomaShaderRegistry)에서 URP Lit 셰이더를 해석해 런타임 Shader.Find 의존을 제거합니다(G4-07).
         /// </summary>
         public static Shader ResolveLitShader()
         {
             if (cachedLitShader == null)
             {
-                cachedLitShader = Shader.Find("Universal Render Pipeline/Lit");
-                if (cachedLitShader == null)
-                {
-                    cachedLitShader = Shader.Find("Standard");
-                }
+                cachedLitShader = ScotomaShaderRegistry.ResolveLitShader();
             }
             return cachedLitShader;
         }
@@ -38,7 +35,8 @@ namespace Scotoma.Interaction
             Texture2D baseMap,
             List<UnityEngine.Object> disposables)
         {
-            Material mat = new Material(ResolveLitShader()) { name = name };
+            bool useEmission = emission.maxColorComponent > 0.001f;
+            Material mat = ScotomaShaderRegistry.CreateLitMaterialInstance(name, useEmission);
             mat.SetColor("_BaseColor", baseColor);
             if (baseMap != null && mat.HasProperty("_BaseMap"))
             {
@@ -46,7 +44,7 @@ namespace Scotoma.Interaction
             }
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-            if (emission.maxColorComponent > 0.001f)
+            if (useEmission)
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", emission);

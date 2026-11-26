@@ -39,6 +39,8 @@ namespace Scotoma.Core
         private const string PrefClosedCaptions = "Scotoma_ClosedCaptions";
         private const string PrefShowContextPrompts = "Scotoma_ShowContextPrompts";
         private const string PrefOnboardingHints = "Scotoma_OnboardingHints";
+        private const string PrefLanguage = "Scotoma_Language";
+        private const string PrefCrashDiagnostics = "Scotoma_CrashDiagnosticsOptIn";
 
         public const float DefaultMouseSensitivity = 2.0f;
         public const float MinMouseSensitivity = 0.4f;
@@ -76,6 +78,8 @@ namespace Scotoma.Core
         private static bool closedCaptionsEnabled = false;
         private static bool showContextPrompts = true;
         private static bool onboardingHintsEnabled = true;
+        private static ScotomaLanguage language = ScotomaLanguage.Korean;
+        private static bool crashDiagnosticsEnabled = false;
         private static Vector2Int[] cachedResolutions;
         private static readonly List<DisplayInfo> displayLayoutBuffer = new List<DisplayInfo>(4);
 
@@ -147,6 +151,10 @@ namespace Scotoma.Core
             closedCaptionsEnabled = PlayerPrefs.GetInt(PrefClosedCaptions, 0) != 0;
             showContextPrompts = PlayerPrefs.GetInt(PrefShowContextPrompts, 1) != 0;
             onboardingHintsEnabled = PlayerPrefs.GetInt(PrefOnboardingHints, 1) != 0;
+            int defaultLang = (int)ScotomaLocalization.DetectSystemDefaultLanguage();
+            int rawLang = PlayerPrefs.GetInt(PrefLanguage, defaultLang);
+            language = rawLang == (int)ScotomaLanguage.English ? ScotomaLanguage.English : ScotomaLanguage.Korean;
+            crashDiagnosticsEnabled = PlayerPrefs.GetInt(PrefCrashDiagnostics, 0) != 0;
         }
 
         public static float MouseSensitivity
@@ -616,6 +624,34 @@ namespace Scotoma.Core
             }
         }
 
+        public static ScotomaLanguage Language
+        {
+            get { EnsureLoaded(); return language; }
+            set
+            {
+                EnsureLoaded();
+                ScotomaLanguage norm = value == ScotomaLanguage.English ? ScotomaLanguage.English : ScotomaLanguage.Korean;
+                if (language == norm) return;
+                language = norm;
+                PlayerPrefs.SetInt(PrefLanguage, (int)language);
+                ScotomaLocalization.SetLanguage(language);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
+        public static bool CrashDiagnosticsEnabled
+        {
+            get { EnsureLoaded(); return crashDiagnosticsEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (crashDiagnosticsEnabled == value) return;
+                crashDiagnosticsEnabled = value;
+                PlayerPrefs.SetInt(PrefCrashDiagnostics, crashDiagnosticsEnabled ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
         public static string GetColorblindModeLabel(ScotomaColorblindMode mode)
         {
             switch (mode)
@@ -686,6 +722,8 @@ namespace Scotoma.Core
             closedCaptionsEnabled = false;
             showContextPrompts = true;
             onboardingHintsEnabled = true;
+            language = ScotomaLanguage.Korean;
+            crashDiagnosticsEnabled = false;
 
             PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
             PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
@@ -704,6 +742,9 @@ namespace Scotoma.Core
             PlayerPrefs.SetInt(PrefClosedCaptions, 0);
             PlayerPrefs.SetInt(PrefShowContextPrompts, 1);
             PlayerPrefs.SetInt(PrefOnboardingHints, 1);
+            PlayerPrefs.SetInt(PrefLanguage, (int)language);
+            PlayerPrefs.SetInt(PrefCrashDiagnostics, 0);
+            ScotomaLocalization.SetLanguage(language);
 
             if (ScotomaAudioManager.Instance != null)
             {
