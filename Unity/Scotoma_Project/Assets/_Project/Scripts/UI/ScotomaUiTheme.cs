@@ -1,14 +1,21 @@
+using TMPro;
 using UnityEngine;
+using Scotoma.Core;
 
 namespace Scotoma.UI
 {
     /// <summary>
-    /// 스코토마 전역 공포 톤 UI 테마 및 번들 내장 한국어 폰트(SIL OFL 1.1) 단일 공급원.
+    /// 스코토마 전역 공포 톤 UI 테마, 번들 내장 다국어(KO/EN/JA/ZH) 폰트(SIL OFL 1.1),
+    /// TMP SDF 폰트 에셋 및 커스텀 호러 커서 단일 공급원 (G3-01, G3-07).
     /// OS 동적 폰트(Malgun Gothic) 의존과 평면 단색 AI/프로토타입 박스 인상을 제거하고,
     /// 에이징 임상 서류·CRT 격리 단말·산업용 부식 철제 패널 텍스처를 1회 생성 후 정적 캐싱합니다.
     /// </summary>
     public static class ScotomaUiTheme
     {
+        public const string CustomCursorResourcePath = "UI/Scotoma_HorrorCursor";
+        public const string TmpPrimaryFontResourcePath = "Fonts/ScotomaUI_Sans_SDF";
+        public const string TmpCjkFallbackFontResourcePath = "Fonts/ScotomaUI_CJK_SDF";
+        public static readonly Vector2 CustomCursorHotspot = new Vector2(6.0f, 6.0f);
         // 저채도 생존 공포 팔레트 (Main.unity 격리 감시 단말 톤 통일)
         public static readonly Color VoidBackdrop = new Color(0.02f, 0.028f, 0.032f, 0.88f);
         public static readonly Color BoneWhiteText = new Color(0.88f, 0.89f, 0.84f, 1.0f);
@@ -24,16 +31,36 @@ namespace Scotoma.UI
         private static Font cachedSansBold;
         private static Font cachedSerifRegular;
         private static Font cachedSerifBold;
+        private static Font cachedCjkRegular;
         private static Font cachedFallbackFont;
+        private static TMP_FontAsset cachedTmpPrimaryFont;
+        private static TMP_FontAsset cachedTmpCjkFallbackFont;
+        private static Texture2D cachedHorrorCursorTexture;
+        private static bool customCursorApplied;
 
-        private static Sprite cachedAgedPaperSprite;
-        private static Sprite cachedTerminalPanelSprite;
-        private static Sprite cachedIndustrialPanelSprite;
-        private static Sprite cachedHorrorButtonSprite;
-        private static Sprite cachedVignetteBackdropSprite;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ApplyCursorOnStartup()
+        {
+            ApplyCustomHorrorCursor();
+        }
+
+        public static Font GetCjkFont()
+        {
+            if (cachedCjkRegular == null)
+            {
+                cachedCjkRegular = Resources.Load<Font>("Fonts/ScotomaUI_CJK_Regular");
+            }
+            return cachedCjkRegular;
+        }
 
         public static Font GetTerminalFont(bool bold = false)
         {
+            if (ScotomaLocalization.RequiresExtendedCjkFont(ScotomaLocalization.CurrentLanguage))
+            {
+                Font cjk = GetCjkFont();
+                if (cjk != null) return cjk;
+            }
+
             if (bold)
             {
                 if (cachedSansBold == null)
@@ -52,6 +79,12 @@ namespace Scotoma.UI
 
         public static Font GetDocumentFont(bool bold = false)
         {
+            if (ScotomaLocalization.RequiresExtendedCjkFont(ScotomaLocalization.CurrentLanguage))
+            {
+                Font cjk = GetCjkFont();
+                if (cjk != null) return cjk;
+            }
+
             if (bold)
             {
                 if (cachedSerifBold == null)
@@ -67,6 +100,81 @@ namespace Scotoma.UI
             }
             return cachedSerifRegular != null ? cachedSerifRegular : GetTerminalFont(bold);
         }
+
+        /// <summary>
+        /// G3-07: 직렬화된 TMP SDF 주 폰트 에셋(ScotomaUI_Sans_SDF)을 반환하며, CJK(JP/ZH) 폴백 체인을 보장합니다.
+        /// </summary>
+        public static TMP_FontAsset GetTmpTerminalFont()
+        {
+            if (cachedTmpPrimaryFont == null)
+            {
+                cachedTmpPrimaryFont = Resources.Load<TMP_FontAsset>(TmpPrimaryFontResourcePath);
+            }
+            if (cachedTmpPrimaryFont == null)
+            {
+                Font src = GetTerminalFont(false);
+                if (src != null)
+                {
+                    cachedTmpPrimaryFont = TMP_FontAsset.CreateFontAsset(src);
+                }
+            }
+            TMP_FontAsset cjk = GetTmpCjkFallbackFont();
+            if (cachedTmpPrimaryFont != null && cjk != null)
+            {
+                if (cachedTmpPrimaryFont.fallbackFontAssetTable == null)
+                {
+                    cachedTmpPrimaryFont.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset>();
+                }
+                if (!cachedTmpPrimaryFont.fallbackFontAssetTable.Contains(cjk))
+                {
+                    cachedTmpPrimaryFont.fallbackFontAssetTable.Add(cjk);
+                }
+            }
+            return cachedTmpPrimaryFont;
+        }
+
+        public static TMP_FontAsset GetTmpCjkFallbackFont()
+        {
+            if (cachedTmpCjkFallbackFont == null)
+            {
+                cachedTmpCjkFallbackFont = Resources.Load<TMP_FontAsset>(TmpCjkFallbackFontResourcePath);
+            }
+            if (cachedTmpCjkFallbackFont == null)
+            {
+                Font cjk = GetCjkFont();
+                if (cjk != null)
+                {
+                    cachedTmpCjkFallbackFont = TMP_FontAsset.CreateFontAsset(cjk);
+                }
+            }
+            return cachedTmpCjkFallbackFont;
+        }
+
+        public static Texture2D GetCustomHorrorCursorTexture()
+        {
+            if (cachedHorrorCursorTexture == null)
+            {
+                cachedHorrorCursorTexture = Resources.Load<Texture2D>(CustomCursorResourcePath);
+            }
+            return cachedHorrorCursorTexture;
+        }
+
+        public static bool IsCustomCursorApplied => customCursorApplied;
+
+        public static bool ApplyCustomHorrorCursor()
+        {
+            Texture2D tex = GetCustomHorrorCursorTexture();
+            if (tex == null) return false;
+            Cursor.SetCursor(tex, CustomCursorHotspot, CursorMode.Auto);
+            customCursorApplied = true;
+            return true;
+        }
+
+        private static Sprite cachedAgedPaperSprite;
+        private static Sprite cachedTerminalPanelSprite;
+        private static Sprite cachedIndustrialPanelSprite;
+        private static Sprite cachedHorrorButtonSprite;
+        private static Sprite cachedVignetteBackdropSprite;
 
         private static Font GetFallbackFont()
         {

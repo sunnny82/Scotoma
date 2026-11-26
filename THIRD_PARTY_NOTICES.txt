@@ -116,6 +116,9 @@ license links, and a summary of modifications made for this game.
 Scotoma Terminal is a subset of Noto Sans KR.
 © 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 
+Noto Sans SC (ScotomaUI_CJK_Regular — Japanese & Simplified Chinese UI Font)
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source', Licensed under the SIL Open Font License 1.1.
+
 IBM Plex Sans KR (ScotomaUI_Sans_Regular / Bold)
 Copyright © 2021 IBM Corp., Licensed under the SIL Open Font License 1.1.
 

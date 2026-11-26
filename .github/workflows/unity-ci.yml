@@ -1,0 +1,99 @@
+name: Scotoma CI — Validation & Automated Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: scotoma-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifest-and-hygiene:
+    name: External Manifest & Repository Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate external asset manifest & JSON localization parity
+        run: |
+          python - << 'EOF'
+          import json, pathlib
+          manifest = json.loads(pathlib.Path("Tools/external_assets_manifest.json").read_text(encoding="utf-8"))
+          assert manifest.get("schemaVersion", 0) >= 1, "Invalid manifest schema"
+          assert len(manifest.get("packs", [])) >= 5, "Expected >= 5 external packs"
+
+          loc_dir = pathlib.Path("Unity/Scotoma_Project/Assets/_Project/Resources/Localization")
+          locales = ["ko", "en", "ja", "zh"]
+          key_sets = {}
+          for loc in locales:
+              data = json.loads((loc_dir / f"strings_{loc}.json").read_text(encoding="utf-8"))
+              keys = {e["key"] for e in data["entries"]}
+              assert len(keys) >= 44, f"{loc} has too few keys: {len(keys)}"
+              key_sets[loc] = keys
+          base = key_sets["ko"]
+          for loc, keys in key_sets.items():
+              assert keys == base, f"Locale key mismatch for {loc}: diff={keys ^ base}"
+          print(f"Manifest & 4-locale parity OK ({len(base)} keys x 4 locales)")
+          EOF
+
+  unity-tests:
+    name: Unity EditMode & PlayMode Tests
+    needs: manifest-and-hygiene
+    runs-on: ubuntu-latest
+    if: ${{ vars.UNITY_CI_ENABLED == 'true' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore licensed external assets or hydrate CI stubs
+        env:
+          SCOTOMA_ASSET_BUNDLE_URL: ${{ secrets.SCOTOMA_ASSET_BUNDLE_URL }}
+        run: |
+          if [ -n "$SCOTOMA_ASSET_BUNDLE_URL" ]; then
+            python Tools/scotoma_external_assets.py restore --source "$SCOTOMA_ASSET_BUNDLE_URL"
+          else
+            python Tools/scotoma_external_assets.py hydrate-ci-stubs
+          fi
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Unity/Scotoma_Project/Library
+          key: Library-scotoma-${{ hashFiles('Unity/Scotoma_Project/Packages/packages-lock.json') }}
+          restore-keys: |
+            Library-scotoma-
+
+      - name: Run Unity EditMode & PlayMode Tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: auto
+          projectPath: Unity/Scotoma_Project
+          testMode: all
+          artifactsPath: test-artifacts
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-test-results
+          path: test-artifacts

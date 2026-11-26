@@ -152,3 +152,6 @@
 - 철판: "fboots on aluminum ladder 01" by Eelke (https://freesound.org/people/Eelke/sounds/462598/). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 - 위 세 종류는 congusbongus가 편집한 “Footsteps on different surfaces” 패키지(https://opengameart.org/content/footsteps-on-different-surfaces)의 배포 파일을 https://github.com/cxong/cdogs-sdl/tree/master/sounds/footsteps 에서 사용했다. 원본 클립 5개씩 선택하여 파일명과 Unity 재생 규칙을 변경했다.
 - 매트: "FootstepsCarpet.wav" by MindlessTrails (https://freesound.org/people/MindlessTrails/sounds/509534/), CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). 공개 HQ 미리보기 녹음을 개별 발걸음 5개로 분리하고 모노 변환, 페이드, 피크 레벨 조정을 적용했다.
+
+## 다국어 폰트 (SIL Open Font License 1.1)
+- **Noto Sans SC** (`Assets/_Project/Resources/Fonts/ScotomaUI_CJK_Regular.ttf`): © 2014–2021 Adobe (with Reserved Font Name 'Source'), SIL OFL 1.1. 일본어(`ja`) 및 중국어 간체(`zh-Hans`) UI·TMP SDF 폴백 렌더링에 사용.

@@ -3,7 +3,13 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 3
-  tags: []
+  tags:
+  - Monster
+  - Interactable
+  - ClueDocument
+  - Keycard
+  - EmergencyCore
+  - AudioSurface
   layers:
   - Default
   - TransparentFX
@@ -11,13 +17,13 @@ TagManager:
   - 
   - Water
   - UI
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Player
+  - Monster
+  - Interactable
+  - EnvironmentOccluder
+  - AudioSurface
+  - Viewmodel
+  - TriggerVolume
   - 
   - 
   - 

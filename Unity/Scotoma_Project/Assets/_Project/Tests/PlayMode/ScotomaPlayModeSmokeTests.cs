@@ -498,5 +498,96 @@ namespace Scotoma.Tests.PlayMode
                 try { System.IO.Directory.Delete(tempDir, true); } catch { }
             }
         }
+
+        [UnityTest]
+        public IEnumerator Phase3_AllRemainingP2_Runtime_E2E()
+        {
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ScotomaPM_P2_" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(tempDir);
+            try
+            {
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(tempDir);
+
+                // 1. G3-07: Custom Horror Cursor, TMP SDF fallback chain, and 4-language (KO/EN/JA/ZH) live switching
+                Assert.IsTrue(ScotomaUiTheme.ApplyCustomHorrorCursor(), "G3-07: Custom horror cursor must load and apply");
+                Assert.IsNotNull(ScotomaUiTheme.GetTmpTerminalFont(), "G3-07: TMP primary SDF font asset must load");
+                Assert.IsNotNull(ScotomaUiTheme.GetTmpCjkFallbackFont(), "G3-07: TMP CJK fallback SDF font asset must load");
+
+                ScotomaUserSettings.Language = ScotomaLanguage.Japanese;
+                Assert.AreEqual("一時停止", ScotomaLocalization.Get("pause.title"));
+                Assert.IsNotNull(ScotomaUiTheme.GetTerminalFont(false));
+
+                ScotomaUserSettings.Language = ScotomaLanguage.SimplifiedChinese;
+                Assert.AreEqual("已暂停", ScotomaLocalization.Get("pause.title"));
+
+                ScotomaUserSettings.Language = ScotomaLanguage.Korean;
+                Assert.AreEqual("일시정지", ScotomaLocalization.Get("pause.title"));
+
+                // 2. G2-08 & G1-08 & G4-06 on Entrance_Lobby
+                yield return LoadSceneAndWaitFrames("Entrance_Lobby", 4);
+
+                Scotoma.Player.PlayerController player = Object.FindAnyObjectByType<Scotoma.Player.PlayerController>();
+                Assert.IsNotNull(player);
+                Scotoma.Player.PlayerViewmodelController vm = player.ViewmodelController;
+                Assert.IsNotNull(vm, "G2-08: PlayerViewmodelController must auto-attach to PlayerController");
+                Assert.IsTrue(vm.IsRigBuilt, "G2-08: Viewmodel rig must be constructed under player camera");
+
+                vm.PlayKeycardSwipeAnimation();
+                yield return null;
+                Assert.IsTrue(vm.IsActionAnimating, "G2-08: Keycard swipe animation must play");
+                Assert.AreEqual(Scotoma.Player.PlayerViewmodelItem.SecurityKeycard, vm.ActiveItem);
+
+                vm.PlaySyringeInjectCutscene(null);
+                yield return null;
+                Assert.IsTrue(vm.IsCutscenePlaying, "G2-08: 4F Syringe injection cutscene must trigger cleanly");
+                Assert.AreEqual(Scotoma.Player.PlayerViewmodelItem.NecrosisSyringe, vm.ActiveItem);
+
+                // G1-08: Speedrun timer HUD toggle + True Ending evaluation & career persistence
+                HUDController hud = HUDController.Instance ?? Object.FindAnyObjectByType<HUDController>();
+                Assert.IsNotNull(hud);
+                ScotomaUserSettings.ShowSpeedrunTimer = true;
+                yield return null;
+                Assert.IsTrue(hud.IsSpeedrunTimerVisible, "G1-08: Speedrun timer HUD must show when enabled");
+                ScotomaUserSettings.ShowSpeedrunTimer = false;
+                yield return null;
+                Assert.IsFalse(hud.IsSpeedrunTimerVisible, "G1-08: Speedrun timer HUD must hide when disabled");
+
+                ScotomaRunClearRecord trueRecord = ScotomaRunRanking.Evaluate(
+                    680.0f,
+                    ScotomaDifficultyLevel.Standard,
+                    ClueDocumentBinder.TotalClueCount,
+                    ClueDocumentBinder.TotalClueCount,
+                    0,
+                    true);
+                Assert.AreEqual(ScotomaEndingType.TrueEnding_FullArchive, trueRecord.EndingType);
+                Assert.AreEqual(ScotomaClearRank.S, trueRecord.Rank);
+                Assert.IsTrue(ScotomaSaveSystem.RecordRunClear(trueRecord, out CareerRecordsData savedCareer));
+                Assert.IsTrue(savedCareer.UnlockedTrueEnding);
+
+                // G4-06: Asset streaming manager + async resource load + memory trim
+                ScotomaAssetStreamingManager streamer = ScotomaAssetStreamingManager.EnsureInstance();
+                Assert.IsNotNull(streamer);
+                Assert.IsTrue(QualitySettings.streamingMipmapsActive, "G4-06: streamingMipmapsActive must be enabled");
+                Texture2D asyncCursor = null;
+                yield return streamer.LoadAssetAsync<Texture2D>(ScotomaUiTheme.CustomCursorResourcePath, tex => asyncCursor = tex);
+                Assert.IsNotNull(asyncCursor, "G4-06: Async streaming backend must load cursor texture");
+                int beforeTrim = streamer.MemoryTrimCount;
+                streamer.TrimUnusedMemoryAfterTransition();
+                for (int i = 0; i < 6 && streamer.MemoryTrimCount == beforeTrim; i++) yield return null;
+                Assert.Greater(streamer.MemoryTrimCount, beforeTrim, "G4-06: Memory trim must complete after transition");
+
+                // G6-06: Steam Deck profile applies cleanly without UI exceptions
+                ScotomaUserSettings.ApplySteamDeckRecommendedProfile();
+                Assert.AreEqual(1280, ScotomaUserSettings.ResolutionWidth);
+                Assert.AreEqual(800, ScotomaUserSettings.ResolutionHeight);
+                Assert.AreEqual(60, ScotomaUserSettings.TargetFpsCap);
+            }
+            finally
+            {
+                ScotomaUserSettings.ResetToDefaults();
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
+                try { System.IO.Directory.Delete(tempDir, true); } catch { }
+            }
+        }
     }
 }

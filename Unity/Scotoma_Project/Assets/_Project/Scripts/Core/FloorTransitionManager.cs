@@ -107,6 +107,9 @@ namespace Scotoma.Core
         private bool isTransitioning = false;
         private bool lastArrivalViaStairwell = false;
         private float runElapsedSeconds = 0.0f;
+        private int deathCountThisRun = 0;
+        private bool hasLastClearRecord = false;
+        private ScotomaRunClearRecord lastClearRecord;
         private RunProgressState floorEntryProgressSnapshot;
         private bool hasFloorEntrySnapshot = false;
         private readonly List<string> floorEntryFragmentIdsSnapshot = new List<string>(8);
@@ -123,6 +126,9 @@ namespace Scotoma.Core
         public bool IsTransitioning => isTransitioning;
         public bool LastArrivalViaStairwell => lastArrivalViaStairwell;
         public float RunElapsedSeconds => runElapsedSeconds;
+        public int DeathCountThisRun => deathCountThisRun;
+        public bool HasLastClearRecord => hasLastClearRecord;
+        public ScotomaRunClearRecord LastClearRecord => lastClearRecord;
         public bool IsFloor2SceneReady => HasSceneAvailable(FacilityFloor.ResearchLab2F);
         public string GetExpectedSceneName(FacilityFloor floor) => GetSceneNameForFloor(floor);
 
@@ -267,6 +273,7 @@ namespace Scotoma.Core
         /// </summary>
         public void RollbackCurrentFloorItemsAndIncompleteFragments()
         {
+            deathCountThisRun++;
             if (hasFloorEntrySnapshot)
             {
                 bool keepSeenEncounter = progress.HasSeenFirstEncounter3F;
@@ -466,6 +473,8 @@ namespace Scotoma.Core
             yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
 
             runElapsedSeconds = 0.0f;
+            deathCountThisRun = 0;
+            hasLastClearRecord = false;
             lastArrivalViaStairwell = false;
             progress = RunProgressState.CreateInitial();
             if (resetReadHistory)
@@ -647,7 +656,30 @@ namespace Scotoma.Core
             }
 
             progress.HasEscapedRooftop = true;
+            int readClues = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.ReadDocumentCount : 0;
+            lastClearRecord = ScotomaRunRanking.Evaluate(
+                runElapsedSeconds,
+                ScotomaUserSettings.Difficulty,
+                readClues,
+                ClueDocumentBinder.TotalClueCount,
+                deathCountThisRun,
+                progress.IsMonsterDefeated);
+            hasLastClearRecord = true;
+            ScotomaSaveSystem.RecordRunClear(lastClearRecord, out _);
+
             ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_ESCAPE_ROOFTOP);
+            if (lastClearRecord.EndingType == ScotomaEndingType.TrueEnding_FullArchive)
+            {
+                ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_TRUE_ENDING);
+            }
+            if (lastClearRecord.Rank == ScotomaClearRank.S)
+            {
+                ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_SPEEDRUN_RANK_S);
+            }
+            if (lastClearRecord.Difficulty == ScotomaDifficultyLevel.Nightmare)
+            {
+                ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_NIGHTMARE_CLEAR);
+            }
             if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
             {
                 ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);
@@ -875,6 +907,7 @@ namespace Scotoma.Core
             }
 
             SaveCurrentCheckpoint();
+            ScotomaAssetStreamingManager.Instance?.TrimUnusedMemoryAfterTransition();
             OnProgressChanged?.Invoke(progress);
             OnFloorTransitionCompleted?.Invoke(previousFloor, targetFloor);
 
@@ -946,6 +979,8 @@ namespace Scotoma.Core
             }
 
             runElapsedSeconds = 0.0f;
+            deathCountThisRun = 0;
+            hasLastClearRecord = false;
             progress = RunProgressState.CreateInitial();
             DocumentReaderUI.Instance?.ResetReadHistory();
             ClueDocumentBinder.Instance?.ResetAllBoundDocuments();
