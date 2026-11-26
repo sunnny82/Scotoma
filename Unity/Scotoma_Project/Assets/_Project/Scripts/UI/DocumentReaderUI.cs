@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Interaction;
@@ -30,7 +31,8 @@ namespace Scotoma.UI
         private Canvas rootCanvas;
         private GameObject panelRoot;
         private RectTransform cardRectTransform;
-        private LayoutElement bodyLayoutElement;
+        private bool documentHasDiagram;
+        private Vector2 documentCanvasSize;
         private ScrollRect bodyScrollRect;
         private Text stampText;
         private Text titleText;
@@ -138,6 +140,9 @@ namespace Scotoma.UI
             if (!isReading) return;
             if (Time.frameCount <= openedFrame) return;
 
+            RefreshDocumentLayout(false);
+            HandleDocumentScrollInput();
+
             if (ScotomaInput.InteractPressedThisFrame() ||
                 ScotomaInput.SecondaryCancelPressedThisFrame())
             {
@@ -237,30 +242,11 @@ namespace Scotoma.UI
                 }
             }
 
-            // 도식 유무 및 현재 캔버스 논리 높이(32:9 울트라와이드 포함)에 따라 카드 높이를 동적 클램핑하여 상하단 잘림 차단
-            if (cardRectTransform != null)
-            {
-                float desiredCardHeight = showDiagram ? 880.0f : 620.0f;
-                float availableHeight = 1000.0f;
-                if (rootCanvas != null && rootCanvas.pixelRect.height > 10.0f && rootCanvas.scaleFactor > 0.01f)
-                {
-                    availableHeight = (rootCanvas.pixelRect.height / rootCanvas.scaleFactor) - 72.0f;
-                }
-                float clampedHeight = Mathf.Clamp(desiredCardHeight, 440.0f, Mathf.Max(480.0f, availableHeight));
-                cardRectTransform.sizeDelta = new Vector2(880.0f, clampedHeight);
-            }
-            if (bodyLayoutElement != null)
-            {
-                bodyLayoutElement.preferredHeight = showDiagram ? 260.0f : 310.0f;
-            }
-            if (bodyScrollRect != null)
-            {
-                bodyScrollRect.verticalNormalizedPosition = 1.0f;
-            }
+            documentHasDiagram = showDiagram;
 
             if (footerText != null)
             {
-                footerText.text = "[E / ESC / 우클릭] 문서 닫기";
+                footerText.text = "휠 / Page Up·Down · 스크롤    [E / ESC / 우클릭] 닫기";
             }
 
             openedFromPauseMenu = PauseAndOptionsUI.IsOpen;
@@ -292,12 +278,65 @@ namespace Scotoma.UI
             isReading = true;
             openedFrame = Time.frameCount;
             panelRoot.SetActive(true);
+            RefreshDocumentLayout(true);
             rootCanvasGroup.blocksRaycasts = true;
             rootCanvasGroup.interactable = true;
             targetAlpha = 1.0f;
             rootCanvasGroup.alpha = 0.05f;
 
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PaperRustle, 0.78f, 0.94f, 1.04f);
+        }
+
+        private void RefreshDocumentLayout(bool resetScroll)
+        {
+            if (rootCanvas == null || cardRectTransform == null || bodyScrollRect == null) return;
+
+            Vector2 canvasSize = rootCanvas.pixelRect.size / Mathf.Max(0.01f, rootCanvas.scaleFactor);
+            if (!resetScroll && (canvasSize - documentCanvasSize).sqrMagnitude < 0.25f) return;
+            documentCanvasSize = canvasSize;
+
+            float normalizedPosition = resetScroll ? 1.0f : bodyScrollRect.verticalNormalizedPosition;
+            float width = Mathf.Min(880.0f, Mathf.Max(1.0f, canvasSize.x - 64.0f));
+            float height = Mathf.Min(documentHasDiagram ? 880.0f : 660.0f, Mathf.Max(1.0f, canvasSize.y - 64.0f));
+            cardRectTransform.sizeDelta = new Vector2(width, height);
+            if (documentHasDiagram && diagramImage != null)
+            {
+                LayoutElement imageLayout = diagramImage.GetComponent<LayoutElement>();
+                float diagramWidth = Mathf.Min(560.0f, Mathf.Max(1.0f, width - 150.0f));
+                imageLayout.preferredWidth = diagramWidth;
+                imageLayout.preferredHeight = diagramWidth * 260.0f / 560.0f;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(bodyScrollRect.content);
+            Canvas.ForceUpdateCanvases();
+            bodyScrollRect.StopMovement();
+            bodyScrollRect.verticalNormalizedPosition = Mathf.Clamp01(normalizedPosition);
+        }
+
+        private void HandleDocumentScrollInput()
+        {
+            if (bodyScrollRect == null) return;
+
+            float overflow = bodyScrollRect.content.rect.height - bodyScrollRect.viewport.rect.height;
+            if (overflow <= 1.0f) return;
+
+            float scrollPixels = 0.0f;
+            if (Cursor.lockState == CursorLockMode.Locked && Mouse.current != null)
+            {
+                float wheel = Mouse.current.scroll.ReadValue().y;
+                scrollPixels = Mathf.Abs(wheel) <= 4.0f ? wheel * 90.0f : Mathf.Clamp(wheel, -360.0f, 360.0f) * 0.75f;
+            }
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.pageUpKey.wasPressedThisFrame) scrollPixels += bodyScrollRect.viewport.rect.height * 0.85f;
+                if (Keyboard.current.pageDownKey.wasPressedThisFrame) scrollPixels -= bodyScrollRect.viewport.rect.height * 0.85f;
+            }
+            if (Mathf.Abs(scrollPixels) > 0.001f)
+            {
+                bodyScrollRect.StopMovement();
+                bodyScrollRect.verticalNormalizedPosition = Mathf.Clamp01(bodyScrollRect.verticalNormalizedPosition + scrollPixels / overflow);
+            }
         }
 
         public void CloseDocument()
@@ -416,9 +455,50 @@ namespace Scotoma.UI
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
+            // 제목, 도식과 본문을 하나의 스크롤 영역에 넣고 닫기 안내는 카드 하단에 고정한다.
+            GameObject scrollObj = new GameObject("DocumentScrollViewport");
+            scrollObj.transform.SetParent(cardObj.transform, false);
+            RectTransform scrollRt = scrollObj.AddComponent<RectTransform>();
+            scrollObj.AddComponent<RectMask2D>();
+            Image scrollBg = scrollObj.AddComponent<Image>();
+            scrollBg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
+            scrollBg.raycastTarget = true;
+            LayoutElement scrollLayout = scrollObj.AddComponent<LayoutElement>();
+            scrollLayout.minHeight = 1.0f;
+            scrollLayout.flexibleHeight = 1.0f;
+
+            GameObject contentObj = new GameObject("DocumentScrollContent");
+            contentObj.transform.SetParent(scrollObj.transform, false);
+            RectTransform contentRt = contentObj.AddComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0.0f, 1.0f);
+            contentRt.anchorMax = new Vector2(1.0f, 1.0f);
+            contentRt.pivot = new Vector2(0.5f, 1.0f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = Vector2.zero;
+
+            VerticalLayoutGroup contentLayout = contentObj.AddComponent<VerticalLayoutGroup>();
+            contentLayout.padding = new RectOffset(0, 8, 0, 10);
+            contentLayout.spacing = 12.0f;
+            contentLayout.childAlignment = TextAnchor.UpperLeft;
+            contentLayout.childControlWidth = true;
+            contentLayout.childControlHeight = true;
+            contentLayout.childForceExpandWidth = true;
+            contentLayout.childForceExpandHeight = false;
+            ContentSizeFitter contentFitter = contentObj.AddComponent<ContentSizeFitter>();
+            contentFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            contentFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            bodyScrollRect = scrollObj.AddComponent<ScrollRect>();
+            bodyScrollRect.viewport = scrollRt;
+            bodyScrollRect.content = contentRt;
+            bodyScrollRect.horizontal = false;
+            bodyScrollRect.vertical = true;
+            bodyScrollRect.movementType = ScrollRect.MovementType.Clamped;
+            bodyScrollRect.scrollSensitivity = 28.0f;
+
             // 1. 기밀 스탬프 헤더 (붉은 도장 테두리 배지)
             GameObject stampBox = new GameObject("ClassifiedStampBox");
-            stampBox.transform.SetParent(cardObj.transform, false);
+            stampBox.transform.SetParent(contentObj.transform, false);
             Image stampBoxBg = stampBox.AddComponent<Image>();
             stampBoxBg.color = new Color(0.52f, 0.10f, 0.09f, 0.10f);
             stampBoxBg.raycastTarget = false;
@@ -436,14 +516,14 @@ namespace Scotoma.UI
             stampText = CreateStyledText(stampBox.transform, "StampText", stampMetaFont, 15, FontStyle.Bold, ScotomaUiTheme.StampCrimson, TextAnchor.MiddleLeft, 24.0f);
 
             // 2. 문서 제목 (명조체)
-            titleText = CreateStyledText(cardObj.transform, "TitleText", titleFont, 28, FontStyle.Bold, ScotomaUiTheme.InkCharcoal, TextAnchor.MiddleLeft, 44.0f);
+            titleText = CreateStyledText(contentObj.transform, "TitleText", titleFont, 28, FontStyle.Bold, ScotomaUiTheme.InkCharcoal, TextAnchor.MiddleLeft, 44.0f);
 
             // 3. 메타데이터(문서번호·작성자·구역)
-            metaText = CreateStyledText(cardObj.transform, "MetaText", stampMetaFont, 15, FontStyle.Normal, ScotomaUiTheme.InkMuted, TextAnchor.MiddleLeft, 24.0f);
+            metaText = CreateStyledText(contentObj.transform, "MetaText", stampMetaFont, 15, FontStyle.Normal, ScotomaUiTheme.InkMuted, TextAnchor.MiddleLeft, 24.0f);
 
             // 4. 구분선 (잉크 먹선)
             GameObject divider = new GameObject("HeaderDivider");
-            divider.transform.SetParent(cardObj.transform, false);
+            divider.transform.SetParent(contentObj.transform, false);
             Image divImg = divider.AddComponent<Image>();
             divImg.color = new Color(0.18f, 0.16f, 0.14f, 0.58f);
             divImg.raycastTarget = false;
@@ -453,7 +533,7 @@ namespace Scotoma.UI
 
             // 5. 임상 도식 영역 (Scotoma Vision Diagram 전용 — 도식 없는 문서는 자동 숨김)
             diagramSectionRoot = new GameObject("DiagramSection");
-            diagramSectionRoot.transform.SetParent(cardObj.transform, false);
+            diagramSectionRoot.transform.SetParent(contentObj.transform, false);
             VerticalLayoutGroup diagLayout = diagramSectionRoot.AddComponent<VerticalLayoutGroup>();
             diagLayout.padding = new RectOffset(0, 0, 4, 14);
             diagLayout.spacing = 8.0f;
@@ -474,34 +554,10 @@ namespace Scotoma.UI
             diagramCaptionText = CreateStyledText(diagramSectionRoot.transform, "DiagramCaption", bodyFont, 16, FontStyle.Bold, new Color(0.20f, 0.26f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 28.0f);
             diagramSectionRoot.SetActive(false);
 
-            // 6. 본문 텍스트 (32:9 울트라와이드·장문 문서에서도 절대 잘리지 않도록 ScrollRect + RectMask2D 래핑)
-            GameObject scrollObj = new GameObject("BodyScrollViewport");
-            scrollObj.transform.SetParent(cardObj.transform, false);
-            RectTransform scrollRt = scrollObj.AddComponent<RectTransform>();
-            scrollObj.AddComponent<RectMask2D>();
-            Image scrollBg = scrollObj.AddComponent<Image>();
-            scrollBg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
-            scrollBg.raycastTarget = true;
-
-            bodyLayoutElement = scrollObj.AddComponent<LayoutElement>();
-            bodyLayoutElement.minHeight = 140.0f;
-            bodyLayoutElement.preferredHeight = 310.0f;
-            bodyLayoutElement.flexibleHeight = 1.0f;
-
-            GameObject contentObj = new GameObject("BodyScrollContent");
-            contentObj.transform.SetParent(scrollObj.transform, false);
-            RectTransform contentRt = contentObj.AddComponent<RectTransform>();
-            contentRt.anchorMin = new Vector2(0.0f, 1.0f);
-            contentRt.anchorMax = new Vector2(1.0f, 1.0f);
-            contentRt.pivot = new Vector2(0.5f, 1.0f);
-            contentRt.anchoredPosition = Vector2.zero;
-            contentRt.sizeDelta = new Vector2(0.0f, 310.0f);
-
-            ContentSizeFitter contentFitter = contentObj.AddComponent<ContentSizeFitter>();
-            contentFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            contentFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            bodyText = contentObj.AddComponent<Text>();
+            // 6. 본문은 실제 텍스트의 선호 높이만큼 스크롤 콘텐츠 안에서 확장한다.
+            GameObject bodyObj = new GameObject("BodyText");
+            bodyObj.transform.SetParent(contentObj.transform, false);
+            bodyText = bodyObj.AddComponent<Text>();
             bodyText.font = bodyFont;
             bodyText.fontSize = 21;
             bodyText.fontStyle = FontStyle.Normal;
@@ -511,14 +567,6 @@ namespace Scotoma.UI
             bodyText.verticalOverflow = VerticalWrapMode.Overflow;
             bodyText.lineSpacing = 1.32f;
             bodyText.raycastTarget = false;
-
-            bodyScrollRect = scrollObj.AddComponent<ScrollRect>();
-            bodyScrollRect.viewport = scrollRt;
-            bodyScrollRect.content = contentRt;
-            bodyScrollRect.horizontal = false;
-            bodyScrollRect.vertical = true;
-            bodyScrollRect.movementType = ScrollRect.MovementType.Clamped;
-            bodyScrollRect.scrollSensitivity = 28.0f;
 
             // 7. 하단 닫기 안내 바
             footerText = CreateStyledText(cardObj.transform, "FooterHint", bodyFont, 18, FontStyle.Bold, new Color(0.30f, 0.34f, 0.38f, 0.92f), TextAnchor.MiddleRight, 30.0f);
@@ -542,8 +590,7 @@ namespace Scotoma.UI
             txt.raycastTarget = false;
 
             LayoutElement le = go.AddComponent<LayoutElement>();
-            le.minHeight = preferredHeight * 0.6f;
-            le.preferredHeight = preferredHeight;
+            le.minHeight = preferredHeight;
             return txt;
         }
 
