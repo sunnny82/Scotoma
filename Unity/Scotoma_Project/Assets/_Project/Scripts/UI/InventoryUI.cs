@@ -52,6 +52,8 @@ namespace Scotoma.UI
         private Text itemsTabLabel;
         private Text cluesTabLabel;
         private Text fragmentsTabLabel;
+        private Text inventoryTitleText;
+        private Text closeButtonLabel;
         private Text emptyStateText;
         private Transform listContainer;
         private ScrollRect listScrollRect;
@@ -98,11 +100,25 @@ namespace Scotoma.UI
         private void OnEnable()
         {
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            ScotomaLocalization.OnLanguageChanged += HandleLanguageChanged;
         }
 
         private void OnDisable()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+            ScotomaLocalization.OnLanguageChanged -= HandleLanguageChanged;
+        }
+
+        private void HandleLanguageChanged(ScotomaLanguage _)
+        {
+            ApplyLocalizedChrome();
+            if (isOpen) RefreshTabHeaders();
+        }
+
+        private void ApplyLocalizedChrome()
+        {
+            if (inventoryTitleText != null) inventoryTitleText.text = ScotomaLocalization.Get("inventory.title", "인벤토리 · 단서 보관함");
+            if (closeButtonLabel != null) closeButtonLabel.text = ScotomaLocalization.Get("inventory.close", "닫기  [Q / ESC]");
         }
 
         private void OnDestroy()
@@ -280,9 +296,9 @@ namespace Scotoma.UI
             int clueCount = reader != null ? reader.ReadDocumentCount : 0;
             int fragCount = reader != null ? reader.CollectedFragmentCount : 0;
 
-            if (itemsTabLabel != null) itemsTabLabel.text = $"보유 아이템 ({itemCount})";
-            if (cluesTabLabel != null) cluesTabLabel.text = $"완성 단서 ({clueCount}/{ClueDocumentBinder.TotalClueCount})";
-            if (fragmentsTabLabel != null) fragmentsTabLabel.text = $"단서 조각 ({fragCount})";
+            if (itemsTabLabel != null) itemsTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_items", "보유 아이템")} ({itemCount})";
+            if (cluesTabLabel != null) cluesTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_clues", "완성 단서")} ({clueCount}/{ClueDocumentBinder.TotalClueCount})";
+            if (fragmentsTabLabel != null) fragmentsTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_fragments", "단서 조각")} ({fragCount})";
 
             ApplyTabButtonHighlight(itemsTabButton, activeTab == InventoryTab.Items);
             ApplyTabButtonHighlight(cluesTabButton, activeTab == InventoryTab.CompletedClues);
@@ -500,7 +516,7 @@ namespace Scotoma.UI
             layout.childForceExpandHeight = false;
 
             CreateText(card.transform, "InvStamp", "SCOTOMA // FIELD INVENTORY & CLUE LOG", bodyFont, 14, FontStyle.Bold, new Color(0.45f, 0.86f, 0.82f, 1.0f), TextAnchor.MiddleLeft, 20.0f);
-            CreateText(card.transform, "InvTitle", "인벤토리 · 단서 보관함", titleFont, 28, FontStyle.Bold, new Color(0.95f, 0.97f, 0.97f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
+            inventoryTitleText = CreateText(card.transform, "InvTitle", ScotomaLocalization.Get("inventory.title", "인벤토리 · 단서 보관함"), titleFont, 28, FontStyle.Bold, new Color(0.95f, 0.97f, 0.97f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
 
             // 3-Tab bar
             GameObject tabRow = new GameObject("TabRow");
@@ -562,7 +578,8 @@ namespace Scotoma.UI
             emptyStateText = CreateText(contentObj.transform, "EmptyStateText", "", bodyFont, 17, FontStyle.Normal, new Color(0.68f, 0.74f, 0.76f, 1.0f), TextAnchor.MiddleCenter, 96.0f);
             listContainer = contentObj.transform;
 
-            closeButton = CreateRowButton(card.transform, "Btn_CloseInventory", "닫기  [Q / ESC]", CloseInventory);
+            closeButton = CreateRowButton(card.transform, "Btn_CloseInventory", ScotomaLocalization.Get("inventory.close", "닫기  [Q / ESC]"), CloseInventory);
+            closeButtonLabel = closeButton.GetComponentInChildren<Text>();
             backdropRoot.SetActive(false);
         }
 

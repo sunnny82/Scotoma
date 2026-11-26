@@ -283,12 +283,22 @@ namespace Scotoma.UI
         {
             ScotomaUserSettings.OnSettingsChanged += ApplyAccessibilitySettings;
             ScotomaAudioManager.OnCaptionableSfxPlayed += NotifyAudioCaption;
+            ScotomaLocalization.OnLanguageChanged += HandleLanguageChanged;
         }
 
         private void OnDisable()
         {
             ScotomaUserSettings.OnSettingsChanged -= ApplyAccessibilitySettings;
             ScotomaAudioManager.OnCaptionableSfxPlayed -= NotifyAudioCaption;
+            ScotomaLocalization.OnLanguageChanged -= HandleLanguageChanged;
+        }
+
+        private void HandleLanguageChanged(ScotomaLanguage _)
+        {
+            if (onboardingStepIndex >= 0 && onboardingStepIndex < 4)
+            {
+                RefreshOnboardingStepText();
+            }
         }
 
         private void ApplyAccessibilitySettings()
@@ -1002,24 +1012,34 @@ namespace Scotoma.UI
             string flashKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Flashlight);
             string interactKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Interact);
             string crouchKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Crouch);
+            string invKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Inventory);
+            bool isEn = ScotomaLocalization.CurrentLanguage == ScotomaLanguage.English;
 
             switch (onboardingStepIndex)
             {
                 case 0:
-                    runtimeOnboardingTitleText.text = "조작 가이드  (1/4)  —  이동 · 시점";
-                    runtimeOnboardingBodyText.text = $"이동 [WASD]  ·  달리기 [{sprintKey}]  ·  시점 [마우스]";
+                    runtimeOnboardingTitleText.text = isEn ? "CONTROL GUIDE  (1/4)  —  MOVE · LOOK" : "조작 가이드  (1/4)  —  이동 · 시점";
+                    runtimeOnboardingBodyText.text = isEn
+                        ? $"Move [WASD]  ·  Sprint [{sprintKey}]  ·  Look [Mouse]"
+                        : $"이동 [WASD]  ·  달리기 [{sprintKey}]  ·  시점 [마우스]";
                     break;
                 case 1:
-                    runtimeOnboardingTitleText.text = "조작 가이드  (2/4)  —  전술 손전등";
-                    runtimeOnboardingBodyText.text = $"어두운 구역에서 손전등 켜기/끄기  [{flashKey}]";
+                    runtimeOnboardingTitleText.text = isEn ? "CONTROL GUIDE  (2/4)  —  FLASHLIGHT" : "조작 가이드  (2/4)  —  전술 손전등";
+                    runtimeOnboardingBodyText.text = isEn
+                        ? $"Toggle tactical flashlight in dark zones  [{flashKey}]"
+                        : $"어두운 구역에서 손전등 켜기/끄기  [{flashKey}]";
                     break;
                 case 2:
-                    runtimeOnboardingTitleText.text = "조작 가이드  (3/4)  —  탐색 · 상호작용";
-                    runtimeOnboardingBodyText.text = $"단서 서류 · 열쇠 · 단말기 조준 후  [{interactKey}]";
+                    runtimeOnboardingTitleText.text = isEn ? "CONTROL GUIDE  (3/4)  —  INTERACT" : "조작 가이드  (3/4)  —  탐색 · 상호작용";
+                    runtimeOnboardingBodyText.text = isEn
+                        ? $"Aim at clues · keys · terminals and press  [{interactKey}]"
+                        : $"단서 서류 · 열쇠 · 단말기 조준 후  [{interactKey}]";
                     break;
                 case 3:
-                    runtimeOnboardingTitleText.text = "조작 가이드  (4/4)  —  은신 · 일시정지";
-                    runtimeOnboardingBodyText.text = $"웅크리기 [{crouchKey}]  ·  일시정지 / 옵션 [ESC]";
+                    runtimeOnboardingTitleText.text = isEn ? "CONTROL GUIDE  (4/4)  —  STEALTH · INVENTORY" : "조작 가이드  (4/4)  —  은신 · 인벤토리";
+                    runtimeOnboardingBodyText.text = isEn
+                        ? $"Crouch [{crouchKey}]  ·  Inventory [{invKey}]  ·  Pause [ESC]"
+                        : $"웅크리기 [{crouchKey}]  ·  인벤토리 [{invKey}]  ·  일시정지 [ESC]";
                     break;
             }
         }

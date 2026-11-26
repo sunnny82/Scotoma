@@ -544,7 +544,7 @@ namespace Scotoma.Core
 
         private void SpawnRuntimePaperVisual(Transform parent)
         {
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            Shader urpLit = ScotomaShaderRegistry.ResolveLitShader();
             if (urpLit == null) return;
 
             GameObject sheetObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -558,7 +558,7 @@ namespace Scotoma.Core
                 Destroy(sheetCol);
             }
 
-            Material paperMat = new Material(urpLit) { name = "Runtime_M_ClueManualPaper" };
+            Material paperMat = ScotomaShaderRegistry.CreateLitMaterialInstance("Runtime_M_ClueManualPaper", true);
             paperMat.SetColor("_BaseColor", new Color(0.86f, 0.83f, 0.74f));
             paperMat.SetFloat("_Smoothness", 0.12f);
             paperMat.EnableKeyword("_EMISSION");
@@ -579,7 +579,7 @@ namespace Scotoma.Core
                 Destroy(barCol);
             }
 
-            Material stripeMat = new Material(urpLit) { name = "Runtime_M_ClueManualStripe" };
+            Material stripeMat = ScotomaShaderRegistry.CreateLitMaterialInstance("Runtime_M_ClueManualStripe", false);
             stripeMat.SetColor("_BaseColor", new Color(0.76f, 0.28f, 0.14f));
             stripeMat.SetFloat("_Smoothness", 0.18f);
             runtimeMaterials.Add(stripeMat);

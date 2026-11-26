@@ -230,7 +230,7 @@ namespace Scotoma.Core
 
         private void CreateDust()
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            Shader shader = ScotomaShaderRegistry.ResolveParticlesUnlitShader();
             if (shader == null) return;
 
             // The soft mask fades into the existing stairwell lighting.
