@@ -41,7 +41,7 @@ namespace Scotoma.Core
         [SerializeField] private int currentFloor = 1;
 
         [Header("Keycard & Pass Inventory (Read-Only)")]
-        [SerializeField] private bool hasBasementDoorKey = false;     // 1F 상점 카운터 획득: 지하실 입구 물리 열쇠
+        [SerializeField] private bool hasBasementDoorKey = false;     // 1F 상점에서 획득: 지하실 입구 물리 열쇠
         [SerializeField] private bool hasLobby1FKeycard = false;     // 1F 키카드: 직원 게이트 통과 + 2F 엘리베이터 겸용
         [SerializeField] private bool hasFloor2To3FKeycard = false;  // 2F 획득: 3F행 키카드
         [SerializeField] private bool hasFloor3To4FKeycard = false;  // 3F 획득: 4F행 키카드
@@ -620,6 +620,19 @@ namespace Scotoma.Core
             }
         }
 
+        private Vector3 ResolveBasementKeySpawnPosition()
+        {
+            const int candidateCount = 5;
+            FloorTransitionManager manager = FloorTransitionManager.Instance;
+            int selected = manager != null
+                ? manager.ResolveBasementKeySpawnIndex(candidateCount)
+                : UnityEngine.Random.Range(0, candidateCount);
+            if (selected <= 0) return basementDoorKeyPosition;
+
+            GameObject marker = FloorSceneMarkerRegistry.ResolveObject($"Shop_BasementKey_Anchor_{selected + 1:00}");
+            return marker != null ? marker.transform.position : basementDoorKeyPosition;
+        }
+
         private void CreateRuntimeHelpersAndKeycard()
         {
             // 1. 직원 게이트 잠금 시 통로(X=5.6, Z=10, 폭 1.2m)를 물리적·시각적으로 막는 런타임 보안 차단바
@@ -744,10 +757,10 @@ namespace Scotoma.Core
                 runtimeLobbyKeycard = existingKeycard;
             }
 
-            // 5. 로비 동쪽 편의점 카운터 위 지하실 물리 열쇠 스폰 (#10)
+            // 5. 로비 동쪽 편의점에서 선택된 위치에 지하실 물리 열쇠 배치
             GameObject basementKeyObj = ScotomaPropFactory.CreateMechanicalKeyObject(
                 "Keycard_1F_BasementDoorKey",
-                basementDoorKeyPosition,
+                ResolveBasementKeySpawnPosition(),
                 false,
                 runtimePropDisposables);
             basementKeyObj.transform.SetParent(transform, true);
@@ -1133,7 +1146,7 @@ namespace Scotoma.Core
             {
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, basementDoorCenter, 0.85f, 14.0f, 0.92f, 1.00f);
                 HUDController.Instance?.ShowMonologue(
-                    "지하실 철문이 자물쇠로 굳게 잠겨 있어... 문 앞 메모에 '야간 당직 시 지하실 열쇠는 로비 동쪽 편의점 카운터에 보관'이라고 적혀 있어.",
+                    "지하실 철문이 자물쇠로 굳게 잠겨 있어... 문 앞 메모에 '야간 당직 시 지하실 열쇠는 로비 동쪽 편의점 안에 보관'이라고 적혀 있어.",
                     6.0f);
                 return false;
             }
@@ -1920,7 +1933,7 @@ namespace Scotoma.Core
 
             if (runtimeBasementDoorKey != null)
             {
-                runtimeBasementDoorKey.ResetInteractable();
+                runtimeBasementDoorKey.ResetInteractable(ResolveBasementKeySpawnPosition());
             }
 
             if (generatorStatusLedLight != null)
