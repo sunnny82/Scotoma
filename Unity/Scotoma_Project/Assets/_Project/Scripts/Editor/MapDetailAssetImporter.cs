@@ -15,7 +15,7 @@ namespace Scotoma.EditorScripts
             const string litter="Assets/ThirdParty/AssetsFactory/FreeStreetLitterSampler";
             const string decals="Assets/ThirdParty/Taproot/FreeSurfaceDecals5Pack";
             if(!UnityEditor.AssetDatabase.IsValidFolder(litter+"/Derived"))UnityEditor.AssetDatabase.CreateFolder(litter,"Derived");
-            var type=System.AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("UnityEditor.Rendering.Universal.ShaderGUI.LitShader")).First(t=>t!=null);var validator=(UnityEditor.ShaderGUI)System.Activator.CreateInstance(type,true);
+            var type=UnityEditor.TypeCache.GetTypesDerivedFrom<UnityEditor.ShaderGUI>().First(t=>t.FullName=="UnityEditor.Rendering.Universal.ShaderGUI.LitShader");var validator=(UnityEditor.ShaderGUI)System.Activator.CreateInstance(type,true);
             var readable=new System.Collections.Generic.HashSet<string>();
             UnityEngine.Texture2D Tex(string path,bool linear=false,bool normal=false,bool read=false){var ti=(UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(path);if(ti==null)throw new System.Exception("Missing texture "+path);ti.sRGBTexture=!linear;ti.textureType=normal?UnityEditor.TextureImporterType.NormalMap:UnityEditor.TextureImporterType.Default;ti.isReadable=read;ti.maxTextureSize=1024;ti.wrapMode=UnityEngine.TextureWrapMode.Clamp;ti.mipmapEnabled=true;ti.SaveAndReimport();if(read)readable.Add(path);return UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Texture2D>(path);}
             var inventory=new System.Collections.Generic.List<object>();

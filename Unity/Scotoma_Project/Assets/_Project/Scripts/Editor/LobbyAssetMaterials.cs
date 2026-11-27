@@ -127,7 +127,7 @@ namespace Scotoma.EditorScripts
 
         private static void Validate(Material material)
         {
-            var type = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("UnityEditor.Rendering.Universal.ShaderGUI.LitShader")).First(t => t != null);
+            var type = TypeCache.GetTypesDerivedFrom<ShaderGUI>().First(t => t.FullName == "UnityEditor.Rendering.Universal.ShaderGUI.LitShader");
             ((ShaderGUI)Activator.CreateInstance(type, true)).ValidateMaterial(material);
         }
 

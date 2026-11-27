@@ -375,7 +375,9 @@ namespace Scotoma.Core
 
         private void SyncStandaloneProgressIfNeeded(FacilityFloor floor)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_INCLUDE_TESTS
+#if !UNITY_INCLUDE_TESTS
+            if (!Debug.isDebugBuild) return;
+#endif
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null) return;
 
@@ -384,7 +386,6 @@ namespace Scotoma.Core
             {
                 ftm.SyncCurrentFloorFromDirectSceneLaunch(floor);
             }
-#endif
         }
 
         #region 2F Research Lab Setup (Plug-and-Play Auto Binding)
@@ -739,13 +740,11 @@ namespace Scotoma.Core
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (ScotomaInput.DebugResetPressedThisFrame() && !isRespawning)
             {
                 RestartCurrentFloorCheckpoint();
                 return;
             }
-#endif
 
             UpdateFirstEncounterTrigger();
             UpdateLedPulseTimers();

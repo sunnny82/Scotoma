@@ -114,14 +114,11 @@ namespace Scotoma.Player
                 !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
                 Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (ScotomaInput.DebugResetPressedThisFrame())
                 {
                     ResetDoors();
                 }
-                else
-#endif
-                if (ScotomaInput.InteractPressedThisFrame())
+                else if (ScotomaInput.InteractPressedThisFrame())
                 {
                     if (!(IsOpen && IsInsideCabin() && TryRequestDeparture()))
                     {

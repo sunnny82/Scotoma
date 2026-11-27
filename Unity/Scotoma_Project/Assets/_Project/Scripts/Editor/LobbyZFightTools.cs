@@ -43,7 +43,7 @@ namespace Scotoma.EditorScripts
                 throw new InvalidOperationException("Open the saved Entrance_Lobby in Edit mode.");
             if (GameObject.Find(markerName) != null) throw new InvalidOperationException("Surface repair already applied; preserve manual edits.");
             var sources = new List<Source>(); var groups = new Dictionary<(int, int, int), List<Face>>();
-            foreach (var renderer in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var renderer in UnityEngine.Object.FindObjectsByType<MeshRenderer>())
             {
                 if (!renderer.enabled || !renderer.gameObject.activeInHierarchy || renderer.sharedMaterials.Length != 1 || IsMoving(renderer.transform)) continue;
                 if (renderer.sharedMaterial == null || renderer.sharedMaterial.renderQueue > 2500 || renderer.transform.root.name == "Lobby_Explorer") continue;
@@ -183,7 +183,7 @@ namespace Scotoma.EditorScripts
             var marker = GameObject.Find("Lobby_Surface_Repair_Final");
             if (marker == null) throw new InvalidOperationException("Apply the main surface repair first.");
             var build = new ExpansionGeometry(marker.transform, Output); int count = 0;
-            foreach (var renderer in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var renderer in UnityEngine.Object.FindObjectsByType<MeshRenderer>())
             {
                 bool post = renderer.transform.root.name == "Lobby_Basement_Stairs" && renderer.name == "Stair_Railing_Post";
                 bool bridge = renderer.name == "Lift_To_Duct_Threshold";

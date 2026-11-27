@@ -115,7 +115,7 @@ namespace Scotoma.EditorScripts
                 throw new InvalidOperationException("Expected Entrance_Lobby in Edit mode.");
             if (GameObject.Find("Lobby_Electrical_Room") != null || AssetDatabase.LoadAssetAtPath<GameObject>(Shield) == null)
                 throw new InvalidOperationException("Prepare the shield first; the room is built once.");
-            var batches = UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
+            var batches = UnityEngine.Object.FindObjectsByType<MeshFilter>()
                 .Where(f => f.name.StartsWith("Lobby2_Architectural_Finish", StringComparison.Ordinal)).ToArray();
             if (batches.Any(f => f.sharedMesh.vertexCount % 24 != 0 || f.sharedMesh.subMeshCount != 1))
                 throw new InvalidOperationException("Unexpected lobby finishing batch structure.");
@@ -138,7 +138,7 @@ namespace Scotoma.EditorScripts
             baseboard.SetActive(false);
             Box("West_Baseboard_South", new Vector3(bb.center.x, bb.center.y, (bb.min.z + DoorMin) / 2), new Vector3(bb.size.x, bb.size.y, DoorMin - bb.min.z), bm, false);
             Box("West_Baseboard_North", new Vector3(bb.center.x, bb.center.y, (DoorMax + bb.max.z) / 2), new Vector3(bb.size.x, bb.size.y, bb.max.z - DoorMax), bm, false);
-            foreach (var wear in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var wear in UnityEngine.Object.FindObjectsByType<MeshRenderer>())
                 if (wear.name == "Wall_Wear" && wear.bounds.center.x < -10.8f && wear.bounds.min.z < DoorMax && wear.bounds.max.z > DoorMin)
                     wear.transform.position += Vector3.forward * 1.1f;
 

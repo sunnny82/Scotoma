@@ -176,7 +176,6 @@ namespace Scotoma.UI
         private bool lastOccludedState = false;
         private bool lastForcedStaggerState = false;
         private bool lastActiveBlinkState = false;
-        private int lastKeycardCount = -1;
         private string lastInteractPrompt = null;
         private const string GazeFocusStr = "경고: 정면 초점 응시 (기습 위험!)";
         private const string GazePeripheralStr = "억제 중: 주변 시야 (안구 피로도 누적)";

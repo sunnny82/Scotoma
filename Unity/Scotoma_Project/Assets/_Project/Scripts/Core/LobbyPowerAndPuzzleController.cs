@@ -365,13 +365,11 @@ namespace Scotoma.Core
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (ScotomaInput.DebugResetPressedThisFrame())
             {
                 ResetPuzzleState();
                 return;
             }
-#endif
 
             CheckBasementStairCollapseTrigger();
 

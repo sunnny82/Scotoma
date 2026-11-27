@@ -334,7 +334,8 @@ namespace Scotoma.Core
         /// </summary>
         public static bool DebugResetPressedThisFrame()
         {
-            if (IsRebinding) return false;
+            // 런타임 빌드의 개발 모드 여부를 기준으로 릴리즈 단축키를 확실히 차단한다.
+            if (!Debug.isDebugBuild || IsRebinding) return false;
             Keyboard kb = Keyboard.current;
             if (kb == null) return false;
             bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
