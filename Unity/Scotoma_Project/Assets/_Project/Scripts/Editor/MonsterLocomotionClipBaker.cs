@@ -17,7 +17,14 @@ namespace Scotoma.EditorScripts
         private static readonly string[] LoopNames = { "Idle", "Patrol", "Chase", "Search" };
 
         [MenuItem("Scotoma/Monster/Bake Patient207 In-Place Locomotion")]
-        public static void Bake()
+        public static void Bake() => BakeClips(LoopNames);
+
+        [MenuItem("Scotoma/Monster/Bake Patient207 Patrol Walk Only")]
+        public static void BakePatrolOnly() => BakeClips(new[] { "Patrol" });
+
+        private static string SourceClipName(string stateName) => stateName == "Patrol" ? "walk.001" : stateName;
+
+        private static void BakeClips(string[] clipNames)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Resources/Prefabs/ScotomaMonster.prefab");
             Animator animator = prefab != null ? prefab.GetComponentInChildren<Animator>(true) : null;
@@ -30,17 +37,17 @@ namespace Scotoma.EditorScripts
             if (string.IsNullOrEmpty(modelPath)) throw new InvalidOperationException("Patient207 FBX missing.");
             var sources = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().ToDictionary(c => c.name);
             var states = controller.layers[0].stateMachine.states.ToDictionary(s => s.state.name, s => s.state);
-            foreach (string state in LoopNames)
+            foreach (string state in clipNames)
             {
-                if (!sources.ContainsKey(state) || !states.ContainsKey(state))
+                if (!sources.ContainsKey(SourceClipName(state)) || !states.ContainsKey(state))
                     throw new InvalidOperationException("Missing source/state: " + state);
             }
             if (!AssetDatabase.IsValidFolder(OutputFolder)) AssetDatabase.CreateFolder(OutputParent, "InPlace");
 
             Vector3 upLocal = hips.parent.InverseTransformDirection(prefab.transform.up).normalized;
-            foreach (string name in LoopNames)
+            foreach (string name in clipNames)
             {
-                AnimationClip source = sources[name];
+                AnimationClip source = sources[SourceClipName(name)];
                 AnimationClip copy = UnityEngine.Object.Instantiate(source);
                 copy.name = name + "_InPlace";
                 CorrectHipTranslation(source, copy, hips.localPosition, upLocal);
@@ -67,10 +74,10 @@ namespace Scotoma.EditorScripts
                 AnimatorState state = states[name];
                 state.motion = saved;
                 // 기존 Speed 파라미터는 AI가 계산한 실제 이동 속도(m/s).
-                // 순찰은 표준 난이도 보행 템포, 추격은 원본 달리기 보폭의 약 4.33m/s를 기준으로 맞춘다.
+                // walk.001 접지 중 발의 후방 이동량 중앙값 1.235m/s를 반영한다. 추격 기준은 유지한다.
                 if (name == "Patrol" || name == "Chase")
                 {
-                    state.speed = 1.0f / (name == "Patrol" ? 2.30f : 4.33f);
+                    state.speed = 1.0f / (name == "Patrol" ? 1.25f : 4.33f);
                     state.speedParameter = "Speed";
                     state.speedParameterActive = true;
                 }
