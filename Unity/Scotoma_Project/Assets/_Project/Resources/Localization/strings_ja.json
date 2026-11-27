@@ -7,7 +7,6 @@
     { "key": "title.settings", "value": "環境設定" },
     { "key": "title.credits", "value": "クレジット" },
     { "key": "title.quit", "value": "ゲーム終了" },
-    { "key": "title.slot_prefix", "value": "セーブスロット" },
     { "key": "pause.title", "value": "一時停止" },
     { "key": "pause.resume", "value": "再開する  [ESC]" },
     { "key": "pause.options", "value": "環境設定  (画面 · アクセシビリティ · 音量 · 操作)" },

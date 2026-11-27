@@ -260,11 +260,11 @@ namespace Scotoma.Tests.PlayMode
             Assert.IsTrue(title.HasRuntimeContinueButton, "Continue button must appear when checkpoint exists");
             Assert.IsTrue(title.HasRuntimeCreditsButton, "Credits button must appear");
 
-            // MainNavigation uses VerticalLayoutGroup & explicit navigation chain
+            // MainNavigation uses VerticalLayoutGroup & explicit navigation chain (4 core tabs + Continue = 5)
             GameObject navObj = GameObject.Find("MainNavigation");
             Assert.IsNotNull(navObj.GetComponent<VerticalLayoutGroup>(), "MainNavigation must have VerticalLayoutGroup");
             Button[] navButtons = navObj.GetComponentsInChildren<Button>(false);
-            Assert.GreaterOrEqual(navButtons.Length, 5, "MainNavigation must have >= 5 active buttons with Continue + Credits");
+            Assert.AreEqual(5, navButtons.Length, "MainNavigation must have 5 active buttons with Continue (Credits is bottom-left)");
             Assert.AreEqual(Navigation.Mode.Explicit, navButtons[0].navigation.mode, "MainNavigation buttons must have explicit gamepad/keyboard navigation");
 
             // G3-05: Clicking NewGame while checkpoint exists must open overwrite confirm dialog, NOT delete checkpoint
@@ -473,28 +473,27 @@ namespace Scotoma.Tests.PlayMode
             ScotomaUserSettings.Language = ScotomaLanguage.Korean;
             Assert.AreEqual("일시정지", ScotomaLocalization.Get("pause.title"));
 
-            // 4. G4-08 Multi-slot save + Steam Cloud mirror + TitleMenu save slot button
+            // 4. G4-08 Single checkpoint save + Steam Cloud mirror + simplified TitleMenu (no save slot button)
             string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ScotomaPM_P1_" + System.Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(tempDir);
             try
             {
                 ScotomaSaveSystem.SetCustomDirectoryForTesting(tempDir);
-                ScotomaSaveSystem.ActiveSlotIndex = 1;
                 RunProgressState p = RunProgressState.CreateInitial();
                 p.CurrentFloor = FacilityFloor.ExperimentLab3F;
                 Assert.IsTrue(ScotomaSaveSystem.SaveCheckpoint(p, 95.0f, false, null));
-                Assert.IsTrue(steam.TryReadCloudFile(ScotomaSaveSystem.GetCheckpointFileNameForSlot(1), out string cloudJson));
-                Assert.IsTrue(cloudJson.Contains("\"SlotIndex\": 1") || cloudJson.Contains("\"SlotIndex\":1"));
+                Assert.IsTrue(steam.TryReadCloudFile(System.IO.Path.GetFileName(ScotomaSaveSystem.CheckpointFilePath), out string cloudJson));
+                Assert.IsTrue(cloudJson.Contains("\"SchemaVersion\": 2") || cloudJson.Contains("\"SchemaVersion\":2"));
 
                 yield return LoadSceneAndWaitFrames("Main", 4);
                 TitleMenuController title = Object.FindAnyObjectByType<TitleMenuController>();
                 Assert.IsNotNull(title);
-                Assert.IsTrue(title.HasRuntimeSaveSlotButton, "Title menu must expose runtime save slot selector button");
+                Assert.IsTrue(title.HasRuntimeContinueButton, "Title menu must show Continue when checkpoint exists");
+                Assert.IsTrue(title.HasRuntimeCreditsButton, "Title menu must expose bottom-left Credits button");
             }
             finally
             {
                 ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
-                ScotomaSaveSystem.ActiveSlotIndex = 0;
                 try { System.IO.Directory.Delete(tempDir, true); } catch { }
             }
         }
@@ -587,6 +586,120 @@ namespace Scotoma.Tests.PlayMode
                 ScotomaUserSettings.ResetToDefaults();
                 ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
                 try { System.IO.Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EmergencyStairwell_5LevelDoors_RooftopDescent_And_NoDuplicate1FKeyPickups_E2E()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm != null)
+            {
+                ftm.ResetFullRun();
+            }
+
+            // 1. 1F: 키카드·지하실 열쇠 각 1개만 존재 (이중 배치/이중 감지 방지) + 2차 정전 비상계단 문 4개(2F/3F/4F/RF)
+            yield return LoadSceneAndWaitFrames("Entrance_Lobby", 4);
+            ftm = FloorTransitionManager.Instance;
+            Assert.IsNotNull(ftm);
+            ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+
+            Keycard[] lobbyCards = Object.FindObjectsByType<Keycard>(FindObjectsInactive.Exclude);
+            int lobbyKeycardCount = 0;
+            int basementKeyCount = 0;
+            for (int i = 0; i < lobbyCards.Length; i++)
+            {
+                if (lobbyCards[i].Role == KeycardRole.Lobby1F_GateAndElevator2F) lobbyKeycardCount++;
+                else if (lobbyCards[i].Role == KeycardRole.Lobby1F_BasementDoorKey) basementKeyCount++;
+            }
+            Assert.AreEqual(1, lobbyKeycardCount, "1F 로비 보안 키카드는 정확히 1개여야 합니다.");
+            Assert.AreEqual(1, basementKeyCount, "지하 전기실 열쇠는 정확히 1개여야 합니다.");
+
+            AssertStairwellDoorTargets(FacilityFloor.Lobby1F, new[]
+            {
+                FacilityFloor.ResearchLab2F,
+                FacilityFloor.ExperimentLab3F,
+                FacilityFloor.PatientWard4F,
+                FacilityFloor.RooftopHelipad
+            });
+
+            // 2. 2F: 비상계단 문 4개(1F/3F/4F/RF)
+            yield return LoadSceneAndWaitFrames("Floor2_ResearchLab", 4);
+            AssertStairwellDoorTargets(FacilityFloor.ResearchLab2F, new[]
+            {
+                FacilityFloor.Lobby1F,
+                FacilityFloor.ExperimentLab3F,
+                FacilityFloor.PatientWard4F,
+                FacilityFloor.RooftopHelipad
+            });
+
+            // 3. 3F: 비상계단 문 4개(1F/2F/4F/RF)
+            yield return LoadSceneAndWaitFrames("Floor3_ExperimentLab", 4);
+            AssertStairwellDoorTargets(FacilityFloor.ExperimentLab3F, new[]
+            {
+                FacilityFloor.Lobby1F,
+                FacilityFloor.ResearchLab2F,
+                FacilityFloor.PatientWard4F,
+                FacilityFloor.RooftopHelipad
+            });
+
+            // 4. 4F: 비상계단 문 4개(1F/2F/3F/RF)
+            yield return LoadSceneAndWaitFrames("Floor4_PatientWard", 4);
+            AssertStairwellDoorTargets(FacilityFloor.PatientWard4F, new[]
+            {
+                FacilityFloor.Lobby1F,
+                FacilityFloor.ResearchLab2F,
+                FacilityFloor.ExperimentLab3F,
+                FacilityFloor.RooftopHelipad
+            });
+
+            // 5. 옥상: 4F 재하강 방화문 존재 및 2차 정전 시 즉시 상호작용 가능
+            yield return LoadSceneAndWaitFrames("Rooftop_Helipad", 4);
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.RooftopHelipad);
+            EmergencyStairFloorDoor[] roofDoors = Object.FindObjectsByType<EmergencyStairFloorDoor>(FindObjectsInactive.Exclude);
+            Assert.GreaterOrEqual(roofDoors.Length, 1, "Rooftop_Helipad must have descent EmergencyStairFloorDoor");
+            bool has4FDescent = false;
+            for (int i = 0; i < roofDoors.Length; i++)
+            {
+                if (roofDoors[i].TargetFloor == FacilityFloor.PatientWard4F)
+                {
+                    has4FDescent = true;
+                    Assert.IsFalse(roofDoors[i].RequiresRooftopKey, "옥상->4층 재하강은 열쇠 제한 없이 허용되어야 합니다.");
+                    Assert.IsTrue(roofDoors[i].CanInteract(), "옥상->4층 재하강 방화문이 활성화되어 있어야 합니다.");
+                    Assert.IsFalse(string.IsNullOrEmpty(roofDoors[i].GetInteractPrompt()));
+                }
+            }
+            Assert.IsTrue(has4FDescent, "Rooftop_Helipad must expose a PatientWard4F descent door");
+        }
+
+        private static void AssertStairwellDoorTargets(FacilityFloor currentFloor, FacilityFloor[] expectedTargets)
+        {
+            EmergencyStairFloorDoor[] doors = Object.FindObjectsByType<EmergencyStairFloorDoor>(FindObjectsInactive.Exclude);
+            Assert.AreEqual(expectedTargets.Length, doors.Length, $"{currentFloor} 비상계단은 정확히 {expectedTargets.Length}개 타 층 방화문을 가져야 합니다.");
+
+            HashSet<FacilityFloor> found = new HashSet<FacilityFloor>();
+            for (int i = 0; i < doors.Length; i++)
+            {
+                EmergencyStairFloorDoor d = doors[i];
+                Assert.AreNotEqual(currentFloor, d.TargetFloor, $"{currentFloor} 비상계단에 자기 층({currentFloor}) 이동 문이 중복되면 안 됩니다.");
+                Assert.IsTrue(found.Add(d.TargetFloor), $"{currentFloor} 비상계단에 중복 목적지 문({d.TargetFloor})이 있습니다.");
+                Assert.IsFalse(string.IsNullOrEmpty(d.GetInteractPrompt()), $"{currentFloor}->{d.TargetFloor} 방화문 프롬프트가 비어 있습니다.");
+
+                if (d.TargetFloor == FacilityFloor.RooftopHelipad)
+                {
+                    Assert.IsTrue(d.RequiresRooftopKey, "옥상 방화문은 옥상 열쇠가 필요해야 합니다.");
+                    Assert.IsFalse(d.CanInteract(), "옥상 열쇠 미소지 시 옥상 방화문은 잠겨 있어야 합니다.");
+                }
+                else
+                {
+                    Assert.IsFalse(d.RequiresRooftopKey, $"{d.TargetFloor} 방화문은 옥상 외 층이므로 열쇠 제한이 없어야 합니다.");
+                    Assert.IsTrue(d.CanInteract(), $"2차 정전 상태에서 {currentFloor}->{d.TargetFloor} 방화문은 자유 출입 가능해야 합니다.");
+                }
+            }
+
+            for (int i = 0; i < expectedTargets.Length; i++)
+            {
+                Assert.IsTrue(found.Contains(expectedTargets[i]), $"{currentFloor} 비상계단에 {expectedTargets[i]} 방화문이 누락되었습니다.");
             }
         }
     }

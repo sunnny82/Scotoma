@@ -450,18 +450,16 @@ namespace Scotoma.Core
                 }
             }
 
-            // 2. 비상계단 방화문 마커 자동 탐색
-            Transform stairMarker = FindFirstMarkerTransform("Stair_2F_Code", "Stair_Fire_Door", "Stair_Placeholder_Code", "Emergency_Stair_Door");
-            if (stairMarker != null)
+            // 2. 비상계단 입구 방화문 힌지 연결 (전 층 5단 비상계단 내부 방화문은 EmergencyStairFloorDoor가 직접 처리)
+            emergencyStairEntry = FindFirstMarkerTransform("Emergency_Fire_Door_Hinge");
+            if (emergencyStairEntry != null)
             {
-                stairPortalPosition = new Vector3(stairMarker.position.x, Mathf.Clamp(stairMarker.position.y, 1.1f, 1.5f), stairMarker.position.z);
-                stairLedLight = CreateDiegeticLed("Runtime_2F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.22f, 0.08f), Color.red);
-                hasStairPortal = true;
+                Quaternion currentRot = emergencyStairEntry.localRotation;
+                emergencyStairOpenRotation = Quaternion.Angle(currentRot, Quaternion.identity) > 10.0f
+                    ? currentRot
+                    : Quaternion.Euler(0.0f, -94.0f, 0.0f);
             }
-            else
-            {
-                hasStairPortal = false;
-            }
+            hasStairPortal = false;
 
             // 3. 3층행 보안 키카드 자동 바인딩 (씬에 수동 배치된 Keycard가 있으면 그대로 활용, 없으면 마커 위치에 런타임 스폰)
             if (!progress.HasFloor2To3FKeycard)
@@ -495,11 +493,11 @@ namespace Scotoma.Core
                 }
             }
 
-            // 4. 2층 진입 독백 (기획서 기준: 괴물 부재 긴장 구간, 진상·사각지대 단서 + 3F 키카드 탐색 유도)
+            // 4. 2층 진입 독백 (과도한 진행 지시 배제, 현장 분위기 중심)
             string entryLine = (viaStair || progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
-                ? "2차 정전 상태야... 비상계단을 따라 위층으로 계속 올라가야 해."
-                : "2층 연구원 업무실이다. 실험 기록에서 단서를 찾고 3층행 보안 키카드를 확보하자.";
-            QueueDelayedMonologue(entryLine, 0.45f, 5.0f);
+                ? "여기도 어둠뿐이네..."
+                : "여긴 연구원 구역인가... 아무도 없어.";
+            QueueDelayedMonologue(entryLine, 0.45f, 4.2f);
         }
 
         private void HandleNextAreaElevatorDeparted()
@@ -524,12 +522,16 @@ namespace Scotoma.Core
                     elevatorPortalPosition = floorNextAreaElevator.CallButton.position;
             }
 
-            Transform stairExit = FindFirstMarkerTransform("Upper_Emergency_Stair_Exit");
-            if (stairExit != null)
-                stairPortalPosition = stairExit.position;
+            // 비상계단 각 층 진입 문은 EmergencyStairFloorDoor(IInteractable)로 통합 제어한다.
+            hasStairPortal = false;
             emergencyStairEntry = FindFirstMarkerTransform("Emergency_Fire_Door_Hinge");
             if (emergencyStairEntry != null)
-                emergencyStairOpenRotation = emergencyStairEntry.localRotation;
+            {
+                Quaternion currentRot = emergencyStairEntry.localRotation;
+                emergencyStairOpenRotation = Quaternion.Angle(currentRot, Quaternion.identity) > 10.0f
+                    ? currentRot
+                    : Quaternion.Euler(0.0f, -94.0f, 0.0f);
+            }
         }
 
         #endregion
@@ -614,15 +616,15 @@ namespace Scotoma.Core
                 runtimeMonster.enabled = false;
                 waitingForFirstEncounter = true;
                 firstEncounterDelayTimer = 1.05f;
-                QueueDelayedMonologue("약물이 다리로 퍼졌어... 근육이 굳어서 점프할 수 없어. 우선 4층행 보안 키카드를 찾아 위로 올라가야 해.", 0.35f, 5.2f);
+                QueueDelayedMonologue("다리에 힘이... 안 들어가. 굳어가는 느낌이야.", 0.35f, 4.2f);
             }
             else if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
             {
-                QueueDelayedMonologue("2차 정전으로 3층 약물 준비실 보관함 잠금이 풀렸을 거야... 괴사 약물 주사기를 챙겨 4층으로 올라가자.", 0.4f, 5.2f);
+                QueueDelayedMonologue("여기도 정전이야... 숨소리만 울리네.", 0.4f, 4.2f);
             }
             else
             {
-                QueueDelayedMonologue("3층 임상 실험실이다. 괴물의 양옆 시야를 피해 이동해야 해.", 0.4f, 4.2f);
+                QueueDelayedMonologue("아직 저게 돌아다니고 있어...", 0.4f, 3.8f);
             }
         }
 
@@ -716,15 +718,14 @@ namespace Scotoma.Core
             // 상황별 진입 1줄 독백
             if (viaStair || progress.IsEmergencyStairwellUnlocked)
             {
-                int blindDeg = Mathf.RoundToInt(ScotomaUserSettings.CurrentDifficultyProfile.FrontBlindHalfAngle);
-                string line = progress.HasNecrosisSyringe
-                    ? $"2차 정전이라 어둡지만 [F] 손전등을 켜면 괴물 측면 시야에 더 멀리서 들켜. 정면 사각지대(±{blindDeg}°)에서 [E]로 주사해 처치하자!"
-                    : "격리실 괴물을 쓰러뜨려 옥상 열쇠를 얻어야 해. 먼저 간호 스테이션 카운터에서 괴사 약물 주사기부터 챙기자.";
-                QueueDelayedMonologue(line, 0.45f, 5.8f);
+                string line = progress.IsMonsterDefeated
+                    ? "조용해졌어..."
+                    : "어둠 속에서 숨소리가 들려...";
+                QueueDelayedMonologue(line, 0.45f, 4.2f);
             }
             else
             {
-                QueueDelayedMonologue("숨이 막히고 어지러워... 오래 달릴 수 없어. 간호기록실에서 1층 정문 관리자 마스터 패스를 찾아 내려가자.", 0.45f, 5.6f);
+                QueueDelayedMonologue("숨이... 가빠져. 오래 뛰긴 힘들겠어.", 0.45f, 4.2f);
             }
         }
 
@@ -867,7 +868,7 @@ namespace Scotoma.Core
                 runtimeMonster.enabled = true;
                 runtimeMonster.TriggerFirstEncounter();
                 PlayerViewmodelController.ActiveInstance?.PlayFirstEncounterCutscene(runtimeMonster.transform);
-                HUDController.Instance?.ShowMonologue("저 괴물... 눈이 양옆으로 벌어져 있어. 정면은 보지 못하는 건가?", 5.2f);
+                HUDController.Instance?.ShowMonologue("저건 뭐야... 눈이 양옆으로 벌어져 있어.", 4.4f);
             }
         }
 
@@ -915,11 +916,39 @@ namespace Scotoma.Core
         }
 
         /// <summary>
-        /// HUDController 중앙 조준점이 3F/4F 승강기 문 또는 비상계단 방화문을 정확히 조준 중인지 판정합니다.
+        /// HUDController 중앙 조준점이 2F/3F/4F 승강기 설비를 정확히 조준 중인지 판정합니다.
         /// </summary>
         public bool TryEvaluateLookTarget(Camera cam, out bool isAvailableToUse)
         {
             return EvaluateLookTargetInternal(cam, out isAvailableToUse) != FloorLookTarget.None;
+        }
+
+        /// <summary>
+        /// 현재 조준 중인 2F/3F/4F 층 설비(승강기 호출 버튼·객실 출발)의 0-GC 컨텍스트 프롬프트를 반환합니다.
+        /// </summary>
+        public bool TryGetActiveLookPrompt(Camera cam, out string prompt, out bool isAvailable)
+        {
+            FloorLookTarget target = EvaluateLookTargetInternal(cam, out isAvailable);
+            if (target == FloorLookTarget.ElevatorDoor)
+            {
+                if (floorNextAreaElevator != null && floorNextAreaElevator.IsOpen && floorNextAreaElevator.IsPlayerInsideCabin)
+                {
+                    prompt = isAvailable ? "[E] 승강기 출발" : "[E] 승강기 제어 패널 확인";
+                    return true;
+                }
+
+                FloorTransitionManager ftm = FloorTransitionManager.Instance;
+                bool powerOff = ftm != null && ftm.Progress.PowerState != FacilityPowerState.PowerRestored;
+                prompt = isAvailable
+                    ? "[E] 승강기 호출"
+                    : powerOff
+                        ? "[E] 승강기 (전원 차단)"
+                        : "[E] 승강기 호출 (보안 카드 필요)";
+                return true;
+            }
+
+            prompt = string.Empty;
+            return false;
         }
 
         private FloorLookTarget EvaluateLookTargetInternal(Camera cam, out bool isAvailableToUse)
@@ -985,9 +1014,9 @@ namespace Scotoma.Core
                 {
                     TriggerElevatorFeedback(false);
                     string msg = ftm.Progress.PowerState != FacilityPowerState.PowerRestored
-                        ? "전력이 끊겨 승강기가 작동하지 않아."
-                        : "3층 임상 실험실행 보안 키카드가 필요해. 연구원 업무실과 분석실을 찾아보자.";
-                    HUDController.Instance?.ShowMonologue(msg, 3.8f);
+                        ? "전기가 끊겨 움직이지 않아."
+                        : "이 카드로는 안 열려.";
+                    HUDController.Instance?.ShowMonologue(msg, 3.4f);
                 }
                 return;
             }
@@ -1002,9 +1031,9 @@ namespace Scotoma.Core
                 {
                     TriggerElevatorFeedback(false);
                     string msg = ftm.Progress.PowerState != FacilityPowerState.PowerRestored
-                        ? "전력이 끊겨 승강기가 작동하지 않아."
-                        : "4층 병동행 보안 키카드가 필요해. 관찰·통제실 쪽을 찾아보자.";
-                    HUDController.Instance?.ShowMonologue(msg, 3.8f);
+                        ? "전기가 끊겨 움직이지 않아."
+                        : "승강기가 잠겨 있어. 보안 카드가 필요해.";
+                    HUDController.Instance?.ShowMonologue(msg, 3.4f);
                 }
             }
             else if (activeFloor == FacilityFloor.PatientWard4F)
@@ -1012,7 +1041,7 @@ namespace Scotoma.Core
                 if (ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
                 {
                     TriggerElevatorFeedback(false);
-                    HUDController.Instance?.ShowMonologue("2차 정전으로 승강기가 완전히 멈췄어. 동쪽 비상계단을 이용해야 해.", 4.0f);
+                    HUDController.Instance?.ShowMonologue("승강기는 완전히 멈췄어.", 3.4f);
                     return;
                 }
 
@@ -1023,7 +1052,7 @@ namespace Scotoma.Core
                 else
                 {
                     TriggerElevatorFeedback(false);
-                    HUDController.Instance?.ShowMonologue("먼저 간호기록실에서 1층 정문 출입증을 확보해야 내려갈 수 있어.", 3.8f);
+                    HUDController.Instance?.ShowMonologue("아직 내려갈 수 없어.", 3.4f);
                 }
             }
         }
@@ -1033,47 +1062,7 @@ namespace Scotoma.Core
             if (!ftm.Progress.IsEmergencyStairwellUnlocked)
             {
                 TriggerStairFeedback(false);
-                HUDController.Instance?.ShowMonologue("비상계단 방화문이 전자 잠금으로 닫혀 있어.", 3.4f);
-                return;
-            }
-
-            if (activeFloor == FacilityFloor.ResearchLab2F)
-            {
-                TriggerStairFeedback(true);
-                FacilityFloor nextUp = ftm.HasSceneAvailable(FacilityFloor.ExperimentLab3F)
-                    ? FacilityFloor.ExperimentLab3F
-                    : FacilityFloor.PatientWard4F;
-                ftm.TryTravelByEmergencyStairwell(nextUp);
-                return;
-            }
-
-            if (activeFloor == FacilityFloor.ExperimentLab3F)
-            {
-                TriggerStairFeedback(true);
-                ftm.TryTravelByEmergencyStairwell(FacilityFloor.PatientWard4F);
-                return;
-            }
-
-            if (activeFloor == FacilityFloor.PatientWard4F)
-            {
-                if (ftm.Progress.HasRooftopEscapeKey)
-                {
-                    TriggerStairFeedback(true);
-                    PlayerViewmodelController.ActiveInstance?.PlayKeyUnlockAnimation(true);
-                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.RooftopHelipad);
-                }
-                else if (ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency && !ftm.Progress.HasNecrosisSyringe)
-                {
-                    // 2차 정전 중 3층 약물 준비실 주사기를 지나쳐 4층에 왔을 때 비상계단으로 3층 하행 허용
-                    TriggerStairFeedback(true);
-                    ftm.TryTravelByEmergencyStairwell(FacilityFloor.ExperimentLab3F);
-                }
-                else
-                {
-                    TriggerStairFeedback(false);
-                    ftm.RecordCheckedLockedRooftopDoor();
-                    HUDController.Instance?.ShowMonologue("옥상 헬기장 방화문이 잠겨 있어... 열쇠는 4층 격리실 괴물에게 있다. 괴사 주사기로 정면 사각지대를 노려 처치하자!", 5.5f);
-                }
+                HUDController.Instance?.ShowMonologue("방화문이 잠겨 있어.", 3.2f);
             }
         }
 
@@ -1165,15 +1154,15 @@ namespace Scotoma.Core
             RefreshPortalLedStates();
             if (card.Role == KeycardRole.Floor2_ToElevator3F)
             {
-                HUDController.Instance?.ShowMonologue("3층 임상 실험실행 보안 키카드를 얻었다! 엘리베이터로 돌아가 3층으로 올라가자.", 4.6f);
+                HUDController.Instance?.ShowMonologue("상층용 보안 카드야.", 3.6f);
             }
             else if (card.Role == KeycardRole.Floor3_ToElevator4F)
             {
-                HUDController.Instance?.ShowMonologue("4층 병동 승강기 키카드를 얻었다! 엘리베이터로 돌아가 4층으로 올라가자.", 4.6f);
+                HUDController.Instance?.ShowMonologue("병동 구역 카드야.", 3.6f);
             }
             else if (card.Role == KeycardRole.Floor4_MainEntrancePass)
             {
-                HUDController.Instance?.ShowMonologue("1층 정문 관리자 마스터 패스를 확보했다! 엘리베이터로 1층 로비에 내려가 정문 출입 패드에 태그하자.", 5.4f);
+                HUDController.Instance?.ShowMonologue("정문용 마스터 패스야... 이제 나갈 수 있을지도 몰라.", 4.2f);
             }
         }
 
@@ -1183,24 +1172,23 @@ namespace Scotoma.Core
             {
                 runtimeMonster.PlayerHasNecrosisSyringe = true;
             }
-            int blindDeg = Mathf.RoundToInt(ScotomaUserSettings.CurrentDifficultyProfile.FrontBlindHalfAngle);
-            HUDController.Instance?.ShowMonologue($"변이 세포 괴사 약물 주사기를 확보했다. 4층 격리실 괴물의 정면 사각지대(±{blindDeg}°)에서 [E] 키로 주입하자.", 5.2f);
+            HUDController.Instance?.ShowMonologue("차가운 약액이 차 있어... 쓸 곳이 있을 거야.", 4.0f);
         }
 
         private void HandlePlayerInjured()
         {
-            HUDController.Instance?.ShowMonologue("변이체에게 공격받아 부상을 입었어! 호흡이 가라앉기 전에 다시 붙잡히면 끝이야!", 4.8f);
+            HUDController.Instance?.ShowMonologue("윽...! 정신 차려야 해.", 3.6f);
         }
 
         private void HandleMonsterDefeated()
         {
-            HUDController.Instance?.ShowMonologue("괴물이 쓰러졌다! 바닥에 떨어진 옥상 열쇠를 챙겨 동쪽 비상계단으로 올라가자!", 5.2f);
+            HUDController.Instance?.ShowMonologue("쓰러졌어... 뭔가가 바닥에 떨어졌는데.", 4.2f);
         }
 
         private void HandleRooftopKeyCollected(Keycard key)
         {
             RefreshPortalLedStates();
-            HUDController.Instance?.ShowMonologue("옥상 헬기장 열쇠를 획득했다! 동쪽 비상계단 방화문으로 올라가 탈출하자!", 5.0f);
+            HUDController.Instance?.ShowMonologue("옥상 열쇠야.", 3.6f);
         }
 
         private void HandlePlayerCaught()
@@ -1253,15 +1241,13 @@ namespace Scotoma.Core
                 EndCaptureFraming();
             }
 
-            ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
-            int blindDeg = Mathf.RoundToInt(diff.FrontBlindHalfAngle);
             bool caughtByAudio = runtimeMonster != null && runtimeMonster.LastCatchWasAudio;
             bool caughtByProximity = runtimeMonster != null && runtimeMonster.LastCatchWasProximity;
             string causeOfDeath = caughtByAudio
-                ? "달리기 발소리가 변이체에게 포착되었습니다(악몽 난이도).\n근접 구간에서는 걷기나 웅크리기로 이동하세요."
+                ? "달리는 발소리가 변이체에게 들켰습니다.\n가까울 때는 걷거나 몸을 낮춰 이동하세요."
                 : caughtByProximity
-                    ? $"변이체와 너무 가까이 접촉({diff.ProximityContactRadius:F1}m 이내)하여 포착되었습니다.\n정면 사각지대 안에서도 적정 안전 거리를 유지하세요."
-                    : $"변이체의 좌우 측면 시야(±{blindDeg}°~{Mathf.RoundToInt(diff.RearBlindStartAngle)}°)에 노출되어 포착되었습니다.\n정면 중앙 사각지대(±{blindDeg}°)나 책상·엄폐물 뒤 웅크리기를 활용하세요.";
+                    ? "변이체와 너무 가까이 부딪혀 발각되었습니다.\n거리를 두고 움직이세요."
+                    : "변이체의 시야에 노출되었습니다.\n엄폐물과 사각지대를 활용해 피하세요.";
 
             PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
             if (overlay != null)
@@ -1323,7 +1309,7 @@ namespace Scotoma.Core
                 player.CanMove = Cursor.lockState == CursorLockMode.Locked;
             }
 
-            HUDController.Instance?.ShowMonologue("측면 시야를 피하고 괴물의 정면 사각지대(±20°)나 엄폐물을 활용하자.", 4.6f);
+            HUDController.Instance?.ShowMonologue("다시 정신이 들었어... 조심해야 해.", 3.6f);
             isRespawning = false;
             deathSequenceCoroutine = null;
         }
