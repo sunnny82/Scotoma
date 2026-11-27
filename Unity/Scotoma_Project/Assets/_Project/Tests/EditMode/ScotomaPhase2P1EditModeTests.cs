@@ -33,7 +33,6 @@ namespace Scotoma.Tests.EditMode
         public void TearDown()
         {
             ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
-            ScotomaSaveSystem.ActiveSlotIndex = 0;
             ScotomaCrashDiagnostics.SetCustomDirectoryForTesting(null);
             ScotomaUserSettings.Language = ScotomaLanguage.Korean;
             ScotomaUserSettings.CrashDiagnosticsEnabled = false;
@@ -141,32 +140,31 @@ namespace Scotoma.Tests.EditMode
         }
 
         [Test]
-        public void G4_08_SaveSystem_SchemaV1Upgrade_And_MultiSlotIsolation()
+        public void G4_08_SaveSystem_SchemaV1Upgrade_And_SingleCheckpointPersistence()
         {
-            // Multi-slot isolation (slot 0 vs slot 1)
+            // Single checkpoint save & overwrite
             RunProgressState p0 = RunProgressState.CreateInitial();
             p0.CurrentFloor = FacilityFloor.ResearchLab2F;
             p0.HasLobby1FKeycard = true;
 
+            Assert.IsTrue(ScotomaSaveSystem.SaveCheckpoint(p0, 120.0f, false, null));
+            Assert.IsTrue(ScotomaSaveSystem.HasValidCheckpoint());
+            Assert.IsTrue(ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData loaded0));
+            Assert.AreEqual(FacilityFloor.ResearchLab2F, loaded0.Progress.CurrentFloor);
+            Assert.AreEqual(ScotomaSaveSystem.CurrentSchemaVersion, loaded0.SchemaVersion);
+
             RunProgressState p1 = RunProgressState.CreateInitial();
             p1.CurrentFloor = FacilityFloor.PatientWard4F;
             p1.HasMainEntrancePass = true;
-
-            Assert.IsTrue(ScotomaSaveSystem.SaveCheckpointToSlot(0, p0, 120.0f, false, null));
-            Assert.IsTrue(ScotomaSaveSystem.SaveCheckpointToSlot(1, p1, 340.0f, true, null));
-
-            Assert.IsTrue(ScotomaSaveSystem.TryLoadCheckpointFromSlot(0, out CheckpointSaveData loaded0));
-            Assert.IsTrue(ScotomaSaveSystem.TryLoadCheckpointFromSlot(1, out CheckpointSaveData loaded1));
-            Assert.AreEqual(FacilityFloor.ResearchLab2F, loaded0.Progress.CurrentFloor);
+            Assert.IsTrue(ScotomaSaveSystem.SaveCheckpoint(p1, 340.0f, true, null));
+            Assert.IsTrue(ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData loaded1));
             Assert.AreEqual(FacilityFloor.PatientWard4F, loaded1.Progress.CurrentFloor);
-            Assert.AreEqual(ScotomaSaveSystem.CurrentSchemaVersion, loaded0.SchemaVersion);
-            Assert.IsFalse(ScotomaSaveSystem.HasValidCheckpoint(2));
 
             // Direct v1 -> v2 schema upgrader cleans deprecated duplicate clue IDs
             CheckpointSaveData legacyV1 = new CheckpointSaveData
             {
                 SchemaVersion = 1,
-                SlotIndex = 0,
+                SlotIndex = 2,
                 RunElapsedSeconds = float.NaN,
                 Progress = p0,
                 CollectedClues = new List<ClueDocumentData>
@@ -176,10 +174,10 @@ namespace Scotoma.Tests.EditMode
                 },
                 CollectedFragments = null
             };
-            bool upgraded = ScotomaSaveSystem.UpgradeCheckpointSchemaIfNeeded(legacyV1, 2);
+            bool upgraded = ScotomaSaveSystem.UpgradeCheckpointSchemaIfNeeded(legacyV1);
             Assert.IsTrue(upgraded, "v1 data must upgrade to v2");
             Assert.AreEqual(2, legacyV1.SchemaVersion);
-            Assert.AreEqual(2, legacyV1.SlotIndex);
+            Assert.AreEqual(0, legacyV1.SlotIndex);
             Assert.AreEqual(0.0f, legacyV1.RunElapsedSeconds);
             Assert.IsNotNull(legacyV1.CollectedFragments);
             Assert.AreEqual(1, legacyV1.CollectedClues.Count, "Deprecated duplicate clue ID must be pruned during v1->v2 upgrade");

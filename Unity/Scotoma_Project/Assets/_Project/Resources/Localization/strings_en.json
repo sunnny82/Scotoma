@@ -7,7 +7,6 @@
     { "key": "title.settings", "value": "Settings" },
     { "key": "title.credits", "value": "Credits" },
     { "key": "title.quit", "value": "Quit Game" },
-    { "key": "title.slot_prefix", "value": "Save Slot" },
     { "key": "pause.title", "value": "Paused" },
     { "key": "pause.resume", "value": "Resume  [ESC]" },
     { "key": "pause.options", "value": "Settings  (Display · Accessibility · Audio · Controls)" },

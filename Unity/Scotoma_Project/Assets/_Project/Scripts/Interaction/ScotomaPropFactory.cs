@@ -97,8 +97,9 @@ namespace Scotoma.Interaction
             root.transform.rotation = Quaternion.Euler(0.0f, 18.0f, 0.0f);
 
             BoxCollider pickCol = root.AddComponent<BoxCollider>();
+            pickCol.isTrigger = true;
             pickCol.center = new Vector3(0.0f, 0.025f, 0.0f);
-            pickCol.size = new Vector3(0.22f, 0.07f, 0.16f);
+            pickCol.size = new Vector3(0.24f, 0.09f, 0.18f);
 
             Color stripeColor;
             int tierBars;
@@ -156,8 +157,9 @@ namespace Scotoma.Interaction
             root.transform.rotation = Quaternion.Euler(0.0f, -26.0f, 0.0f);
 
             BoxCollider pickCol = root.AddComponent<BoxCollider>();
+            pickCol.isTrigger = true;
             pickCol.center = new Vector3(0.0f, 0.03f, 0.0f);
-            pickCol.size = new Vector3(0.22f, 0.09f, 0.16f);
+            pickCol.size = new Vector3(0.24f, 0.10f, 0.18f);
 
             Color metalBase = isBrassRooftopKey ? new Color(0.68f, 0.56f, 0.28f) : new Color(0.56f, 0.59f, 0.61f);
             Color tagBase = isBrassRooftopKey ? new Color(0.72f, 0.52f, 0.16f) : new Color(0.56f, 0.18f, 0.14f);
@@ -197,13 +199,15 @@ namespace Scotoma.Interaction
             root.transform.rotation = Quaternion.Euler(0.0f, 32.0f, 0.0f);
 
             BoxCollider pickCol = root.AddComponent<BoxCollider>();
+            pickCol.isTrigger = true;
             pickCol.center = new Vector3(0.0f, 0.03f, 0.0f);
-            pickCol.size = new Vector3(0.26f, 0.10f, 0.12f);
+            pickCol.size = new Vector3(0.26f, 0.10f, 0.14f);
 
             if (existingSceneSyringe != null)
             {
-                // 3F에 배치된 실제 3D Syringe.prefab 인스턴스를 픽업 루트 하위로 깔끔하게 편입
+                // 3F에 배치된 실제 3D Syringe.prefab 인스턴스를 픽업 루트 하위로 편입하고 실물 Bounds에 콜라이더를 정합
                 existingSceneSyringe.transform.SetParent(root.transform, true);
+                FitBoxColliderToVisualBounds(root.transform, pickCol, new Vector3(0.22f, 0.10f, 0.14f));
             }
             else
             {
@@ -228,6 +232,38 @@ namespace Scotoma.Interaction
 
             subtleGlintLight = AddSubtleGlintLight(root.transform, new Color(0.55f, 0.92f, 0.68f), 0.45f, 0.85f);
             return root;
+        }
+
+        private static void FitBoxColliderToVisualBounds(Transform root, BoxCollider col, Vector3 minSize)
+        {
+            if (root == null || col == null) return;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(false);
+            bool hasBounds = false;
+            Bounds worldBounds = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || !renderers[i].enabled) continue;
+                if (!hasBounds)
+                {
+                    worldBounds = renderers[i].bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    worldBounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+            if (!hasBounds) return;
+
+            Vector3 localCenter = root.InverseTransformPoint(worldBounds.center);
+            Vector3 worldSize = worldBounds.size;
+            Vector3 lossy = root.lossyScale;
+            Vector3 localSize = new Vector3(
+                Mathf.Max(minSize.x, worldSize.x / Mathf.Max(0.001f, Mathf.Abs(lossy.x)) + 0.06f),
+                Mathf.Max(minSize.y, worldSize.y / Mathf.Max(0.001f, Mathf.Abs(lossy.y)) + 0.06f),
+                Mathf.Max(minSize.z, worldSize.z / Mathf.Max(0.001f, Mathf.Abs(lossy.z)) + 0.06f));
+            col.center = localCenter;
+            col.size = localSize;
         }
 
         /// <summary>

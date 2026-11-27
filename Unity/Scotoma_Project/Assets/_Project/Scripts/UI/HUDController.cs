@@ -692,20 +692,7 @@ namespace Scotoma.UI
             bool available = false;
             if (allowPrompt)
             {
-                if (playerInteractor != null && playerInteractor.CurrentTarget != null)
-                {
-                    IInteractable target = playerInteractor.CurrentTarget;
-                    prompt = target.GetInteractPrompt();
-                    available = target.CanInteract();
-                }
-                else
-                {
-                    Camera cam = ResolveCachedCamera();
-                    if (LobbyPowerAndPuzzleController.Instance != null && cam != null)
-                    {
-                        LobbyPowerAndPuzzleController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available);
-                    }
-                }
+                ResolveActiveInteractionCue(out _, out prompt, out available);
             }
 
             bool hasPrompt = !string.IsNullOrEmpty(prompt);
@@ -1452,38 +1439,50 @@ namespace Scotoma.UI
 
         private ReticleState EvaluateCurrentReticleState()
         {
-            // 1. PlayerInteractor의 Raycast 기반 IInteractable 감지 확인 (Keycard, MonsterAI 정면 주사, BlastHatch 등)
+            ResolveActiveInteractionCue(out ReticleState state, out _, out _);
+            return state;
+        }
+
+        /// <summary>
+        /// 조준점 상태와 1줄 컨텍스트 프롬프트를 단일 경로로 판정하여 색상·문구 불일치와 프롬프트 누락을 차단합니다.
+        /// </summary>
+        private void ResolveActiveInteractionCue(out ReticleState state, out string prompt, out bool available)
+        {
+            state = ReticleState.Idle;
+            prompt = string.Empty;
+            available = false;
+
+            // 1. PlayerInteractor의 Raycast 기반 IInteractable (Keycard, ClueDocument, 주사기, 괴물, 비상계단 문, 옥상 헬기)
             if (playerInteractor != null && playerInteractor.CurrentTarget != null)
             {
-                return playerInteractor.CurrentTarget.CanInteract()
-                    ? ReticleState.InteractableAvailable
-                    : ReticleState.InteractableLocked;
+                IInteractable target = playerInteractor.CurrentTarget;
+                prompt = target.GetInteractPrompt();
+                available = target.CanInteract();
+                if (!available && string.IsNullOrEmpty(prompt))
+                {
+                    return;
+                }
+                state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
+                return;
             }
 
-            // 2. 로비 및 지하 발전기실 설비(발전기, 직원 게이트 리더기, 엘리베이터 호출 버튼, 사다리, 천장 환풍구) 조준 확인
+            // 2. 로비 및 지하 발전기실 설비 (지하실 철문, 주분전반, 발전기, 게이트, 승강기, 정문, 사다리, 환풍구)
             Camera cam = ResolveCachedCamera();
-            if (LobbyPowerAndPuzzleController.Instance != null && cam != null)
+            if (cam == null) return;
+
+            if (LobbyPowerAndPuzzleController.Instance != null &&
+                LobbyPowerAndPuzzleController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available))
             {
-                if (LobbyPowerAndPuzzleController.Instance.TryEvaluateLookTarget(cam, out bool isAvailable))
-                {
-                    return isAvailable
-                        ? ReticleState.InteractableAvailable
-                        : ReticleState.InteractableLocked;
-                }
+                state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
+                return;
             }
 
-            // 3. 3층 실험실 및 4층 병동 설비(승강기 문, 비상계단 방화문) 조준 확인
-            if (FloorScenarioController.Instance != null && cam != null)
+            // 3. 2F~4F 승강기 호출 버튼 및 객실 출발 등 층 설비 조준 확인
+            if (FloorScenarioController.Instance != null &&
+                FloorScenarioController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available))
             {
-                if (FloorScenarioController.Instance.TryEvaluateLookTarget(cam, out bool floorAvailable))
-                {
-                    return floorAvailable
-                        ? ReticleState.InteractableAvailable
-                        : ReticleState.InteractableLocked;
-                }
+                state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
             }
-
-            return ReticleState.Idle;
         }
 
         /// <summary>
