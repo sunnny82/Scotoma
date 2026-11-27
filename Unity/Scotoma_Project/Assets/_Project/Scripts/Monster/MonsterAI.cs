@@ -123,6 +123,7 @@ namespace Scotoma.Monster
         private readonly RaycastHit[] fallbackLosHits = new RaycastHit[12];
         private int activeNavNodeIndex = 0;
         private Vector3 lastNavGoalPosition;
+        private MonsterState lastNavigationPlanState;
         private float repathTimer = 0.0f;
         private Vector3 stuckCheckAnchorPos;
         private float stuckCheckTimer = 0.0f;
@@ -340,6 +341,8 @@ namespace Scotoma.Monster
             {
                 monsterAnimator = GetComponentInChildren<Animator>(true);
             }
+            // 화면 밖에서는 뼈 Transform 업데이트만 생략하고 Animator 상태 진행은 유지한다.
+            if (monsterAnimator != null) monsterAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             if (spatialVoiceSource == null)
             {
                 spatialVoiceSource = GetComponent<AudioSource>();
@@ -483,6 +486,8 @@ namespace Scotoma.Monster
                 !monsterAnimator.runtimeAnimatorController || !monsterAnimator.HasState(0, CaptureStateHash))
                 return 0f;
 
+            // 포획 카메라는 머리뼈 위치를 읽으므로 화면 밖에서 시작해도 즉시 전체 자세를 평가한다.
+            monsterAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             monsterAnimator.Play(CaptureStateHash, 0, 0f);
             monsterAnimator.Update(0f);
             return monsterAnimator.GetCurrentAnimatorStateInfo(0).length;
@@ -974,6 +979,12 @@ namespace Scotoma.Monster
             return true;
         }
 
+        private static bool ShouldRecalculateNavigation(float timeRemaining, float goalShiftSquared,
+            MonsterState plannedState, MonsterState activeState)
+        {
+            return timeRemaining <= 0f || goalShiftSquared > 0.36f || plannedState != activeState;
+        }
+
         private Vector3 GetNavigationTarget(Vector3 currentPos, Vector3 desiredGoal)
         {
             // 1. 런타임 물리 샘플링 A* 내비게이션 그리드 경로 탐색 (U자형 장애물·문틀·코너 우회)
@@ -1011,18 +1022,17 @@ namespace Scotoma.Monster
                 }
 
                 float goalShiftSq = (desiredGoal - lastNavGoalPosition).sqrMagnitude;
-                bool needsRepath = activeNavPath.Count == 0 ||
-                                   activeNavNodeIndex >= activeNavPath.Count ||
-                                   repathTimer <= 0.0f ||
-                                   goalShiftSq > 0.36f;
-
-                if (needsRepath)
+                // 실패한 경로의 빈 목록 때문에 매 프레임 A*를 재호출하던 문제를 방지한다.
+                // 목적지/상태가 바뀌거나 끼임 감지로 타이머가 초기화되면 즉시 재탐색한다.
+                if (ShouldRecalculateNavigation(repathTimer, goalShiftSq, lastNavigationPlanState, currentState))
                 {
+                    lastNavGoalPosition = desiredGoal;
+                    lastNavigationPlanState = currentState;
+                    activeNavNodeIndex = 0;
                     if (navGrid.ComputePath(currentPos, desiredGoal, activeNavPath))
                     {
-                        activeNavNodeIndex = 0;
-                        lastNavGoalPosition = desiredGoal;
-                        repathTimer = currentState == MonsterState.Chasing ? 0.22f : 0.60f;
+                        // 고정 순찰 목적지는 오래 재사용한다. 추격 반응성과 끼임 감지는 기존 그대로.
+                        repathTimer = currentState == MonsterState.Chasing ? 0.22f : 1.50f;
                     }
                     else
                     {
@@ -1177,6 +1187,7 @@ namespace Scotoma.Monster
 
             if (monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null)
             {
+                monsterAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 monsterAnimator.ResetTrigger(AnimFirstEncounterHash);
                 monsterAnimator.ResetTrigger(AnimSyringeHitHash);
                 monsterAnimator.ResetTrigger(AnimDeathHash);

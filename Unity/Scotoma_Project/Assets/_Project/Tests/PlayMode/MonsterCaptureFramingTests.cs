@@ -99,6 +99,9 @@ namespace Scotoma.Tests.PlayMode
                 MonsterAI monster = scenario.ActiveMonster;
                 Assert.IsNotNull(monster);
                 monster.gameObject.SetActive(true);
+                Animator animator = monster.GetComponentInChildren<Animator>(true);
+                Assert.IsNotNull(animator);
+                Assert.AreEqual(AnimatorCullingMode.CullUpdateTransforms, animator.cullingMode);
                 const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
                 // 실제 포획 이벤트 전의 첫 조우 대기 상태만 해제한다.
                 typeof(FloorScenarioController).GetField("waitingForFirstEncounter", flags).SetValue(scenario, false);
@@ -109,6 +112,7 @@ namespace Scotoma.Tests.PlayMode
                 bool flashlightBefore = flashlight != null && flashlight.IsOn;
                 typeof(FloorScenarioController).GetMethod("HandlePlayerCaught", flags).Invoke(scenario, null);
                 Assert.IsTrue(scenario.IsCaptureFramingActive);
+                Assert.AreEqual(AnimatorCullingMode.AlwaysAnimate, animator.cullingMode);
                 Assert.IsFalse(player.enabled);
                 Assert.IsFalse(player.CanMove);
                 float end = Time.realtimeSinceStartup + 8f;
