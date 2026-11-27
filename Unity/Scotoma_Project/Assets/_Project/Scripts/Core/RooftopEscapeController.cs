@@ -14,7 +14,7 @@ namespace Scotoma.Core
     /// 옥상 헬기장(Rooftop_Helipad.unity) 최종 탈출 시퀀스, 구조 헬기 로터·서치라이트·항공 장애등 연출 및
     /// 헬기 탑승 이륙 엔딩(G1-01)을 제어하는 전용 시나리오 컨트롤러입니다.
     /// </summary>
-    public sealed class RooftopEscapeController : MonoBehaviour, IInteractable
+    public sealed class RooftopEscapeController : MonoBehaviour, IInteractable, ILockedInteractableFeedback
     {
         private static RooftopEscapeController instance;
         public static RooftopEscapeController Instance => instance;
@@ -53,9 +53,9 @@ namespace Scotoma.Core
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm != null && !ftm.Progress.HasRooftopEscapeKey)
             {
-                return "옥상 탈출 열쇠가 필요합니다 (4F 격리실 변이체 처치)";
+                return "옥상 탈출 열쇠가 필요합니다";
             }
-            return "[E] 구조 헬기 탑승 — 연구소 탈출";
+            return "[E] 구조 헬기 탑승";
         }
 
         public bool CanInteract()
@@ -72,9 +72,7 @@ namespace Scotoma.Core
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm != null && !ftm.Progress.HasRooftopEscapeKey)
             {
-                ftm.RecordCheckedLockedRooftopDoor();
-                ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalDenied, 0.85f);
-                HUDController.Instance?.ShowMonologue("헬기 탑승 게이트가 잠겨 있어... 4층 격리실 괴물에게서 옥상 열쇠를 회수해야 해.", 4.5f);
+                OnLockedInteractAttempt();
                 return;
             }
 
@@ -83,6 +81,13 @@ namespace Scotoma.Core
                 StopCoroutine(escapeCoroutine);
             }
             escapeCoroutine = StartCoroutine(PlayHelicopterEscapeFinaleRoutine());
+        }
+
+        public void OnLockedInteractAttempt()
+        {
+            FloorTransitionManager.Instance?.RecordCheckedLockedRooftopDoor();
+            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalDenied, 0.85f);
+            HUDController.Instance?.ShowMonologue("잠겨 있어. 열쇠가 없으면 못 타.", 3.6f);
         }
 
         public void ResetInteractable()
@@ -221,8 +226,8 @@ namespace Scotoma.Core
             }
 
             HUDController.Instance?.ShowMonologue(
-                "옥상 헬기장이다! 비상 구조 헬기가 착륙 패드에서 대기하고 있어... 서둘러 탑승하자!",
-                6.0f);
+                "바깥 바람이야... 저기 헬기가 있어!",
+                4.2f);
         }
 
         private void Update()
@@ -265,7 +270,7 @@ namespace Scotoma.Core
         {
             isEscapeSequenceRunning = true;
             HUDController.Instance?.ClearMonologue();
-            HUDController.Instance?.ShowMonologue("구조 헬기에 탑승했다... 드디어 이 지옥 같은 연구소에서 벗어나는 거야!", 4.2f);
+            HUDController.Instance?.ShowMonologue("드디어... 빠져나간다.", 3.6f);
 
             if (player != null)
             {
