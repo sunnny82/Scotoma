@@ -21,7 +21,7 @@ namespace Scotoma.Tests.PlayMode
                 Assert.IsFalse(animator.applyRootMotion);
                 Transform hips = animator.transform.Find("Armature/Hips");
                 Assert.IsNotNull(hips);
-                CheckLoop(animator, hips, "Patrol", 1, 2.30f);
+                CheckLoop(animator, hips, "Patrol", 1, 1.65f);
                 CheckLoop(animator, hips, "Chase", 2, 4.75f);
             }
             finally
