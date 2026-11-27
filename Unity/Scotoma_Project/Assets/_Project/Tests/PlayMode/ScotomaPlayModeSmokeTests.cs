@@ -22,11 +22,21 @@ namespace Scotoma.Tests.PlayMode
         [SetUp]
         public void ResetPersistentSingletonsBeforeEachTest()
         {
+            // Never allow an automated run to reset the player's real checkpoint.
+            string testSave = System.IO.Path.Combine(Application.temporaryCachePath,
+                "ScotomaSmokeTest_" + System.Guid.NewGuid().ToString("N"));
+            ScotomaSaveSystem.SetCustomDirectoryForTesting(testSave);
             PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
             FloorTransitionManager.Instance?.ResetFullRun();
             FloorSceneMarkerRegistry.ResetFallbackCounter();
+        }
+
+        [TearDown]
+        public void RestoreSaveDirectoryAfterTest()
+        {
+            ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
         }
 
         private static IEnumerator LoadSceneAndWaitFrames(string sceneName, int frames = 3)
