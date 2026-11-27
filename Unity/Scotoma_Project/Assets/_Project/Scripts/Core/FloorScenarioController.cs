@@ -66,6 +66,14 @@ namespace Scotoma.Core
         private bool isRespawning = false;
         private Coroutine delayedMonologueCoroutine;
         private Coroutine deathSequenceCoroutine;
+        private MonsterCaptureFraming captureFraming;
+        private float captureFramingStartedAt;
+        private bool captureControllerWasEnabled;
+        private PlayerFlashlightController captureFlashlight;
+        private bool captureFlashlightWasOn;
+        private Light captureFaceLight;
+
+        public bool IsCaptureFramingActive => captureFraming != null;
 
         private readonly List<Material> runtimeMaterials = new List<Material>(8);
         private readonly List<GameObject> runtimeObjects = new List<GameObject>(16);
@@ -139,6 +147,7 @@ namespace Scotoma.Core
 
         private void OnDestroy()
         {
+            EndCaptureFraming();
             if (delayedMonologueCoroutine != null)
             {
                 StopCoroutine(delayedMonologueCoroutine);
@@ -751,6 +760,56 @@ namespace Scotoma.Core
             }
         }
 
+        private void LateUpdate()
+        {
+            if (captureFraming == null) return;
+            captureFraming.Apply(Time.time - captureFramingStartedAt);
+        }
+
+        private void BeginCaptureFraming(float duration)
+        {
+            if (playerCamera == null || runtimeMonster == null || captureFraming != null) return;
+            captureControllerWasEnabled = player != null && player.enabled;
+            if (captureControllerWasEnabled) player.enabled = false;
+
+            captureFraming = new MonsterCaptureFraming(playerCamera, runtimeMonster.transform,
+                duration, ScotomaUserSettings.ReduceMotionSickness);
+            captureFramingStartedAt = Time.time;
+            // 가까이에서 기본 손전등이 얼굴을 과노출시키지 않도록 연출 전용 약한 광원으로 바꾼다.
+            captureFlashlight = player != null ? player.GetComponent<PlayerFlashlightController>() : null;
+            captureFlashlightWasOn = captureFlashlight != null && captureFlashlight.IsOn;
+            if (captureFlashlight != null) captureFlashlight.SetFlashlightOn(false, false);
+            var lightObject = new GameObject("Runtime_CaptureFaceLight");
+            lightObject.transform.SetParent(playerCamera.transform, false);
+            captureFaceLight = lightObject.AddComponent<Light>();
+            captureFaceLight.type = LightType.Spot;
+            captureFaceLight.range = 1.4f;
+            captureFaceLight.spotAngle = 78f;
+            captureFaceLight.innerSpotAngle = 44f;
+            captureFaceLight.color = new Color(0.86f, 0.91f, 0.97f);
+            captureFaceLight.intensity = 1.4f;
+            captureFaceLight.shadows = LightShadows.None;
+            captureFraming.Apply(0f);
+        }
+
+        private void EndCaptureFraming()
+        {
+            if (captureFraming == null) return;
+            captureFraming.Restore();
+            captureFraming = null;
+            if (captureFaceLight != null)
+            {
+                captureFaceLight.enabled = false;
+                Destroy(captureFaceLight.gameObject);
+                captureFaceLight = null;
+            }
+            if (captureFlashlight != null)
+                captureFlashlight.SetFlashlightOn(captureFlashlightWasOn, false);
+            captureFlashlight = null;
+            if (captureControllerWasEnabled && player != null) player.enabled = true;
+            captureControllerWasEnabled = false;
+        }
+
         public void RestartCurrentFloorCheckpoint()
         {
             if (player == null || isRespawning) return;
@@ -1164,7 +1223,6 @@ namespace Scotoma.Core
             if (player != null)
             {
                 player.CanMove = false;
-                player.TriggerFirstEncounterZoom(0.75f);
             }
 
             HUDController.Instance?.ClearMonologue();
@@ -1172,30 +1230,17 @@ namespace Scotoma.Core
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.76f, 0.84f);
 
             float duration = runtimeMonster != null ? runtimeMonster.BeginCapture() : 0f;
-            Transform view = playerCamera != null ? playerCamera.transform : null;
-            Vector3 savedPosition = view != null ? view.localPosition : Vector3.zero;
-            Quaternion savedRotation = view != null ? view.localRotation : Quaternion.identity;
-            bool resumeController = player != null && player.enabled;
-            if (resumeController) player.enabled = false;
             try
             {
                 const float fadeSeconds = 0.42f;
-                if (view != null && duration > fadeSeconds)
+                if (playerCamera != null && runtimeMonster != null && duration > fadeSeconds)
                 {
-                    Vector3 eyeStart = view.position;
-                    Quaternion rotationStart = view.rotation;
-                    Transform monster = runtimeMonster.transform;
-                    Vector3 face = monster.position + Vector3.up * 1.78f;
-                    Vector3 nearFace = face + monster.forward * 0.24f;
-                    for (float elapsed = 0f; elapsed < duration - fadeSeconds; elapsed += Time.deltaTime)
-                    {
-                        float pull = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(duration * 0.65f, duration - fadeSeconds, elapsed));
-                        view.position = Vector3.Lerp(eyeStart, nearFace, pull);
-                        Vector3 toFace = face - view.position;
-                        if (toFace.sqrMagnitude > 0.0001f)
-                            view.rotation = Quaternion.Slerp(rotationStart, Quaternion.LookRotation(toFace), Mathf.Clamp01(elapsed / 0.22f));
+                    BeginCaptureFraming(duration);
+                    // 카메라 이동은 LateUpdate에서 머리 애니메이션 평가 후 처리하고,
+                    // 암전이 진행되는 동안에도 얼굴 정면 구도를 유지한다.
+                    float visibleSeconds = duration - fadeSeconds;
+                    for (float elapsed = 0f; elapsed < visibleSeconds; elapsed += Time.deltaTime)
                         yield return null;
-                    }
                 }
                 FloorTransitionManager ftm = FloorTransitionManager.Instance;
                 if (ftm != null)
@@ -1205,8 +1250,7 @@ namespace Scotoma.Core
             }
             finally
             {
-                if (view != null) view.SetLocalPositionAndRotation(savedPosition, savedRotation);
-                if (resumeController && player != null) player.enabled = true;
+                EndCaptureFraming();
             }
 
             ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;

@@ -681,6 +681,7 @@ namespace Scotoma.UI
             if (runtimeContextPromptText == null || runtimeContextPromptGroup == null) return;
 
             bool allowPrompt = ScotomaUserSettings.ShowContextPrompts &&
+                               !(FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsCaptureFramingActive) &&
                                Cursor.lockState == CursorLockMode.Locked &&
                                !DocumentReaderUI.IsReading &&
                                !PauseAndOptionsUI.IsOpen &&
@@ -1352,6 +1353,7 @@ namespace Scotoma.UI
             UpdateReticleScreenScaleIfNeeded();
 
             bool showReticle = Cursor.lockState == CursorLockMode.Locked &&
+                               !(FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsCaptureFramingActive) &&
                                !DocumentReaderUI.IsReading &&
                                !PauseAndOptionsUI.IsOpen &&
                                !BreakerPuzzleUI.IsOpen &&
