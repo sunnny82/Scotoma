@@ -273,11 +273,22 @@ namespace Scotoma.Player
             return true;
         }
 
-        private Vector3 GetHatchWorldCenter()
+        public Vector3 GetHatchWorldCenter()
         {
             if (hiddenReturnHatch == null)
             {
                 return new Vector3(-7.6f, 5.04f, 6.95f);
+            }
+
+            Renderer[] rends = hiddenReturnHatch.GetComponentsInChildren<Renderer>(false);
+            if (rends != null && rends.Length > 0)
+            {
+                Bounds combined = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++)
+                {
+                    if (rends[i] != null) combined.Encapsulate(rends[i].bounds);
+                }
+                return combined.center;
             }
 
             if (hiddenReturnHatch.childCount > 0)

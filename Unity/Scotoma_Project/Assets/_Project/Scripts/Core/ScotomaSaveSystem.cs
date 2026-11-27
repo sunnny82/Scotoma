@@ -49,15 +49,13 @@ namespace Scotoma.Core
     }
 
     /// <summary>
-    /// Application.persistentDataPath 기반 원자적 JSON 체크포인트 세이브/로드(멀티 슬롯 0~2, 스키마 v1→v2 자동 업그레이더) 및
+    /// Application.persistentDataPath 기반 원자적 JSON 단일 체크포인트 세이브/로드(스키마 v1→v2 자동 업그레이더) 및
     /// 전역 수집 단서 아카이브 영구 저장소 (백업 폴백·SHA-256 무결성 검증·Steam Cloud 미러링·NaN 방어 포함).
     /// </summary>
     public static class ScotomaSaveSystem
     {
         public const int CurrentSchemaVersion = 2;
         public const int MinSupportedSchemaVersion = 1;
-        public const int MaxSaveSlots = 3;
-        private const string PrefActiveSaveSlot = "Scotoma_ActiveSaveSlot";
         private const string CheckpointFileName = "scotoma_checkpoint.json";
         private const string ArchiveFileName = "scotoma_clue_archive.json";
         private const string CareerFileName = "scotoma_career_records.json";
@@ -67,39 +65,11 @@ namespace Scotoma.Core
 
         private static string customDirectoryOverride = null;
         private static bool legacyMigrationChecked = false;
-        private static int activeSlotIndex = -1;
-
-        public static int ActiveSlotIndex
-        {
-            get
-            {
-                if (activeSlotIndex < 0)
-                {
-                    activeSlotIndex = Mathf.Clamp(PlayerPrefs.GetInt(PrefActiveSaveSlot, 0), 0, MaxSaveSlots - 1);
-                }
-                return activeSlotIndex;
-            }
-            set
-            {
-                int clamped = Mathf.Clamp(value, 0, MaxSaveSlots - 1);
-                activeSlotIndex = clamped;
-                PlayerPrefs.SetInt(PrefActiveSaveSlot, clamped);
-            }
-        }
 
         public static string SaveDirectory =>
             !string.IsNullOrEmpty(customDirectoryOverride) ? customDirectoryOverride : Application.persistentDataPath;
 
-        public static string GetCheckpointFileNameForSlot(int slotIndex)
-        {
-            int clamped = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
-            return clamped == 0 ? CheckpointFileName : $"scotoma_checkpoint_slot{clamped}.json";
-        }
-
-        public static string GetCheckpointFilePathForSlot(int slotIndex) =>
-            Path.Combine(SaveDirectory, GetCheckpointFileNameForSlot(slotIndex));
-
-        public static string CheckpointFilePath => GetCheckpointFilePathForSlot(ActiveSlotIndex);
+        public static string CheckpointFilePath => Path.Combine(SaveDirectory, CheckpointFileName);
         public static string CheckpointBackupPath => CheckpointFilePath + ".bak";
         public static string ArchiveFilePath => Path.Combine(SaveDirectory, ArchiveFileName);
         public static string ArchiveBackupPath => ArchiveFilePath + ".bak";
@@ -197,12 +167,7 @@ namespace Scotoma.Core
 
         public static bool HasValidCheckpoint()
         {
-            return HasValidCheckpoint(ActiveSlotIndex);
-        }
-
-        public static bool HasValidCheckpoint(int slotIndex)
-        {
-            return TryLoadCheckpointFromSlot(slotIndex, out _);
+            return TryLoadCheckpoint(out _);
         }
 
         public static bool SaveCheckpoint(
@@ -212,25 +177,13 @@ namespace Scotoma.Core
             IReadOnlyList<ClueDocumentData> collectedClues,
             IReadOnlyList<ClueFragmentData> collectedFragments = null)
         {
-            return SaveCheckpointToSlot(ActiveSlotIndex, progress, runElapsedSeconds, lastArrivalViaStairwell, collectedClues, collectedFragments);
-        }
-
-        public static bool SaveCheckpointToSlot(
-            int slotIndex,
-            RunProgressState progress,
-            float runElapsedSeconds,
-            bool lastArrivalViaStairwell,
-            IReadOnlyList<ClueDocumentData> collectedClues,
-            IReadOnlyList<ClueFragmentData> collectedFragments = null)
-        {
             EnsureLegacySaveMigrated();
-            int safeSlot = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
             try
             {
                 CheckpointSaveData data = new CheckpointSaveData
                 {
                     SchemaVersion = CurrentSchemaVersion,
-                    SlotIndex = safeSlot,
+                    SlotIndex = 0,
                     SavedUtcIso = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                     Progress = progress,
                     RunElapsedSeconds = SanitizeFloat(runElapsedSeconds, 0.0f, 360000.0f, 0.0f),
@@ -241,38 +194,29 @@ namespace Scotoma.Core
 
                 data.Checksum = ComputeCheckpointChecksum(data);
                 string json = JsonUtility.ToJson(data, true);
-                string path = GetCheckpointFilePathForSlot(safeSlot);
-                WriteAtomicWithBackup(path, path + ".bak", json);
-                ScotomaSteamManager.Instance?.TryWriteCloudFile(GetCheckpointFileNameForSlot(safeSlot), json);
+                WriteAtomicWithBackup(CheckpointFilePath, CheckpointBackupPath, json);
+                ScotomaSteamManager.Instance?.TryWriteCloudFile(CheckpointFileName, json);
                 return true;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[ScotomaSaveSystem] 체크포인트 저장 실패(slot={safeSlot}): {ex.Message}");
+                Debug.LogWarning($"[ScotomaSaveSystem] 체크포인트 저장 실패: {ex.Message}");
                 return false;
             }
         }
 
         public static bool TryLoadCheckpoint(out CheckpointSaveData data)
         {
-            return TryLoadCheckpointFromSlot(ActiveSlotIndex, out data);
-        }
-
-        public static bool TryLoadCheckpointFromSlot(int slotIndex, out CheckpointSaveData data)
-        {
             EnsureLegacySaveMigrated();
-            int safeSlot = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
-            string path = GetCheckpointFilePathForSlot(safeSlot);
-            string backupPath = path + ".bak";
 
-            if (TryReadAndVerifyCheckpointFile(path, safeSlot, out data))
+            if (TryReadAndVerifyCheckpointFile(CheckpointFilePath, out data))
             {
                 return true;
             }
 
-            if (TryReadAndVerifyCheckpointFile(backupPath, safeSlot, out data))
+            if (TryReadAndVerifyCheckpointFile(CheckpointBackupPath, out data))
             {
-                Debug.LogWarning($"[ScotomaSaveSystem] 슬롯 {safeSlot + 1} 체크포인트 손상 감지 — 백업 파일(.bak)에서 복구했습니다.");
+                Debug.LogWarning("[ScotomaSaveSystem] 체크포인트 손상 감지 — 백업 파일(.bak)에서 복구했습니다.");
                 return true;
             }
 
@@ -282,18 +226,11 @@ namespace Scotoma.Core
 
         public static void DeleteCheckpoint()
         {
-            DeleteCheckpoint(ActiveSlotIndex);
-        }
-
-        public static void DeleteCheckpoint(int slotIndex)
-        {
             EnsureLegacySaveMigrated();
-            int safeSlot = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
-            string path = GetCheckpointFilePathForSlot(safeSlot);
-            TryDeleteFile(path);
-            TryDeleteFile(path + ".bak");
-            TryDeleteFile(path + ".tmp");
-            ScotomaSteamManager.Instance?.DeleteCloudFile(GetCheckpointFileNameForSlot(safeSlot));
+            TryDeleteFile(CheckpointFilePath);
+            TryDeleteFile(CheckpointBackupPath);
+            TryDeleteFile(CheckpointFilePath + ".tmp");
+            ScotomaSteamManager.Instance?.DeleteCloudFile(CheckpointFileName);
         }
 
         public static bool SaveGlobalClueArchive(IReadOnlyList<ClueDocumentData> newlyCollectedClues)
@@ -579,7 +516,7 @@ namespace Scotoma.Core
                         data.CollectedClues.RemoveAt(i);
                     }
                 }
-                data.SlotIndex = Mathf.Clamp(slotIndex, 0, MaxSaveSlots - 1);
+                data.SlotIndex = 0;
                 data.SchemaVersion = CurrentSchemaVersion;
                 data.Checksum = ComputeCheckpointChecksum(data);
                 upgraded = true;

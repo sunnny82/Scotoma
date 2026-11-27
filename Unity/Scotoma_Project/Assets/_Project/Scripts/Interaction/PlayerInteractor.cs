@@ -30,6 +30,7 @@ namespace Scotoma.Interaction
         private IInteractable lastHitInteractable;
         private bool hasForwardSurfaceHit = false;
         private float forwardSurfaceDistance = float.MaxValue;
+        private readonly RaycastHit[] rayHitBuffer = new RaycastHit[16];
 
         public IInteractable CurrentTarget => currentTarget;
         public bool IsHolding => isHolding;
@@ -105,53 +106,87 @@ namespace Scotoma.Interaction
             }
 
             Transform camTransform = playerCamera.transform;
-            Vector3 origin = camTransform.position + camTransform.forward * 0.15f;
+            Vector3 origin = camTransform.position + camTransform.forward * 0.10f;
             float probeDistance = Mathf.Max(interactRange, proximityProbeRange);
-            float maxRayDist = Mathf.Max(0.1f, probeDistance - 0.15f);
+            float maxRayDist = Mathf.Max(0.1f, probeDistance - 0.10f);
 
-            if (Physics.Raycast(origin, camTransform.forward, out RaycastHit hit, maxRayDist, interactLayerMask, QueryTriggerInteraction.Collide))
-            {
-                Collider hitCollider = hit.collider;
-                bool isSelf = hitCollider.transform == playerRoot || hitCollider.transform.IsChildOf(playerRoot);
-                float hitDistanceFromEye = hit.distance + 0.15f;
-
-                if (!isSelf && !hitCollider.isTrigger)
-                {
-                    hasForwardSurfaceHit = true;
-                    forwardSurfaceDistance = hitDistanceFromEye;
-                }
-                else
-                {
-                    hasForwardSurfaceHit = false;
-                    forwardSurfaceDistance = float.MaxValue;
-                }
-
-                if (hitDistanceFromEye <= interactRange)
-                {
-                    // 동일 콜라이더를 연속 조준 중이면 GetComponentInParent 호출 생략 (프레임당 탐색 비용 절감)
-                    if (!ReferenceEquals(hitCollider, lastHitCollider))
-                    {
-                        lastHitCollider = hitCollider;
-                        lastHitInteractable = isSelf ? null : hitCollider.GetComponentInParent<IInteractable>();
-                    }
-
-                    if (lastHitInteractable != null)
-                    {
-                        if (!ReferenceEquals(currentTarget, lastHitInteractable))
-                        {
-                            currentTarget = lastHitInteractable;
-                            CancelHold();
-                        }
-                        return;
-                    }
-                }
-            }
-            else
+            int hitCount = Physics.RaycastNonAlloc(origin, camTransform.forward, rayHitBuffer, maxRayDist, interactLayerMask, QueryTriggerInteraction.Collide);
+            if (hitCount <= 0)
             {
                 hasForwardSurfaceHit = false;
                 forwardSurfaceDistance = float.MaxValue;
                 lastHitCollider = null;
                 lastHitInteractable = null;
+                ClearTarget();
+                return;
+            }
+
+            // 거리순 삽입 정렬(GC 0바이트)로 가장 가까운 비-자기 콜라이더와 벽 차폐를 정확히 판정
+            for (int i = 1; i < hitCount; i++)
+            {
+                RaycastHit key = rayHitBuffer[i];
+                int j = i - 1;
+                while (j >= 0 && rayHitBuffer[j].distance > key.distance)
+                {
+                    rayHitBuffer[j + 1] = rayHitBuffer[j];
+                    j--;
+                }
+                rayHitBuffer[j + 1] = key;
+            }
+
+            hasForwardSurfaceHit = false;
+            forwardSurfaceDistance = float.MaxValue;
+
+            Collider chosenCollider = null;
+            IInteractable chosenInteractable = null;
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = rayHitBuffer[i].collider;
+                if (col == null) continue;
+                bool isSelf = col.transform == playerRoot || col.transform.IsChildOf(playerRoot);
+                if (isSelf) continue;
+
+                float hitDistFromEye = rayHitBuffer[i].distance + 0.10f;
+
+                if (!col.isTrigger && !hasForwardSurfaceHit)
+                {
+                    hasForwardSurfaceHit = true;
+                    forwardSurfaceDistance = hitDistFromEye;
+                }
+
+                if (hitDistFromEye <= interactRange)
+                {
+                    IInteractable candidate = ReferenceEquals(col, lastHitCollider)
+                        ? lastHitInteractable
+                        : col.GetComponentInParent<IInteractable>();
+
+                    if (candidate != null)
+                    {
+                        chosenCollider = col;
+                        chosenInteractable = candidate;
+                        break;
+                    }
+                }
+
+                // 불투명 물리 벽·가구를 만나면 그 뒤쪽 상호작용 물체는 차폐로 차단
+                if (!col.isTrigger)
+                {
+                    break;
+                }
+            }
+
+            lastHitCollider = chosenCollider;
+            lastHitInteractable = chosenInteractable;
+
+            if (chosenInteractable != null)
+            {
+                if (!ReferenceEquals(currentTarget, chosenInteractable))
+                {
+                    currentTarget = chosenInteractable;
+                    CancelHold();
+                }
+                return;
             }
 
             ClearTarget();
@@ -159,7 +194,7 @@ namespace Scotoma.Interaction
 
         private void ProcessHoldInput()
         {
-            if (currentTarget == null || !currentTarget.CanInteract())
+            if (currentTarget == null)
             {
                 CancelHold();
                 return;
@@ -168,6 +203,16 @@ namespace Scotoma.Interaction
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
                 CancelHold();
+                return;
+            }
+
+            if (!currentTarget.CanInteract())
+            {
+                CancelHold();
+                if (ScotomaInput.InteractPressedThisFrame() && currentTarget is ILockedInteractableFeedback lockedFeedback)
+                {
+                    lockedFeedback.OnLockedInteractAttempt();
+                }
                 return;
             }
 
