@@ -47,8 +47,8 @@ namespace Scotoma.Gaze
         [Header("Monster Lateral Vision & Blind Spot (Scotoma) Settings")]
         [SerializeField] private float frontBlindHalfAngle = DEFAULT_FRONT_BLIND_HALF_ANGLE; // 정면 맹점 반각 (기본 20도)
         [SerializeField] private float rearBlindStartAngle = DEFAULT_REAR_BLIND_START_ANGLE; // 후방 맹점 시작각 (기본 160도)
-        [SerializeField] private float maxSideVisionRange = 18.0f;                           // 좌우 측면 시야 최대 감지 거리(m)
-        [SerializeField] private float proximityDetectRadius = 1.5f;                         // 사각지대 무관 근접 접촉 감지 거리(m)
+        [SerializeField] private float maxSideVisionRange = 6.5f;                            // 좌우 측면 시야 최대 감지 거리(m)
+        [SerializeField] private float proximityDetectRadius = 1.05f;                        // 사각지대 무관 근접 접촉 감지 거리(m)
         [SerializeField] private float eyeHeightOffset = 1.45f;                              // 시선 Raycast 높이 보정
 
         [Header("Monster Vision Status (Read-Only)")]

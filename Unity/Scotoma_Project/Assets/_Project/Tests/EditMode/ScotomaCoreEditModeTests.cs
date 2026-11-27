@@ -330,6 +330,9 @@ namespace Scotoma.Tests.EditMode
 
             Assert.Greater(explore.FrontBlindHalfAngle, standard.FrontBlindHalfAngle);
             Assert.Greater(standard.FrontBlindHalfAngle, nightmare.FrontBlindHalfAngle);
+            Assert.Less(explore.MaxSideVisionRange, standard.MaxSideVisionRange);
+            Assert.Less(standard.MaxSideVisionRange, nightmare.MaxSideVisionRange);
+            Assert.LessOrEqual(standard.MaxSideVisionRange, 7.0f, "표준 난이도 괴물 탐지 거리는 실내 복도 스케일에 맞게 축소되어야 합니다.");
             Assert.Less(explore.BaseChaseSpeed, nightmare.BaseChaseSpeed);
             Assert.GreaterOrEqual(explore.MaxPlayerHitsBeforeDeath, 2);
             Assert.GreaterOrEqual(standard.MaxPlayerHitsBeforeDeath, 2);

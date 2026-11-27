@@ -30,7 +30,6 @@ namespace Scotoma.UI
 
         private GameObject previousSelection;
         private Button runtimeContinueButton;
-        private Button runtimeSaveSlotButton;
         private Button runtimeCreditsButton;
         private Button runtimeConfirmButton;
         private System.Action pendingDialogConfirmAction;
@@ -48,8 +47,8 @@ namespace Scotoma.UI
         private bool loading;
 
         public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
-        public bool HasRuntimeSaveSlotButton => runtimeSaveSlotButton != null && runtimeSaveSlotButton.gameObject.activeSelf;
         public bool HasRuntimeCreditsButton => runtimeCreditsButton != null && runtimeCreditsButton.gameObject.activeSelf;
+        public Button RuntimeCreditsButton => runtimeCreditsButton;
         public bool IsNewGameConfirmOpen => dialog != null && dialog.activeSelf && pendingDialogConfirmAction != null;
 
         private void OnEnable()
@@ -75,10 +74,12 @@ namespace Scotoma.UI
             }
             if (dialogTitle != null && bodyFont != null) dialogTitle.font = ScotomaUiTheme.GetTerminalFont(true);
             if (dialogBody != null && bodyFont != null) dialogBody.font = bodyFont;
-            RefreshSaveSlotButtonLabel();
+            SyncPrimaryNavigationLabels();
             RefreshContinueButtonVisibility();
             if (runtimeCreditsButton != null)
             {
+                Text creditTxt = runtimeCreditsButton.GetComponentInChildren<Text>(true);
+                if (creditTxt != null && bodyFont != null) creditTxt.font = bodyFont;
                 SetButtonLabelText(runtimeCreditsButton.gameObject, ScotomaLocalization.Get("title.credits", "크레딧"));
             }
         }
@@ -98,8 +99,8 @@ namespace Scotoma.UI
 
             EnsureScrollableDialogBody();
             CacheNavigationLayoutMetrics();
+            SyncPrimaryNavigationLabels();
             SetupContinueButtonIfCheckpointExists();
-            SetupSaveSlotButton();
             SetupCreditsButton();
             RelayoutNavigationButtons();
 
@@ -137,7 +138,7 @@ namespace Scotoma.UI
             loading = true;
             ScotomaUserSettings.Save();
             if (blackout != null) blackout.blocksRaycasts = true;
-            if (navigation != null) navigation.SetActive(false);
+            SetMainMenuControlsVisible(false);
 
             if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.ContinueFromSavedCheckpoint())
             {
@@ -146,7 +147,7 @@ namespace Scotoma.UI
 
             loading = false;
             if (blackout != null) blackout.blocksRaycasts = false;
-            if (navigation != null) navigation.SetActive(true);
+            SetMainMenuControlsVisible(true);
         }
 
         public void NewGame()
@@ -184,7 +185,7 @@ namespace Scotoma.UI
             ScotomaUserSettings.Save();
             ScotomaSaveSystem.DeleteCheckpoint();
             if (blackout != null) blackout.blocksRaycasts = true;
-            if (navigation != null) navigation.SetActive(false);
+            SetMainMenuControlsVisible(false);
             FloorTransitionManager.Instance?.ResetFullRun();
             while (blackout != null && blackout.alpha < 1f)
             {
@@ -303,46 +304,25 @@ namespace Scotoma.UI
             RelayoutNavigationButtons();
         }
 
-        private void SetupSaveSlotButton()
+        private void SyncPrimaryNavigationLabels()
         {
-            if (firstButton == null || firstButton.transform.parent == null || runtimeSaveSlotButton != null) return;
+            if (navigation == null) return;
+            Transform navTf = navigation.transform;
+            Transform newGameTf = navTf.Find("NewGame");
+            Transform archiveTf = navTf.Find("Archive");
+            Transform settingsTf = navTf.Find("Settings");
+            Transform quitTf = navTf.Find("Quit");
 
-            Transform parent = firstButton.transform.parent;
-            GameObject templateObj = FindSecondaryButtonTemplate(parent);
-            GameObject cloneObj = Instantiate(templateObj, parent);
-            cloneObj.name = "Btn_SaveSlot_Runtime";
-            int insertIdx = firstButton.transform.GetSiblingIndex() + 1;
-            cloneObj.transform.SetSiblingIndex(insertIdx);
-
-            runtimeSaveSlotButton = cloneObj.GetComponent<Button>();
-            if (runtimeSaveSlotButton != null)
-            {
-                runtimeSaveSlotButton.onClick = new Button.ButtonClickedEvent();
-                runtimeSaveSlotButton.onClick.AddListener(CycleSaveSlot);
-            }
-
-            RefreshSaveSlotButtonLabel();
+            if (newGameTf != null) SetButtonLabelText(newGameTf.gameObject, ScotomaLocalization.Get("title.new_game", "새 게임"));
+            if (archiveTf != null) SetButtonLabelText(archiveTf.gameObject, ScotomaLocalization.Get("title.archive", "격리 기록"));
+            if (settingsTf != null) SetButtonLabelText(settingsTf.gameObject, ScotomaLocalization.Get("title.settings", "환경 설정"));
+            if (quitTf != null) SetButtonLabelText(quitTf.gameObject, ScotomaLocalization.Get("title.quit", "종료"));
         }
 
-        public void CycleSaveSlot()
+        private void SetMainMenuControlsVisible(bool visible)
         {
-            if (loading) return;
-            ScotomaSaveSystem.ActiveSlotIndex = (ScotomaSaveSystem.ActiveSlotIndex + 1) % ScotomaSaveSystem.MaxSaveSlots;
-            ScotomaUserSettings.Save();
-            RefreshSaveSlotButtonLabel();
-            RefreshContinueButtonVisibility();
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalGranted, 0.22f, 1.04f, 1.06f);
-        }
-
-        private void RefreshSaveSlotButtonLabel()
-        {
-            if (runtimeSaveSlotButton == null) return;
-            int slot = ScotomaSaveSystem.ActiveSlotIndex;
-            string prefix = ScotomaLocalization.Get("title.slot_prefix", "저장 슬롯");
-            string status = ScotomaSaveSystem.TryLoadCheckpointFromSlot(slot, out CheckpointSaveData saved)
-                ? ScotomaSaveSystem.FormatCheckpointSummary(saved)
-                : (ScotomaLocalization.CurrentLanguage == ScotomaLanguage.English ? "Empty" : "비어 있음");
-            SetButtonLabelText(runtimeSaveSlotButton.gameObject, $"{prefix} {slot + 1}/{ScotomaSaveSystem.MaxSaveSlots}  ({status})");
+            if (navigation != null) navigation.SetActive(visible);
+            if (runtimeCreditsButton != null) runtimeCreditsButton.gameObject.SetActive(visible);
         }
 
         private void EnsureScrollableDialogBody()
@@ -408,7 +388,7 @@ namespace Scotoma.UI
             if (overlay != null)
             {
                 previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-                if (navigation != null) navigation.SetActive(false);
+                SetMainMenuControlsVisible(false);
                 overlay.OpenStandaloneOptions(RestoreNavigationAfterStandaloneOverlay);
                 return;
             }
@@ -424,7 +404,7 @@ namespace Scotoma.UI
             if (overlay != null)
             {
                 previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-                if (navigation != null) navigation.SetActive(false);
+                SetMainMenuControlsVisible(false);
                 overlay.OpenStandaloneCredits(RestoreNavigationAfterStandaloneOverlay);
                 return;
             }
@@ -434,7 +414,7 @@ namespace Scotoma.UI
 
         private void RestoreNavigationAfterStandaloneOverlay()
         {
-            if (navigation != null) navigation.SetActive(true);
+            SetMainMenuControlsVisible(true);
             if (EventSystem.current != null)
             {
                 GameObject target = previousSelection != null ? previousSelection : (firstButton != null ? firstButton.gameObject : null);
@@ -442,43 +422,84 @@ namespace Scotoma.UI
             }
         }
 
+        /// <summary>
+        /// 크레딧 버튼을 메인 탭에서 분리해 화면 최하단 좌측 끝쪽에 독립 배치합니다.
+        /// </summary>
         private void SetupCreditsButton()
         {
             if (firstButton == null || firstButton.transform.parent == null || runtimeCreditsButton != null) return;
 
-            Transform parent = firstButton.transform.parent;
-            GameObject templateObj = FindSecondaryButtonTemplate(parent);
-            GameObject cloneObj = Instantiate(templateObj, parent);
-            cloneObj.name = "Btn_Credits_Runtime";
-            int insertIdx = Mathf.Max(0, parent.childCount - 2);
-            cloneObj.transform.SetSiblingIndex(insertIdx);
+            Transform navParent = firstButton.transform.parent;
+            RectTransform titleRoot = navParent.parent as RectTransform;
+            if (titleRoot == null) return;
 
-            runtimeCreditsButton = cloneObj.GetComponent<Button>();
-            if (runtimeCreditsButton != null)
+            GameObject btnObj = new GameObject("Btn_Credits_Runtime", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            btnObj.transform.SetParent(titleRoot, false);
+
+            // 최하단 좌측 끝 배치 (Blackout 아래로 깔리지 않도록 Dialog 바로 앞에 위치)
+            Transform dialogTf = dialog != null ? dialog.transform : null;
+            if (dialogTf != null && dialogTf.parent == titleRoot)
             {
-                runtimeCreditsButton.onClick = new Button.ButtonClickedEvent();
-                runtimeCreditsButton.onClick.AddListener(OpenCredits);
+                btnObj.transform.SetSiblingIndex(dialogTf.GetSiblingIndex());
             }
 
-            SetButtonLabelText(cloneObj, ScotomaLocalization.Get("title.credits", "크레딧"));
-        }
+            RectTransform rt = btnObj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.0f, 0.0f);
+            rt.anchorMax = new Vector2(0.0f, 0.0f);
+            rt.pivot = new Vector2(0.0f, 0.0f);
+            rt.anchoredPosition = new Vector2(20.0f, 12.0f);
+            rt.sizeDelta = new Vector2(116.0f, 28.0f);
 
-        private GameObject FindSecondaryButtonTemplate(Transform navParent)
-        {
-            if (navParent != null)
+            Image bg = btnObj.GetComponent<Image>();
+            bg.color = new Color(0.06f, 0.08f, 0.09f, 0.42f);
+            bg.raycastTarget = true;
+
+            GameObject baselineObj = new GameObject("Baseline", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            baselineObj.transform.SetParent(btnObj.transform, false);
+            RectTransform baseRt = baselineObj.GetComponent<RectTransform>();
+            baseRt.anchorMin = new Vector2(0.0f, 0.0f);
+            baseRt.anchorMax = new Vector2(1.0f, 0.0f);
+            baseRt.pivot = new Vector2(0.5f, 0.0f);
+            baseRt.anchoredPosition = Vector2.zero;
+            baseRt.sizeDelta = new Vector2(0.0f, 1.0f);
+            Image baseImg = baselineObj.GetComponent<Image>();
+            baseImg.color = new Color(0.72f, 0.76f, 0.74f, 0.32f);
+            baseImg.raycastTarget = false;
+
+            GameObject labelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            labelObj.transform.SetParent(btnObj.transform, false);
+            RectTransform labelRt = labelObj.GetComponent<RectTransform>();
+            labelRt.anchorMin = Vector2.zero;
+            labelRt.anchorMax = Vector2.one;
+            labelRt.offsetMin = new Vector2(10.0f, 0.0f);
+            labelRt.offsetMax = new Vector2(-10.0f, 0.0f);
+
+            Text label = labelObj.GetComponent<Text>();
+            label.font = ScotomaUiTheme.GetTerminalFont(false);
+            label.fontSize = 15;
+            label.fontStyle = FontStyle.Normal;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = new Color(0.78f, 0.81f, 0.79f, 0.86f);
+            label.raycastTarget = false;
+            label.text = ScotomaLocalization.Get("title.credits", "크레딧");
+
+            runtimeCreditsButton = btnObj.GetComponent<Button>();
+            runtimeCreditsButton.targetGraphic = bg;
+            ColorBlock colors = runtimeCreditsButton.colors;
+            colors.normalColor = new Color(1.0f, 1.0f, 1.0f, 0.75f);
+            colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1.0f);
+            colors.selectedColor = new Color(1.25f, 1.25f, 1.25f, 1.0f);
+            colors.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1.0f);
+            runtimeCreditsButton.colors = colors;
+            runtimeCreditsButton.onClick = new Button.ButtonClickedEvent();
+            runtimeCreditsButton.onClick.AddListener(OpenCredits);
+
+            // 기존 좌하단 Controls 안내가 최하단 좌측 크레딧 버튼과 겹치지 않도록 우측으로 안전 여백 보정
+            RectTransform controlsRt = titleRoot.Find("Controls") as RectTransform;
+            if (controlsRt != null && controlsRt.anchoredPosition.x < 156.0f && controlsRt.anchoredPosition.y < 48.0f)
             {
-                for (int i = 0; i < navParent.childCount; i++)
-                {
-                    Transform child = navParent.GetChild(i);
-                    if (child == null || child.gameObject == firstButton.gameObject) continue;
-                    if (runtimeContinueButton != null && child.gameObject == runtimeContinueButton.gameObject) continue;
-                    if (child.GetComponent<Button>() != null)
-                    {
-                        return child.gameObject;
-                    }
-                }
+                controlsRt.anchoredPosition = new Vector2(156.0f, controlsRt.anchoredPosition.y);
             }
-            return firstButton.gameObject;
         }
 
         private static void SetButtonLabelText(GameObject buttonObj, string label)
@@ -590,7 +611,7 @@ namespace Scotoma.UI
                 }
             }
 
-            ConfigureExplicitNavigationChain(parent);
+            ConfigureExplicitNavigationChain(parent, runtimeCreditsButton);
         }
 
         private void OnRectTransformDimensionsChange()
@@ -703,7 +724,7 @@ namespace Scotoma.UI
             }
         }
 
-        private static void ConfigureExplicitNavigationChain(Transform parent)
+        private static void ConfigureExplicitNavigationChain(Transform parent, Button externalCreditsButton = null)
         {
             List<Button> activeButtons = new List<Button>(8);
             for (int i = 0; i < parent.childCount; i++)
@@ -715,6 +736,11 @@ namespace Scotoma.UI
                 {
                     activeButtons.Add(btn);
                 }
+            }
+
+            if (externalCreditsButton != null && externalCreditsButton.gameObject.activeSelf && externalCreditsButton.interactable)
+            {
+                activeButtons.Add(externalCreditsButton);
             }
 
             int count = activeButtons.Count;
@@ -783,7 +809,7 @@ namespace Scotoma.UI
             if (dialogBody != null) dialogBody.text = body;
             if (volumeControls != null) volumeControls.SetActive(volume);
             if (quitConfirmation != null) quitConfirmation.gameObject.SetActive(quit);
-            if (navigation != null) navigation.SetActive(false);
+            SetMainMenuControlsVisible(false);
             if (dialog != null) dialog.SetActive(true);
             if (runtimeDialogScrollRect != null) runtimeDialogScrollRect.verticalNormalizedPosition = 1.0f;
             if (backButton != null) backButton.Select();
@@ -794,7 +820,7 @@ namespace Scotoma.UI
             pendingDialogConfirmAction = null;
             if (runtimeConfirmButton != null) runtimeConfirmButton.gameObject.SetActive(false);
             if (dialog != null) dialog.SetActive(false);
-            if (navigation != null) navigation.SetActive(true);
+            SetMainMenuControlsVisible(true);
             if (EventSystem.current != null)
             {
                 GameObject target = previousSelection != null ? previousSelection : (firstButton != null ? firstButton.gameObject : null);

@@ -7,7 +7,6 @@
     { "key": "title.settings", "value": "系统设置" },
     { "key": "title.credits", "value": "制作人员" },
     { "key": "title.quit", "value": "退出游戏" },
-    { "key": "title.slot_prefix", "value": "存档槽位" },
     { "key": "pause.title", "value": "已暂停" },
     { "key": "pause.resume", "value": "继续游戏  [ESC]" },
     { "key": "pause.options", "value": "系统设置  (显示 · 无障碍 · 音频 · 操作)" },

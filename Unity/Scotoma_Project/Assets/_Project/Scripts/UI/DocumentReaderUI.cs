@@ -428,7 +428,7 @@ namespace Scotoma.UI
                 if (showDiagram && diagramCaptionText != null)
                 {
                     diagramCaptionText.text = string.IsNullOrEmpty(data.DiagramCaption)
-                        ? "[도식] 좌우 돌출 안구 측면 시야(±20°~160° 위험) / 정면 중앙 맹점(±20° 안전)"
+                        ? "[관찰 스케치] 좌우 측면 시야에 민감 / 정면 중앙은 보지 못하는 듯함"
                         : data.DiagramCaption;
                 }
             }

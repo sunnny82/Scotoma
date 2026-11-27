@@ -39,8 +39,8 @@ namespace Scotoma.Monster
         [Header("Lateral Vision & Blind Spot (Scotoma) Settings")]
         [SerializeField] private float frontBlindHalfAngle = 20.0f;      // 정면 중앙 맹점 반각 (±20° 이내 미감지)
         [SerializeField] private float rearBlindStartAngle = 160.0f;     // 후방 사각지대 시작각 (>160° 미감지)
-        [SerializeField] private float maxSideVisionRange = 18.0f;       // 좌우 측면 시야 최대 감지 거리(m)
-        [SerializeField] private float proximityContactRadius = 1.5f;    // 사각지대 무관 근접 접촉 감지 반경(m)
+        [SerializeField] private float maxSideVisionRange = 6.5f;        // 좌우 측면 시야 최대 감지 거리(m)
+        [SerializeField] private float proximityContactRadius = 1.05f;   // 사각지대 무관 근접 접촉 감지 반경(m)
         [SerializeField] private float detectionReactionDelay = 0.20f;   // 측면 시야 노출 후 추격 전환 반응 시간(초)
         [SerializeField] private bool reactsToSound = false;             // 청각 반응 여부 (기획 확정: false, 소음에 무반응)
 
@@ -112,10 +112,10 @@ namespace Scotoma.Monster
         private float patrolPauseTimer = 0.0f;
         private float recoilStunTimer = 0.0f;
         private float sprintHearingRange = 0.0f;
-        private float baseMaxSideVisionRange = 17.5f;
+        private float baseMaxSideVisionRange = 6.5f;
         private float baseDetectionReactionDelay = 0.24f;
-        private const string SyringeReadyPrompt = "[E] 정면 사각지대 기습: 괴사 약물 주사";
-        private string cachedSyringeAngleHintPrompt = "정면 사각지대(±22°)에서 [E] 괴사 약물 주사";
+        private const string SyringeReadyPrompt = "[E] 괴사 약물 주사";
+        private string cachedSyringeAngleHintPrompt = "정면 사각지대에서 [E] 괴사 약물 주사";
 
         // 런타임 물리 기반 A* 그리드 내비게이션(G1-02) 및 0-GC 차폐 폴백 버퍼
         private RuntimeFloorNavGrid navGrid;
@@ -279,7 +279,7 @@ namespace Scotoma.Monster
             reactsToSound = profile.ReactsToSprintAudio;
             sprintHearingRange = profile.SprintHearingRange;
             syringeHoldDuration = 0.0f;
-            cachedSyringeAngleHintPrompt = $"정면 사각지대(±{Mathf.RoundToInt(frontBlindHalfAngle)}°)로 접근해 [E] 주사";
+            cachedSyringeAngleHintPrompt = "정면 사각지대에서 [E] 괴사 약물 주사";
 
             if (gazeDetector != null)
             {
@@ -537,7 +537,7 @@ namespace Scotoma.Monster
             bool flashlightOn = PlayerFlashlightController.IsAnyFlashlightOn;
             bool isSecondBlackout = FloorTransitionManager.Instance != null &&
                                     FloorTransitionManager.Instance.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
-            float visionScale = flashlightOn ? 1.38f : (isSecondBlackout ? 0.72f : 1.0f);
+            float visionScale = flashlightOn ? 1.20f : (isSecondBlackout ? 0.72f : 1.0f);
             maxSideVisionRange = baseMaxSideVisionRange * visionScale;
             detectionReactionDelay = flashlightOn ? (baseDetectionReactionDelay * 0.78f) : baseDetectionReactionDelay;
 
@@ -1121,13 +1121,12 @@ namespace Scotoma.Monster
                 }
                 else
                 {
-                    int blindDeg = Mathf.RoundToInt(frontBlindHalfAngle);
                     PauseAndOptionsUI.EnsureInstance()?.ShowGameOver(
                         lastCatchWasAudio
-                            ? "달리기 발소리가 변이체에게 포착되었습니다(악몽 난이도).\n근접 구간에서는 걷기나 웅크리기로 이동하세요."
+                            ? "달리는 발소리가 변이체에게 들켰습니다.\n가까울 때는 걷거나 몸을 낮춰 이동하세요."
                             : lastCatchWasProximity
-                                ? $"변이체와 너무 가까이 접촉({proximityContactRadius:F1}m 이내)해 포착되었습니다.\n사각지대 안에서도 적정 거리를 유지하세요."
-                                : $"변이체의 측면 시야(±{blindDeg}°~{Mathf.RoundToInt(rearBlindStartAngle)}°)에 노출되어 포착되었습니다.\n정면 중앙 맹점(±{blindDeg}°)이나 엄폐물 뒤 웅크리기를 활용하세요.",
+                                ? "변이체와 너무 가까이 부딪혀 발각되었습니다.\n거리를 두고 움직이세요."
+                                : "변이체의 시야에 노출되었습니다.\n엄폐물과 사각지대를 활용해 피하세요.",
                         null);
                 }
             }

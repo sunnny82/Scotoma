@@ -62,8 +62,6 @@ namespace Scotoma.Core
         private enum LobbyLookTarget
         {
             None = 0,
-            Keycard1F,
-            BasementDoorKey,
             BasementEntranceDoor,
             BasementGenerator,
             BasementBreakerPanel,
@@ -71,7 +69,6 @@ namespace Scotoma.Core
             ElevatorCallButton,
             ElevatorCabinDeparture,
             MainEntrance,
-            EmergencyStairwell1F,
             RearLadderBottom,
             RearLadderTop,
             ReturnVentHatch
@@ -124,10 +121,10 @@ namespace Scotoma.Core
         private bool gateLedLastSuccess = false;
         private bool elevatorLedLastSuccess = false;
 
-        private const string LobbyEntryMonologueLine = "4층 병실에서 강제 주사를 맞고 도망쳐 내려왔지만, 1차 정전으로 정문 격리 셔터까지 봉쇄됐어...";
-        private const string LobbyEntryFollowupLine = "정문은 4층 관리자 마스터 패스로만 열려. [F] 손전등을 켜고 서쪽 지하 전기실 입구부터 확인하자.";
+        private const string LobbyEntryMonologueLine = "전기가 나갔어... 정문 셔터도 내려와 있군.";
         private float entryMonologueDelayTimer = -1.0f;
         private bool hasShownEntryMonologue = false;
+        private readonly List<Vector3> cachedGeneratorAimCenters = new List<Vector3>(6);
 
         private readonly List<Light> managedFacilityLights = new List<Light>();
         private readonly List<float> originalLightIntensities = new List<float>();
@@ -282,8 +279,24 @@ namespace Scotoma.Core
                     saved.PowerState == FacilityPowerState.SecondBlackout_Emergency);
             }
 
+            bool arrivedViaStairwell = FloorTransitionManager.Instance.LastArrivalViaStairwell;
+            if (arrivedViaStairwell && player != null)
+            {
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                player.transform.position = new Vector3(9.15f, 0.05f, 15.60f);
+                player.transform.rotation = Quaternion.Euler(0.0f, -90.0f, 0.0f);
+                player.SetLookPitch(0.0f);
+                player.ResetVerticalVelocity();
+                if (cc != null) cc.enabled = true;
+                Physics.SyncTransforms();
+
+                hasShownEntryMonologue = true;
+                entryMonologueDelayTimer = -1.0f;
+                HUDController.Instance?.ShowMonologue("1층 로비야...", 3.4f);
+            }
             // 4층에서 정문 출입증을 챙겨 엘리베이터로 1층 로비에 복귀한 경우: 우측 엘리베이터 앞에 배치하고 복귀 독백 출력
-            if (saved.HasMainEntrancePass && player != null)
+            else if (saved.HasMainEntrancePass && player != null)
             {
                 CharacterController cc = player.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
@@ -297,9 +310,9 @@ namespace Scotoma.Core
                 hasShownEntryMonologue = true;
                 entryMonologueDelayTimer = -1.0f;
                 string returnLine = isEmergencyStairwellUnlocked
-                    ? "비상계단 잠금이 해제됐다. 동쪽 홀 비상계단으로 올라가자!"
-                    : "1층 정문 출입증을 들고 돌아왔다. 정문으로 가서 탈출하자.";
-                HUDController.Instance?.ShowMonologue(returnLine, 4.8f);
+                    ? "비상계단 쪽 잠금이 풀린 소리가 났어."
+                    : "드디어 로비야...";
+                HUDController.Instance?.ShowMonologue(returnLine, 3.8f);
             }
             else if (saved.CurrentFloor == FacilityFloor.Lobby1F && saved.PowerState == FacilityPowerState.InitialBlackout)
             {
@@ -322,8 +335,7 @@ namespace Scotoma.Core
             {
                 hasShownEntryMonologue = true;
                 entryMonologueDelayTimer = -1.0f;
-                HUDController.Instance?.ShowMonologue(LobbyEntryMonologueLine, 5.2f);
-                HUDController.Instance?.ShowMonologue(LobbyEntryFollowupLine, 5.6f);
+                HUDController.Instance?.ShowMonologue(LobbyEntryMonologueLine, 4.4f);
             }
         }
 
@@ -477,7 +489,7 @@ namespace Scotoma.Core
                 }
             }
 
-            // 0-1. 지하 주분전반(Electrical_Main_Distribution) 실제 경계 기반 중심 좌표 자동 정합
+            // 0-1. 지하 주분전반(Electrical_Main_Distribution) 및 비상 발전기 실제 경계 기반 중심 좌표 자동 정합
             GameObject mainBreakerObj = FloorSceneMarkerRegistry.ResolveObject("Electrical_Main_Distribution");
             if (mainBreakerObj != null)
             {
@@ -500,6 +512,34 @@ namespace Scotoma.Core
                 if (hasBounds)
                 {
                     mainBreakerPanelCenter = combined.center;
+                }
+            }
+
+            cachedGeneratorAimCenters.Clear();
+            GameObject electricalHub = FloorSceneMarkerRegistry.ResolveObject("Electrical_Hub_16x14m");
+            if (electricalHub != null)
+            {
+                Transform hubTf = electricalHub.transform;
+                for (int i = 0; i < hubTf.childCount; i++)
+                {
+                    Transform child = hubTf.GetChild(i);
+                    if (child == null || !child.gameObject.activeInHierarchy) continue;
+                    string cn = child.name;
+                    if (cn.IndexOf("Generator", StringComparison.OrdinalIgnoreCase) < 0 &&
+                        cn.IndexOf("EN2500", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        continue;
+                    }
+                    Renderer[] rends = child.GetComponentsInChildren<Renderer>(false);
+                    if (rends != null && rends.Length > 0)
+                    {
+                        Bounds gb = rends[0].bounds;
+                        for (int r = 1; r < rends.Length; r++)
+                        {
+                            if (rends[r] != null) gb.Encapsulate(rends[r].bounds);
+                        }
+                        cachedGeneratorAimCenters.Add(gb.center);
+                    }
                 }
             }
 
@@ -738,9 +778,9 @@ namespace Scotoma.Core
             blackoutBasementGuideLight.range = 5.5f;
             blackoutBasementGuideLight.intensity = 1.15f;
 
-            // 4. 1층 로비 키카드 (접수대 상판 위 현실적 출입증 스폰 — 직원 게이트 & 2층 엘리베이터 겸용, #3)
-            Keycard existingKeycard = FindAnyObjectByType<Keycard>();
-            if (existingKeycard == null)
+            // 4. 1층 로비 키카드 (역할별 중복 검사로 이중 스폰 차단 — PlayerInteractor + Keycard 단일 감지 경로)
+            Keycard existingLobbyKeycard = FindExistingKeycardByRole(KeycardRole.Lobby1F_GateAndElevator2F);
+            if (existingLobbyKeycard == null)
             {
                 GameObject cardObj = ScotomaPropFactory.CreateSecurityKeycardObject(
                     "Keycard_1F_LobbyAndElevator",
@@ -754,18 +794,39 @@ namespace Scotoma.Core
             }
             else
             {
-                runtimeLobbyKeycard = existingKeycard;
+                runtimeLobbyKeycard = existingLobbyKeycard;
             }
 
-            // 5. 로비 동쪽 편의점에서 선택된 위치에 지하실 물리 열쇠 배치
-            GameObject basementKeyObj = ScotomaPropFactory.CreateMechanicalKeyObject(
-                "Keycard_1F_BasementDoorKey",
-                ResolveBasementKeySpawnPosition(),
-                false,
-                runtimePropDisposables);
-            basementKeyObj.transform.SetParent(transform, true);
-            runtimeBasementDoorKey = basementKeyObj.AddComponent<Keycard>();
-            runtimeBasementDoorKey.Configure(6, KeycardRole.Lobby1F_BasementDoorKey, 0.0f);
+            // 5. 로비 동쪽 편의점에서 선택된 위치에 지하실 물리 열쇠 배치 (역할별 중복 검사)
+            Keycard existingBasementKey = FindExistingKeycardByRole(KeycardRole.Lobby1F_BasementDoorKey);
+            if (existingBasementKey == null)
+            {
+                GameObject basementKeyObj = ScotomaPropFactory.CreateMechanicalKeyObject(
+                    "Keycard_1F_BasementDoorKey",
+                    ResolveBasementKeySpawnPosition(),
+                    false,
+                    runtimePropDisposables);
+                basementKeyObj.transform.SetParent(transform, true);
+                runtimeBasementDoorKey = basementKeyObj.AddComponent<Keycard>();
+                runtimeBasementDoorKey.Configure(6, KeycardRole.Lobby1F_BasementDoorKey, 0.0f);
+            }
+            else
+            {
+                runtimeBasementDoorKey = existingBasementKey;
+            }
+        }
+
+        private static Keycard FindExistingKeycardByRole(KeycardRole role)
+        {
+            Keycard[] existing = FindObjectsByType<Keycard>(FindObjectsInactive.Include);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null && existing[i].Role == role)
+                {
+                    return existing[i];
+                }
+            }
+            return null;
         }
 
         private Light CreateDiegeticLed(string name, Vector3 position, Color initialColor)
@@ -826,7 +887,7 @@ namespace Scotoma.Core
             stairCollapseEffect?.Collapse(animate);
             if (!animate) return;
 
-            HUDController.Instance?.ShowMonologue("철계단이 무너졌어...! 주분전반을 복구한 뒤 좌측 승강기 뒤편 비상 통로로 올라가야 해.", 5.4f, true);
+            HUDController.Instance?.ShowMonologue("계단이... 무너졌어! 돌아갈 길이 막혔군.", 4.4f, true);
             FloorTransitionManager.Instance?.RecordBasementStairCollapsed();
             OnBasementStairCollapsed?.Invoke();
         }
@@ -849,23 +910,10 @@ namespace Scotoma.Core
         private void HandlePuzzleInteractions()
         {
             // 조준점(Reticle)이 실제로 포착한 대상과 E키 상호작용 대상을 100% 일치시킴
+            // (키카드·지하실 열쇠·비상계단 층 방화문은 PlayerInteractor + IInteractable 단일 경로로 처리)
             LobbyLookTarget target = EvaluateLookTargetInternal(ResolvePlayerCamera(), out _);
             switch (target)
             {
-                case LobbyLookTarget.Keycard1F:
-                    if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
-                    {
-                        runtimeLobbyKeycard.OnInteractComplete();
-                    }
-                    break;
-
-                case LobbyLookTarget.BasementDoorKey:
-                    if (runtimeBasementDoorKey != null && !runtimeBasementDoorKey.IsCollected)
-                    {
-                        runtimeBasementDoorKey.OnInteractComplete();
-                    }
-                    break;
-
                 case LobbyLookTarget.BasementEntranceDoor:
                     if (!isBasementDoorUnlocked)
                     {
@@ -902,20 +950,12 @@ namespace Scotoma.Core
                     else if (currentPowerState == FacilityPowerState.SecondBlackout_Emergency)
                     {
                         ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, mainEntranceCenter, 0.85f, 16.0f, 0.94f, 1.00f);
-                        HUDController.Instance?.ShowMonologue("오염체 격리 프로토콜로 정문이 영구 봉쇄됐어. 동쪽 홀 비상계단으로 올라가야 해!", 5.0f);
+                        HUDController.Instance?.ShowMonologue("완전히 봉쇄됐어... 이쪽으로는 못 나가.", 4.0f);
                     }
                     else
                     {
                         ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, mainEntranceCenter, 0.85f, 16.0f, 0.94f, 1.00f);
-                        HUDController.Instance?.ShowMonologue("정문 격리 셔터가 봉쇄돼 있어. 4층 병동 통제실의 관리자 마스터 패스가 필요해.", 5.2f);
-                    }
-                    break;
-
-                case LobbyLookTarget.EmergencyStairwell1F:
-                    if (isEmergencyStairwellUnlocked && FloorTransitionManager.Instance != null)
-                    {
-                        ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, eastEmergencyStairCenter, 0.85f, 16.0f, 0.98f, 1.02f);
-                        FloorTransitionManager.Instance.TryTravelByEmergencyStairwell(FacilityFloor.PatientWard4F);
+                        HUDController.Instance?.ShowMonologue("정문 셔터가 굳게 닫혀 있어. 일반 카드로는 안 열리겠군.", 4.2f);
                     }
                     break;
             }
@@ -928,7 +968,7 @@ namespace Scotoma.Core
         {
             breakerGuidePulseTimer = 2.4f;
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, generatorRoomCenter, 0.78f, 18.0f, 0.94f, 1.02f);
-            HUDController.Instance?.ShowMonologue("주분전반 차단기부터 복구해야 비상 발전기가 가동될 것 같아. 서쪽 벽 대형 분전함을 확인하자.", 4.6f);
+            HUDController.Instance?.ShowMonologue("전원이 안 들어와. 배전반 쪽이 먼저 끊긴 모양이야.", 3.8f);
         }
 
         /// <summary>
@@ -977,7 +1017,7 @@ namespace Scotoma.Core
             {
                 player.TriggerFirstEncounterZoom(0.28f);
             }
-            HUDController.Instance?.ShowMonologue("60 kW를 초과해 차단기가 떨어졌어! 정비 공구함 위 지침서를 확인해 정격을 맞추자.", 5.0f);
+            HUDController.Instance?.ShowMonologue("과부하로 떨어졌어... 정격 용량을 넘긴 것 같아.", 4.0f);
         }
 
         private void HandleBreakerPuzzleSolved()
@@ -986,7 +1026,7 @@ namespace Scotoma.Core
 
             RestoreBasementPower();
             powerRestoreFlickerTimer = 1.15f;
-            HUDController.Instance?.ShowMonologue("전력이 복구됐다! 지하 북쪽 정비 통로 끝에 있는 사다리를 타고 환풍구로 올라가자.", 5.2f);
+            HUDController.Instance?.ShowMonologue("불이 들어왔어... 이제 위로 빠져나갈 길을 찾아야 해.", 4.2f);
         }
 
         /// <summary>
@@ -1032,7 +1072,7 @@ namespace Scotoma.Core
                 gateLedLastSuccess = false;
                 gateLedPulseTimer = 1.2f;
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
-                HUDController.Instance?.ShowMonologue("전력이 복구되면서 직원 게이트가 잠겼어. 로비 접수대 위의 1층 보안 키카드가 필요해.", 5.0f);
+                HUDController.Instance?.ShowMonologue("전기가 들어오니까 게이트가 잠겼어. 카드가 필요해.", 4.0f);
                 return false;
             }
 
@@ -1043,7 +1083,7 @@ namespace Scotoma.Core
             FloorTransitionManager.Instance?.RecordStaffGateUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, staffGateCenter, 0.72f, 16.0f, 0.96f, 1.04f);
-            HUDController.Instance?.ShowMonologue("직원 게이트 인증 완료. 이제 우측 정상 엘리베이터로 위층에 올라가자.", 4.6f);
+            HUDController.Instance?.ShowMonologue("게이트가 열렸어.", 3.2f);
             OnStaffGateUnlocked?.Invoke();
             return true;
         }
@@ -1146,8 +1186,8 @@ namespace Scotoma.Core
             {
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, basementDoorCenter, 0.85f, 14.0f, 0.92f, 1.00f);
                 HUDController.Instance?.ShowMonologue(
-                    "지하실 철문이 자물쇠로 굳게 잠겨 있어... 문 앞 메모에 '야간 당직 시 지하실 열쇠는 로비 동쪽 편의점 안에 보관'이라고 적혀 있어.",
-                    6.0f);
+                    "자물쇠가 채워져 있어. 근처에 열쇠를 둔 데가 없을까.",
+                    4.2f);
                 return false;
             }
 
@@ -1157,7 +1197,7 @@ namespace Scotoma.Core
             FloorTransitionManager.Instance?.RecordBasementDoorUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, basementDoorCenter, 0.85f, 16.0f, 0.96f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, basementDoorCenter, 0.82f, 18.0f, 0.88f, 0.96f);
-            HUDController.Instance?.ShowMonologue("지하 전기실 자물쇠를 풀었다. 철계단으로 내려가 주분전반을 복구하자.", 4.8f);
+            HUDController.Instance?.ShowMonologue("열렸어... 내려가 보자.", 3.6f);
             return true;
         }
 
@@ -1396,11 +1436,11 @@ namespace Scotoma.Core
             if (!success)
             {
                 string denyLine = currentPowerState == FacilityPowerState.SecondBlackout_Emergency
-                    ? "2차 비상 봉쇄로 승강기가 완전히 멈췄어. 동쪽 홀 비상계단으로 올라가자!"
+                    ? "승강기가 완전히 먹통이야..."
                     : currentPowerState != FacilityPowerState.PowerRestored
-                        ? "전력이 끊겨 승강기가 작동하지 않아. 지하 전기실 주분전반부터 복구해야 해."
-                        : "1층 보안 키카드가 필요해. 로비 접수대 상판을 확인해 보자.";
-                HUDController.Instance?.ShowMonologue(denyLine, 4.8f);
+                        ? "전기가 끊겨 반응이 없어."
+                        : "인증이 거부됐어. 보안 카드가 필요해.";
+                HUDController.Instance?.ShowMonologue(denyLine, 3.8f);
             }
         }
 
@@ -1471,8 +1511,8 @@ namespace Scotoma.Core
 
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PowerDownBlackout, 0.95f, 0.97f, 1.03f);
             ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(false, true);
-            HUDController.Instance?.ShowMonologue("정문 생체 스캐너가 내 체내 변이 감염을 감지했어...! 오염체 격리 프로토콜이 발동돼 전력이 끊겼다!", 5.8f, true);
-            HUDController.Instance?.ShowMonologue("정문과 승강기가 영구 봉쇄됐지만 동쪽 홀 비상계단 잠금이 풀렸어. [F] 손전등을 켜고 옥상으로 올라가자!", 6.0f);
+            HUDController.Instance?.ShowMonologue("생체 스캐너가... 나한테 반응했어?!", 4.0f, true);
+            HUDController.Instance?.ShowMonologue("전력이 또 끊겼어... 어딘가 잠금이 풀리는 소리가 들렸는데.", 4.6f);
 
             OnEmergencyEvacuationProtocolActivated?.Invoke();
         }
@@ -1493,11 +1533,11 @@ namespace Scotoma.Core
             {
                 case KeycardRole.Lobby1F_BasementDoorKey:
                     hasBasementDoorKey = true;
-                    HUDController.Instance?.ShowMonologue("지하 전기실 물리 열쇠를 찾았다! 서쪽 지하실 입구 문을 열고 발전기실로 내려가자.", 5.0f);
+                    HUDController.Instance?.ShowMonologue("묵직한 열쇠야. 어딘가 잠긴 철문에 맞겠지.", 3.8f);
                     break;
                 case KeycardRole.Lobby1F_GateAndElevator2F:
                     hasLobby1FKeycard = true;
-                    HUDController.Instance?.ShowMonologue("1층 보안 키카드를 확보했다. 직원 게이트 통과와 승강기 호출에 쓸 수 있어.", 4.8f);
+                    HUDController.Instance?.ShowMonologue("보안 키카드야. 출입구 어딘가에 쓸 수 있겠지.", 3.8f);
                     break;
                 case KeycardRole.Floor2_ToElevator3F:
                     hasFloor2To3FKeycard = true;
@@ -1532,23 +1572,17 @@ namespace Scotoma.Core
             LobbyLookTarget target = EvaluateLookTargetInternal(cam, out isAvailable);
             switch (target)
             {
-                case LobbyLookTarget.Keycard1F:
-                    prompt = "[E] 1층 보안 키카드 획득";
-                    return true;
-                case LobbyLookTarget.BasementDoorKey:
-                    prompt = "[E] 지하 전기실 열쇠 획득";
-                    return true;
                 case LobbyLookTarget.BasementEntranceDoor:
-                    prompt = hasBasementDoorKey ? "[E] 지하실 철문 잠금 해제" : "[E] 잠긴 지하실 철문 확인 (열쇠 필요)";
+                    prompt = hasBasementDoorKey ? "[E] 지하실 철문 잠금 해제" : "[E] 잠긴 지하실 철문 (열쇠 필요)";
                     return true;
                 case LobbyLookTarget.BasementBreakerPanel:
                     prompt = "[E] 주분전반 차단기 패널 조작";
                     return true;
                 case LobbyLookTarget.BasementGenerator:
-                    prompt = "[E] 비상 발전기 확인 (주분전반 복구 필요)";
+                    prompt = "[E] 비상 발전기 확인";
                     return true;
                 case LobbyLookTarget.StaffGate:
-                    prompt = hasLobby1FKeycard ? "[E] 직원 보안 게이트 키카드 인증" : "[E] 잠긴 보안 게이트 (1층 키카드 필요)";
+                    prompt = hasLobby1FKeycard ? "[E] 직원 보안 게이트 인증" : "[E] 잠긴 보안 게이트 (보안 카드 필요)";
                     return true;
                 case LobbyLookTarget.ElevatorCallButton:
                     prompt = isAvailable ? "[E] 승강기 호출" : "[E] 승강기 호출 버튼 확인";
@@ -1558,20 +1592,17 @@ namespace Scotoma.Core
                     return true;
                 case LobbyLookTarget.MainEntrance:
                     prompt = currentPowerState == FacilityPowerState.SecondBlackout_Emergency
-                        ? "[E] 정문 생체 출입 패드 (격리 프로토콜 영구 봉쇄)"
+                        ? "[E] 정문 생체 출입 패드 (봉쇄됨)"
                         : hasMainEntrancePass
-                            ? "[E] 정문 출입 패드에 관리자 마스터 패스 태그"
-                            : "[E] 정문 생체 출입 패드 확인 (4층 마스터 패스 필요)";
-                    return true;
-                case LobbyLookTarget.EmergencyStairwell1F:
-                    prompt = "[E] 동쪽 비상계단으로 올라가기";
+                            ? "[E] 정문 출입 패드 인증"
+                            : "[E] 정문 생체 출입 패드 확인";
                     return true;
                 case LobbyLookTarget.RearLadderBottom:
                 case LobbyLookTarget.RearLadderTop:
-                    prompt = "[E] 비상 사다리 이용";
+                    prompt = "[E] 정비 사다리 이용";
                     return true;
                 case LobbyLookTarget.ReturnVentHatch:
-                    prompt = "[E] 천장 환풍구 덮개 열기";
+                    prompt = "[E] 천장 환풍구 덮개 부수기";
                     return true;
                 default:
                     prompt = string.Empty;
@@ -1595,19 +1626,30 @@ namespace Scotoma.Core
             {
                 if (currentPowerState == FacilityPowerState.InitialBlackout)
                 {
-                    // 1. 대형 주분전반(Electrical_Main_Distribution): 씬 실측 경계 중심 기준 스위치 부하 밸런싱 퍼즐 실행 대상
-                    if (IsAimingAtTarget(camPos, camFwd, mainBreakerPanelCenter, 2.65f, 0.72f, 0.88f))
+                    // 1. 대형 주분전반(Electrical_Main_Distribution): 씬 실측 경계 중심 기준
+                    if (IsAimingAtTarget(camPos, camFwd, mainBreakerPanelCenter, 2.55f, 0.56f, 0.90f))
                     {
                         isAvailableToUse = true;
                         return LobbyLookTarget.BasementBreakerPanel;
                     }
 
-                    // 2. 지하 발전기 2대(EN2500) / 소형 제어함: 주분전반 복구 전에는 잠금(주황/적색 조준점 + 안내 독백)
-                    if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 14.05f), 2.45f, 0.65f, 0.88f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 14.05f), 2.45f, 0.65f, 0.88f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 15.25f), 2.45f, 0.65f, 0.88f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 15.25f), 2.45f, 0.65f, 0.88f) ||
-                        IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.20f, 15.60f), 2.35f, 0.56f, 0.90f))
+                    // 2. 지하 발전기: 실측 렌더러 중심 우선, 미검출 시 기본 좌표 폴백
+                    if (cachedGeneratorAimCenters.Count > 0)
+                    {
+                        for (int i = 0; i < cachedGeneratorAimCenters.Count; i++)
+                        {
+                            if (IsAimingAtTarget(camPos, camFwd, cachedGeneratorAimCenters[i], 2.35f, 0.52f, 0.90f))
+                            {
+                                isAvailableToUse = false;
+                                return LobbyLookTarget.BasementGenerator;
+                            }
+                        }
+                    }
+                    else if (IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 14.05f), 2.35f, 0.52f, 0.90f) ||
+                             IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 14.05f), 2.35f, 0.52f, 0.90f) ||
+                             IsAimingAtTarget(camPos, camFwd, new Vector3(-23.5f, -2.55f, 15.25f), 2.35f, 0.52f, 0.90f) ||
+                             IsAimingAtTarget(camPos, camFwd, new Vector3(-21.1f, -2.55f, 15.25f), 2.35f, 0.52f, 0.90f) ||
+                             IsAimingAtTarget(camPos, camFwd, new Vector3(-20.2f, -2.20f, 15.60f), 2.25f, 0.48f, 0.90f))
                     {
                         isAvailableToUse = false;
                         return LobbyLookTarget.BasementGenerator;
@@ -1625,15 +1667,6 @@ namespace Scotoma.Core
                 return LobbyLookTarget.None;
             }
 
-            // 비상계단 상단은 천장 덕트와 별도 동선이다.
-            if (isEmergencyStairwellUnlocked &&
-                (emergencyStairExit == null || playerPos.x > eastEmergencyStairCenter.x) &&
-                IsAimingAtTarget(camPos, camFwd, eastEmergencyStairCenter, 2.3f, 0.58f, 0.90f))
-            {
-                isAvailableToUse = true;
-                return LobbyLookTarget.EmergencyStairwell1F;
-            }
-
             if (playerY > 4.2f)
             {
                 // 환풍구 입구에서 정비 사다리로 내려갈 수 있다.
@@ -1645,44 +1678,29 @@ namespace Scotoma.Core
                     return LobbyLookTarget.RearLadderTop;
                 }
 
-                // 천장 환풍구 끝 덮개(아직 부수지 않았을 때만 조준점 표시, 파손 후에는 빈 구멍이므로 비표시)
+                // 천장 환풍구 끝 덮개: BasementMapTraversal과 동일한 실측 중심 좌표 사용
                 bool ventAlreadyBroken = basementTraversal != null && basementTraversal.ReturnExitOpened;
-                if (!ventAlreadyBroken &&
-                    (playerPos - new Vector3(-7.6f, 5.35f, 6.95f)).sqrMagnitude <= 3.0625f &&
-                    IsAimingAtTarget(camPos, camFwd, new Vector3(-7.6f, 5.04f, 6.95f), 2.0f, 0.44f, 0.88f))
+                if (!ventAlreadyBroken && basementTraversal != null)
                 {
-                    isAvailableToUse = true;
-                    return LobbyLookTarget.ReturnVentHatch;
+                    Vector3 hatchCenter = basementTraversal.GetHatchWorldCenter();
+                    Vector2 flatDelta = new Vector2(playerPos.x - hatchCenter.x, playerPos.z - hatchCenter.z);
+                    if (flatDelta.sqrMagnitude <= 1.75f * 1.75f &&
+                        IsAimingAtTarget(camPos, camFwd, hatchCenter, 2.0f, 0.44f, 0.88f))
+                    {
+                        isAvailableToUse = true;
+                        return LobbyLookTarget.ReturnVentHatch;
+                    }
                 }
 
                 return LobbyLookTarget.None;
             }
 
-            // 1층 로비 구역 설비 정밀 조준 확인
-            // 1. 1층 키카드 (실제 카드 크기 기준 0.22m 정밀 반경)
-            if (runtimeLobbyKeycard != null && !runtimeLobbyKeycard.IsCollected)
-            {
-                if (IsAimingAtTarget(camPos, camFwd, runtimeLobbyKeycard.transform.position, interactRadius, 0.22f, 0.93f))
-                {
-                    isAvailableToUse = true;
-                    return LobbyLookTarget.Keycard1F;
-                }
-            }
-
-            // 1-1. 동쪽 상점 카운터 지하실 물리 열쇠 (#10)
-            if (runtimeBasementDoorKey != null && !runtimeBasementDoorKey.IsCollected)
-            {
-                if (IsAimingAtTarget(camPos, camFwd, runtimeBasementDoorKey.transform.position, interactRadius, 0.24f, 0.92f))
-                {
-                    isAvailableToUse = true;
-                    return LobbyLookTarget.BasementDoorKey;
-                }
-            }
-
-            // 1-2. 서쪽 지하실 입구 잠금 철문 (#10)
+            // 1층 로비 구역 설비 정밀 조준 확인 (키카드·지하실 열쇠·비상계단 문은 PlayerInteractor 단일 경로)
+            // 1. 서쪽 지하실 입구 잠금 철문 (실제 문짝 콜라이더 중심 기준)
             if (!isBasementDoorUnlocked)
             {
-                if (IsAimingAtTarget(camPos, camFwd, basementDoorCenter, 2.35f, 0.56f, 0.89f))
+                Vector3 doorAimPos = basementDoorCollider != null ? basementDoorCollider.bounds.center : basementDoorCenter;
+                if (IsAimingAtTarget(camPos, camFwd, doorAimPos, 2.30f, 0.50f, 0.90f))
                 {
                     isAvailableToUse = hasBasementDoorKey;
                     return LobbyLookTarget.BasementEntranceDoor;
@@ -1692,8 +1710,9 @@ namespace Scotoma.Core
             // 2. 직원 출입 게이트 리더기 및 차단 바
             if (isStaffGateLocked)
             {
-                if (IsAimingAtTarget(camPos, camFwd, new Vector3(5.05f, 1.08f, 10.0f), 2.0f, 0.30f, 0.93f) ||
-                    IsAimingAtTarget(camPos, camFwd, new Vector3(5.6f, 1.05f, 10.0f), 2.0f, 0.35f, 0.93f))
+                Vector3 barrierPos = runtimeGateBarrierVisual != null ? runtimeGateBarrierVisual.position : new Vector3(5.6f, 0.92f, 10.0f);
+                if (IsAimingAtTarget(camPos, camFwd, new Vector3(5.05f, 1.08f, 10.0f), 2.0f, 0.28f, 0.93f) ||
+                    IsAimingAtTarget(camPos, camFwd, barrierPos, 2.0f, 0.34f, 0.93f))
                 {
                     isAvailableToUse = hasLobby1FKeycard;
                     return LobbyLookTarget.StaffGate;
@@ -1717,9 +1736,9 @@ namespace Scotoma.Core
                 }
             }
 
-            // 4. 1층 로비 정문 생체·카드 출입 패드(#5) 또는 정문 유리문
-            if (IsAimingAtTarget(camPos, camFwd, mainEntrancePadCenter, 2.35f, 0.42f, 0.90f) ||
-                IsAimingAtTarget(camPos, camFwd, mainEntranceCenter, 2.2f, 0.60f, 0.92f))
+            // 4. 1층 로비 정문 생체·카드 출입 패드 또는 정문 유리문
+            if (IsAimingAtTarget(camPos, camFwd, mainEntrancePadCenter, 2.30f, 0.38f, 0.91f) ||
+                IsAimingAtTarget(camPos, camFwd, mainEntranceCenter, 2.20f, 0.56f, 0.92f))
             {
                 isAvailableToUse = hasMainEntrancePass && currentPowerState != FacilityPowerState.SecondBlackout_Emergency;
                 return LobbyLookTarget.MainEntrance;
