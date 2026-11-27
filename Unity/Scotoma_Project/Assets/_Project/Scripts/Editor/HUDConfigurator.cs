@@ -26,7 +26,7 @@ namespace Scotoma.EditorScripts
             }
 
             // 1. EventSystem 점검 및 생성
-            EventSystem eventSystem = Object.FindFirstObjectByType<EventSystem>();
+            EventSystem eventSystem = Object.FindAnyObjectByType<EventSystem>();
             if (eventSystem == null)
             {
                 GameObject esObj = new GameObject("EventSystem");
@@ -286,7 +286,7 @@ namespace Scotoma.EditorScripts
             clearPanel.SetActive(false);
 
             // 10. HUDController 및 PlayerController, PlayerInteractor 레퍼런스 연결
-            PlayerController player = Object.FindFirstObjectByType<PlayerController>();
+            PlayerController player = Object.FindAnyObjectByType<PlayerController>();
             PlayerInteractor playerInteractor = null;
             if (player != null)
             {
@@ -511,7 +511,7 @@ namespace Scotoma.EditorScripts
             RenderSettings.ambientLight = new Color(0.06f, 0.07f, 0.10f);
 
             // 2. Player -> Main Camera 하위에 손전등(SpotLight) 부착
-            PlayerController player = Object.FindFirstObjectByType<PlayerController>();
+            PlayerController player = Object.FindAnyObjectByType<PlayerController>();
             if (player != null)
             {
                 Camera mainCam = player.GetComponentInChildren<Camera>();

@@ -38,7 +38,7 @@ namespace Scotoma.EditorScripts
             var glass = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/EntranceLobby/Decor/M_Lobby_Clock_Glass.mat");
 
             // Cut the actual wall and its combined finishing meshes, including collision geometry.
-            var filters = UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
+            var filters = UnityEngine.Object.FindObjectsByType<MeshFilter>()
                 .Where(f => f.sharedMesh != null && f.sharedMesh.vertexCount % 24 == 0 &&
                     (f.name == "East_Outer_Wall_Continuous" || f.name == "East_Baseboard_Continuous" || f.name.StartsWith("Lobby2_Architectural_Finish", StringComparison.Ordinal))).ToArray();
             foreach (var filter in filters)

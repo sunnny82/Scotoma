@@ -49,7 +49,7 @@ namespace Scotoma.EditorScripts
             foreach (Transform trace in traces)
                 if (trace.position.x > 3 && trace.position.z > 0 && trace.position.z < 9.2f)
                     trace.position += new Vector3(-15, 0, -.4f);
-            foreach (var ball in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+            foreach (var ball in UnityEngine.Object.FindObjectsByType<Transform>()
                          .Where(t => t.name == "Paper_Ball" && t.position.x > 3 && t.position.z < 9.2f))
                 ball.position = new Vector3(-7.8f, ball.position.y, 3.8f);
 

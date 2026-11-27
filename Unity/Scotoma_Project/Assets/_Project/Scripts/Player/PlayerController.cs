@@ -64,14 +64,12 @@ namespace Scotoma.Player
 
         [Header("Legacy Compatibility (Eye Strain & Blink)")]
         [SerializeField] private GazeDetector gazeDetector;
-        [SerializeField] private float eyeStrainAccumulationRate = 18.0f;
         [SerializeField] private float maxEyeStrain = 100.0f;
         [SerializeField] private float currentEyeStrain = 0.0f;
         [SerializeField] private float activeBlinkDuration = 0.20f;
         [SerializeField] private float forcedBlinkDuration = 0.45f;
         [SerializeField] private float forcedBlinkRecoveryStaggerDuration = 0.60f;
         [SerializeField] private float focusMinFOV = 50.0f;
-        [SerializeField] private float maxFocusShakeAngle = 1.6f;
         [SerializeField] private CanvasGroup blinkOverlay;
 
         [Header("State (Read-Only)")]
