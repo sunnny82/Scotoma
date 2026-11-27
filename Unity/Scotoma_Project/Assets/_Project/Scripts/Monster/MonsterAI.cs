@@ -45,7 +45,7 @@ namespace Scotoma.Monster
         [SerializeField] private bool reactsToSound = false;             // 청각 반응 여부 (기획 확정: false, 소음에 무반응)
 
         [Header("Movement & Patrol Settings")]
-        [SerializeField] private float patrolSpeed = 2.4f;               // 평상시 순찰 이동 속도
+        [SerializeField] private float patrolSpeed = 1.65f;               // 평상시 순찰 이동 속도
         [SerializeField] private float baseChaseSpeed = 4.95f;           // 기본 추격 속도 (로비 이동 3.0m/s, 질주 4.65m/s 기준 긴박감·공정성 밸런스)
         [SerializeField] private float speedIncreasePerKeycard = 0.25f;  // 진행 단계별 속도 증가량
         [SerializeField] private float attackDistance = 1.35f;           // 플레이어 피격 판정 거리
@@ -92,6 +92,7 @@ namespace Scotoma.Monster
         private float catchCooldownTimer = 0.0f;
         private float walkCyclePhase = 0.0f;
         private float currentMoveSpeed = 0.0f;
+        private float patrolMovementGrace = 0.0f;
         private float footstepAudioTimer = 0.0f;
         private float breathAudioTimer = 1.4f;
         private PlayerController playerController;
@@ -377,13 +378,18 @@ namespace Scotoma.Monster
             switch (currentState)
             {
                 case MonsterState.Idle: stateCode = 0; break;
-                case MonsterState.Patrolling: stateCode = (patrolPauseTimer > 0.0f && moveSpeed < 0.05f) ? 0 : 1; break;
+                case MonsterState.Patrolling:
+                    // 멈춤/회전 중 걷기 자세가 얼어붙지 않도록 짧은 유예 후 Idle로 전환한다.
+                    patrolMovementGrace = moveSpeed > 0.10f ? 0.12f : Mathf.Max(0f, patrolMovementGrace - Time.deltaTime);
+                    stateCode = patrolPauseTimer > 0f || patrolMovementGrace <= 0f ? 0 : 1;
+                    break;
                 case MonsterState.Chasing: stateCode = 2; break;
                 case MonsterState.Searching: stateCode = 3; break;
                 case MonsterState.Defeated: stateCode = 4; break;
                 default: stateCode = 0; break;
             }
 
+            if (currentState != MonsterState.Patrolling) patrolMovementGrace = 0f;
             monsterAnimator.SetInteger(AnimStateHash, stateCode);
             // 실제 이동 속도를 부드럽게 전달해 걷기/달리기 재생 템포를 맞춘다.
             monsterAnimator.SetFloat(AnimSpeedHash, Mathf.Max(0f, moveSpeed), 0.08f, Time.deltaTime);
@@ -399,7 +405,7 @@ namespace Scotoma.Monster
                 if (footstepAudioTimer <= 0.0f)
                 {
                     bool chasing = currentState == MonsterState.Chasing;
-                    footstepAudioTimer = chasing ? 0.30f : 0.62f;
+                    footstepAudioTimer = chasing ? 0.30f : Mathf.Clamp(0.73f / Mathf.Max(moveSpeed, 0.25f), 0.38f, 0.82f);
                     ScotomaAudioManager.Instance.PlaySfx3D(
                         ScotomaSfxId.MonsterFootstep,
                         transform.position,
@@ -857,8 +863,6 @@ namespace Scotoma.Monster
 
                 if (stepDist > 0.0001f)
                 {
-                    currentMoveSpeed = Time.deltaTime > 0.0001f ? (stepDist / Time.deltaTime) : speed;
-
                     Quaternion lookRot = Quaternion.LookRotation(dir, Vector3.up);
                     bool hasAnimator = monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null;
                     if (hasAnimator)
@@ -874,6 +878,15 @@ namespace Scotoma.Monster
                         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSpeed);
                     }
 
+                    if (currentState == MonsterState.Patrolling)
+                    {
+                        // 새 순찰 지점이 옆/뒤쪽이면 먼저 돌고 난 뒤 진행한다. 추격 이동에는 적용하지 않는다.
+                        float facing = Vector3.Dot(transform.forward, dir);
+                        float alignment = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.85f, facing));
+                        stepDist *= alignment;
+                    }
+
+                    currentMoveSpeed = Time.deltaTime > 0.0001f ? (stepDist / Time.deltaTime) : 0f;
                     Vector3 nextPos = currentPos + dir * stepDist;
                     nextPos.y = initialSpawnPosition.y;
                     transform.position = nextPos;
@@ -1126,6 +1139,7 @@ namespace Scotoma.Monster
         public void ResetMonster(Vector3 spawnPosition, Quaternion spawnRotation)
         {
             playingCapture = false;
+            patrolMovementGrace = 0f;
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
             lastKnownPlayerPosition = spawnPosition;

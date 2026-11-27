@@ -40,6 +40,11 @@ namespace Scotoma.UI
         private float cachedNavBaseY;
         private float cachedNavRowStep = 55.0f;
         private float cachedNavOriginalHeight;
+        private float cachedNavOriginalTopOffset;
+        private float cachedNavPreferredRowHeight = 54f;
+        private float cachedNavSpacing = 10f;
+        private Vector2 lastNavRootSize;
+        private bool navLayoutRefreshPending;
         private bool loading;
 
         public bool HasRuntimeContinueButton => runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf;
@@ -531,7 +536,14 @@ namespace Scotoma.UI
             if (parentRt != null)
             {
                 cachedNavOriginalHeight = parentRt.sizeDelta.y;
+                cachedNavOriginalTopOffset = parentRt.anchoredPosition.y;
             }
+
+            LayoutElement firstLayout = firstButton.GetComponent<LayoutElement>();
+            if (firstLayout != null && firstLayout.preferredHeight > 30f)
+                cachedNavPreferredRowHeight = firstLayout.preferredHeight;
+            VerticalLayoutGroup vertical = parent.GetComponent<VerticalLayoutGroup>();
+            if (vertical != null) cachedNavSpacing = vertical.spacing;
 
             hasCachedNavLayoutMetrics = true;
         }
@@ -551,6 +563,7 @@ namespace Scotoma.UI
                 EnsureButtonLayoutElements(parent);
                 if (parentRt != null)
                 {
+                    FitNavigationBetweenSubtitleAndFooter(parentRt);
                     LayoutRebuilder.ForceRebuildLayoutImmediate(parentRt);
                 }
             }
@@ -578,6 +591,82 @@ namespace Scotoma.UI
             }
 
             ConfigureExplicitNavigationChain(parent);
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (hasCachedNavLayoutMetrics) navLayoutRefreshPending = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!hasCachedNavLayoutMetrics || firstButton == null) return;
+            RectTransform navRect = firstButton.transform.parent as RectTransform;
+            RectTransform titleRect = navRect != null ? navRect.parent as RectTransform : null;
+            if (titleRect == null) return;
+            if (!navLayoutRefreshPending && (titleRect.rect.size - lastNavRootSize).sqrMagnitude < 0.01f) return;
+            navLayoutRefreshPending = false;
+            RelayoutNavigationButtons();
+        }
+
+        private void FitNavigationBetweenSubtitleAndFooter(RectTransform navRect)
+        {
+            RectTransform titleRect = navRect.parent as RectTransform;
+            VerticalLayoutGroup layout = navRect.GetComponent<VerticalLayoutGroup>();
+            if (titleRect == null || layout == null) return;
+            lastNavRootSize = titleRect.rect.size;
+            if (lastNavRootSize.y <= 1f)
+            {
+                navLayoutRefreshPending = true;
+                return;
+            }
+
+            // CanvasScaler Expand 기준 논리 좌표로 계산해 화면 해상도와 메뉴 개수에 대응한다.
+            RectTransform subtitle = titleRect.Find("Subtitle") as RectTransform;
+            RectTransform footer = titleRect.Find("FooterRule") as RectTransform;
+            RectTransform controls = titleRect.Find("Controls") as RectTransform;
+            if (subtitle == null || footer == null || controls == null) return;
+
+            float safeTop = RectTransformUtility.CalculateRelativeRectTransformBounds(titleRect, subtitle).min.y - 12f;
+            float safeBottom = Mathf.Max(
+                RectTransformUtility.CalculateRelativeRectTransformBounds(titleRect, footer).max.y,
+                RectTransformUtility.CalculateRelativeRectTransformBounds(titleRect, controls).max.y) + 14f;
+            float anchorY = titleRect.rect.yMin + titleRect.rect.height * navRect.anchorMin.y;
+            float designTop = anchorY + cachedNavOriginalTopOffset;
+            float top = Mathf.Min(designTop, safeTop);
+            int count = 0;
+            for (int i = 0; i < navRect.childCount; i++)
+            {
+                Transform child = navRect.GetChild(i);
+                if (child.gameObject.activeSelf && child.GetComponent<Button>() != null) count++;
+            }
+            if (count == 0) return;
+
+            float row = cachedNavPreferredRowHeight;
+            float gap = cachedNavSpacing;
+            float padding = layout.padding.vertical;
+            float needed = row * count + gap * Mathf.Max(0, count - 1) + padding;
+            // 먼저 메뉴 시작점을 위로 옮기고, 그래도 부족할 때만 줄 간격과 버튼 높이를 줄인다.
+            if (needed > top - safeBottom) top = safeTop;
+            float room = Mathf.Max(1f, top - safeBottom - padding);
+            if (row * count + gap * Mathf.Max(0, count - 1) > room)
+            {
+                gap = Mathf.Min(gap, 6f);
+                row = Mathf.Min(row, Mathf.Max(1f, (room - gap * Mathf.Max(0, count - 1)) / count));
+            }
+
+            navRect.anchoredPosition = new Vector2(navRect.anchoredPosition.x, top - anchorY);
+            layout.spacing = gap;
+            for (int i = 0; i < navRect.childCount; i++)
+            {
+                Transform child = navRect.GetChild(i);
+                if (child.GetComponent<Button>() == null) continue;
+                LayoutElement element = child.GetComponent<LayoutElement>();
+                if (element == null) continue;
+                element.minHeight = row;
+                element.preferredHeight = row;
+                element.flexibleHeight = 0f;
+            }
         }
 
         private void EnsureButtonLayoutElements(Transform parent)
