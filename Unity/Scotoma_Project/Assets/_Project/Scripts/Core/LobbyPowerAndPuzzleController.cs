@@ -49,7 +49,6 @@ namespace Scotoma.Core
         [SerializeField] private bool hasRooftopEscapeKey = false;   // 4F 괴물 처치 후 획득: 옥상 열쇠
 
         [Header("Interaction Distances & Coordinates")]
-        [SerializeField] private float interactRadius = 2.0f;
         [SerializeField] private Vector3 receptionKeycardPosition = new Vector3(0.0f, 1.125f, 6.90f);
         [SerializeField] private Vector3 basementDoorKeyPosition = new Vector3(11.75f, 0.96f, 0.95f);
         [SerializeField] private Vector3 basementDoorCenter = new Vector3(-10.15f, 1.15f, 13.90f);
