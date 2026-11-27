@@ -839,7 +839,7 @@ namespace Scotoma.Player
                 if (injuryRemainingTimer <= 0.0f)
                 {
                     isInjured = false;
-                    HUDController.Instance?.ShowMonologue("호흡이 가라앉았다... 간신히 위기를 넘겼어.", 3.2f);
+                    HUDController.Instance?.ShowMonologue("겨우 숨이 돌아왔어...", 3.0f);
                 }
             }
 

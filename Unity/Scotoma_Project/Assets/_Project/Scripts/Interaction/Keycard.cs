@@ -77,25 +77,25 @@ namespace Scotoma.Interaction
             switch (keycardRole)
             {
                 case KeycardRole.Lobby1F_GateAndElevator2F:
-                    cachedPrompt = "[E] 1층 보안 키카드 회수 (직원 게이트 & 2층 승강기)";
+                    cachedPrompt = "[E] 1층 보안 키카드 획득";
                     break;
                 case KeycardRole.Floor2_ToElevator3F:
-                    cachedPrompt = "[E] 3층 실험실 승강기 키카드 회수";
+                    cachedPrompt = "[E] 3층 보안 키카드 획득";
                     break;
                 case KeycardRole.Floor3_ToElevator4F:
-                    cachedPrompt = "[E] 4층 병실 승강기 키카드 회수";
+                    cachedPrompt = "[E] 4층 보안 키카드 획득";
                     break;
                 case KeycardRole.Floor4_MainEntrancePass:
-                    cachedPrompt = "[E] 1층 정문 관리자 마스터 패스 회수";
+                    cachedPrompt = "[E] 정문 관리자 마스터 패스 획득";
                     break;
                 case KeycardRole.Rooftop_EscapeKey:
-                    cachedPrompt = "[E] 옥상 헬기장 비상 열쇠 회수";
+                    cachedPrompt = "[E] 옥상 열쇠 획득";
                     break;
                 case KeycardRole.Lobby1F_BasementDoorKey:
-                    cachedPrompt = "[E] 지하 전기실 물리 열쇠 회수";
+                    cachedPrompt = "[E] 지하 전기실 열쇠 획득";
                     break;
                 default:
-                    cachedPrompt = $"[E] 보안 키카드 #{keycardId} 회수";
+                    cachedPrompt = $"[E] 보안 키카드 #{keycardId} 획득";
                     break;
             }
         }

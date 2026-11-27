@@ -44,6 +44,7 @@ namespace Scotoma.EditorScripts
             "Lobby_Basement_Stairs",
             "MainEntrance_CardReaderPad",
             "Basement_Entrance_Door",
+            "Reception_Notepads",
             "office_notepads_yellow_pad",
             "Community_Binder",
             "Electrical_Tool_Chest",
@@ -90,6 +91,7 @@ namespace Scotoma.EditorScripts
             "West_Bypass_Spine",
             "West_Bypass_Upper",
             "Control_Log_Binder",
+            "Preparation_Bench_A",
             "Preparation_Log",
             "Dosing_Subject_Record",
 
@@ -117,7 +119,13 @@ namespace Scotoma.EditorScripts
             "Steel_Stair_Lower_Flight",
             "Stair_Lower_Walk_Ramp",
             "Door_Left",
-            "Door_Right"
+            "Door_Right",
+            "Stair_FloorDoor_1F",
+            "Stair_FloorDoor_2F",
+            "Stair_FloorDoor_3F",
+            "Stair_FloorDoor_4F",
+            "Stair_FloorDoor_RF",
+            "Stairwell_FireDoor"
         };
 
         [MenuItem("Scotoma/Setup/Apply Wave P1-1 Scene, Prefab & Occlusion Pass", priority = 60)]
@@ -240,9 +248,9 @@ namespace Scotoma.EditorScripts
             return totalRemoved;
         }
 
-        private static int BindFloorMarkerRegistry(Scene scene, FacilityFloor floor)
+        internal static int BindFloorMarkerRegistry(Scene scene, FacilityFloor floor)
         {
-            // 씬의 모든 Transform을 이름으로 인덱싱 (비활성 포함, 최초 발견 우선)
+            // 씬의 모든 Transform을 이름으로 인덱싱 (활성 오브젝트 우선, 동일 조건이면 최초 발견 우선)
             Dictionary<string, GameObject> sceneByName = new Dictionary<string, GameObject>(512, StringComparer.Ordinal);
             GameObject[] roots = scene.GetRootGameObjects();
             Stack<Transform> stack = new Stack<Transform>(256);
@@ -253,7 +261,11 @@ namespace Scotoma.EditorScripts
             while (stack.Count > 0)
             {
                 Transform t = stack.Pop();
-                if (!sceneByName.ContainsKey(t.name))
+                if (!sceneByName.TryGetValue(t.name, out GameObject existing))
+                {
+                    sceneByName[t.name] = t.gameObject;
+                }
+                else if (existing != null && !existing.activeInHierarchy && t.gameObject.activeInHierarchy)
                 {
                     sceneByName[t.name] = t.gameObject;
                 }
@@ -285,7 +297,7 @@ namespace Scotoma.EditorScripts
             return entries.Count;
         }
 
-        private static int SanitizeDynamicOcclusionObjects(Scene scene)
+        internal static int SanitizeDynamicOcclusionObjects(Scene scene)
         {
             int fixedCount = 0;
             HashSet<string> excludeSet = new HashSet<string>(DynamicOcclusionExcludeNames, StringComparer.Ordinal);

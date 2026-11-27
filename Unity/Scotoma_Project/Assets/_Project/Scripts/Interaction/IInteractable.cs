@@ -31,4 +31,12 @@ namespace Scotoma.Interaction
         /// </summary>
         void ResetInteractable();
     }
+
+    /// <summary>
+    /// 잠금 상태(CanInteract == false)에서도 E키 입력 시 잠김 효과음/짧은 독백 피드백을 제공하는 선택 인터페이스.
+    /// </summary>
+    public interface ILockedInteractableFeedback
+    {
+        void OnLockedInteractAttempt();
+    }
 }
