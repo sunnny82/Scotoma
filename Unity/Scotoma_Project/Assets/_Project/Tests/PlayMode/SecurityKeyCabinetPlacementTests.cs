@@ -39,7 +39,7 @@ namespace Scotoma.Tests.PlayMode
                 Renderer[] renderers = cabinet.GetComponentsInChildren<Renderer>(false);
                 Bounds cabinetBounds = renderers[0].bounds;
                 foreach (Renderer renderer in renderers) cabinetBounds.Encapsulate(renderer.bounds);
-                foreach (Collider col in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
+                foreach (Collider col in Object.FindObjectsByType<Collider>())
                 {
                     if (!col.enabled || col.isTrigger || col.transform.IsChildOf(cabinet.transform)) continue;
                     Assert.IsFalse(col.bounds.Intersects(cabinetBounds), "Cabinet overlaps " + col.name);
