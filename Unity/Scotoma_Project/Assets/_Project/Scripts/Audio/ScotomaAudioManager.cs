@@ -5,6 +5,9 @@ using UnityEngine.Audio;
 using UnityEngine.Pool;
 using UnityEngine.SceneManagement;
 using Scotoma.UI;
+using Scotoma.Core;
+using Scotoma.Monster;
+using Scotoma.Player;
 
 namespace Scotoma.Audio
 {
@@ -124,6 +127,9 @@ namespace Scotoma.Audio
         private AudioSource rooftopAmbienceSource;
         private AudioSource heartbeatSource;
         private AudioSource tinnitusSource;
+        private ScotomaIntermittentMusic intermittentMusic;
+        private PlayerController musicLobbyPlayer;
+        private float nextMusicPlayerLookup;
         private AudioReverbZone sceneReverbZone;
 
         private ObjectPool<AudioSource> spatialSourcePool;
@@ -237,6 +243,7 @@ namespace Scotoma.Audio
             StartAmbienceLoops();
             ApplyMixerVolumes();
             ConfigureSceneReverbZone(SceneManager.GetActiveScene());
+            ResetMusicForScene(SceneManager.GetActiveScene());
         }
 
         private void Start()
@@ -269,6 +276,7 @@ namespace Scotoma.Audio
             }
             ConfigureSceneReverbZone(scene);
             SetRooftopAmbienceActive(scene.name == "Rooftop_Helipad");
+            ResetMusicForScene(scene);
         }
 
         private void ResolveAudioMixerAndGroups()
@@ -420,6 +428,41 @@ namespace Scotoma.Audio
 
             // 3. 플레이어 심장박동 및 측면 시야 노출 이명음 부드러운 보간
             UpdateContinuousBioAudio(dt);
+            UpdateIntermittentMusic(dt);
+        }
+
+        private void ResetMusicForScene(Scene scene)
+        {
+            intermittentMusic?.SetScene(scene.name);
+            musicLobbyPlayer = null;
+            nextMusicPlayerLookup = 0f;
+        }
+
+        private void UpdateIntermittentMusic(float dt)
+        {
+            if (intermittentMusic == null) return;
+            bool inBasement = false;
+            if (intermittentMusic.InLobby)
+            {
+                // Lobby and B1 share one scene. Cache the player rather than searching per frame.
+                if (musicLobbyPlayer == null && Time.unscaledTime >= nextMusicPlayerLookup)
+                {
+                    musicLobbyPlayer = FindAnyObjectByType<PlayerController>();
+                    nextMusicPlayerLookup = Time.unscaledTime + 1f;
+                }
+                if (musicLobbyPlayer != null)
+                {
+                    Vector3 position = musicLobbyPlayer.transform.position;
+                    inBasement = position.y < -1.8f && position.x <= -10f;
+                }
+            }
+
+            FloorScenarioController scenario = FloorScenarioController.Instance;
+            MonsterAI monster = scenario != null ? scenario.ActiveMonster : null;
+            bool threat = scenario != null && scenario.IsCaptureFramingActive ||
+                monster != null && monster.isActiveAndEnabled && monster.CurrentState == MonsterState.Chasing;
+            float gain = mixerParametersBound ? 1f : ambienceVolume * masterVolume;
+            intermittentMusic.Tick(dt, inBasement, threat, BreakerPuzzleUI.IsOpen, gain);
         }
 
         private void LoadSavedVolumes()
@@ -456,6 +499,8 @@ namespace Scotoma.Audio
             rooftopAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Rooftop", true, 0.0f, ambienceMixerGroup);
             heartbeatSource = CreateLoopOr2DSource("Audio_Bio_Heartbeat", true, 0.0f, bioMixerGroup);
             tinnitusSource = CreateLoopOr2DSource("Audio_Bio_Tinnitus", true, 0.0f, bioMixerGroup);
+            intermittentMusic = new ScotomaIntermittentMusic(
+                CreateLoopOr2DSource("Audio_BGM_Intermittent", false, 0.0f, ambienceMixerGroup));
 
             spatialSourcePool = new ObjectPool<AudioSource>(
                 CreatePooledSpatialSource,
