@@ -80,6 +80,21 @@ namespace Scotoma.UI
         private Button victoryPrimaryButton;
         private Button gameOverPrimaryButton;
 
+        private const int OptionsTabCount = 6;
+        private ScotomaSettingsCategory activeOptionsTab = ScotomaSettingsCategory.GameplayLanguageDiagnostics;
+        private readonly Button[] optionsTabButtons = new Button[OptionsTabCount];
+        private readonly Text[] optionsTabLabels = new Text[OptionsTabCount];
+        private readonly GameObject[] optionsTabPanels = new GameObject[OptionsTabCount];
+        private readonly GameObject[] optionsTabFirstFocusTargets = new GameObject[OptionsTabCount];
+        private ScotomaSettingsSnapshot optionsSavedSnapshot;
+        private bool hasOptionsSnapshot = false;
+        private Text optionsFeedbackText;
+        private float optionsFeedbackTimer = 0.0f;
+        private Text optionsSaveLabel;
+        private Button optionsSaveButton;
+        private Button optionsResetButton;
+        private Button optionsBackButton;
+
         private bool standaloneFromTitle = false;
         private Action onStandaloneClosedCallback;
 
@@ -151,6 +166,7 @@ namespace Scotoma.UI
         public bool IsCreditsOpen => mode == OverlayMode.Credits;
         public bool IsOptionsOpen => mode == OverlayMode.Options;
         public bool IsConfirmModalOpen => mode == OverlayMode.ConfirmModal;
+        public ScotomaSettingsCategory ActiveOptionsTab => activeOptionsTab;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BootstrapBeforeSceneLoad()
@@ -249,9 +265,21 @@ namespace Scotoma.UI
             if (pauseRestartLobbyLabel != null) pauseRestartLobbyLabel.text = ScotomaLocalization.Get("pause.restart_lobby", "처음부터 다시 시작 (1층 로비)");
             if (pauseReturnTitleLabel != null) pauseReturnTitleLabel.text = ScotomaLocalization.Get("pause.return_title", "타이틀 메뉴로 돌아가기");
             if (pauseQuitLabel != null) pauseQuitLabel.text = ScotomaLocalization.Get("pause.quit", "게임 종료");
-            if (optionsTitleText != null) optionsTitleText.text = ScotomaLocalization.Get("options.title", "환경 설정 (디스플레이 · 그래픽 · 오디오 · 조작)");
+            if (optionsTitleText != null) optionsTitleText.text = ScotomaLocalization.Get("options.title", "환경 설정");
+            if (optionsSaveLabel != null) optionsSaveLabel.text = ScotomaLocalization.Get("options.save", "저장하기");
             if (optionsResetLabel != null) optionsResetLabel.text = ScotomaLocalization.Get("options.reset", "기본값 복원");
-            if (optionsBackLabel != null) optionsBackLabel.text = ScotomaLocalization.Get("options.back", "저장 후 돌아가기  [ESC]");
+            if (optionsBackLabel != null) optionsBackLabel.text = ScotomaLocalization.Get("options.back", "돌아가기  [ESC]");
+            ApplyLocalizedOptionsTabLabels();
+        }
+
+        private void ApplyLocalizedOptionsTabLabels()
+        {
+            if (optionsTabLabels[0] != null) optionsTabLabels[0].text = ScotomaLocalization.Get("options.tab_gameplay", "게임플레이\n언어 · 진단");
+            if (optionsTabLabels[1] != null) optionsTabLabels[1].text = ScotomaLocalization.Get("options.tab_accessibility", "접근성\n자막 · 온보딩");
+            if (optionsTabLabels[2] != null) optionsTabLabels[2].text = ScotomaLocalization.Get("options.tab_display", "디스플레이\n그래픽");
+            if (optionsTabLabels[3] != null) optionsTabLabels[3].text = ScotomaLocalization.Get("options.tab_audio", "오디오");
+            if (optionsTabLabels[4] != null) optionsTabLabels[4].text = ScotomaLocalization.Get("options.tab_controls", "조작 · 시야");
+            if (optionsTabLabels[5] != null) optionsTabLabels[5].text = ScotomaLocalization.Get("options.tab_bindings", "키 바인딩\n게임패드");
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -362,6 +390,15 @@ namespace Scotoma.UI
 
         private void Update()
         {
+            if (optionsFeedbackTimer > 0.0f)
+            {
+                optionsFeedbackTimer = Mathf.Max(0.0f, optionsFeedbackTimer - Time.unscaledDeltaTime);
+                if (optionsFeedbackTimer <= 0.0f && optionsFeedbackText != null)
+                {
+                    optionsFeedbackText.text = string.Empty;
+                }
+            }
+
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
                 BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame ||
                 InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame)
@@ -459,9 +496,12 @@ namespace Scotoma.UI
                 OpenPauseMenu();
             }
 
+            optionsSavedSnapshot = ScotomaUserSettings.CaptureSnapshot();
+            hasOptionsSnapshot = true;
+            ClearOptionsFeedback();
             RefreshOptionControlsFromSettings();
             SetOverlayMode(OverlayMode.Options);
-            if (optionsScrollRect != null) optionsScrollRect.verticalNormalizedPosition = 1.0f;
+            SelectOptionsTab(ScotomaSettingsCategory.GameplayLanguageDiagnostics, false);
             PlayUiClick(1.04f);
         }
 
@@ -514,9 +554,12 @@ namespace Scotoma.UI
             standaloneFromTitle = true;
             onStandaloneClosedCallback = onClosed;
             isOpen = true;
+            optionsSavedSnapshot = ScotomaUserSettings.CaptureSnapshot();
+            hasOptionsSnapshot = true;
+            ClearOptionsFeedback();
             RefreshOptionControlsFromSettings();
             SetOverlayMode(OverlayMode.Options);
-            if (optionsScrollRect != null) optionsScrollRect.verticalNormalizedPosition = 1.0f;
+            SelectOptionsTab(ScotomaSettingsCategory.GameplayLanguageDiagnostics, false);
             PlayUiClick(1.04f);
         }
 
@@ -536,7 +579,26 @@ namespace Scotoma.UI
 
         private void CloseSubPanel()
         {
-            ScotomaUserSettings.Save();
+            if (mode == OverlayMode.Options)
+            {
+                if (ScotomaInput.IsRebinding || activeRebindIndex >= 0)
+                {
+                    ScotomaInput.CancelInteractiveRebind();
+                    activeRebindIndex = -1;
+                }
+
+                if (hasOptionsSnapshot)
+                {
+                    ScotomaUserSettings.RestoreSnapshot(in optionsSavedSnapshot, true);
+                    hasOptionsSnapshot = false;
+                    RefreshOverlayFontsForCurrentLanguage();
+                    ApplyLocalizedLabels();
+                    RefreshOptionControlsFromSettings();
+                }
+
+                ClearOptionsFeedback();
+            }
+
             PlayUiClick(0.95f);
 
             if (standaloneFromTitle)
@@ -552,6 +614,86 @@ namespace Scotoma.UI
             }
 
             SetOverlayMode(OverlayMode.PauseMain);
+        }
+
+        public void SelectOptionsTab(ScotomaSettingsCategory tab, bool playClick = true)
+        {
+            if (ScotomaInput.IsRebinding || activeRebindIndex >= 0)
+            {
+                ScotomaInput.CancelInteractiveRebind();
+                activeRebindIndex = -1;
+                RefreshRebindButtonLabels();
+            }
+
+            activeOptionsTab = tab;
+            int activeIdx = (int)tab;
+
+            for (int i = 0; i < OptionsTabCount; i++)
+            {
+                if (optionsTabPanels[i] != null)
+                {
+                    optionsTabPanels[i].SetActive(i == activeIdx);
+                }
+                ApplyOptionsTabButtonHighlight(optionsTabButtons[i], i == activeIdx);
+            }
+
+            if (optionsScrollRect != null)
+            {
+                if (optionsScrollRect.content != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(optionsScrollRect.content);
+                }
+                optionsScrollRect.verticalNormalizedPosition = 1.0f;
+            }
+
+            if (mode == OverlayMode.Options && EventSystem.current != null)
+            {
+                GameObject focusTarget = (activeIdx >= 0 && activeIdx < OptionsTabCount && optionsTabFirstFocusTargets[activeIdx] != null && optionsTabFirstFocusTargets[activeIdx].activeInHierarchy)
+                    ? optionsTabFirstFocusTargets[activeIdx]
+                    : (activeIdx >= 0 && activeIdx < OptionsTabCount && optionsTabButtons[activeIdx] != null ? optionsTabButtons[activeIdx].gameObject : null);
+                if (focusTarget != null && focusTarget.activeInHierarchy)
+                {
+                    EventSystem.current.SetSelectedGameObject(focusTarget);
+                }
+            }
+
+            if (playClick)
+            {
+                PlayUiClick(1.03f);
+            }
+        }
+
+        public void TriggerSaveOptions() => OnSaveOptionsClicked();
+        public void TriggerResetActiveOptionsTab() => OnResetOptionsClicked();
+        public void TriggerBackFromOptions() => CloseSubPanel();
+
+        private void ClearOptionsFeedback()
+        {
+            optionsFeedbackTimer = 0.0f;
+            if (optionsFeedbackText != null)
+            {
+                optionsFeedbackText.text = string.Empty;
+            }
+        }
+
+        private void ShowOptionsFeedback(string message, float durationSeconds = 2.4f)
+        {
+            if (optionsFeedbackText != null)
+            {
+                optionsFeedbackText.text = message ?? string.Empty;
+            }
+            optionsFeedbackTimer = durationSeconds;
+        }
+
+        private static void ApplyOptionsTabButtonHighlight(Button btn, bool selected)
+        {
+            if (btn == null) return;
+            ColorBlock cb = btn.colors;
+            cb.normalColor = selected ? new Color(0.16f, 0.38f, 0.38f, 0.98f) : new Color(0.11f, 0.14f, 0.18f, 0.95f);
+            cb.highlightedColor = selected ? new Color(0.22f, 0.48f, 0.48f, 1.0f) : new Color(0.18f, 0.26f, 0.30f, 1.0f);
+            cb.selectedColor = cb.highlightedColor;
+            cb.pressedColor = cb.highlightedColor * 0.85f;
+            btn.colors = cb;
         }
 
         public void ResumeGame()
@@ -633,6 +775,8 @@ namespace Scotoma.UI
             onStandaloneClosedCallback = null;
             onGameOverRetryCallback = null;
             pendingConfirmAction = null;
+            hasOptionsSnapshot = false;
+            ClearOptionsFeedback();
             if (backdropRoot != null)
             {
                 backdropRoot.SetActive(false);
@@ -681,7 +825,10 @@ namespace Scotoma.UI
                     target = pauseResumeButton != null ? pauseResumeButton.gameObject : null;
                     break;
                 case OverlayMode.Options:
-                    target = optionsFirstControlButton != null ? optionsFirstControlButton.gameObject : null;
+                    int activeTabIdx = (int)activeOptionsTab;
+                    target = (activeTabIdx >= 0 && activeTabIdx < OptionsTabCount && optionsTabFirstFocusTargets[activeTabIdx] != null && optionsTabFirstFocusTargets[activeTabIdx].activeInHierarchy)
+                        ? optionsTabFirstFocusTargets[activeTabIdx]
+                        : (optionsFirstControlButton != null ? optionsFirstControlButton.gameObject : null);
                     break;
                 case OverlayMode.Archive:
                     target = (archiveRowObjects.Count > 0 && archiveRowObjects[0] != null)
@@ -1030,12 +1177,41 @@ namespace Scotoma.UI
 #endif
         }
 
+        private void OnSaveOptionsClicked()
+        {
+            if (ScotomaInput.IsRebinding || activeRebindIndex >= 0)
+            {
+                ScotomaInput.CancelInteractiveRebind();
+                activeRebindIndex = -1;
+                RefreshRebindButtonLabels();
+            }
+
+            ScotomaUserSettings.Save();
+            optionsSavedSnapshot = ScotomaUserSettings.CaptureSnapshot();
+            hasOptionsSnapshot = true;
+            ShowOptionsFeedback(ScotomaLocalization.Get("options.saved_feedback", "설정이 저장되었습니다."));
+            PlayUiClick(1.10f);
+        }
+
         private void OnResetOptionsClicked()
         {
-            ScotomaInput.ResetAllBindings();
-            activeRebindIndex = -1;
-            ScotomaUserSettings.ResetToDefaults();
+            if (activeOptionsTab == ScotomaSettingsCategory.KeyBindings)
+            {
+                ScotomaInput.ResetAllBindings();
+                activeRebindIndex = -1;
+            }
+            else
+            {
+                ScotomaUserSettings.ResetCategoryToDefaults(activeOptionsTab, false);
+                if (activeOptionsTab == ScotomaSettingsCategory.GameplayLanguageDiagnostics)
+                {
+                    RefreshOverlayFontsForCurrentLanguage();
+                    ApplyLocalizedLabels();
+                }
+            }
+
             RefreshOptionControlsFromSettings();
+            ClearOptionsFeedback();
             PlayUiClick(1.06f);
         }
 
@@ -1462,116 +1638,169 @@ namespace Scotoma.UI
 
         private GameObject BuildOptionsPanel(Transform parent, Font useTitle, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "OptionsCard", 740.0f, 780.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
+            GameObject card = CreateCardShell(parent, "OptionsCard", 900.0f, 780.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
             CreateLabel(card.transform, "OptStamp", "SCOTOMA // CONFIGURATION", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            optionsTitleText = CreateLabel(card.transform, "OptTitle", "환경 설정 (디스플레이 · 그래픽 · 오디오 · 조작)", useTitle, 26, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
+
+            GameObject titleRow = CreateHorizontalRow(card.transform, "OptHeaderRow", 38.0f);
+            optionsTitleText = CreateLabel(titleRow.transform, "OptTitle", "환경 설정", useTitle, 26, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
+            optionsTitleText.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+
+            optionsFeedbackText = CreateLabel(titleRow.transform, "OptSaveFeedback", string.Empty, useBody, 16, FontStyle.Bold, new Color(0.42f, 0.92f, 0.76f, 1.0f), TextAnchor.MiddleRight, 32.0f);
+            LayoutElement fbLe = optionsFeedbackText.GetComponent<LayoutElement>();
+            fbLe.minWidth = 220.0f;
+            fbLe.preferredWidth = 260.0f;
+
             CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
 
-            Transform scrollContent = CreateScrollableContainer(card.transform, "OptionsScroll", 545.0f, out optionsScrollRect);
+            // 상단 가로 기능별 탭 바 (기본값: 게임플레이 · 언어 · 진단)
+            GameObject tabRow = CreateHorizontalRow(card.transform, "OptionsTabRow", 50.0f);
+            HorizontalLayoutGroup tabHl = tabRow.GetComponent<HorizontalLayoutGroup>();
+            tabHl.spacing = 6.0f;
+            tabHl.childForceExpandWidth = true;
+
+            string[] defaultTabTexts =
+            {
+                "게임플레이\n언어 · 진단",
+                "접근성\n자막 · 온보딩",
+                "디스플레이\n그래픽",
+                "오디오",
+                "조작 · 시야",
+                "키 바인딩\n게임패드"
+            };
+            for (int i = 0; i < OptionsTabCount; i++)
+            {
+                ScotomaSettingsCategory capturedTab = (ScotomaSettingsCategory)i;
+                Button tabBtn = CreateMenuButton(
+                    tabRow.transform,
+                    "Btn_OptTab_" + capturedTab,
+                    defaultTabTexts[i],
+                    48.0f,
+                    new Color(0.11f, 0.14f, 0.18f, 0.95f),
+                    new Color(0.18f, 0.26f, 0.30f, 1.0f),
+                    TextAnchor.MiddleCenter,
+                    14,
+                    () => SelectOptionsTab(capturedTab, true));
+                tabBtn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+                Text tabTxt = tabBtn.GetComponentInChildren<Text>();
+                if (tabTxt != null)
+                {
+                    RectTransform trt = tabTxt.rectTransform;
+                    trt.offsetMin = new Vector2(6.0f, 2.0f);
+                    trt.offsetMax = new Vector2(-6.0f, -2.0f);
+                    tabTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    tabTxt.verticalOverflow = VerticalWrapMode.Overflow;
+                    tabTxt.lineSpacing = 1.05f;
+                }
+                optionsTabButtons[i] = tabBtn;
+                optionsTabLabels[i] = tabTxt;
+            }
+
+            Transform scrollContent = CreateScrollableContainer(card.transform, "OptionsScroll", 485.0f, out optionsScrollRect);
 
             // 0. 게임플레이 · 난이도 · 언어 섹션 (#12 / G3-04 / G5-03)
-            CreateLabel(scrollContent, "SecGameplay", "[ 게임플레이 · 언어 · 진단 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-            optionsFirstControlButton = CreateCycleRow(scrollContent, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
-            difficultySummaryText = CreateLabel(scrollContent, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-            CreateCycleRow(scrollContent, "언어 (Language)", useBody, "한국어 (KO)", out languageButtonText, OnCycleLanguageClicked);
-            CreateCycleRow(scrollContent, "타임어택 타이머 HUD", useBody, "꺼짐 (No-HUD 기본)", out speedrunTimerButtonText, OnToggleSpeedrunTimerClicked);
-            CreateCycleRow(scrollContent, "크래시 진단 로그 (옵트인)", useBody, "꺼짐 (OFF — 기본값)", out crashDiagnosticsButtonText, OnToggleCrashDiagnosticsClicked);
+            Transform tab0 = CreateOptionsTabContainer(scrollContent, "TabPanel_Gameplay", 0);
+            CreateLabel(tab0, "SecGameplay", "[ 게임플레이 · 언어 · 진단 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            optionsFirstControlButton = CreateCycleRow(tab0, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
+            optionsTabFirstFocusTargets[0] = optionsFirstControlButton.gameObject;
+            difficultySummaryText = CreateLabel(tab0, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            CreateCycleRow(tab0, "언어 (Language)", useBody, "한국어 (KO)", out languageButtonText, OnCycleLanguageClicked);
+            CreateCycleRow(tab0, "타임어택 타이머 HUD", useBody, "꺼짐 (No-HUD 기본)", out speedrunTimerButtonText, OnToggleSpeedrunTimerClicked);
+            CreateCycleRow(tab0, "크래시 진단 로그 (옵트인)", useBody, "꺼짐 (OFF — 기본값)", out crashDiagnosticsButtonText, OnToggleCrashDiagnosticsClicked);
 
-            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+            // 1. 접근성 · 자막 · 온보딩 섹션 (G3-06 / G1-06)
+            Transform tab1 = CreateOptionsTabContainer(scrollContent, "TabPanel_Accessibility", 1);
+            CreateLabel(tab1, "SecAccessibility", "[ 접근성 · 자막 · 온보딩 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            Button firstAccessibilityBtn = CreateCycleRow(tab1, "현기증 흔들림/왜곡 감소", useBody, "꺼짐 (기본)", out reduceMotionButtonText, OnToggleReduceMotionClicked);
+            optionsTabFirstFocusTargets[1] = firstAccessibilityBtn.gameObject;
+            CreateCycleRow(tab1, "색각 보정 팔레트 · 기호", useBody, "꺼짐 (기본)", out colorblindButtonText, OnCycleColorblindModeClicked);
+            CreateCycleRow(tab1, "환경음 · 괴물 자막 (CC)", useBody, "꺼짐 (OFF)", out closedCaptionsButtonText, OnToggleClosedCaptionsClicked);
+            CreateCycleRow(tab1, "상호작용 키 프롬프트", useBody, "켜짐 ([E] 프롬프트 표시)", out contextPromptsButtonText, OnToggleContextPromptsClicked);
+            CreateCycleRow(tab1, "초반 조작 온보딩 가이드", useBody, "켜짐 (초반 가이드 표시)", out onboardingHintsButtonText, OnToggleOnboardingHintsClicked);
 
-            // 0.5 접근성 · 자막 · 온보딩 섹션 (G3-06 / G1-06)
-            CreateLabel(scrollContent, "SecAccessibility", "[ 접근성 · 자막 · 온보딩 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-            CreateCycleRow(scrollContent, "현기증 흔들림/왜곡 감소", useBody, "꺼짐 (기본)", out reduceMotionButtonText, OnToggleReduceMotionClicked);
-            CreateCycleRow(scrollContent, "색각 보정 팔레트 · 기호", useBody, "꺼짐 (기본)", out colorblindButtonText, OnCycleColorblindModeClicked);
-            CreateCycleRow(scrollContent, "환경음 · 괴물 자막 (CC)", useBody, "꺼짐 (OFF)", out closedCaptionsButtonText, OnToggleClosedCaptionsClicked);
-            CreateCycleRow(scrollContent, "상호작용 키 프롬프트", useBody, "켜짐 ([E] 프롬프트 표시)", out contextPromptsButtonText, OnToggleContextPromptsClicked);
-            CreateCycleRow(scrollContent, "초반 조작 온보딩 가이드", useBody, "켜짐 (초반 가이드 표시)", out onboardingHintsButtonText, OnToggleOnboardingHintsClicked);
+            // 2. 디스플레이 · 그래픽 섹션 (G3-02)
+            Transform tab2 = CreateOptionsTabContainer(scrollContent, "TabPanel_DisplayGraphics", 2);
+            CreateLabel(tab2, "SecDisplay", "[ 디스플레이 · 그래픽 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            Button firstDisplayBtn = CreateCycleRow(tab2, "출력 모니터", useBody, "모니터 1", out displayButtonText, OnCycleDisplayClicked);
+            optionsTabFirstFocusTargets[2] = firstDisplayBtn.gameObject;
+            CreateCycleRow(tab2, "해상도", useBody, "1920 × 1080", out resolutionButtonText, OnCycleResolutionClicked);
+            CreateCycleRow(tab2, "화면 모드", useBody, "테두리 없는 창", out windowModeButtonText, OnCycleWindowModeClicked);
+            CreateCycleRow(tab2, "수직 동기화 (VSync)", useBody, "켜짐 (VSync ON)", out vsyncButtonText, OnToggleVSyncClicked);
+            CreateCycleRow(tab2, "최대 프레임 제한", useBody, "무제한", out fpsCapButtonText, OnCycleFpsCapClicked);
+            CreateCycleRow(tab2, "그래픽 품질 프리셋", useBody, "Ultra", out qualityButtonText, OnCycleQualityLevelClicked);
 
-            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
-
-            // 1. 디스플레이 · 그래픽 섹션 (G3-02)
-            CreateLabel(scrollContent, "SecDisplay", "[ 디스플레이 · 그래픽 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-
-            CreateCycleRow(scrollContent, "출력 모니터", useBody, "모니터 1", out displayButtonText, OnCycleDisplayClicked);
-            CreateCycleRow(scrollContent, "해상도", useBody, "1920 × 1080", out resolutionButtonText, OnCycleResolutionClicked);
-            CreateCycleRow(scrollContent, "화면 모드", useBody, "테두리 없는 창", out windowModeButtonText, OnCycleWindowModeClicked);
-            CreateCycleRow(scrollContent, "수직 동기화 (VSync)", useBody, "켜짐 (VSync ON)", out vsyncButtonText, OnToggleVSyncClicked);
-            CreateCycleRow(scrollContent, "최대 프레임 제한", useBody, "무제한", out fpsCapButtonText, OnCycleFpsCapClicked);
-            CreateCycleRow(scrollContent, "그래픽 품질 프리셋", useBody, "Ultra", out qualityButtonText, OnCycleQualityLevelClicked);
-
-            CreateSliderRow(scrollContent, "감마 / 밝기 보정", ScotomaUserSettings.MinBrightnessExposure, ScotomaUserSettings.MaxBrightnessExposure, useBody, out brightnessSlider, out brightnessValueText, v =>
+            CreateSliderRow(tab2, "감마 / 밝기 보정", ScotomaUserSettings.MinBrightnessExposure, ScotomaUserSettings.MaxBrightnessExposure, useBody, out brightnessSlider, out brightnessValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.BrightnessExposure = v;
                 brightnessValueText.text = (v >= 0.0f ? "+" : "") + v.ToString("F2") + " EV";
             });
 
-            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+            // 3. 오디오 섹션
+            Transform tab3 = CreateOptionsTabContainer(scrollContent, "TabPanel_Audio", 3);
+            CreateLabel(tab3, "SecAudio", "[ 오디오 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
 
-            // 2. 오디오 섹션
-            CreateLabel(scrollContent, "SecAudio", "[ 오디오 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-
-            CreateSliderRow(scrollContent, "전체 음량", 0.0f, 1.0f, useBody, out masterVolumeSlider, out masterVolumeValueText, v =>
+            CreateSliderRow(tab3, "전체 음량", 0.0f, 1.0f, useBody, out masterVolumeSlider, out masterVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.MasterVolume = v;
                 masterVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
+            optionsTabFirstFocusTargets[3] = masterVolumeSlider.gameObject;
 
-            CreateSliderRow(scrollContent, "효과음 (SFX)", 0.0f, 1.0f, useBody, out sfxVolumeSlider, out sfxVolumeValueText, v =>
+            CreateSliderRow(tab3, "효과음 (SFX)", 0.0f, 1.0f, useBody, out sfxVolumeSlider, out sfxVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.SfxVolume = v;
                 sfxVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
 
-            CreateSliderRow(scrollContent, "환경음 · 생체음", 0.0f, 1.0f, useBody, out ambienceVolumeSlider, out ambienceVolumeValueText, v =>
+            CreateSliderRow(tab3, "환경음 · 생체음", 0.0f, 1.0f, useBody, out ambienceVolumeSlider, out ambienceVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.AmbienceVolume = v;
                 ambienceVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
 
-            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+            // 4. 조작 섹션
+            Transform tab4 = CreateOptionsTabContainer(scrollContent, "TabPanel_Controls", 4);
+            CreateLabel(tab4, "SecControls", "[ 조작 · 시야 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
 
-            // 3. 조작 섹션
-            CreateLabel(scrollContent, "SecControls", "[ 조작 · 시야 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-
-            CreateSliderRow(scrollContent, "마우스 감도", ScotomaUserSettings.MinMouseSensitivity, ScotomaUserSettings.MaxMouseSensitivity, useBody, out sensitivitySlider, out sensitivityValueText, v =>
+            CreateSliderRow(tab4, "마우스 감도", ScotomaUserSettings.MinMouseSensitivity, ScotomaUserSettings.MaxMouseSensitivity, useBody, out sensitivitySlider, out sensitivityValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.MouseSensitivity = v;
                 sensitivityValueText.text = v.ToString("F1");
             });
+            optionsTabFirstFocusTargets[4] = sensitivitySlider.gameObject;
 
-            CreateSliderRow(scrollContent, "시야각 (FOV)", ScotomaUserSettings.MinFieldOfView, ScotomaUserSettings.MaxFieldOfView, useBody, out fovSlider, out fovValueText, v =>
+            CreateSliderRow(tab4, "시야각 (FOV)", ScotomaUserSettings.MinFieldOfView, ScotomaUserSettings.MaxFieldOfView, useBody, out fovSlider, out fovValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
                 ScotomaUserSettings.FieldOfView = v;
                 fovValueText.text = Mathf.RoundToInt(v) + "°";
             });
 
-            CreateCycleRow(scrollContent, "Y축 시점 반전", useBody, "꺼짐 (OFF)", out invertYButtonText, OnToggleInvertYClicked);
+            CreateCycleRow(tab4, "Y축 시점 반전", useBody, "꺼짐 (OFF)", out invertYButtonText, OnToggleInvertYClicked);
 
-            CreateDivider(scrollContent, new Color(0.25f, 0.30f, 0.34f, 0.45f));
-
-            // 4. 키 바인딩 · 게임패드 섹션 (G4-02)
-            CreateLabel(scrollContent, "SecBindings", "[ 키 바인딩 · 게임패드 (Input System) ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            // 5. 키 바인딩 · 게임패드 섹션 (G4-02)
+            Transform tab5 = CreateOptionsTabContainer(scrollContent, "TabPanel_KeyBindings", 5);
+            CreateLabel(tab5, "SecBindings", "[ 키 바인딩 · 게임패드 (Input System) ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             for (int i = 0; i < rebindButtonTexts.Length; i++)
             {
                 int capturedIndex = i;
                 ScotomaRebindableAction act = (ScotomaRebindableAction)i;
-                CreateCycleRow(
-                    scrollContent,
+                Button bindBtn = CreateCycleRow(
+                    tab5,
                     ScotomaInput.GetRebindableActionLabel(act),
                     useBody,
                     "[" + ScotomaInput.GetBindingDisplayName(act) + "]",
                     out rebindButtonTexts[i],
                     () => OnRebindActionClicked(capturedIndex));
+                if (i == 0) optionsTabFirstFocusTargets[5] = bindBtn.gameObject;
             }
-            CreateCycleRow(scrollContent, "키 바인딩 초기화", useBody, "기본 키로 복원", out _, OnResetKeyBindingsClicked);
+            CreateCycleRow(tab5, "키 바인딩 초기화", useBody, "기본 키로 복원", out _, OnResetKeyBindingsClicked);
             CreateLabel(
-                scrollContent,
+                tab5,
                 "GamepadHint",
                 "게임패드 지원: 좌스틱 이동 · 우스틱 시점 · X 상호작용 · A 점프 · B 웅크리기 · Y 손전등 · Start 일시정지",
                 useBody,
@@ -1583,16 +1812,42 @@ namespace Scotoma.UI
 
             CreateDivider(card.transform, new Color(0.25f, 0.30f, 0.34f, 0.45f));
 
+            // 하단 3버튼: 왼쪽부터 '저장하기', '기본값 복원', '돌아가기'
             GameObject actionRow = CreateHorizontalRow(card.transform, "OptionsFooterRow", 48.0f);
-            Button resetBtn = CreateMenuButton(actionRow.transform, "Btn_ResetOpt", "기본값 복원", 46.0f, new Color(0.18f, 0.14f, 0.14f, 0.96f), new Color(0.34f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnResetOptionsClicked);
-            resetBtn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-            optionsResetLabel = resetBtn.GetComponentInChildren<Text>();
+            optionsSaveButton = CreateMenuButton(actionRow.transform, "Btn_SaveOpt", "저장하기", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 18, OnSaveOptionsClicked);
+            optionsSaveButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+            optionsSaveLabel = optionsSaveButton.GetComponentInChildren<Text>();
 
-            Button backBtn = CreateMenuButton(actionRow.transform, "Btn_BackFromOpt", "저장 후 돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 18, CloseSubPanel);
-            backBtn.GetComponent<LayoutElement>().flexibleWidth = 1.3f;
-            optionsBackLabel = backBtn.GetComponentInChildren<Text>();
+            optionsResetButton = CreateMenuButton(actionRow.transform, "Btn_ResetOpt", "기본값 복원", 46.0f, new Color(0.18f, 0.14f, 0.14f, 0.96f), new Color(0.34f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnResetOptionsClicked);
+            optionsResetButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+            optionsResetLabel = optionsResetButton.GetComponentInChildren<Text>();
 
+            optionsBackButton = CreateMenuButton(actionRow.transform, "Btn_BackFromOpt", "돌아가기  [ESC]", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 18, CloseSubPanel);
+            optionsBackButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+            optionsBackLabel = optionsBackButton.GetComponentInChildren<Text>();
+
+            SelectOptionsTab(ScotomaSettingsCategory.GameplayLanguageDiagnostics, false);
             return card;
+        }
+
+        private Transform CreateOptionsTabContainer(Transform parent, string name, int tabIndex)
+        {
+            GameObject panel = new GameObject(name);
+            panel.transform.SetParent(parent, false);
+            VerticalLayoutGroup vlg = panel.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 10.0f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = panel.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            optionsTabPanels[tabIndex] = panel;
+            panel.SetActive(tabIndex == 0);
+            return panel.transform;
         }
 
         private GameObject BuildCreditsPanel(Transform parent, Font useTitle, Font useBody)
