@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using Scotoma.Core;
 using Scotoma.Gaze;
 using Scotoma.Interaction;
@@ -332,12 +335,119 @@ namespace Scotoma.Tests.EditMode
             Assert.Greater(standard.FrontBlindHalfAngle, nightmare.FrontBlindHalfAngle);
             Assert.Less(explore.MaxSideVisionRange, standard.MaxSideVisionRange);
             Assert.Less(standard.MaxSideVisionRange, nightmare.MaxSideVisionRange);
-            Assert.LessOrEqual(standard.MaxSideVisionRange, 7.0f, "표준 난이도 괴물 탐지 거리는 실내 복도 스케일에 맞게 축소되어야 합니다.");
+            Assert.GreaterOrEqual(standard.MaxSideVisionRange, 9.0f, "표준 난이도 괴물 탐지 거리는 실내 복도 긴장감을 유지할 수 있어야 합니다.");
+            Assert.LessOrEqual(standard.MaxSideVisionRange, 13.0f, "표준 난이도 괴물 탐지 거리는 실내 복도 스케일을 과도하게 초과하지 않아야 합니다.");
+            Assert.Less(explore.ProximityContactRadius, standard.ProximityContactRadius);
+            Assert.Less(standard.ProximityContactRadius, nightmare.ProximityContactRadius);
             Assert.Less(explore.BaseChaseSpeed, nightmare.BaseChaseSpeed);
             Assert.GreaterOrEqual(explore.MaxPlayerHitsBeforeDeath, 2);
             Assert.GreaterOrEqual(standard.MaxPlayerHitsBeforeDeath, 2);
             Assert.AreEqual(1, nightmare.MaxPlayerHitsBeforeDeath);
             Assert.Greater(nightmare.SprintHearingRange, 0.0f);
+        }
+
+        [Test]
+        public void ScotomaUserSettings_ResetCategoryToDefaults_OnlyResetsTargetCategory()
+        {
+            ScotomaSettingsSnapshot original = ScotomaUserSettings.CaptureSnapshot();
+            try
+            {
+                ScotomaUserSettings.Difficulty = ScotomaDifficultyLevel.Nightmare;
+                ScotomaUserSettings.ShowSpeedrunTimer = true;
+                ScotomaUserSettings.ReduceMotionSickness = true;
+                ScotomaUserSettings.ColorblindMode = ScotomaColorblindMode.HighContrast;
+                ScotomaUserSettings.BrightnessExposure = 0.55f;
+                ScotomaUserSettings.MasterVolume = 0.25f;
+                ScotomaUserSettings.MouseSensitivity = 4.2f;
+                ScotomaUserSettings.FieldOfView = 88.0f;
+                ScotomaUserSettings.InvertY = true;
+
+                // Controls 탭만 초기화 시 Audio / Gameplay / Accessibility / Display 값은 유지되어야 한다.
+                ScotomaUserSettings.ResetCategoryToDefaults(ScotomaSettingsCategory.Controls, false);
+                Assert.AreEqual(ScotomaUserSettings.DefaultMouseSensitivity, ScotomaUserSettings.MouseSensitivity, 0.01f);
+                Assert.AreEqual(ScotomaUserSettings.DefaultFieldOfView, ScotomaUserSettings.FieldOfView, 0.05f);
+                Assert.IsFalse(ScotomaUserSettings.InvertY);
+                Assert.AreEqual(0.25f, ScotomaUserSettings.MasterVolume, 0.01f);
+                Assert.AreEqual(ScotomaDifficultyLevel.Nightmare, ScotomaUserSettings.Difficulty);
+                Assert.IsTrue(ScotomaUserSettings.ReduceMotionSickness);
+                Assert.AreEqual(0.55f, ScotomaUserSettings.BrightnessExposure, 0.02f);
+
+                // Audio 탭만 초기화 시 Gameplay / Accessibility 값은 유지되어야 한다.
+                ScotomaUserSettings.ResetCategoryToDefaults(ScotomaSettingsCategory.Audio, false);
+                Assert.AreEqual(ScotomaUserSettings.DefaultMasterVolume, ScotomaUserSettings.MasterVolume, 0.01f);
+                Assert.AreEqual(ScotomaDifficultyLevel.Nightmare, ScotomaUserSettings.Difficulty);
+                Assert.AreEqual(ScotomaColorblindMode.HighContrast, ScotomaUserSettings.ColorblindMode);
+
+                // Gameplay 탭만 초기화 시 Accessibility 값은 유지되어야 한다.
+                ScotomaUserSettings.ResetCategoryToDefaults(ScotomaSettingsCategory.GameplayLanguageDiagnostics, false);
+                Assert.AreEqual(ScotomaDifficultyLevel.Standard, ScotomaUserSettings.Difficulty);
+                Assert.IsFalse(ScotomaUserSettings.ShowSpeedrunTimer);
+                Assert.IsTrue(ScotomaUserSettings.ReduceMotionSickness);
+            }
+            finally
+            {
+                ScotomaUserSettings.RestoreSnapshot(in original, true);
+            }
+        }
+
+        [Test]
+        public void WorldSigns_AllIndoorScenes_UseDepthTestedTMPInsteadOfLegacyTextMesh()
+        {
+            string[] indoorScenes =
+            {
+                "Assets/_Project/Scenes/Entrance_Lobby.unity",
+                "Assets/_Project/Scenes/Floor2_ResearchLab.unity",
+                "Assets/_Project/Scenes/Floor3_ExperimentLab.unity",
+                "Assets/_Project/Scenes/Floor4_PatientWard.unity"
+            };
+
+            string previousScenePath = SceneManager.GetActiveScene().path;
+            try
+            {
+                for (int s = 0; s < indoorScenes.Length; s++)
+                {
+                    Scene scene = EditorSceneManager.OpenScene(indoorScenes[s], OpenSceneMode.Single);
+                    TextMesh[] legacyMeshes = UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                    for (int i = 0; i < legacyMeshes.Length; i++)
+                    {
+                        TextMesh tm = legacyMeshes[i];
+                        if (tm == null || tm.gameObject.scene != scene) continue;
+                        MeshRenderer mr = tm.GetComponent<MeshRenderer>();
+                        bool bakedDisabled = mr != null && !mr.enabled && tm.transform.Find("Depth_Tested_Lettering") != null;
+                        Assert.IsTrue(
+                            bakedDisabled,
+                            $"{indoorScenes[s]}에 벽 투과 레거시 TextMesh가 남아 있습니다: {tm.gameObject.name} ('{tm.text}')");
+                    }
+
+                    TextMeshPro[] tmpSigns = UnityEngine.Object.FindObjectsByType<TextMeshPro>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                    int floorSignCount = 0;
+                    for (int i = 0; i < tmpSigns.Length; i++)
+                    {
+                        TextMeshPro tmp = tmpSigns[i];
+                        if (tmp == null || tmp.gameObject.scene != scene) continue;
+                        Assert.IsNotNull(tmp.font, $"{indoorScenes[s]} TMP 표지판 폰트가 비어 있습니다: {tmp.gameObject.name}");
+                        if (tmp.transform.parent != null &&
+                            tmp.transform.parent.name.IndexOf("FloorSign", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            floorSignCount++;
+                            Assert.IsFalse(string.IsNullOrEmpty(tmp.text));
+                        }
+                    }
+
+                    Assert.GreaterOrEqual(floorSignCount, 5, $"{indoorScenes[s]} 비상계단 층 표지판 TMP는 최소 5개(1F~4F, RF)여야 합니다.");
+                }
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(previousScenePath) && File.Exists(previousScenePath))
+                {
+                    EditorSceneManager.OpenScene(previousScenePath, OpenSceneMode.Single);
+                }
+                else
+                {
+                    EditorSceneManager.OpenScene("Assets/_Project/Scenes/Main.unity", OpenSceneMode.Single);
+                }
+            }
         }
     }
 }

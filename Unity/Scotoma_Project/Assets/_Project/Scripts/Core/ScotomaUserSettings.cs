@@ -6,6 +6,55 @@ using Scotoma.Audio;
 namespace Scotoma.Core
 {
     /// <summary>
+    /// 환경 설정 모달의 기능별 탭 분류 (탭 전환 및 탭 한정 기본값 복원 SSOT).
+    /// </summary>
+    public enum ScotomaSettingsCategory
+    {
+        GameplayLanguageDiagnostics = 0,
+        Accessibility = 1,
+        DisplayGraphics = 2,
+        Audio = 3,
+        Controls = 4,
+        KeyBindings = 5
+    }
+
+    /// <summary>
+    /// 환경 설정 창 진입 시점의 저장 상태를 보관하여 미저장 되돌리기(A안)를 지원하는 스냅샷 구조체.
+    /// </summary>
+    public struct ScotomaSettingsSnapshot
+    {
+        public ScotomaDifficultyLevel Difficulty;
+        public ScotomaLanguage Language;
+        public bool ShowSpeedrunTimer;
+        public bool CrashDiagnosticsEnabled;
+
+        public bool ReduceMotionSickness;
+        public ScotomaColorblindMode ColorblindMode;
+        public bool ClosedCaptionsEnabled;
+        public bool ShowContextPrompts;
+        public bool OnboardingHintsEnabled;
+
+        public int TargetDisplayIndex;
+        public int ResolutionWidth;
+        public int ResolutionHeight;
+        public FullScreenMode WindowMode;
+        public bool VSyncEnabled;
+        public int TargetFpsCap;
+        public int QualityLevel;
+        public float BrightnessExposure;
+
+        public float MasterVolume;
+        public float SfxVolume;
+        public float AmbienceVolume;
+
+        public float MouseSensitivity;
+        public float FieldOfView;
+        public bool InvertY;
+
+        public string KeyBindingOverridesJson;
+    }
+
+    /// <summary>
     /// 색각 보정 및 고대비 기호 팔레트 프리셋 (G3-06 접근성).
     /// </summary>
     public enum ScotomaColorblindMode
@@ -765,15 +814,193 @@ namespace Scotoma.Core
             }
         }
 
+        public static ScotomaSettingsSnapshot CaptureSnapshot()
+        {
+            EnsureLoaded();
+            return new ScotomaSettingsSnapshot
+            {
+                Difficulty = difficulty,
+                Language = language,
+                ShowSpeedrunTimer = showSpeedrunTimer,
+                CrashDiagnosticsEnabled = crashDiagnosticsEnabled,
+                ReduceMotionSickness = reduceMotionSickness,
+                ColorblindMode = colorblindMode,
+                ClosedCaptionsEnabled = closedCaptionsEnabled,
+                ShowContextPrompts = showContextPrompts,
+                OnboardingHintsEnabled = onboardingHintsEnabled,
+                TargetDisplayIndex = targetDisplayIndex,
+                ResolutionWidth = resolutionWidth,
+                ResolutionHeight = resolutionHeight,
+                WindowMode = windowMode,
+                VSyncEnabled = vSyncEnabled,
+                TargetFpsCap = targetFpsCap,
+                QualityLevel = qualityLevel,
+                BrightnessExposure = brightnessExposure,
+                MasterVolume = MasterVolume,
+                SfxVolume = SfxVolume,
+                AmbienceVolume = AmbienceVolume,
+                MouseSensitivity = mouseSensitivity,
+                FieldOfView = fieldOfView,
+                InvertY = invertY,
+                KeyBindingOverridesJson = ScotomaInput.ExportBindingOverridesJson()
+            };
+        }
+
+        public static void RestoreSnapshot(in ScotomaSettingsSnapshot snapshot, bool saveToDisk = true)
+        {
+            EnsureLoaded();
+
+            bool displayWindowChanged =
+                resolutionWidth != snapshot.ResolutionWidth ||
+                resolutionHeight != snapshot.ResolutionHeight ||
+                windowMode != snapshot.WindowMode ||
+                targetDisplayIndex != snapshot.TargetDisplayIndex;
+            bool languageChanged = language != snapshot.Language;
+
+            difficulty = ScotomaDifficulty.Normalize((int)snapshot.Difficulty);
+            language = ScotomaLocalization.NormalizeLanguage((int)snapshot.Language);
+            showSpeedrunTimer = snapshot.ShowSpeedrunTimer;
+            crashDiagnosticsEnabled = snapshot.CrashDiagnosticsEnabled;
+
+            reduceMotionSickness = snapshot.ReduceMotionSickness;
+            colorblindMode = ((int)snapshot.ColorblindMode >= 0 && (int)snapshot.ColorblindMode <= (int)ScotomaColorblindMode.HighContrast)
+                ? snapshot.ColorblindMode
+                : ScotomaColorblindMode.Off;
+            closedCaptionsEnabled = snapshot.ClosedCaptionsEnabled;
+            showContextPrompts = snapshot.ShowContextPrompts;
+            onboardingHintsEnabled = snapshot.OnboardingHintsEnabled;
+
+            int displayCount = GetAvailableDisplayCount();
+            targetDisplayIndex = Mathf.Clamp(snapshot.TargetDisplayIndex, 0, Mathf.Max(0, displayCount - 1));
+            resolutionWidth = Mathf.Clamp(snapshot.ResolutionWidth, 1280, 7680);
+            resolutionHeight = Mathf.Clamp(snapshot.ResolutionHeight, 720, 4320);
+            windowMode = snapshot.WindowMode == FullScreenMode.ExclusiveFullScreen
+                ? FullScreenMode.ExclusiveFullScreen
+                : snapshot.WindowMode == FullScreenMode.Windowed
+                    ? FullScreenMode.Windowed
+                    : FullScreenMode.FullScreenWindow;
+            vSyncEnabled = snapshot.VSyncEnabled;
+            targetFpsCap = Array.IndexOf(FpsCapPresets, snapshot.TargetFpsCap) >= 0 ? snapshot.TargetFpsCap : 0;
+            int maxQual = Mathf.Max(0, QualitySettings.names.Length - 1);
+            qualityLevel = Mathf.Clamp(snapshot.QualityLevel, 0, maxQual);
+            brightnessExposure = ScotomaSaveSystem.SanitizeFloat(
+                snapshot.BrightnessExposure,
+                MinBrightnessExposure,
+                MaxBrightnessExposure,
+                DefaultBrightnessExposure);
+
+            mouseSensitivity = ScotomaSaveSystem.SanitizeFloat(
+                snapshot.MouseSensitivity,
+                MinMouseSensitivity,
+                MaxMouseSensitivity,
+                DefaultMouseSensitivity);
+            fieldOfView = ScotomaSaveSystem.SanitizeFloat(
+                snapshot.FieldOfView,
+                MinFieldOfView,
+                MaxFieldOfView,
+                DefaultFieldOfView);
+            invertY = snapshot.InvertY;
+
+            WriteGameplayPrefs();
+            WriteAccessibilityPrefs();
+            WriteDisplayGraphicsPrefs();
+            WriteControlsPrefs();
+            ApplyAudioVolumes(
+                ScotomaSaveSystem.SanitizeFloat(snapshot.MasterVolume, 0.0f, 1.0f, DefaultMasterVolume),
+                ScotomaSaveSystem.SanitizeFloat(snapshot.SfxVolume, 0.0f, 1.0f, DefaultSfxVolume),
+                ScotomaSaveSystem.SanitizeFloat(snapshot.AmbienceVolume, 0.0f, 1.0f, DefaultAmbienceVolume));
+
+            if (languageChanged)
+            {
+                ScotomaLocalization.SetLanguage(language);
+            }
+
+            ApplyDisplayAndGraphicsSettings(displayWindowChanged);
+            ScotomaInput.ImportBindingOverridesJson(snapshot.KeyBindingOverridesJson, persistToPlayerPrefs: saveToDisk);
+
+            if (saveToDisk)
+            {
+                PlayerPrefs.Save();
+            }
+
+            OnSettingsChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// 선택한 환경 설정 탭(카테고리)에 속한 설정 요소만 기본값으로 초기화합니다.
+        /// 타 카테고리의 사용자 설정은 보존됩니다.
+        /// </summary>
+        public static void ResetCategoryToDefaults(ScotomaSettingsCategory category, bool saveImmediately = false)
+        {
+            EnsureLoaded();
+            switch (category)
+            {
+                case ScotomaSettingsCategory.GameplayLanguageDiagnostics:
+                    ResetGameplayLanguageDiagnosticsInternal();
+                    break;
+                case ScotomaSettingsCategory.Accessibility:
+                    ResetAccessibilityInternal();
+                    break;
+                case ScotomaSettingsCategory.DisplayGraphics:
+                    ResetDisplayGraphicsInternal();
+                    break;
+                case ScotomaSettingsCategory.Audio:
+                    ResetAudioInternal();
+                    break;
+                case ScotomaSettingsCategory.Controls:
+                    ResetControlsInternal();
+                    break;
+                case ScotomaSettingsCategory.KeyBindings:
+                    ScotomaInput.ResetAllBindings();
+                    break;
+            }
+
+            if (saveImmediately)
+            {
+                PlayerPrefs.Save();
+            }
+
+            OnSettingsChanged?.Invoke();
+        }
+
         public static void ResetToDefaults()
         {
             EnsureLoaded();
-            mouseSensitivity = DefaultMouseSensitivity;
-            fieldOfView = DefaultFieldOfView;
-            invertY = false;
+            ResetGameplayLanguageDiagnosticsInternal();
+            ResetAccessibilityInternal();
+            ResetDisplayGraphicsInternal();
+            ResetAudioInternal();
+            ResetControlsInternal();
 
+            PlayerPrefs.Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        private static void ResetGameplayLanguageDiagnosticsInternal()
+        {
+            difficulty = ScotomaDifficultyLevel.Standard;
+            language = ScotomaLanguage.Korean;
+            showSpeedrunTimer = false;
+            crashDiagnosticsEnabled = false;
+            WriteGameplayPrefs();
+            ScotomaLocalization.SetLanguage(language);
+        }
+
+        private static void ResetAccessibilityInternal()
+        {
+            reduceMotionSickness = false;
+            colorblindMode = ScotomaColorblindMode.Off;
+            closedCaptionsEnabled = false;
+            showContextPrompts = true;
+            onboardingHintsEnabled = true;
+            WriteAccessibilityPrefs();
+        }
+
+        private static void ResetDisplayGraphicsInternal()
+        {
             int defaultW = Screen.currentResolution.width >= 1280 ? Screen.currentResolution.width : 1920;
             int defaultH = Screen.currentResolution.height >= 720 ? Screen.currentResolution.height : 1080;
+            targetDisplayIndex = 0;
             resolutionWidth = defaultW;
             resolutionHeight = defaultH;
             windowMode = FullScreenMode.FullScreenWindow;
@@ -781,55 +1008,73 @@ namespace Scotoma.Core
             targetFpsCap = 0;
             qualityLevel = Mathf.Max(0, QualitySettings.names.Length - 1);
             brightnessExposure = DefaultBrightnessExposure;
-            difficulty = ScotomaDifficultyLevel.Standard;
-            targetDisplayIndex = 0;
-            reduceMotionSickness = false;
-            colorblindMode = ScotomaColorblindMode.Off;
-            closedCaptionsEnabled = false;
-            showContextPrompts = true;
-            onboardingHintsEnabled = true;
-            language = ScotomaLanguage.Korean;
-            crashDiagnosticsEnabled = false;
-            showSpeedrunTimer = false;
+            WriteDisplayGraphicsPrefs();
+            ApplyDisplayAndGraphicsSettings(true);
+        }
 
-            PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
-            PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
-            PlayerPrefs.SetInt(PrefInvertY, 0);
+        private static void ResetAudioInternal()
+        {
+            ApplyAudioVolumes(DefaultMasterVolume, DefaultSfxVolume, DefaultAmbienceVolume);
+        }
+
+        private static void ResetControlsInternal()
+        {
+            mouseSensitivity = DefaultMouseSensitivity;
+            fieldOfView = DefaultFieldOfView;
+            invertY = false;
+            WriteControlsPrefs();
+        }
+
+        private static void WriteGameplayPrefs()
+        {
+            PlayerPrefs.SetInt(PrefDifficulty, (int)difficulty);
+            PlayerPrefs.SetInt(PrefLanguage, (int)language);
+            PlayerPrefs.SetInt(PrefShowSpeedrunTimer, showSpeedrunTimer ? 1 : 0);
+            PlayerPrefs.SetInt(PrefCrashDiagnostics, crashDiagnosticsEnabled ? 1 : 0);
+        }
+
+        private static void WriteAccessibilityPrefs()
+        {
+            PlayerPrefs.SetInt(PrefReduceMotionSickness, reduceMotionSickness ? 1 : 0);
+            PlayerPrefs.SetInt(PrefColorblindMode, (int)colorblindMode);
+            PlayerPrefs.SetInt(PrefClosedCaptions, closedCaptionsEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(PrefShowContextPrompts, showContextPrompts ? 1 : 0);
+            PlayerPrefs.SetInt(PrefOnboardingHints, onboardingHintsEnabled ? 1 : 0);
+        }
+
+        private static void WriteDisplayGraphicsPrefs()
+        {
+            PlayerPrefs.SetInt(PrefTargetDisplay, targetDisplayIndex);
             PlayerPrefs.SetInt(PrefResWidth, resolutionWidth);
             PlayerPrefs.SetInt(PrefResHeight, resolutionHeight);
             PlayerPrefs.SetInt(PrefWindowMode, (int)windowMode);
-            PlayerPrefs.SetInt(PrefVSync, 1);
-            PlayerPrefs.SetInt(PrefFpsCap, 0);
+            PlayerPrefs.SetInt(PrefVSync, vSyncEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(PrefFpsCap, targetFpsCap);
             PlayerPrefs.SetInt(PrefQualityLevel, qualityLevel);
             PlayerPrefs.SetFloat(PrefBrightness, brightnessExposure);
-            PlayerPrefs.SetInt(PrefDifficulty, (int)difficulty);
-            PlayerPrefs.SetInt(PrefTargetDisplay, targetDisplayIndex);
-            PlayerPrefs.SetInt(PrefReduceMotionSickness, 0);
-            PlayerPrefs.SetInt(PrefColorblindMode, 0);
-            PlayerPrefs.SetInt(PrefClosedCaptions, 0);
-            PlayerPrefs.SetInt(PrefShowContextPrompts, 1);
-            PlayerPrefs.SetInt(PrefOnboardingHints, 1);
-            PlayerPrefs.SetInt(PrefLanguage, (int)language);
-            PlayerPrefs.SetInt(PrefCrashDiagnostics, 0);
-            PlayerPrefs.SetInt(PrefShowSpeedrunTimer, 0);
-            ScotomaLocalization.SetLanguage(language);
+        }
 
+        private static void WriteControlsPrefs()
+        {
+            PlayerPrefs.SetFloat(PrefMouseSensitivity, mouseSensitivity);
+            PlayerPrefs.SetFloat(PrefFieldOfView, fieldOfView);
+            PlayerPrefs.SetInt(PrefInvertY, invertY ? 1 : 0);
+        }
+
+        private static void ApplyAudioVolumes(float master, float sfx, float ambience)
+        {
             if (ScotomaAudioManager.Instance != null)
             {
-                ScotomaAudioManager.Instance.MasterVolume = DefaultMasterVolume;
-                ScotomaAudioManager.Instance.SfxVolume = DefaultSfxVolume;
-                ScotomaAudioManager.Instance.AmbienceVolume = DefaultAmbienceVolume;
+                ScotomaAudioManager.Instance.MasterVolume = master;
+                ScotomaAudioManager.Instance.SfxVolume = sfx;
+                ScotomaAudioManager.Instance.AmbienceVolume = ambience;
             }
             else
             {
-                PlayerPrefs.SetFloat("Scotoma_MasterVolume", DefaultMasterVolume);
-                PlayerPrefs.SetFloat("Scotoma_SfxVolume", DefaultSfxVolume);
-                PlayerPrefs.SetFloat("Scotoma_AmbienceVolume", DefaultAmbienceVolume);
+                PlayerPrefs.SetFloat("Scotoma_MasterVolume", master);
+                PlayerPrefs.SetFloat("Scotoma_SfxVolume", sfx);
+                PlayerPrefs.SetFloat("Scotoma_AmbienceVolume", ambience);
             }
-
-            ApplyDisplayAndGraphicsSettings(true);
-            PlayerPrefs.Save();
-            OnSettingsChanged?.Invoke();
         }
 
         public static void Save()
