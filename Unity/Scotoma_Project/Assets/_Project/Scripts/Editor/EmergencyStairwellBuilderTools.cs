@@ -5,7 +5,9 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using TMPro;
 using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Interaction;
@@ -23,6 +25,7 @@ namespace Scotoma.EditorScripts
         private const float HalfRise = 2.1f;
         private const int StepsPerFlight = 12;
         private const string StairwellMaterialsDir = "Assets/_Project/Materials/Stairwell";
+        private const string WorldSignTmpFontAssetPath = "Assets/_Project/Resources/Fonts/ScotomaUI_Sans_SDF.asset";
 
         private struct StairMaterials
         {
@@ -630,6 +633,188 @@ namespace Scotoma.EditorScripts
             EditorUtility.SetDirty(doorComp);
         }
 
+        [MenuItem("Scotoma/Map/Migrate World Signs To Depth-Tested TMP", priority = 63)]
+        public static void MigrateAllLegacyWorldTextToDepthTestedTMP()
+        {
+            TMP_FontAsset sdfFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(WorldSignTmpFontAssetPath);
+            if (sdfFont == null)
+            {
+                throw new InvalidOperationException($"Missing TMP SDF font asset at {WorldSignTmpFontAssetPath}");
+            }
+
+            string[] targetScenes =
+            {
+                "Assets/_Project/Scenes/Entrance_Lobby.unity",
+                "Assets/_Project/Scenes/Floor2_ResearchLab.unity",
+                "Assets/_Project/Scenes/Floor3_ExperimentLab.unity",
+                "Assets/_Project/Scenes/Floor4_PatientWard.unity"
+            };
+
+            StringBuilder report = new StringBuilder();
+            report.AppendLine("=== SCOTOMA World TextMesh -> Depth-Tested TMP Migration ===");
+            int totalConverted = 0;
+
+            for (int s = 0; s < targetScenes.Length; s++)
+            {
+                string scenePath = targetScenes[s];
+                Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                TextMesh[] legacyMeshes = UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                int sceneConverted = 0;
+
+                for (int i = 0; i < legacyMeshes.Length; i++)
+                {
+                    TextMesh tm = legacyMeshes[i];
+                    if (tm == null || tm.gameObject.scene != scene) continue;
+
+                    MeshRenderer mr = tm.GetComponent<MeshRenderer>();
+                    // LobbyWorldTextBaker 등으로 이미 MeshRenderer가 비활성화되고 Depth_Tested_Lettering으로 대체된 항목은 보존
+                    if (mr != null && !mr.enabled && tm.transform.Find("Depth_Tested_Lettering") != null)
+                    {
+                        continue;
+                    }
+
+                    ConvertLegacyTextMeshToDepthTestedTMP(tm, sdfFont);
+                    sceneConverted++;
+                }
+
+                if (sceneConverted > 0)
+                {
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    EditorSceneManager.SaveScene(scene);
+                }
+
+                totalConverted += sceneConverted;
+                report.AppendLine($"[{Path.GetFileNameWithoutExtension(scenePath)}] Converted={sceneConverted}");
+            }
+
+            EditorSceneManager.OpenScene("Assets/_Project/Scenes/Main.unity", OpenSceneMode.Single);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            report.AppendLine($"Total legacy TextMesh converted to depth-tested TMP: {totalConverted}");
+            Debug.Log(report.ToString());
+        }
+
+        private static void ConvertLegacyTextMeshToDepthTestedTMP(TextMesh legacy, TMP_FontAsset sdfFont)
+        {
+            GameObject go = legacy.gameObject;
+            string text = legacy.text ?? string.Empty;
+            Color color = legacy.color;
+            FontStyle legacyStyle = legacy.fontStyle;
+            TextAnchor anchor = legacy.anchor;
+            TextAlignment alignment = legacy.alignment;
+            float charSize = legacy.characterSize > 0.0f ? legacy.characterSize : 0.045f;
+            int legacyFontSize = legacy.fontSize > 0 ? legacy.fontSize : 32;
+            float lineSpacing = legacy.lineSpacing;
+
+            MeshRenderer oldMr = go.GetComponent<MeshRenderer>();
+            Bounds origLocalBounds = oldMr != null ? oldMr.localBounds : default;
+            bool hasValidBounds = origLocalBounds.size.y > 0.005f;
+            bool isFloorSignPlaque = go.transform.parent != null &&
+                                     go.transform.parent.name.IndexOf("FloorSign", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            UnityEngine.Object.DestroyImmediate(legacy);
+            if (oldMr != null)
+            {
+                UnityEngine.Object.DestroyImmediate(oldMr);
+            }
+
+            TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+            tmp.font = sdfFont;
+            tmp.text = text;
+            tmp.color = color;
+            tmp.fontStyle = ConvertFontStyle(legacyStyle);
+            tmp.alignment = ConvertAlignment(anchor, alignment);
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            tmp.extraPadding = false;
+            tmp.lineSpacing = (lineSpacing - 1.0f) * 20.0f;
+
+            RectTransform rt = tmp.rectTransform;
+            rt.pivot = ConvertPivot(anchor);
+
+            if (isFloorSignPlaque)
+            {
+                rt.sizeDelta = new Vector2(0.58f, 0.24f);
+                tmp.fontSize = 1.65f;
+                tmp.alignment = TextAlignmentOptions.Center;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+            }
+            else
+            {
+                // 레거시 TextMesh의 초기 추정 크기 설정 후 실제 렌더 바운드 비율로 1단계 정밀 보정
+                float estWorldHeight = charSize * (legacyFontSize / 12.0f);
+                tmp.fontSize = Mathf.Clamp(estWorldHeight * 10.0f, 0.35f, 12.0f);
+                rt.sizeDelta = new Vector2(
+                    Mathf.Max(hasValidBounds ? origLocalBounds.size.x * 1.2f : 0.6f, 0.25f),
+                    Mathf.Max(hasValidBounds ? origLocalBounds.size.y * 1.2f : 0.25f, 0.12f));
+                tmp.ForceMeshUpdate(true);
+
+                if (hasValidBounds && tmp.textBounds.size.y > 0.005f)
+                {
+                    float ratio = origLocalBounds.size.y / tmp.textBounds.size.y;
+                    tmp.fontSize = Mathf.Clamp(tmp.fontSize * ratio, 0.25f, 14.0f);
+                }
+            }
+
+            tmp.ForceMeshUpdate(true);
+
+            MeshRenderer tmpMr = go.GetComponent<MeshRenderer>();
+            if (tmpMr != null)
+            {
+                tmpMr.shadowCastingMode = ShadowCastingMode.Off;
+                tmpMr.receiveShadows = false;
+                tmpMr.allowOcclusionWhenDynamic = false;
+            }
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.OccludeeStatic);
+            EditorUtility.SetDirty(go);
+        }
+
+        private static FontStyles ConvertFontStyle(FontStyle style)
+        {
+            switch (style)
+            {
+                case FontStyle.Bold: return FontStyles.Bold;
+                case FontStyle.Italic: return FontStyles.Italic;
+                case FontStyle.BoldAndItalic: return FontStyles.Bold | FontStyles.Italic;
+                default: return FontStyles.Normal;
+            }
+        }
+
+        private static TextAlignmentOptions ConvertAlignment(TextAnchor anchor, TextAlignment alignment)
+        {
+            switch (anchor)
+            {
+                case TextAnchor.UpperLeft: return TextAlignmentOptions.TopLeft;
+                case TextAnchor.UpperCenter: return TextAlignmentOptions.Top;
+                case TextAnchor.UpperRight: return TextAlignmentOptions.TopRight;
+                case TextAnchor.MiddleLeft: return TextAlignmentOptions.MidlineLeft;
+                case TextAnchor.MiddleRight: return TextAlignmentOptions.MidlineRight;
+                case TextAnchor.LowerLeft: return TextAlignmentOptions.BottomLeft;
+                case TextAnchor.LowerCenter: return TextAlignmentOptions.Bottom;
+                case TextAnchor.LowerRight: return TextAlignmentOptions.BottomRight;
+                default:
+                    if (alignment == TextAlignment.Left) return TextAlignmentOptions.MidlineLeft;
+                    if (alignment == TextAlignment.Right) return TextAlignmentOptions.MidlineRight;
+                    return TextAlignmentOptions.Center;
+            }
+        }
+
+        private static Vector2 ConvertPivot(TextAnchor anchor)
+        {
+            switch (anchor)
+            {
+                case TextAnchor.UpperLeft: return new Vector2(0.0f, 1.0f);
+                case TextAnchor.UpperCenter: return new Vector2(0.5f, 1.0f);
+                case TextAnchor.UpperRight: return new Vector2(1.0f, 1.0f);
+                case TextAnchor.MiddleLeft: return new Vector2(0.0f, 0.5f);
+                case TextAnchor.MiddleRight: return new Vector2(1.0f, 0.5f);
+                case TextAnchor.LowerLeft: return new Vector2(0.0f, 0.0f);
+                case TextAnchor.LowerCenter: return new Vector2(0.5f, 0.0f);
+                case TextAnchor.LowerRight: return new Vector2(1.0f, 0.0f);
+                default: return new Vector2(0.5f, 0.5f);
+            }
+        }
+
         private static void CreateFloorPlaque(Transform parent, string name, Vector3 localPos, Quaternion localRot, string text, Material boardMat)
         {
             GameObject plaque = new GameObject(name);
@@ -644,14 +829,27 @@ namespace Scotoma.EditorScripts
             labelObj.transform.localPosition = new Vector3(0.0f, 0.0f, -0.016f);
             labelObj.transform.localRotation = Quaternion.identity;
 
-            TextMesh tm = labelObj.AddComponent<TextMesh>();
-            tm.text = text;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.alignment = TextAlignment.Center;
-            tm.characterSize = 0.045f;
-            tm.fontSize = 42;
-            tm.fontStyle = FontStyle.Bold;
-            tm.color = new Color(0.92f, 0.94f, 0.90f, 1.0f);
+            TMP_FontAsset sdfFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(WorldSignTmpFontAssetPath);
+            TextMeshPro tmp = labelObj.AddComponent<TextMeshPro>();
+            if (sdfFont != null) tmp.font = sdfFont;
+            tmp.text = text;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.fontSize = 1.65f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = new Color(0.92f, 0.94f, 0.90f, 1.0f);
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            tmp.rectTransform.sizeDelta = new Vector2(0.58f, 0.24f);
+            tmp.ForceMeshUpdate(true);
+
+            MeshRenderer mr = labelObj.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                mr.allowOcclusionWhenDynamic = false;
+            }
+            GameObjectUtility.SetStaticEditorFlags(labelObj, StaticEditorFlags.OccludeeStatic);
         }
 
         private static void CreateEmergencyStairLight(Transform parent, string name, Vector3 localPos)
