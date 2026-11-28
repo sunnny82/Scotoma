@@ -39,8 +39,8 @@ namespace Scotoma.Monster
         [Header("Lateral Vision & Blind Spot (Scotoma) Settings")]
         [SerializeField] private float frontBlindHalfAngle = 20.0f;      // 정면 중앙 맹점 반각 (±20° 이내 미감지)
         [SerializeField] private float rearBlindStartAngle = 160.0f;     // 후방 사각지대 시작각 (>160° 미감지)
-        [SerializeField] private float maxSideVisionRange = 6.5f;        // 좌우 측면 시야 최대 감지 거리(m)
-        [SerializeField] private float proximityContactRadius = 1.05f;   // 사각지대 무관 근접 접촉 감지 반경(m)
+        [SerializeField] private float maxSideVisionRange = 11.0f;       // 좌우 측면 시야 최대 감지 거리(m)
+        [SerializeField] private float proximityContactRadius = 1.25f;   // 사각지대 무관 근접 접촉 감지 반경(m)
         [SerializeField] private float detectionReactionDelay = 0.20f;   // 측면 시야 노출 후 추격 전환 반응 시간(초)
         [SerializeField] private bool reactsToSound = false;             // 청각 반응 여부 (기획 확정: false, 소음에 무반응)
 
@@ -107,12 +107,12 @@ namespace Scotoma.Monster
         private static readonly int CaptureStateHash = Animator.StringToHash("Base Layer.PlayerCaught");
         private bool lastCatchWasProximity = false;
         private bool lastCatchWasAudio = false;
-        private float syringeFrontBlindProximityRadius = 0.85f;
+        private float syringeFrontBlindProximityRadius = 0.80f;
         private float patrolWaypointPauseSeconds = 1.25f;
         private float patrolPauseTimer = 0.0f;
         private float recoilStunTimer = 0.0f;
         private float sprintHearingRange = 0.0f;
-        private float baseMaxSideVisionRange = 6.5f;
+        private float baseMaxSideVisionRange = 11.0f;
         private float baseDetectionReactionDelay = 0.24f;
         private const string SyringeReadyPrompt = "[E] 괴사 약물 주사";
         private string cachedSyringeAngleHintPrompt = "정면 사각지대에서 [E] 괴사 약물 주사";
@@ -542,7 +542,7 @@ namespace Scotoma.Monster
             bool flashlightOn = PlayerFlashlightController.IsAnyFlashlightOn;
             bool isSecondBlackout = FloorTransitionManager.Instance != null &&
                                     FloorTransitionManager.Instance.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
-            float visionScale = flashlightOn ? 1.20f : (isSecondBlackout ? 0.72f : 1.0f);
+            float visionScale = flashlightOn ? 1.25f : (isSecondBlackout ? 0.72f : 1.0f);
             maxSideVisionRange = baseMaxSideVisionRange * visionScale;
             detectionReactionDelay = flashlightOn ? (baseDetectionReactionDelay * 0.78f) : baseDetectionReactionDelay;
 

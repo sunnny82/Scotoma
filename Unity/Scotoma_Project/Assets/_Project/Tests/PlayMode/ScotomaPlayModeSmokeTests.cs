@@ -682,6 +682,89 @@ namespace Scotoma.Tests.PlayMode
             Assert.IsTrue(has4FDescent, "Rooftop_Helipad must expose a PatientWard4F descent door");
         }
 
+        [UnityTest]
+        public IEnumerator OptionsModal_Tabs_FooterOrder_TabScopedReset_And_SaveRevert_WorkAsExpected()
+        {
+            ScotomaSettingsSnapshot baseline = ScotomaUserSettings.CaptureSnapshot();
+            try
+            {
+                ScotomaUserSettings.ResetToDefaults();
+                yield return LoadSceneAndWaitFrames("Main", 3);
+
+                PauseAndOptionsUI ui = PauseAndOptionsUI.EnsureInstance();
+                bool closedCalled = false;
+                ui.OpenStandaloneOptions(() => closedCalled = true);
+                yield return null;
+
+                // 1. 기본 선택 탭은 '게임플레이 · 언어 · 진단'이며 타 탭 패널은 비활성화
+                Assert.IsTrue(ui.IsOptionsOpen);
+                Assert.AreEqual(ScotomaSettingsCategory.GameplayLanguageDiagnostics, ui.ActiveOptionsTab);
+
+                Transform optionsCard = ui.transform.Find("PauseAndOptions_Backdrop/OptionsCard");
+                Assert.IsNotNull(optionsCard, "OptionsCard must exist");
+
+                Transform scrollContent = optionsCard.Find("OptionsScroll_Viewport/OptionsScroll_Content");
+                Assert.IsNotNull(scrollContent, "OptionsScroll_Content must exist");
+                Assert.IsTrue(scrollContent.Find("TabPanel_Gameplay").gameObject.activeSelf);
+                Assert.IsFalse(scrollContent.Find("TabPanel_Accessibility").gameObject.activeSelf);
+                Assert.IsFalse(scrollContent.Find("TabPanel_DisplayGraphics").gameObject.activeSelf);
+                Assert.IsFalse(scrollContent.Find("TabPanel_Audio").gameObject.activeSelf);
+                Assert.IsFalse(scrollContent.Find("TabPanel_Controls").gameObject.activeSelf);
+                Assert.IsFalse(scrollContent.Find("TabPanel_KeyBindings").gameObject.activeSelf);
+
+                // 2. 하단 버튼 3개 순서: 좌->우 (저장하기, 기본값 복원, 돌아가기)
+                Transform footerRow = optionsCard.Find("OptionsFooterRow");
+                Assert.IsNotNull(footerRow, "OptionsFooterRow must exist");
+                Assert.AreEqual(3, footerRow.childCount, "OptionsFooterRow must have exactly 3 buttons");
+                Assert.AreEqual("Btn_SaveOpt", footerRow.GetChild(0).name);
+                Assert.AreEqual("Btn_ResetOpt", footerRow.GetChild(1).name);
+                Assert.AreEqual("Btn_BackFromOpt", footerRow.GetChild(2).name);
+
+                // 3. 탭 전환 및 탭 한정 기본값 복원 검증
+                ui.SelectOptionsTab(ScotomaSettingsCategory.Audio, false);
+                yield return null;
+                Assert.AreEqual(ScotomaSettingsCategory.Audio, ui.ActiveOptionsTab);
+                Assert.IsTrue(scrollContent.Find("TabPanel_Audio").gameObject.activeSelf);
+                Assert.IsFalse(scrollContent.Find("TabPanel_Gameplay").gameObject.activeSelf);
+
+                ScotomaUserSettings.MasterVolume = 0.30f;
+                ScotomaUserSettings.MouseSensitivity = 4.5f;
+
+                ui.SelectOptionsTab(ScotomaSettingsCategory.Controls, false);
+                yield return null;
+                ui.TriggerResetActiveOptionsTab();
+                Assert.AreEqual(ScotomaUserSettings.DefaultMouseSensitivity, ScotomaUserSettings.MouseSensitivity, 0.01f, "선택 탭(Controls)만 기본값 복원되어야 합니다.");
+                Assert.AreEqual(0.30f, ScotomaUserSettings.MasterVolume, 0.01f, "비선택 탭(Audio)의 변경 값은 유지되어야 합니다.");
+
+                // 4. A안: 저장 없이 돌아가기 시 진입 시점 스냅샷으로 되돌림
+                ui.TriggerBackFromOptions();
+                yield return null;
+                Assert.IsTrue(closedCalled);
+                Assert.IsFalse(ui.IsOptionsOpen);
+                Assert.AreEqual(ScotomaUserSettings.DefaultMasterVolume, ScotomaUserSettings.MasterVolume, 0.01f, "저장 없이 돌아가기 시 미저장 변경은 복원되어야 합니다.");
+
+                // 5. 저장하기 후 돌아가기 시 변경 값 영구 유지 + 재오픈 시 기본 탭 재선택
+                closedCalled = false;
+                ui.OpenStandaloneOptions(() => closedCalled = true);
+                yield return null;
+                Assert.AreEqual(ScotomaSettingsCategory.GameplayLanguageDiagnostics, ui.ActiveOptionsTab, "재팝업 시 기본 탭은 게임플레이 · 언어 · 진단이어야 합니다.");
+
+                ui.SelectOptionsTab(ScotomaSettingsCategory.Audio, false);
+                ScotomaUserSettings.MasterVolume = 0.42f;
+                ui.TriggerSaveOptions();
+                ui.TriggerBackFromOptions();
+                yield return null;
+
+                Assert.IsTrue(closedCalled);
+                Assert.AreEqual(0.42f, ScotomaUserSettings.MasterVolume, 0.01f, "저장하기 후 돌아가기 시 변경 값이 유지되어야 합니다.");
+            }
+            finally
+            {
+                PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
+                ScotomaUserSettings.RestoreSnapshot(in baseline, true);
+            }
+        }
+
         private static void AssertStairwellDoorTargets(FacilityFloor currentFloor, FacilityFloor[] expectedTargets)
         {
             EmergencyStairFloorDoor[] doors = Object.FindObjectsByType<EmergencyStairFloorDoor>(FindObjectsInactive.Exclude);
