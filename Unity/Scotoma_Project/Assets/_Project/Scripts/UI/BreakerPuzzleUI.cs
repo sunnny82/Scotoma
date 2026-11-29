@@ -65,7 +65,7 @@ namespace Scotoma.UI
     /// DocumentReaderUI / PauseAndOptionsUI와 동일한 IsOpen·LastClosedFrame 입력 가드 규약을 준수합니다.
     /// </summary>
     [DefaultExecutionOrder(-190)]
-    public sealed class BreakerPuzzleUI : MonoBehaviour
+    public sealed partial class BreakerPuzzleUI : MonoBehaviour
     {
         private const int MaxSwitchSlots = 5;
         private const float OverloadTripDuration = 0.85f;
@@ -197,7 +197,7 @@ namespace Scotoma.UI
 
         private void HandleSettingsChanged()
         {
-            if (isOpen && hasConfiguredPreset)
+            if (isOpen && hasConfiguredPreset && !keypadMode)
             {
                 EvaluateAndRefresh(false);
             }
@@ -229,6 +229,7 @@ namespace Scotoma.UI
 
         private void Update()
         {
+            if (keypadMode) { UpdateResearchKeypad(); return; }
             if (rootCanvasGroup == null) return;
 
             float dt = Time.unscaledDeltaTime;
@@ -439,6 +440,7 @@ namespace Scotoma.UI
 
         public void ClosePuzzle()
         {
+            if (keypadMode) { CloseResearchKeypad(true); return; }
             if (!isOpen) return;
 
             isOpen = false;
@@ -462,6 +464,7 @@ namespace Scotoma.UI
 
         public void ForceCloseImmediate(bool restoreGameplayCursor)
         {
+            if (keypadMode) { CloseResearchKeypad(restoreGameplayCursor); return; }
             if (isOpen)
             {
                 isOpen = false;

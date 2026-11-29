@@ -57,6 +57,16 @@
     { "key": "onboard.step1", "value": "移動 [WASD]  ·  走る [Shift]  ·  視点 [マウス]" },
     { "key": "onboard.step2", "value": "暗所で懐中電灯を点灯/消灯  [F]" },
     { "key": "onboard.step3", "value": "書類・鍵・端末に照準を合わせて  [E]" },
-    { "key": "onboard.step4", "value": "しゃがむ [Ctrl]  ·  インベントリ [Q]  ·  一時停止 [ESC]" }
+    { "key": "onboard.step4", "value": "しゃがむ [Ctrl]  ·  インベントリ [Q]  ·  一時停止 [ESC]" },
+    {"key": "research_keypad.note_prompt", "value": "[E] 職員メモを読む"},
+    {"key": "research_keypad.note_title", "value": "職員引き継ぎメモ"},
+    {"key": "research_keypad.note_meta", "value": "研究室入退室管理"},
+    {"key": "research_keypad.note_body", "value": "西側研究室の臨時入室コードを変更した。\n\n暗証番号：{0}\n\n交代勤務者は番号を確認後、このメモを廃棄すること。"},
+    {"key": "research_keypad.prompt", "value": "[E] 研究室キーパッド"},
+    {"key": "research_keypad.unlocked", "value": "入室許可"},
+    {"key": "research_keypad.title", "value": "研究室入室キーパッド"},
+    {"key": "research_keypad.hint", "value": "4桁の暗証番号を入力"},
+    {"key": "research_keypad.submit", "value": "確認"},
+    {"key": "research_keypad.denied", "value": "入室拒否 — 暗証番号が違います"}
   ]
 }
