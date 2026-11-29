@@ -369,6 +369,12 @@ namespace Scotoma.UI
             OpenDocumentInternal(data, true);
         }
 
+        // Puzzle memos must not inflate story clue collection or achievement counts.
+        public void OpenTemporaryNote(ClueDocumentData data)
+        {
+            OpenDocumentInternal(data, false);
+        }
+
         private void OpenDocumentInternal(ClueDocumentData data, bool recordAsCompleted)
         {
             if (panelRoot == null)

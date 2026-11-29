@@ -57,6 +57,16 @@
     { "key": "onboard.step1", "value": "移动 [WASD]  ·  冲刺 [Shift]  ·  视角 [鼠标]" },
     { "key": "onboard.step2", "value": "在黑暗区域开启/关闭手电筒  [F]" },
     { "key": "onboard.step3", "value": "瞄准档案 · 钥匙 · 终端后按  [E]" },
-    { "key": "onboard.step4", "value": "蹲伏 [Ctrl]  ·  物品栏 [Q]  ·  暂停 [ESC]" }
+    { "key": "onboard.step4", "value": "蹲伏 [Ctrl]  ·  物品栏 [Q]  ·  暂停 [ESC]" },
+    {"key": "research_keypad.note_prompt", "value": "[E] 阅读员工便签"},
+    {"key": "research_keypad.note_title", "value": "员工交接便签"},
+    {"key": "research_keypad.note_meta", "value": "研究室门禁管理"},
+    {"key": "research_keypad.note_body", "value": "西侧研究室隔离门的临时门禁密码已更改。\n\n密码：{0}\n\n交班人员确认密码后请销毁本便签。"},
+    {"key": "research_keypad.prompt", "value": "[E] 研究室键盘"},
+    {"key": "research_keypad.unlocked", "value": "准许进入"},
+    {"key": "research_keypad.title", "value": "研究室门禁键盘"},
+    {"key": "research_keypad.hint", "value": "输入4位密码"},
+    {"key": "research_keypad.submit", "value": "确认"},
+    {"key": "research_keypad.denied", "value": "拒绝访问 — 密码错误"}
   ]
 }

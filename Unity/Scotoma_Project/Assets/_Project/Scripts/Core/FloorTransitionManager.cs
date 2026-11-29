@@ -48,6 +48,7 @@ namespace Scotoma.Core
         public bool HasRooftopEscapeKey;    // 4F 괴물 처치 후 획득 -> 옥상 탈출 열쇠
 
         // 스토리 / 월드 이벤트 플래그
+        public bool HasUnlockedFloor2WestResearchGate;
         public bool IsBasementDoorUnlocked;
         public bool HasBasementStairCollapsed;
         public bool IsStaffGateUnlockedAfterPower;
@@ -70,6 +71,7 @@ namespace Scotoma.Core
                 HasMainEntrancePass = false,
                 HasNecrosisSyringe = false,
                 HasRooftopEscapeKey = false,
+                HasUnlockedFloor2WestResearchGate = false,
                 IsBasementDoorUnlocked = false,
                 HasBasementStairCollapsed = false,
                 IsStaffGateUnlockedAfterPower = false,
@@ -598,6 +600,14 @@ namespace Scotoma.Core
             ScotomaSteamManager.Instance?.UpdateRichPresenceForFloor(
                 progress.CurrentFloor,
                 powerState == FacilityPowerState.SecondBlackout_Emergency);
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordFloor2WestResearchGateUnlocked()
+        {
+            if (progress.HasUnlockedFloor2WestResearchGate) return;
+            progress.HasUnlockedFloor2WestResearchGate = true;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }

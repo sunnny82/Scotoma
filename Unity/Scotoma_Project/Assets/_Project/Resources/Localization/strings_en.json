@@ -57,6 +57,16 @@
     { "key": "onboard.step1", "value": "Move [WASD]  ·  Sprint [Shift]  ·  Look [Mouse]" },
     { "key": "onboard.step2", "value": "Toggle Tactical Flashlight in dark areas  [F]" },
     { "key": "onboard.step3", "value": "Aim at clues · keys · terminals and press  [E]" },
-    { "key": "onboard.step4", "value": "Crouch [Ctrl]  ·  Inventory [Q]  ·  Pause [ESC]" }
+    { "key": "onboard.step4", "value": "Crouch [Ctrl]  ·  Inventory [Q]  ·  Pause [ESC]" },
+    {"key": "research_keypad.note_prompt", "value": "[E] Read staff memo"},
+    {"key": "research_keypad.note_title", "value": "Staff handover memo"},
+    {"key": "research_keypad.note_meta", "value": "Research lab access"},
+    {"key": "research_keypad.note_body", "value": "The temporary access code for the west research lab gate has changed.\n\nPassword: {0}\n\nIncoming staff must check the code and dispose of this memo."},
+    {"key": "research_keypad.prompt", "value": "[E] Research lab keypad"},
+    {"key": "research_keypad.unlocked", "value": "Access granted"},
+    {"key": "research_keypad.title", "value": "RESEARCH LAB ACCESS"},
+    {"key": "research_keypad.hint", "value": "Enter the 4-digit access code"},
+    {"key": "research_keypad.submit", "value": "ENTER"},
+    {"key": "research_keypad.denied", "value": "ACCESS DENIED — Incorrect code"}
   ]
 }

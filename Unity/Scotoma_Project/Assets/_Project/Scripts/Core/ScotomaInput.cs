@@ -344,8 +344,38 @@ namespace Scotoma.Core
         }
 
         /// <summary>
-        /// 분전반 스위치 단축키 1~5(상단/넘패드) 입력을 0~4 인덱스로 반환합니다(미입력 시 -1).
+        /// 출입 키패드의 숫자 키(상단/넘패드) 입력을 0~9로 반환합니다(미입력 시 -1).
         /// </summary>
+        public static int ReadAccessKeypadDigitPressedThisFrame()
+        {
+            if (IsRebinding) return -1;
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return -1;
+            if (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame) return 0;
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) return 1;
+            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) return 2;
+            if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) return 3;
+            if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) return 4;
+            if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) return 5;
+            if (kb.digit6Key.wasPressedThisFrame || kb.numpad6Key.wasPressedThisFrame) return 6;
+            if (kb.digit7Key.wasPressedThisFrame || kb.numpad7Key.wasPressedThisFrame) return 7;
+            if (kb.digit8Key.wasPressedThisFrame || kb.numpad8Key.wasPressedThisFrame) return 8;
+            if (kb.digit9Key.wasPressedThisFrame || kb.numpad9Key.wasPressedThisFrame) return 9;
+            return -1;
+        }
+
+        public static bool AccessKeypadBackspacePressedThisFrame()
+        {
+            Keyboard kb = Keyboard.current;
+            return !IsRebinding && kb != null && kb.backspaceKey.wasPressedThisFrame;
+        }
+
+        public static bool AccessKeypadSubmitPressedThisFrame()
+        {
+            Keyboard kb = Keyboard.current;
+            return !IsRebinding && kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+        }
+
         public static int ReadBreakerSlotPressedThisFrame(int maxActiveSlots)
         {
             EnsureInitialized();

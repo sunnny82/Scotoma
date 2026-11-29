@@ -57,6 +57,16 @@
     { "key": "onboard.step1", "value": "이동 [WASD]  ·  달리기 [Shift]  ·  시점 [마우스]" },
     { "key": "onboard.step2", "value": "어두운 구역에서 손전등 켜기/끄기  [F]" },
     { "key": "onboard.step3", "value": "단서 서류 · 열쇠 · 단말기 조준 후  [E]" },
-    { "key": "onboard.step4", "value": "웅크리기 [Ctrl]  ·  인벤토리 [Q]  ·  일시정지 [ESC]" }
+    { "key": "onboard.step4", "value": "웅크리기 [Ctrl]  ·  인벤토리 [Q]  ·  일시정지 [ESC]" },
+    {"key": "research_keypad.note_prompt", "value": "[E] 직원 메모 읽기"},
+    {"key": "research_keypad.note_title", "value": "직원 인수인계 메모"},
+    {"key": "research_keypad.note_meta", "value": "연구실 출입 관리"},
+    {"key": "research_keypad.note_body", "value": "서쪽 연구실 차단문의 임시 출입 비밀번호를 변경했다.\n\n비밀번호: {0}\n\n교대 근무자는 번호를 확인한 뒤 이 메모를 폐기할 것."},
+    {"key": "research_keypad.prompt", "value": "[E] 연구실 키패드"},
+    {"key": "research_keypad.unlocked", "value": "출입 허용"},
+    {"key": "research_keypad.title", "value": "연구실 출입 키패드"},
+    {"key": "research_keypad.hint", "value": "4자리 비밀번호 입력"},
+    {"key": "research_keypad.submit", "value": "확인"},
+    {"key": "research_keypad.denied", "value": "접근 거부 — 비밀번호 불일치"}
   ]
 }

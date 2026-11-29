@@ -1,4 +1,5 @@
 using UnityEngine;
+using Scotoma.Core;
 
 namespace Scotoma.Interaction
 {
@@ -29,6 +30,27 @@ namespace Scotoma.Interaction
         private void Awake()
         {
             ApplyLockedState(true);
+        }
+
+        private FloorTransitionManager progressManager;
+
+        private void Start()
+        {
+            if (wing != Floor2ResearchWing.WestResearch) return;
+            progressManager = FloorTransitionManager.Instance;
+            if (progressManager == null) return;
+            progressManager.OnProgressChanged += ApplyResearchProgress;
+            ApplyResearchProgress(progressManager.Progress);
+        }
+
+        private void OnDestroy()
+        {
+            if (progressManager != null) progressManager.OnProgressChanged -= ApplyResearchProgress;
+        }
+
+        private void ApplyResearchProgress(RunProgressState progress)
+        {
+            ApplyLockedState(!progress.HasUnlockedFloor2WestResearchGate && !progress.HasFloor2To3FKeycard);
         }
 
         public void Unlock()
