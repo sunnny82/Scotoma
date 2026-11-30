@@ -34,6 +34,9 @@ namespace Scotoma.UI
         private Button runtimeConfirmButton;
         private System.Action pendingDialogConfirmAction;
         private ScrollRect runtimeDialogScrollRect;
+        private CanvasGroup dialogCanvasGroup;
+        private UnityEngine.UI.Image dialogAccentRule;
+        private float dialogFadeAlpha;
         private bool hasCachedNavLayoutMetrics;
         private float cachedNavBaseX;
         private float cachedNavBaseY;
@@ -72,7 +75,7 @@ namespace Scotoma.UI
                     if (navTexts[i] != null) navTexts[i].font = bodyFont;
                 }
             }
-            if (dialogTitle != null && bodyFont != null) dialogTitle.font = ScotomaUiTheme.GetTerminalFont(true);
+            if (dialogTitle != null && bodyFont != null) dialogTitle.font = ScotomaUiTheme.GetDocumentFont(true);
             if (dialogBody != null && bodyFont != null) dialogBody.font = bodyFont;
             SyncPrimaryNavigationLabels();
             RefreshContinueButtonVisibility();
@@ -102,6 +105,7 @@ namespace Scotoma.UI
             SyncPrimaryNavigationLabels();
             SetupContinueButtonIfCheckpointExists();
             SetupCreditsButton();
+            ApplyDarkroomThemeRuntime();
             RelayoutNavigationButtons();
 
             if (runtimeContinueButton != null && runtimeContinueButton.gameObject.activeSelf)
@@ -118,7 +122,22 @@ namespace Scotoma.UI
         {
             if (recordLamp != null && recordLamp.canvasRenderer != null)
             {
-                recordLamp.canvasRenderer.SetAlpha(0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 2.4f));
+                float lampAlpha = ScotomaUserSettings.ReduceMotionSickness
+                    ? 0.85f
+                    : 0.38f + 0.62f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.1f), 2.2f);
+                recordLamp.canvasRenderer.SetAlpha(lampAlpha);
+            }
+            if (dialogCanvasGroup != null && dialog != null && dialog.activeSelf && dialogFadeAlpha < 0.999f)
+            {
+                if (ScotomaUserSettings.ReduceMotionSickness)
+                {
+                    dialogFadeAlpha = 1.0f;
+                }
+                else
+                {
+                    dialogFadeAlpha = Mathf.MoveTowards(dialogFadeAlpha, 1.0f, Time.unscaledDeltaTime * 7.5f);
+                }
+                dialogCanvasGroup.alpha = dialogFadeAlpha;
             }
             if (!loading && dialog != null && dialog.activeSelf && ScotomaInput.UiCancelPressedThisFrame())
             {
@@ -451,7 +470,8 @@ namespace Scotoma.UI
             rt.sizeDelta = new Vector2(116.0f, 28.0f);
 
             Image bg = btnObj.GetComponent<Image>();
-            bg.color = new Color(0.06f, 0.08f, 0.09f, 0.42f);
+            bg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            bg.color = Color.clear;
             bg.raycastTarget = true;
 
             GameObject baselineObj = new GameObject("Baseline", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -463,7 +483,8 @@ namespace Scotoma.UI
             baseRt.anchoredPosition = Vector2.zero;
             baseRt.sizeDelta = new Vector2(0.0f, 1.0f);
             Image baseImg = baselineObj.GetComponent<Image>();
-            baseImg.color = new Color(0.72f, 0.76f, 0.74f, 0.32f);
+            baseImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            baseImg.color = ScotomaUiTheme.HairlineRuleStrong;
             baseImg.raycastTarget = false;
 
             GameObject labelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
@@ -471,28 +492,34 @@ namespace Scotoma.UI
             RectTransform labelRt = labelObj.GetComponent<RectTransform>();
             labelRt.anchorMin = Vector2.zero;
             labelRt.anchorMax = Vector2.one;
-            labelRt.offsetMin = new Vector2(10.0f, 0.0f);
-            labelRt.offsetMax = new Vector2(-10.0f, 0.0f);
+            labelRt.offsetMin = new Vector2(6.0f, 0.0f);
+            labelRt.offsetMax = new Vector2(-6.0f, 0.0f);
 
             Text label = labelObj.GetComponent<Text>();
             label.font = ScotomaUiTheme.GetTerminalFont(false);
             label.fontSize = 15;
             label.fontStyle = FontStyle.Normal;
             label.alignment = TextAnchor.MiddleLeft;
-            label.color = new Color(0.78f, 0.81f, 0.79f, 0.86f);
+            label.color = ScotomaUiTheme.AshInk;
             label.raycastTarget = false;
             label.text = ScotomaLocalization.Get("title.credits", "크레딧");
 
             runtimeCreditsButton = btnObj.GetComponent<Button>();
             runtimeCreditsButton.targetGraphic = bg;
-            ColorBlock colors = runtimeCreditsButton.colors;
-            colors.normalColor = new Color(1.0f, 1.0f, 1.0f, 0.75f);
-            colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1.0f);
-            colors.selectedColor = new Color(1.25f, 1.25f, 1.25f, 1.0f);
-            colors.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1.0f);
-            runtimeCreditsButton.colors = colors;
+            runtimeCreditsButton.transition = Selectable.Transition.None;
             runtimeCreditsButton.onClick = new Button.ButtonClickedEvent();
             runtimeCreditsButton.onClick.AddListener(OpenCredits);
+
+            ScotomaUiInteractiveRow creditsRow = btnObj.AddComponent<ScotomaUiInteractiveRow>();
+            creditsRow.Configure(
+                label,
+                baseImg,
+                bg,
+                ScotomaUiTheme.AshInk,
+                ScotomaUiTheme.PaleTungsten,
+                ScotomaUiTheme.PaleTungsten,
+                ScotomaUiTheme.PaleTungstenWash,
+                0.0f);
 
             // 기존 좌하단 Controls 안내가 최하단 좌측 크레딧 버튼과 겹치지 않도록 우측으로 안전 여백 보정
             RectTransform controlsRt = titleRoot.Find("Controls") as RectTransform;
@@ -788,8 +815,222 @@ namespace Scotoma.UI
             {
                 runtimeConfirmButton.onClick = new Button.ButtonClickedEvent();
                 runtimeConfirmButton.onClick.AddListener(ConfirmPendingDialog);
+                StyleDarkroomMenuButton(runtimeConfirmButton, true, 4.0f);
             }
             clone.SetActive(false);
+        }
+
+        /// <summary>
+        /// Main.unity 씬 원본 계층과 테스트 계약(MainNavigation, Subtitle, FooterRule, Controls 등)을 보존하면서,
+        /// 기존 평면 박스 버튼을 '임상 암실 무테 에디토리얼' 스타일로 런타임 스킨 전환합니다.
+        /// </summary>
+        private void ApplyDarkroomThemeRuntime()
+        {
+            if (recordLamp != null)
+            {
+                recordLamp.color = ScotomaUiTheme.ArterialCrimson;
+            }
+
+            Transform titleRoot = navigation != null ? navigation.transform.parent : null;
+            if (titleRoot != null)
+            {
+                UnityEngine.UI.Image footerRuleImg = titleRoot.Find("FooterRule")?.GetComponent<UnityEngine.UI.Image>();
+                if (footerRuleImg != null)
+                {
+                    footerRuleImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+                    footerRuleImg.color = ScotomaUiTheme.HairlineRuleStrong;
+                }
+
+                Text controlsText = titleRoot.Find("Controls")?.GetComponent<Text>();
+                if (controlsText != null)
+                {
+                    controlsText.font = ScotomaUiTheme.GetTerminalFont(false);
+                    controlsText.color = ScotomaUiTheme.AshInk;
+                }
+
+                Text subtitleText = titleRoot.Find("Subtitle")?.GetComponent<Text>();
+                if (subtitleText != null)
+                {
+                    subtitleText.font = ScotomaUiTheme.GetDocumentFont(false);
+                    subtitleText.color = ScotomaUiTheme.AshInk;
+                }
+            }
+
+            if (navigation != null)
+            {
+                Transform navTf = navigation.transform;
+                for (int i = 0; i < navTf.childCount; i++)
+                {
+                    Transform child = navTf.GetChild(i);
+                    Button btn = child != null ? child.GetComponent<Button>() : null;
+                    if (btn == null) continue;
+                    bool isDestructive = string.Equals(child.name, "Quit", System.StringComparison.OrdinalIgnoreCase);
+                    StyleDarkroomMenuButton(btn, isDestructive, 6.0f);
+                }
+            }
+
+            if (dialog != null)
+            {
+                dialogCanvasGroup = dialog.GetComponent<CanvasGroup>();
+                if (dialogCanvasGroup == null)
+                {
+                    dialogCanvasGroup = dialog.AddComponent<CanvasGroup>();
+                }
+
+                UnityEngine.UI.Image dimImg = dialog.GetComponent<UnityEngine.UI.Image>();
+                if (dimImg != null)
+                {
+                    dimImg.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
+                    dimImg.color = Color.white;
+                }
+
+                if (dialog.transform.childCount > 0)
+                {
+                    Transform panelTf = dialog.transform.GetChild(0);
+                    UnityEngine.UI.Image panelImg = panelTf.GetComponent<UnityEngine.UI.Image>();
+                    if (panelImg != null)
+                    {
+                        panelImg.sprite = ScotomaUiTheme.GetTerminalPanelSprite();
+                        panelImg.type = UnityEngine.UI.Image.Type.Sliced;
+                        panelImg.color = Color.white;
+                    }
+                    Outline oldOutline = panelTf.GetComponent<Outline>();
+                    if (oldOutline != null) oldOutline.enabled = false;
+
+                    if (dialogAccentRule == null)
+                    {
+                        GameObject ruleObj = new GameObject("DarkroomAccentRule", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image));
+                        ruleObj.transform.SetParent(panelTf, false);
+                        RectTransform ruleRt = ruleObj.GetComponent<RectTransform>();
+                        ruleRt.anchorMin = new Vector2(0.0f, 1.0f);
+                        ruleRt.anchorMax = new Vector2(1.0f, 1.0f);
+                        ruleRt.pivot = new Vector2(0.5f, 1.0f);
+                        ruleRt.anchoredPosition = Vector2.zero;
+                        ruleRt.sizeDelta = new Vector2(0.0f, 2.0f);
+                        dialogAccentRule = ruleObj.GetComponent<UnityEngine.UI.Image>();
+                        dialogAccentRule.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+                        dialogAccentRule.color = ScotomaUiTheme.PaleTungsten;
+                        dialogAccentRule.raycastTarget = false;
+                    }
+                }
+
+                if (dialogTitle != null)
+                {
+                    dialogTitle.font = ScotomaUiTheme.GetDocumentFont(true);
+                    dialogTitle.color = ScotomaUiTheme.BoneIvory;
+                }
+                if (dialogBody != null)
+                {
+                    dialogBody.font = ScotomaUiTheme.GetTerminalFont(false);
+                    dialogBody.color = ScotomaUiTheme.BoneIvory;
+                    dialogBody.lineSpacing = 1.32f;
+                }
+                if (backButton != null) StyleDarkroomMenuButton(backButton, false, 4.0f);
+                if (quitConfirmation != null) StyleDarkroomMenuButton(quitConfirmation, true, 4.0f);
+            }
+        }
+
+        private static void StyleDarkroomMenuButton(Button btn, bool destructive, float slidePixels)
+        {
+            if (btn == null) return;
+
+            Outline outline = btn.GetComponent<Outline>();
+            if (outline != null) outline.enabled = false;
+            Shadow shadow = btn.GetComponent<Shadow>();
+            if (shadow != null) shadow.enabled = false;
+
+            UnityEngine.UI.Image bg = btn.GetComponent<UnityEngine.UI.Image>();
+            if (bg != null)
+            {
+                bg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+                bg.type = UnityEngine.UI.Image.Type.Simple;
+                bg.color = Color.clear;
+                bg.raycastTarget = true;
+            }
+
+            btn.transition = Selectable.Transition.None;
+
+            // Main.unity 기존 버튼 내부의 레거시 장식(SignalBar, Indicator)은 숨기고 Baseline만 1px 헤어라인으로 정돈
+            Transform legacySignalBar = btn.transform.Find("SignalBar");
+            if (legacySignalBar != null) legacySignalBar.gameObject.SetActive(false);
+
+            Transform legacyIndicator = btn.transform.Find("Indicator");
+            if (legacyIndicator != null) legacyIndicator.gameObject.SetActive(false);
+
+            Transform legacyBaseline = btn.transform.Find("Baseline");
+            if (legacyBaseline != null)
+            {
+                UnityEngine.UI.Image baseImg = legacyBaseline.GetComponent<UnityEngine.UI.Image>();
+                if (baseImg != null)
+                {
+                    baseImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+                    baseImg.color = ScotomaUiTheme.HairlineRule;
+                    baseImg.raycastTarget = false;
+                }
+                RectTransform baseRt = legacyBaseline as RectTransform;
+                if (baseRt != null && baseRt.sizeDelta.y > 1.5f)
+                {
+                    baseRt.sizeDelta = new Vector2(baseRt.sizeDelta.x, 1.0f);
+                }
+            }
+
+            Transform markerTf = btn.transform.Find("DarkroomFocusMarker");
+            UnityEngine.UI.Image markerImg;
+            if (markerTf == null)
+            {
+                GameObject markerObj = new GameObject("DarkroomFocusMarker", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image));
+                markerObj.transform.SetParent(btn.transform, false);
+                RectTransform mRt = markerObj.GetComponent<RectTransform>();
+                mRt.anchorMin = new Vector2(0.0f, 0.5f);
+                mRt.anchorMax = new Vector2(0.0f, 0.5f);
+                mRt.pivot = new Vector2(0.0f, 0.5f);
+                mRt.anchoredPosition = new Vector2(0.0f, 0.0f);
+                mRt.sizeDelta = new Vector2(2.0f, 20.0f);
+                markerImg = markerObj.GetComponent<UnityEngine.UI.Image>();
+                markerImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+                markerImg.raycastTarget = false;
+            }
+            else
+            {
+                markerImg = markerTf.GetComponent<UnityEngine.UI.Image>();
+            }
+
+            Text label = FindPrimaryLabel(btn.gameObject);
+            if (label != null)
+            {
+                label.font = ScotomaUiTheme.GetTerminalFont(false);
+                label.fontStyle = FontStyle.Normal;
+            }
+
+            ScotomaUiInteractiveRow row = btn.GetComponent<ScotomaUiInteractiveRow>();
+            if (row == null)
+            {
+                row = btn.gameObject.AddComponent<ScotomaUiInteractiveRow>();
+            }
+
+            Color normalColor = destructive ? ScotomaUiTheme.AshInk : ScotomaUiTheme.BoneIvory;
+            Color focusColor = destructive ? ScotomaUiTheme.CrimsonText : ScotomaUiTheme.PaleTungsten;
+            Color markerColor = destructive ? ScotomaUiTheme.ArterialCrimson : ScotomaUiTheme.PaleTungsten;
+            Color washColor = destructive ? ScotomaUiTheme.CrimsonWash : ScotomaUiTheme.PaleTungstenWash;
+
+            row.Configure(label, markerImg, bg, normalColor, focusColor, markerColor, washColor, slidePixels);
+        }
+
+        private static Text FindPrimaryLabel(GameObject buttonObj)
+        {
+            if (buttonObj == null) return null;
+            Text[] texts = buttonObj.GetComponentsInChildren<Text>(true);
+            Text fallback = null;
+            for (int i = 0; i < texts.Length; i++)
+            {
+                if (texts[i] == null) continue;
+                if (fallback == null) fallback = texts[i];
+                if (string.Equals(texts[i].name, "Label", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return texts[i];
+                }
+            }
+            return fallback;
         }
 
         private void ShowDialog(string heading, string body, bool volume, bool quit)
@@ -804,13 +1045,26 @@ namespace Scotoma.UI
                 pendingDialogConfirmAction = null;
                 if (runtimeConfirmButton != null) runtimeConfirmButton.gameObject.SetActive(false);
             }
+            if (dialogAccentRule != null)
+            {
+                bool destructiveDialog = quit || pendingDialogConfirmAction != null;
+                dialogAccentRule.color = destructiveDialog ? ScotomaUiTheme.ArterialCrimson : ScotomaUiTheme.PaleTungsten;
+            }
             previousSelection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (dialogTitle != null) dialogTitle.text = heading;
             if (dialogBody != null) dialogBody.text = body;
             if (volumeControls != null) volumeControls.SetActive(volume);
             if (quitConfirmation != null) quitConfirmation.gameObject.SetActive(quit);
             SetMainMenuControlsVisible(false);
-            if (dialog != null) dialog.SetActive(true);
+            if (dialog != null)
+            {
+                dialog.SetActive(true);
+                if (dialogCanvasGroup != null)
+                {
+                    dialogFadeAlpha = ScotomaUserSettings.ReduceMotionSickness ? 1.0f : 0.0f;
+                    dialogCanvasGroup.alpha = dialogFadeAlpha;
+                }
+            }
             if (runtimeDialogScrollRect != null) runtimeDialogScrollRect.verticalNormalizedPosition = 1.0f;
             if (backButton != null) backButton.Select();
         }
