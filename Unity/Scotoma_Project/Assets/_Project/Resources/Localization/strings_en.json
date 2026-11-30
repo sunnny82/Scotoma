@@ -67,6 +67,15 @@
     {"key": "research_keypad.title", "value": "RESEARCH LAB ACCESS"},
     {"key": "research_keypad.hint", "value": "Enter the 4-digit access code"},
     {"key": "research_keypad.submit", "value": "ENTER"},
-    {"key": "research_keypad.denied", "value": "ACCESS DENIED — Incorrect code"}
+    {"key": "research_keypad.denied", "value": "ACCESS DENIED — Incorrect code"},
+    {"key": "research_pattern.prompt", "value": "[E] Research terminal authentication"},
+    {"key": "research_pattern.unlocked", "value": "Utility access granted"},
+    {"key": "research_pattern.keypad_title", "value": "UTILITY AUTHENTICATION"},
+    {"key": "research_pattern.hint", "value": "Enter the four results"},
+    {"key": "research_pattern.title", "value": "KEYPAD PATH CHECK"},
+    {"key": "research_pattern.instructions", "value": "Starting from each digit of the reference number, follow the same arrows from left to right."},
+    {"key": "research_pattern.seed", "value": "Reference"},
+    {"key": "research_pattern.layout", "value": "Keypad layout"},
+    {"key": "research_pattern.footer", "value": "You may pass through * and #.\nEnter the four final digits in their original order."}
   ]
 }

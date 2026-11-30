@@ -13,6 +13,11 @@ namespace Scotoma.UI
     public sealed partial class BreakerPuzzleUI
     {
         private bool keypadMode;
+        private bool patternMode;
+        private RectTransform keypadEnclosure;
+        private GameObject patternHintPanel;
+        private Text keypadClearLabel;
+        private Text keypadBackLabel;
         private GameObject keypadBackdrop;
         private Text keypadHeader;
         private Text keypadStatus;
@@ -36,6 +41,7 @@ namespace Scotoma.UI
             if (backdropRoot != null) backdropRoot.SetActive(false);
             targetAlpha = 0f;
 
+            ConfigurePatternView(false);
             keypadExpected = expectedCode;
             keypadAccepted = accepted;
             keypadWorldPosition = worldPosition;
@@ -124,6 +130,7 @@ namespace Scotoma.UI
 
         private void CloseResearchKeypad(bool restoreGameplay)
         {
+            ConfigurePatternView(false);
             keypadMode = false;
             isOpen = false;
             lastClosedFrame = Time.frameCount;
@@ -137,7 +144,9 @@ namespace Scotoma.UI
 
         private void ResetKeypadStatus()
         {
-            keypadStatus.text = ScotomaLocalization.Get("research_keypad.hint", "4자리 비밀번호 입력");
+            keypadStatus.text = patternMode
+                ? ScotomaLocalization.Get("research_pattern.hint", "이동 결과 4자리 입력")
+                : ScotomaLocalization.Get("research_keypad.hint", "4자리 비밀번호 입력");
             keypadStatus.color = ScotomaUiTheme.MutedAshText;
         }
 
@@ -162,6 +171,7 @@ namespace Scotoma.UI
             keypadBackdrop = backdrop.gameObject;
 
             RectTransform bezel = KeypadRect(backdrop, "ResearchKeypad_Enclosure", Vector2.zero, new Vector2(548f, 690f));
+            keypadEnclosure = bezel;
             bezel.gameObject.AddComponent<Image>().color = new Color(.29f, .33f, .34f, 1f);
             RectTransform panel = KeypadRect(bezel, "ResearchKeypad_Panel", Vector2.zero, new Vector2(536f, 678f));
             panel.gameObject.AddComponent<Image>().color = panelColor;
@@ -186,12 +196,12 @@ namespace Scotoma.UI
                     new Vector2(132f, 66f), () => EnterKeypadDigit(number));
                 if (i == 0) keypadFirstButton = button;
             }
-            KeypadButton(panel, "KeypadClear", "CLR", bodyFont, buttonColor, new Vector2(-146, -158),
-                new Vector2(132, 66), ClearKeypad);
+            keypadClearLabel = KeypadButton(panel, "KeypadClear", "CLR", bodyFont, buttonColor, new Vector2(-146, -158),
+                new Vector2(132, 66), ClearKeypad).GetComponentInChildren<Text>(true);
             KeypadButton(panel, "KeypadDigit_0", "0", bodyFont, buttonColor, new Vector2(0, -158),
                 new Vector2(132, 66), () => EnterKeypadDigit(0));
-            KeypadButton(panel, "KeypadBack", "DEL", bodyFont, buttonColor, new Vector2(146, -158),
-                new Vector2(132, 66), EraseKeypadDigit);
+            keypadBackLabel = KeypadButton(panel, "KeypadBack", "DEL", bodyFont, buttonColor, new Vector2(146, -158),
+                new Vector2(132, 66), EraseKeypadDigit).GetComponentInChildren<Text>(true);
 
             var submit = KeypadButton(panel, "KeypadSubmit", "", titleFont, new Color(.19f, .36f, .32f, 1f),
                 new Vector2(0, -241), new Vector2(424, 61), SubmitResearchKeypad);

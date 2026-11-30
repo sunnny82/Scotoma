@@ -49,6 +49,7 @@ namespace Scotoma.Core
 
         // 스토리 / 월드 이벤트 플래그
         public bool HasUnlockedFloor2WestResearchGate;
+        public bool HasUnlockedFloor2EastUtilitiesGate;
         public bool IsBasementDoorUnlocked;
         public bool HasBasementStairCollapsed;
         public bool IsStaffGateUnlockedAfterPower;
@@ -72,6 +73,7 @@ namespace Scotoma.Core
                 HasNecrosisSyringe = false,
                 HasRooftopEscapeKey = false,
                 HasUnlockedFloor2WestResearchGate = false,
+                HasUnlockedFloor2EastUtilitiesGate = false,
                 IsBasementDoorUnlocked = false,
                 HasBasementStairCollapsed = false,
                 IsStaffGateUnlockedAfterPower = false,
@@ -608,6 +610,14 @@ namespace Scotoma.Core
         {
             if (progress.HasUnlockedFloor2WestResearchGate) return;
             progress.HasUnlockedFloor2WestResearchGate = true;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordFloor2EastUtilitiesGateUnlocked()
+        {
+            if (progress.HasUnlockedFloor2EastUtilitiesGate) return;
+            progress.HasUnlockedFloor2EastUtilitiesGate = true;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }

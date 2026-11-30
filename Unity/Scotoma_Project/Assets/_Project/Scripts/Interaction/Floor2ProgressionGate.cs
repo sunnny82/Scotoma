@@ -36,7 +36,7 @@ namespace Scotoma.Interaction
 
         private void Start()
         {
-            if (wing != Floor2ResearchWing.WestResearch) return;
+            if (wing == Floor2ResearchWing.NorthObservation) return;
             progressManager = FloorTransitionManager.Instance;
             if (progressManager == null) return;
             progressManager.OnProgressChanged += ApplyResearchProgress;
@@ -50,7 +50,10 @@ namespace Scotoma.Interaction
 
         private void ApplyResearchProgress(RunProgressState progress)
         {
-            ApplyLockedState(!progress.HasUnlockedFloor2WestResearchGate && !progress.HasFloor2To3FKeycard);
+            bool unlocked = wing == Floor2ResearchWing.WestResearch
+                ? progress.HasUnlockedFloor2WestResearchGate
+                : progress.HasUnlockedFloor2EastUtilitiesGate;
+            ApplyLockedState(!unlocked && !progress.HasFloor2To3FKeycard);
         }
 
         public void Unlock()
