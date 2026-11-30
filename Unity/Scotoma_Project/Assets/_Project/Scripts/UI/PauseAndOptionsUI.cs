@@ -52,9 +52,13 @@ namespace Scotoma.UI
         private bool suppressSliderCallbacks = false;
 
         private Font titleFont;
+        private Font serifTitleFont;
         private Font bodyFont;
 
         private GameObject backdropRoot;
+        private UnityEngine.UI.Image backdropImage;
+        private CanvasGroup backdropCanvasGroup;
+        private float backdropFadeAlpha = 1.0f;
         private GameObject pauseMainPanel;
         private GameObject optionsPanel;
         private GameObject archivePanel;
@@ -84,6 +88,7 @@ namespace Scotoma.UI
         private ScotomaSettingsCategory activeOptionsTab = ScotomaSettingsCategory.GameplayLanguageDiagnostics;
         private readonly Button[] optionsTabButtons = new Button[OptionsTabCount];
         private readonly Text[] optionsTabLabels = new Text[OptionsTabCount];
+        private readonly ScotomaUiInteractiveRow[] optionsTabRows = new ScotomaUiInteractiveRow[OptionsTabCount];
         private readonly GameObject[] optionsTabPanels = new GameObject[OptionsTabCount];
         private readonly GameObject[] optionsTabFirstFocusTargets = new GameObject[OptionsTabCount];
         private ScotomaSettingsSnapshot optionsSavedSnapshot;
@@ -244,6 +249,7 @@ namespace Scotoma.UI
         private void RefreshOverlayFontsForCurrentLanguage()
         {
             titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            serifTitleFont = ScotomaUiTheme.GetDocumentFont(true);
             bodyFont = ScotomaUiTheme.GetTerminalFont(false);
             if (backdropRoot == null) return;
             Text[] texts = backdropRoot.GetComponentsInChildren<Text>(true);
@@ -251,7 +257,14 @@ namespace Scotoma.UI
             {
                 Text t = texts[i];
                 if (t == null) continue;
-                t.font = t.fontSize >= 24 ? titleFont : bodyFont;
+                if (t.fontSize >= 28 && serifTitleFont != null)
+                {
+                    t.font = serifTitleFont;
+                }
+                else
+                {
+                    t.font = t.fontSize >= 24 ? titleFont : bodyFont;
+                }
             }
         }
 
@@ -274,12 +287,12 @@ namespace Scotoma.UI
 
         private void ApplyLocalizedOptionsTabLabels()
         {
-            if (optionsTabLabels[0] != null) optionsTabLabels[0].text = ScotomaLocalization.Get("options.tab_gameplay", "게임플레이\n언어 · 진단");
-            if (optionsTabLabels[1] != null) optionsTabLabels[1].text = ScotomaLocalization.Get("options.tab_accessibility", "접근성\n자막 · 온보딩");
-            if (optionsTabLabels[2] != null) optionsTabLabels[2].text = ScotomaLocalization.Get("options.tab_display", "디스플레이\n그래픽");
+            if (optionsTabLabels[0] != null) optionsTabLabels[0].text = ScotomaLocalization.Get("options.tab_gameplay", "게임플레이 · 언어");
+            if (optionsTabLabels[1] != null) optionsTabLabels[1].text = ScotomaLocalization.Get("options.tab_accessibility", "접근성 · 자막");
+            if (optionsTabLabels[2] != null) optionsTabLabels[2].text = ScotomaLocalization.Get("options.tab_display", "디스플레이 · 그래픽");
             if (optionsTabLabels[3] != null) optionsTabLabels[3].text = ScotomaLocalization.Get("options.tab_audio", "오디오");
             if (optionsTabLabels[4] != null) optionsTabLabels[4].text = ScotomaLocalization.Get("options.tab_controls", "조작 · 시야");
-            if (optionsTabLabels[5] != null) optionsTabLabels[5].text = ScotomaLocalization.Get("options.tab_bindings", "키 바인딩\n게임패드");
+            if (optionsTabLabels[5] != null) optionsTabLabels[5].text = ScotomaLocalization.Get("options.tab_bindings", "키 바인딩 · 게임패드");
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -390,6 +403,19 @@ namespace Scotoma.UI
 
         private void Update()
         {
+            if (backdropCanvasGroup != null && backdropRoot != null && backdropRoot.activeSelf && backdropFadeAlpha < 0.999f)
+            {
+                if (ScotomaUserSettings.ReduceMotionSickness)
+                {
+                    backdropFadeAlpha = 1.0f;
+                }
+                else
+                {
+                    backdropFadeAlpha = Mathf.MoveTowards(backdropFadeAlpha, 1.0f, Time.unscaledDeltaTime * 7.5f);
+                }
+                backdropCanvasGroup.alpha = backdropFadeAlpha;
+            }
+
             if (optionsFeedbackTimer > 0.0f)
             {
                 optionsFeedbackTimer = Mathf.Max(0.0f, optionsFeedbackTimer - Time.unscaledDeltaTime);
@@ -634,7 +660,10 @@ namespace Scotoma.UI
                 {
                     optionsTabPanels[i].SetActive(i == activeIdx);
                 }
-                ApplyOptionsTabButtonHighlight(optionsTabButtons[i], i == activeIdx);
+                if (optionsTabRows[i] != null)
+                {
+                    optionsTabRows[i].SetActiveState(i == activeIdx);
+                }
             }
 
             if (optionsScrollRect != null)
@@ -683,17 +712,6 @@ namespace Scotoma.UI
                 optionsFeedbackText.text = message ?? string.Empty;
             }
             optionsFeedbackTimer = durationSeconds;
-        }
-
-        private static void ApplyOptionsTabButtonHighlight(Button btn, bool selected)
-        {
-            if (btn == null) return;
-            ColorBlock cb = btn.colors;
-            cb.normalColor = selected ? new Color(0.16f, 0.38f, 0.38f, 0.98f) : new Color(0.11f, 0.14f, 0.18f, 0.95f);
-            cb.highlightedColor = selected ? new Color(0.22f, 0.48f, 0.48f, 1.0f) : new Color(0.18f, 0.26f, 0.30f, 1.0f);
-            cb.selectedColor = cb.highlightedColor;
-            cb.pressedColor = cb.highlightedColor * 0.85f;
-            btn.colors = cb;
         }
 
         public void ResumeGame()
@@ -795,6 +813,7 @@ namespace Scotoma.UI
 
         private void SetOverlayMode(OverlayMode nextMode)
         {
+            OverlayMode previousMode = mode;
             if (nextMode != OverlayMode.Options && (ScotomaInput.IsRebinding || activeRebindIndex >= 0))
             {
                 ScotomaInput.CancelInteractiveRebind();
@@ -802,7 +821,22 @@ namespace Scotoma.UI
             }
             mode = nextMode;
             bool visible = nextMode != OverlayMode.Closed;
-            if (backdropRoot != null) backdropRoot.SetActive(visible);
+            if (backdropImage != null && visible)
+            {
+                backdropImage.sprite = nextMode == OverlayMode.PauseMain
+                    ? ScotomaUiTheme.GetLeftDarkroomScrimSprite()
+                    : ScotomaUiTheme.GetVignetteBackdropSprite();
+                backdropImage.color = Color.white;
+            }
+            if (backdropRoot != null)
+            {
+                backdropRoot.SetActive(visible);
+                if (visible && previousMode == OverlayMode.Closed && backdropCanvasGroup != null)
+                {
+                    backdropFadeAlpha = ScotomaUserSettings.ReduceMotionSickness ? 1.0f : 0.0f;
+                    backdropCanvasGroup.alpha = backdropFadeAlpha;
+                }
+            }
             if (pauseMainPanel != null) pauseMainPanel.SetActive(nextMode == OverlayMode.PauseMain);
             if (optionsPanel != null) optionsPanel.SetActive(nextMode == OverlayMode.Options);
             if (archivePanel != null) archivePanel.SetActive(nextMode == OverlayMode.Archive);
@@ -1536,22 +1570,23 @@ namespace Scotoma.UI
             for (int i = 0; i < clues.Count; i++)
             {
                 ClueDocumentData captured = clues[i];
-                string badge = captured.DiagramType == ClueDiagramType.ScotomaVisionDiagram ? "  [시야각 도식]" : string.Empty;
-                string label = $"{i + 1:00}.  {captured.Title}{badge}";
-                Button rowBtn = CreateMenuButton(
+                string badge = captured.DiagramType == ClueDiagramType.ScotomaVisionDiagram ? "  ·  시야검사 도식" : string.Empty;
+                string label = $"{i + 1:00}.   {captured.Title}{badge}";
+                Button rowBtn = CreateEditorialButton(
                     archiveListContainer,
                     "ArchiveRow_" + i,
                     label,
                     44.0f,
-                    new Color(0.11f, 0.15f, 0.18f, 0.95f),
-                    new Color(0.17f, 0.28f, 0.30f, 1.0f),
+                    17,
                     TextAnchor.MiddleLeft,
-                    18,
+                    false,
+                    true,
                     () =>
                     {
                         PlayUiClick(1.06f);
                         DocumentReaderUI.EnsureInstance().OpenDocument(captured);
-                    });
+                    },
+                    out _);
                 archiveRowObjects.Add(rowBtn.gameObject);
             }
         }
@@ -1579,8 +1614,9 @@ namespace Scotoma.UI
             gameObject.AddComponent<GraphicRaycaster>();
 
             titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            serifTitleFont = ScotomaUiTheme.GetDocumentFont(true);
             bodyFont = ScotomaUiTheme.GetTerminalFont(false);
-            Font useTitle = titleFont;
+            Font useDisplay = serifTitleFont != null ? serifTitleFont : titleFont;
             Font useBody = bodyFont;
 
             backdropRoot = new GameObject("PauseAndOptions_Backdrop");
@@ -1591,142 +1627,217 @@ namespace Scotoma.UI
             backdropRt.offsetMin = Vector2.zero;
             backdropRt.offsetMax = Vector2.zero;
 
-            Image dim = backdropRoot.AddComponent<Image>();
-            dim.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
-            dim.color = Color.white;
+            backdropCanvasGroup = backdropRoot.AddComponent<CanvasGroup>();
+            backdropCanvasGroup.alpha = 1.0f;
 
-            pauseMainPanel = BuildPauseMainPanel(backdropRoot.transform, useTitle, useBody);
-            optionsPanel = BuildOptionsPanel(backdropRoot.transform, useTitle, useBody);
-            archivePanel = BuildArchivePanel(backdropRoot.transform, useTitle, useBody);
-            victoryPanel = BuildVictoryPanel(backdropRoot.transform, useTitle, useBody);
-            gameOverPanel = BuildGameOverPanel(backdropRoot.transform, useTitle, useBody);
-            creditsPanel = BuildCreditsPanel(backdropRoot.transform, useTitle, useBody);
-            confirmModalPanel = BuildConfirmModalPanel(backdropRoot.transform, useTitle, useBody);
+            backdropImage = backdropRoot.AddComponent<UnityEngine.UI.Image>();
+            backdropImage.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
+            backdropImage.color = Color.white;
+
+            pauseMainPanel = BuildPauseMainPanel(backdropRoot.transform, useDisplay, useBody);
+            optionsPanel = BuildOptionsPanel(backdropRoot.transform, useDisplay, useBody);
+            archivePanel = BuildArchivePanel(backdropRoot.transform, useDisplay, useBody);
+            victoryPanel = BuildVictoryPanel(backdropRoot.transform, useDisplay, useBody);
+            gameOverPanel = BuildGameOverPanel(backdropRoot.transform, useDisplay, useBody);
+            creditsPanel = BuildCreditsPanel(backdropRoot.transform, useDisplay, useBody);
+            confirmModalPanel = BuildConfirmModalPanel(backdropRoot.transform, useDisplay, useBody);
 
             backdropRoot.SetActive(false);
         }
 
-        private GameObject BuildPauseMainPanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildPauseMainPanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "PauseMainCard", 560.0f, 700.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
-            CreateLabel(card.transform, "PauseStamp", "SCOTOMA // SYSTEM PAUSED", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            pauseTitleText = CreateLabel(card.transform, "PauseTitle", "일시정지", useTitle, 32, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 44.0f);
-            pauseStatusText = CreateLabel(card.transform, "PauseStatus", "", useBody, 16, FontStyle.Normal, new Color(0.70f, 0.76f, 0.78f, 1.0f), TextAnchor.UpperLeft, 48.0f);
-            CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
+            // Darkroom Frameless: 중앙 카드 박스 완전 제거, 좌측 비대칭 무테 에디토리얼 컬럼
+            GameObject root = new GameObject("PauseMainCard");
+            root.transform.SetParent(parent, false);
+            RectTransform rt = root.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.06f, 0.08f);
+            rt.anchorMax = new Vector2(0.42f, 0.92f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
 
-            pauseResumeButton = CreateMenuButton(card.transform, "Btn_Resume", "계속하기  [ESC]", 50.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 20, ResumeGame);
-            pauseResumeLabel = pauseResumeButton.GetComponentInChildren<Text>();
-            Button optionsBtn = CreateMenuButton(card.transform, "Btn_Options", "환경 설정  (화면 · 접근성 · 음량 · 조작)", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenOptionsTab);
-            pauseOptionsLabel = optionsBtn.GetComponentInChildren<Text>();
+            VerticalLayoutGroup layout = root.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 24, 48, 32);
+            layout.spacing = 10.0f;
+            layout.childAlignment = TextAnchor.UpperLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
 
-            Button archiveBtn = CreateMenuButton(card.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 46.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 19, OpenArchiveTab);
-            archiveButtonLabel = archiveBtn.GetComponentInChildren<Text>();
+            pauseTitleText = CreateLabel(root.transform, "PauseTitle", "일시정지", useDisplay, 40, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 52.0f);
+            pauseStatusText = CreateLabel(root.transform, "PauseStatus", "", useBody, 15, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.UpperLeft, 48.0f);
+            pauseStatusText.lineSpacing = 1.32f;
 
-            Button creditsBtn = CreateMenuButton(card.transform, "Btn_Credits", "크레딧 및 라이선스 고지", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.19f, 0.26f, 0.31f, 1.0f), TextAnchor.MiddleCenter, 18, OpenCreditsTab);
-            pauseCreditsLabel = creditsBtn.GetComponentInChildren<Text>();
-            Button restartFloorBtn = CreateMenuButton(card.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartCurrentFloor);
-            pauseRestartFloorLabel = restartFloorBtn.GetComponentInChildren<Text>();
-            Button restartLobbyBtn = CreateMenuButton(card.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 44.0f, new Color(0.12f, 0.15f, 0.19f, 0.96f), new Color(0.22f, 0.25f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 18, RequestRestartFromLobby);
-            pauseRestartLobbyLabel = restartLobbyBtn.GetComponentInChildren<Text>();
-            Button returnTitleBtn = CreateMenuButton(card.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 44.0f, new Color(0.15f, 0.13f, 0.14f, 0.96f), new Color(0.32f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, RequestReturnToTitle);
-            pauseReturnTitleLabel = returnTitleBtn.GetComponentInChildren<Text>();
-            Button quitBtn = CreateMenuButton(card.transform, "Btn_Quit", "게임 종료", 42.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
-            pauseQuitLabel = quitBtn.GetComponentInChildren<Text>();
+            CreateSpacer(root.transform, 6.0f);
+            CreateDivider(root.transform, ScotomaUiTheme.HairlineRuleStrong);
+            CreateSpacer(root.transform, 10.0f);
 
-            return card;
+            pauseResumeButton = CreateEditorialButton(root.transform, "Btn_Resume", "계속하기  [ESC]", 48.0f, 21, TextAnchor.MiddleLeft, false, false, ResumeGame, out pauseResumeLabel);
+            CreateEditorialButton(root.transform, "Btn_Options", "환경 설정  (화면 · 접근성 · 음량 · 조작)", 44.0f, 18, TextAnchor.MiddleLeft, false, false, OpenOptionsTab, out pauseOptionsLabel);
+            CreateEditorialButton(root.transform, "Btn_Archive", $"수집 단서 기록 (0 / {TotalClueCount})", 44.0f, 18, TextAnchor.MiddleLeft, false, false, OpenArchiveTab, out archiveButtonLabel);
+            CreateEditorialButton(root.transform, "Btn_Credits", "크레딧 및 라이선스 고지", 42.0f, 17, TextAnchor.MiddleLeft, false, false, OpenCreditsTab, out pauseCreditsLabel);
+
+            CreateSpacer(root.transform, 14.0f);
+            CreateDivider(root.transform, ScotomaUiTheme.HairlineRule);
+            CreateSpacer(root.transform, 10.0f);
+
+            CreateEditorialButton(root.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestRestartCurrentFloor, out pauseRestartFloorLabel);
+            CreateEditorialButton(root.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestRestartFromLobby, out pauseRestartLobbyLabel);
+            CreateEditorialButton(root.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestReturnToTitle, out pauseReturnTitleLabel);
+            CreateEditorialButton(root.transform, "Btn_Quit", "게임 종료", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestQuitGame, out pauseQuitLabel);
+
+            root.SetActive(false);
+            return root;
         }
 
-        private GameObject BuildOptionsPanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildOptionsPanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "OptionsCard", 900.0f, 780.0f, new Color(0.22f, 0.62f, 0.60f, 0.85f));
-            CreateLabel(card.transform, "OptStamp", "SCOTOMA // CONFIGURATION", useBody, 15, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
+            // 2컬럼 암실 워크스페이스: OptionsScroll_Viewport와 OptionsFooterRow를 OptionsCard 직계 자식으로 유지해 기존 테스트 계약 100% 보존
+            GameObject sheet = new GameObject("OptionsCard");
+            sheet.transform.SetParent(parent, false);
+            RectTransform sheetRt = sheet.AddComponent<RectTransform>();
+            sheetRt.anchorMin = new Vector2(0.5f, 0.5f);
+            sheetRt.anchorMax = new Vector2(0.5f, 0.5f);
+            sheetRt.pivot = new Vector2(0.5f, 0.5f);
+            sheetRt.anchoredPosition = Vector2.zero;
+            sheetRt.sizeDelta = new Vector2(1140.0f, 740.0f);
 
-            GameObject titleRow = CreateHorizontalRow(card.transform, "OptHeaderRow", 38.0f);
-            optionsTitleText = CreateLabel(titleRow.transform, "OptTitle", "환경 설정", useTitle, 26, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
+            UnityEngine.UI.Image sheetBg = sheet.AddComponent<UnityEngine.UI.Image>();
+            sheetBg.sprite = ScotomaUiTheme.GetTerminalPanelSprite();
+            sheetBg.type = UnityEngine.UI.Image.Type.Sliced;
+            sheetBg.color = Color.white;
+
+            // 상단 헤더
+            GameObject titleRow = CreateHorizontalRow(sheet.transform, "OptHeaderRow", 44.0f);
+            RectTransform titleRt = titleRow.GetComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0.0f, 1.0f);
+            titleRt.anchorMax = new Vector2(1.0f, 1.0f);
+            titleRt.offsetMin = new Vector2(44.0f, -78.0f);
+            titleRt.offsetMax = new Vector2(-44.0f, -34.0f);
+
+            optionsTitleText = CreateLabel(titleRow.transform, "OptTitle", "환경 설정", useDisplay, 32, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 44.0f);
             optionsTitleText.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
 
-            optionsFeedbackText = CreateLabel(titleRow.transform, "OptSaveFeedback", string.Empty, useBody, 16, FontStyle.Bold, new Color(0.42f, 0.92f, 0.76f, 1.0f), TextAnchor.MiddleRight, 32.0f);
+            optionsFeedbackText = CreateLabel(titleRow.transform, "OptSaveFeedback", string.Empty, useBody, 16, FontStyle.Normal, ScotomaUiTheme.PaleTungsten, TextAnchor.MiddleRight, 32.0f);
             LayoutElement fbLe = optionsFeedbackText.GetComponent<LayoutElement>();
             fbLe.minWidth = 220.0f;
-            fbLe.preferredWidth = 260.0f;
+            fbLe.preferredWidth = 280.0f;
 
-            CreateDivider(card.transform, new Color(0.30f, 0.44f, 0.46f, 0.55f));
+            // 상단 1px 헤어라인
+            UnityEngine.UI.Image topLine = ScotomaUiTheme.CreateHairline(sheet.transform, ScotomaUiTheme.HairlineRuleStrong, 1.0f, "OptionsTopHairline");
+            RectTransform topLineRt = topLine.rectTransform;
+            topLineRt.anchorMin = new Vector2(0.0f, 1.0f);
+            topLineRt.anchorMax = new Vector2(1.0f, 1.0f);
+            topLineRt.offsetMin = new Vector2(44.0f, -90.0f);
+            topLineRt.offsetMax = new Vector2(-44.0f, -89.0f);
 
-            // 상단 가로 기능별 탭 바 (기본값: 게임플레이 · 언어 · 진단)
-            GameObject tabRow = CreateHorizontalRow(card.transform, "OptionsTabRow", 50.0f);
-            HorizontalLayoutGroup tabHl = tabRow.GetComponent<HorizontalLayoutGroup>();
-            tabHl.spacing = 6.0f;
-            tabHl.childForceExpandWidth = true;
+            // 좌측 수직 카테고리 레일 (236px)
+            GameObject tabRail = new GameObject("OptionsTabRow");
+            tabRail.transform.SetParent(sheet.transform, false);
+            RectTransform railRt = tabRail.AddComponent<RectTransform>();
+            railRt.anchorMin = new Vector2(0.0f, 0.0f);
+            railRt.anchorMax = new Vector2(0.0f, 1.0f);
+            railRt.offsetMin = new Vector2(44.0f, 96.0f);
+            railRt.offsetMax = new Vector2(280.0f, -104.0f);
+
+            VerticalLayoutGroup railVlg = tabRail.AddComponent<VerticalLayoutGroup>();
+            railVlg.padding = new RectOffset(0, 0, 8, 8);
+            railVlg.spacing = 6.0f;
+            railVlg.childControlWidth = true;
+            railVlg.childControlHeight = true;
+            railVlg.childForceExpandWidth = true;
+            railVlg.childForceExpandHeight = false;
 
             string[] defaultTabTexts =
             {
-                "게임플레이\n언어 · 진단",
-                "접근성\n자막 · 온보딩",
-                "디스플레이\n그래픽",
+                "게임플레이 · 언어",
+                "접근성 · 자막",
+                "디스플레이 · 그래픽",
                 "오디오",
                 "조작 · 시야",
-                "키 바인딩\n게임패드"
+                "키 바인딩 · 게임패드"
             };
             for (int i = 0; i < OptionsTabCount; i++)
             {
                 ScotomaSettingsCategory capturedTab = (ScotomaSettingsCategory)i;
-                Button tabBtn = CreateMenuButton(
-                    tabRow.transform,
+                Button tabBtn = CreateEditorialButton(
+                    tabRail.transform,
                     "Btn_OptTab_" + capturedTab,
                     defaultTabTexts[i],
-                    48.0f,
-                    new Color(0.11f, 0.14f, 0.18f, 0.95f),
-                    new Color(0.18f, 0.26f, 0.30f, 1.0f),
-                    TextAnchor.MiddleCenter,
-                    14,
-                    () => SelectOptionsTab(capturedTab, true));
-                tabBtn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-                Text tabTxt = tabBtn.GetComponentInChildren<Text>();
-                if (tabTxt != null)
-                {
-                    RectTransform trt = tabTxt.rectTransform;
-                    trt.offsetMin = new Vector2(6.0f, 2.0f);
-                    trt.offsetMax = new Vector2(-6.0f, -2.0f);
-                    tabTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    tabTxt.verticalOverflow = VerticalWrapMode.Overflow;
-                    tabTxt.lineSpacing = 1.05f;
-                }
+                    46.0f,
+                    16,
+                    TextAnchor.MiddleLeft,
+                    false,
+                    false,
+                    () => SelectOptionsTab(capturedTab, true),
+                    out Text tabTxt);
                 optionsTabButtons[i] = tabBtn;
                 optionsTabLabels[i] = tabTxt;
+                optionsTabRows[i] = tabBtn.GetComponent<ScotomaUiInteractiveRow>();
             }
 
-            Transform scrollContent = CreateScrollableContainer(card.transform, "OptionsScroll", 485.0f, out optionsScrollRect);
+            // 수직 1px 헤어라인 구분선
+            GameObject vDiv = new GameObject("VerticalHairline");
+            vDiv.transform.SetParent(sheet.transform, false);
+            RectTransform vDivRt = vDiv.AddComponent<RectTransform>();
+            vDivRt.anchorMin = new Vector2(0.0f, 0.0f);
+            vDivRt.anchorMax = new Vector2(0.0f, 1.0f);
+            vDivRt.offsetMin = new Vector2(296.0f, 96.0f);
+            vDivRt.offsetMax = new Vector2(297.0f, -104.0f);
+            UnityEngine.UI.Image vDivImg = vDiv.AddComponent<UnityEngine.UI.Image>();
+            vDivImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            vDivImg.color = ScotomaUiTheme.HairlineRule;
+            vDivImg.raycastTarget = false;
 
-            // 0. 게임플레이 · 난이도 · 언어 섹션 (#12 / G3-04 / G5-03)
+            // 우측 스크롤 설정 영역 (OptionsCard 직계 자식 OptionsScroll_Viewport)
+            Transform scrollContent = CreateScrollableContainer(sheet.transform, "OptionsScroll", 540.0f, out optionsScrollRect);
+            RectTransform scrollVpRt = optionsScrollRect.GetComponent<RectTransform>();
+            scrollVpRt.anchorMin = new Vector2(0.0f, 0.0f);
+            scrollVpRt.anchorMax = new Vector2(1.0f, 1.0f);
+            scrollVpRt.offsetMin = new Vector2(316.0f, 96.0f);
+            scrollVpRt.offsetMax = new Vector2(-44.0f, -104.0f);
+
+            // 0. 게임플레이 · 난이도 · 언어 섹션
             Transform tab0 = CreateOptionsTabContainer(scrollContent, "TabPanel_Gameplay", 0);
-            CreateLabel(tab0, "SecGameplay", "[ 게임플레이 · 언어 · 진단 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             optionsFirstControlButton = CreateCycleRow(tab0, "난이도 프리셋", useBody, "표준 (권장)", out difficultyButtonText, OnCycleDifficultyClicked);
             optionsTabFirstFocusTargets[0] = optionsFirstControlButton.gameObject;
-            difficultySummaryText = CreateLabel(tab0, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, new Color(0.68f, 0.78f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            difficultySummaryText = CreateLabel(tab0, "DifficultySummary", ScotomaUserSettings.CurrentDifficultyProfile.SummaryText, useBody, 14, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleLeft, 24.0f);
+            CreateDivider(tab0, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab0, "언어 (Language)", useBody, "한국어 (KO)", out languageButtonText, OnCycleLanguageClicked);
+            CreateDivider(tab0, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab0, "타임어택 타이머 HUD", useBody, "꺼짐 (No-HUD 기본)", out speedrunTimerButtonText, OnToggleSpeedrunTimerClicked);
+            CreateDivider(tab0, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab0, "크래시 진단 로그 (옵트인)", useBody, "꺼짐 (OFF — 기본값)", out crashDiagnosticsButtonText, OnToggleCrashDiagnosticsClicked);
 
-            // 1. 접근성 · 자막 · 온보딩 섹션 (G3-06 / G1-06)
+            // 1. 접근성 · 자막 · 온보딩 섹션
             Transform tab1 = CreateOptionsTabContainer(scrollContent, "TabPanel_Accessibility", 1);
-            CreateLabel(tab1, "SecAccessibility", "[ 접근성 · 자막 · 온보딩 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             Button firstAccessibilityBtn = CreateCycleRow(tab1, "현기증 흔들림/왜곡 감소", useBody, "꺼짐 (기본)", out reduceMotionButtonText, OnToggleReduceMotionClicked);
             optionsTabFirstFocusTargets[1] = firstAccessibilityBtn.gameObject;
+            CreateDivider(tab1, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab1, "색각 보정 팔레트 · 기호", useBody, "꺼짐 (기본)", out colorblindButtonText, OnCycleColorblindModeClicked);
+            CreateDivider(tab1, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab1, "환경음 · 괴물 자막 (CC)", useBody, "꺼짐 (OFF)", out closedCaptionsButtonText, OnToggleClosedCaptionsClicked);
+            CreateDivider(tab1, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab1, "상호작용 키 프롬프트", useBody, "켜짐 ([E] 프롬프트 표시)", out contextPromptsButtonText, OnToggleContextPromptsClicked);
+            CreateDivider(tab1, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab1, "초반 조작 온보딩 가이드", useBody, "켜짐 (초반 가이드 표시)", out onboardingHintsButtonText, OnToggleOnboardingHintsClicked);
 
-            // 2. 디스플레이 · 그래픽 섹션 (G3-02)
+            // 2. 디스플레이 · 그래픽 섹션
             Transform tab2 = CreateOptionsTabContainer(scrollContent, "TabPanel_DisplayGraphics", 2);
-            CreateLabel(tab2, "SecDisplay", "[ 디스플레이 · 그래픽 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             Button firstDisplayBtn = CreateCycleRow(tab2, "출력 모니터", useBody, "모니터 1", out displayButtonText, OnCycleDisplayClicked);
             optionsTabFirstFocusTargets[2] = firstDisplayBtn.gameObject;
+            CreateDivider(tab2, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab2, "해상도", useBody, "1920 × 1080", out resolutionButtonText, OnCycleResolutionClicked);
+            CreateDivider(tab2, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab2, "화면 모드", useBody, "테두리 없는 창", out windowModeButtonText, OnCycleWindowModeClicked);
+            CreateDivider(tab2, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab2, "수직 동기화 (VSync)", useBody, "켜짐 (VSync ON)", out vsyncButtonText, OnToggleVSyncClicked);
+            CreateDivider(tab2, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab2, "최대 프레임 제한", useBody, "무제한", out fpsCapButtonText, OnCycleFpsCapClicked);
+            CreateDivider(tab2, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab2, "그래픽 품질 프리셋", useBody, "Ultra", out qualityButtonText, OnCycleQualityLevelClicked);
+            CreateDivider(tab2, ScotomaUiTheme.HairlineRule);
 
             CreateSliderRow(tab2, "감마 / 밝기 보정", ScotomaUserSettings.MinBrightnessExposure, ScotomaUserSettings.MaxBrightnessExposure, useBody, out brightnessSlider, out brightnessValueText, v =>
             {
@@ -1737,8 +1848,6 @@ namespace Scotoma.UI
 
             // 3. 오디오 섹션
             Transform tab3 = CreateOptionsTabContainer(scrollContent, "TabPanel_Audio", 3);
-            CreateLabel(tab3, "SecAudio", "[ 오디오 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-
             CreateSliderRow(tab3, "전체 음량", 0.0f, 1.0f, useBody, out masterVolumeSlider, out masterVolumeValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
@@ -1746,6 +1855,7 @@ namespace Scotoma.UI
                 masterVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
             optionsTabFirstFocusTargets[3] = masterVolumeSlider.gameObject;
+            CreateDivider(tab3, ScotomaUiTheme.HairlineRule);
 
             CreateSliderRow(tab3, "효과음 (SFX)", 0.0f, 1.0f, useBody, out sfxVolumeSlider, out sfxVolumeValueText, v =>
             {
@@ -1753,6 +1863,7 @@ namespace Scotoma.UI
                 ScotomaUserSettings.SfxVolume = v;
                 sfxVolumeValueText.text = Mathf.RoundToInt(v * 100.0f) + "%";
             });
+            CreateDivider(tab3, ScotomaUiTheme.HairlineRule);
 
             CreateSliderRow(tab3, "환경음 · 생체음", 0.0f, 1.0f, useBody, out ambienceVolumeSlider, out ambienceVolumeValueText, v =>
             {
@@ -1763,8 +1874,6 @@ namespace Scotoma.UI
 
             // 4. 조작 섹션
             Transform tab4 = CreateOptionsTabContainer(scrollContent, "TabPanel_Controls", 4);
-            CreateLabel(tab4, "SecControls", "[ 조작 · 시야 ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-
             CreateSliderRow(tab4, "마우스 감도", ScotomaUserSettings.MinMouseSensitivity, ScotomaUserSettings.MaxMouseSensitivity, useBody, out sensitivitySlider, out sensitivityValueText, v =>
             {
                 if (suppressSliderCallbacks) return;
@@ -1772,6 +1881,7 @@ namespace Scotoma.UI
                 sensitivityValueText.text = v.ToString("F1");
             });
             optionsTabFirstFocusTargets[4] = sensitivitySlider.gameObject;
+            CreateDivider(tab4, ScotomaUiTheme.HairlineRule);
 
             CreateSliderRow(tab4, "시야각 (FOV)", ScotomaUserSettings.MinFieldOfView, ScotomaUserSettings.MaxFieldOfView, useBody, out fovSlider, out fovValueText, v =>
             {
@@ -1779,12 +1889,12 @@ namespace Scotoma.UI
                 ScotomaUserSettings.FieldOfView = v;
                 fovValueText.text = Mathf.RoundToInt(v) + "°";
             });
+            CreateDivider(tab4, ScotomaUiTheme.HairlineRule);
 
             CreateCycleRow(tab4, "Y축 시점 반전", useBody, "꺼짐 (OFF)", out invertYButtonText, OnToggleInvertYClicked);
 
-            // 5. 키 바인딩 · 게임패드 섹션 (G4-02)
+            // 5. 키 바인딩 · 게임패드 섹션
             Transform tab5 = CreateOptionsTabContainer(scrollContent, "TabPanel_KeyBindings", 5);
-            CreateLabel(tab5, "SecBindings", "[ 키 바인딩 · 게임패드 (Input System) ]", useBody, 16, FontStyle.Bold, new Color(0.42f, 0.84f, 0.80f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
             for (int i = 0; i < rebindButtonTexts.Length; i++)
             {
                 int capturedIndex = i;
@@ -1797,37 +1907,49 @@ namespace Scotoma.UI
                     out rebindButtonTexts[i],
                     () => OnRebindActionClicked(capturedIndex));
                 if (i == 0) optionsTabFirstFocusTargets[5] = bindBtn.gameObject;
+                CreateDivider(tab5, ScotomaUiTheme.HairlineRule);
             }
             CreateCycleRow(tab5, "키 바인딩 초기화", useBody, "기본 키로 복원", out _, OnResetKeyBindingsClicked);
+            CreateSpacer(tab5, 6.0f);
             CreateLabel(
                 tab5,
                 "GamepadHint",
-                "게임패드 지원: 좌스틱 이동 · 우스틱 시점 · X 상호작용 · A 점프 · B 웅크리기 · Y 손전등 · Start 일시정지",
+                "게임패드: 좌스틱 이동 · 우스틱 시점 · X 상호작용 · A 점프 · B 웅크리기 · Y 손전등 · Start 일시정지",
                 useBody,
                 14,
                 FontStyle.Normal,
-                new Color(0.68f, 0.78f, 0.80f, 1.0f),
+                ScotomaUiTheme.AshInk,
                 TextAnchor.MiddleLeft,
                 26.0f);
 
-            CreateDivider(card.transform, new Color(0.25f, 0.30f, 0.34f, 0.45f));
+            // 하단 1px 헤어라인
+            UnityEngine.UI.Image bottomLine = ScotomaUiTheme.CreateHairline(sheet.transform, ScotomaUiTheme.HairlineRuleStrong, 1.0f, "OptionsBottomHairline");
+            RectTransform bottomLineRt = bottomLine.rectTransform;
+            bottomLineRt.anchorMin = new Vector2(0.0f, 0.0f);
+            bottomLineRt.anchorMax = new Vector2(1.0f, 0.0f);
+            bottomLineRt.offsetMin = new Vector2(44.0f, 82.0f);
+            bottomLineRt.offsetMax = new Vector2(-44.0f, 83.0f);
 
-            // 하단 3버튼: 왼쪽부터 '저장하기', '기본값 복원', '돌아가기'
-            GameObject actionRow = CreateHorizontalRow(card.transform, "OptionsFooterRow", 48.0f);
-            optionsSaveButton = CreateMenuButton(actionRow.transform, "Btn_SaveOpt", "저장하기", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 18, OnSaveOptionsClicked);
+            // 하단 3버튼: 왼쪽부터 '저장하기', '기본값 복원', '돌아가기' (OptionsCard 직계 자식)
+            GameObject actionRow = CreateHorizontalRow(sheet.transform, "OptionsFooterRow", 44.0f);
+            RectTransform footerRt = actionRow.GetComponent<RectTransform>();
+            footerRt.anchorMin = new Vector2(0.0f, 0.0f);
+            footerRt.anchorMax = new Vector2(1.0f, 0.0f);
+            footerRt.offsetMin = new Vector2(44.0f, 28.0f);
+            footerRt.offsetMax = new Vector2(-44.0f, 72.0f);
+
+            optionsSaveButton = CreateEditorialButton(actionRow.transform, "Btn_SaveOpt", "저장하기", 44.0f, 17, TextAnchor.MiddleCenter, false, true, OnSaveOptionsClicked, out optionsSaveLabel);
             optionsSaveButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-            optionsSaveLabel = optionsSaveButton.GetComponentInChildren<Text>();
 
-            optionsResetButton = CreateMenuButton(actionRow.transform, "Btn_ResetOpt", "기본값 복원", 46.0f, new Color(0.18f, 0.14f, 0.14f, 0.96f), new Color(0.34f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, OnResetOptionsClicked);
+            optionsResetButton = CreateEditorialButton(actionRow.transform, "Btn_ResetOpt", "기본값 복원", 44.0f, 16, TextAnchor.MiddleCenter, true, true, OnResetOptionsClicked, out optionsResetLabel);
             optionsResetButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-            optionsResetLabel = optionsResetButton.GetComponentInChildren<Text>();
 
-            optionsBackButton = CreateMenuButton(actionRow.transform, "Btn_BackFromOpt", "돌아가기  [ESC]", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 18, CloseSubPanel);
+            optionsBackButton = CreateEditorialButton(actionRow.transform, "Btn_BackFromOpt", "돌아가기  [ESC]", 44.0f, 16, TextAnchor.MiddleCenter, false, true, CloseSubPanel, out optionsBackLabel);
             optionsBackButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-            optionsBackLabel = optionsBackButton.GetComponentInChildren<Text>();
 
             SelectOptionsTab(ScotomaSettingsCategory.GameplayLanguageDiagnostics, false);
-            return card;
+            sheet.SetActive(false);
+            return sheet;
         }
 
         private Transform CreateOptionsTabContainer(Transform parent, string name, int tabIndex)
@@ -1835,7 +1957,7 @@ namespace Scotoma.UI
             GameObject panel = new GameObject(name);
             panel.transform.SetParent(parent, false);
             VerticalLayoutGroup vlg = panel.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10.0f;
+            vlg.spacing = 8.0f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
@@ -1850,24 +1972,23 @@ namespace Scotoma.UI
             return panel.transform;
         }
 
-        private GameObject BuildCreditsPanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildCreditsPanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "CreditsCard", 780.0f, 760.0f, new Color(0.75f, 0.64f, 0.34f, 0.88f));
-            CreateLabel(card.transform, "CredStamp", "SCOTOMA // CREDITS & THIRD-PARTY LICENSES", useBody, 15, FontStyle.Bold, new Color(0.90f, 0.78f, 0.46f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            CreateLabel(card.transform, "CredTitle", "크레딧 및 오픈소스 · 에셋 라이선스 고지", useTitle, 28, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 40.0f);
-            CreateDivider(card.transform, new Color(0.50f, 0.44f, 0.28f, 0.55f));
+            GameObject sheet = CreateDarkroomSheet(parent, "CreditsCard", 860.0f, 740.0f, ScotomaUiTheme.HairlineRuleStrong, 46, 46, 36, 28);
+            CreateLabel(sheet.transform, "CredTitle", "크레딧 및 오픈소스 · 에셋 라이선스 고지", useDisplay, 30, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 44.0f);
+            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRuleStrong);
 
-            Transform scrollContent = CreateScrollableContainer(card.transform, "CreditsScroll", 535.0f, out creditsScrollRect);
+            Transform scrollContent = CreateScrollableContainer(sheet.transform, "CreditsScroll", 530.0f, out creditsScrollRect);
             GameObject txtObj = new GameObject("CreditsFullText");
             txtObj.transform.SetParent(scrollContent, false);
             Text credText = txtObj.AddComponent<Text>();
             credText.font = useBody;
-            credText.fontSize = 16;
-            credText.color = new Color(0.86f, 0.90f, 0.90f, 1.0f);
+            credText.fontSize = 15;
+            credText.color = ScotomaUiTheme.BoneIvory;
             credText.alignment = TextAnchor.UpperLeft;
             credText.horizontalOverflow = HorizontalWrapMode.Wrap;
             credText.verticalOverflow = VerticalWrapMode.Overflow;
-            credText.lineSpacing = 1.28f;
+            credText.lineSpacing = 1.38f;
             credText.raycastTarget = false;
             credText.text = ScotomaCreditsCatalog.BuildFullCreditsText();
 
@@ -1875,38 +1996,37 @@ namespace Scotoma.UI
             textFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            CreateDivider(card.transform, new Color(0.50f, 0.44f, 0.28f, 0.45f));
-            creditsBackButton = CreateMenuButton(card.transform, "Btn_BackFromCredits", "돌아가기  [ESC]", 46.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, CloseSubPanel);
+            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRule);
+            creditsBackButton = CreateEditorialButton(sheet.transform, "Btn_BackFromCredits", "돌아가기  [ESC]", 44.0f, 17, TextAnchor.MiddleLeft, false, false, CloseSubPanel, out _);
 
-            return card;
+            return sheet;
         }
 
-        private GameObject BuildConfirmModalPanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildConfirmModalPanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "ConfirmModalCard", 560.0f, 340.0f, new Color(0.86f, 0.42f, 0.22f, 0.92f));
-            CreateLabel(card.transform, "ConfirmStamp", "SCOTOMA // CONFIRMATION REQUIRED", useBody, 15, FontStyle.Bold, new Color(0.95f, 0.62f, 0.34f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            confirmTitleText = CreateLabel(card.transform, "ConfirmTitle", "확인", useTitle, 28, FontStyle.Bold, new Color(0.96f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 40.0f);
-            CreateDivider(card.transform, new Color(0.62f, 0.32f, 0.22f, 0.60f));
-            confirmBodyText = CreateLabel(card.transform, "ConfirmBody", "", useBody, 18, FontStyle.Normal, new Color(0.86f, 0.90f, 0.92f, 1.0f), TextAnchor.MiddleLeft, 96.0f);
+            GameObject sheet = CreateDarkroomSheet(parent, "ConfirmModalCard", 560.0f, 300.0f, ScotomaUiTheme.ArterialCrimson, 42, 42, 32, 26, true);
+            confirmTitleText = CreateLabel(sheet.transform, "ConfirmTitle", "확인", useDisplay, 28, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 40.0f);
+            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRule);
+            confirmBodyText = CreateLabel(sheet.transform, "ConfirmBody", "", useBody, 17, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleLeft, 92.0f);
+            confirmBodyText.lineSpacing = 1.36f;
 
-            GameObject actionRow = CreateHorizontalRow(card.transform, "ConfirmFooterRow", 48.0f);
-            confirmCancelButton = CreateMenuButton(actionRow.transform, "Btn_ConfirmCancel", "취소  [ESC]", 46.0f, new Color(0.14f, 0.20f, 0.24f, 0.98f), new Color(0.22f, 0.34f, 0.38f, 1.0f), TextAnchor.MiddleCenter, 18, CancelConfirmModal);
+            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRule);
+            GameObject actionRow = CreateHorizontalRow(sheet.transform, "ConfirmFooterRow", 44.0f);
+            confirmCancelButton = CreateEditorialButton(actionRow.transform, "Btn_ConfirmCancel", "취소  [ESC]", 44.0f, 17, TextAnchor.MiddleCenter, false, true, CancelConfirmModal, out _);
             confirmCancelButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
 
-            confirmAcceptButton = CreateMenuButton(actionRow.transform, "Btn_ConfirmAccept", "확인", 46.0f, new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(0.68f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 18, AcceptConfirmModal);
+            confirmAcceptButton = CreateEditorialButton(actionRow.transform, "Btn_ConfirmAccept", "확인", 44.0f, 17, TextAnchor.MiddleCenter, true, true, AcceptConfirmModal, out confirmAcceptLabel);
             confirmAcceptButton.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-            confirmAcceptLabel = confirmAcceptButton.GetComponentInChildren<Text>();
 
-            return card;
+            return sheet;
         }
 
         private Button CreateCycleRow(Transform parent, string label, Font useBody, string initialValue, out Text valueButtonText, UnityEngine.Events.UnityAction onClick)
         {
-            GameObject row = CreateHorizontalRow(parent, "CycleRow_" + label, 40.0f);
-            CreateRowLabel(row.transform, label, useBody, 220.0f);
-            Button btn = CreateMenuButton(row.transform, "Btn_" + label, initialValue, 38.0f, new Color(0.13f, 0.17f, 0.21f, 0.96f), new Color(0.20f, 0.34f, 0.36f, 1.0f), TextAnchor.MiddleCenter, 17, onClick);
+            GameObject row = CreateHorizontalRow(parent, "CycleRow_" + label, 42.0f);
+            CreateRowLabel(row.transform, label, useBody, 250.0f);
+            Button btn = CreateInlineOptionButton(row.transform, "Btn_" + label, initialValue, 38.0f, 16, onClick, out valueButtonText);
             btn.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
-            valueButtonText = btn.GetComponentInChildren<Text>();
             return btn;
         }
 
@@ -1916,8 +2036,8 @@ namespace Scotoma.UI
             viewportObj.transform.SetParent(parent, false);
             RectTransform vpRt = viewportObj.AddComponent<RectTransform>();
             viewportObj.AddComponent<RectMask2D>();
-            Image vpBg = viewportObj.AddComponent<Image>();
-            vpBg.color = new Color(0.04f, 0.05f, 0.07f, 0.55f);
+            UnityEngine.UI.Image vpBg = viewportObj.AddComponent<UnityEngine.UI.Image>();
+            vpBg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
             vpBg.raycastTarget = true;
 
             LayoutElement vpLe = viewportObj.AddComponent<LayoutElement>();
@@ -1935,8 +2055,8 @@ namespace Scotoma.UI
             contentRt.sizeDelta = new Vector2(0.0f, height);
 
             VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 14, 12, 12);
-            vlg.spacing = 10.0f;
+            vlg.padding = new RectOffset(8, 12, 8, 12);
+            vlg.spacing = 8.0f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
@@ -1957,19 +2077,19 @@ namespace Scotoma.UI
             return contentObj.transform;
         }
 
-        private GameObject BuildArchivePanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildArchivePanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "ArchiveCard", 720.0f, 690.0f, new Color(0.75f, 0.64f, 0.34f, 0.85f));
-            CreateLabel(card.transform, "ArchStamp", "SCOTOMA // COLLECTED CLUE LOG", useBody, 15, FontStyle.Bold, new Color(0.90f, 0.78f, 0.46f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            CreateLabel(card.transform, "ArchTitle", "수집 단서 기록", useTitle, 30, FontStyle.Bold, new Color(0.94f, 0.96f, 0.96f, 1.0f), TextAnchor.MiddleLeft, 42.0f);
-            CreateDivider(card.transform, new Color(0.50f, 0.44f, 0.28f, 0.55f));
+            GameObject sheet = CreateDarkroomSheet(parent, "ArchiveCard", 820.0f, 700.0f, ScotomaUiTheme.HairlineRuleStrong, 46, 46, 36, 28);
+            CreateLabel(sheet.transform, "ArchTitle", "수집 단서 기록", useDisplay, 32, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 44.0f);
+            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRuleStrong);
 
-            archiveEmptyText = CreateLabel(card.transform, "ArchiveEmpty", "아직 열람한 연구소 단서 문서가 없습니다.\n각 층 책상과 기록판의 서류를 [E] 키로 확인하면 여기에 저장됩니다.", useBody, 18, FontStyle.Normal, new Color(0.68f, 0.72f, 0.75f, 1.0f), TextAnchor.MiddleCenter, 100.0f);
+            archiveEmptyText = CreateLabel(sheet.transform, "ArchiveEmpty", "아직 열람한 연구소 단서 문서가 없습니다.\n각 층 책상과 기록판의 서류를 [E] 키로 확인하면 여기에 저장됩니다.", useBody, 17, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleCenter, 100.0f);
+            archiveEmptyText.lineSpacing = 1.38f;
 
             GameObject listObj = new GameObject("ArchiveListContainer");
-            listObj.transform.SetParent(card.transform, false);
+            listObj.transform.SetParent(sheet.transform, false);
             VerticalLayoutGroup listLayout = listObj.AddComponent<VerticalLayoutGroup>();
-            listLayout.spacing = 8.0f;
+            listLayout.spacing = 6.0f;
             listLayout.childControlWidth = true;
             listLayout.childControlHeight = true;
             listLayout.childForceExpandWidth = true;
@@ -1978,85 +2098,218 @@ namespace Scotoma.UI
             listLe.flexibleHeight = 1.0f;
             archiveListContainer = listObj.transform;
 
-            archiveBackButton = CreateMenuButton(card.transform, "Btn_BackFromArchive", "돌아가기  [ESC]", 48.0f, new Color(0.14f, 0.34f, 0.34f, 0.98f), new Color(0.20f, 0.48f, 0.48f, 1.0f), TextAnchor.MiddleCenter, 19, () =>
+            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRule);
+            archiveBackButton = CreateEditorialButton(sheet.transform, "Btn_BackFromArchive", "돌아가기  [ESC]", 44.0f, 17, TextAnchor.MiddleLeft, false, false, () =>
             {
                 SetOverlayMode(OverlayMode.PauseMain);
                 PlayUiClick(0.95f);
-            });
+            }, out _);
 
-            return card;
+            return sheet;
         }
 
-        private GameObject BuildVictoryPanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildVictoryPanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "VictoryCard", 680.0f, 610.0f, new Color(0.86f, 0.72f, 0.32f, 0.92f));
-            victoryStampText = CreateLabel(card.transform, "VicStamp", "ESCAPE CONFIRMED // ROOFTOP HELIPAD", useBody, 16, FontStyle.Bold, new Color(0.96f, 0.82f, 0.42f, 1.0f), TextAnchor.MiddleCenter, 24.0f);
-            victoryTitleText = CreateLabel(card.transform, "VicTitle", "연구소 탈출 성공", useTitle, 34, FontStyle.Bold, new Color(0.98f, 0.98f, 0.96f, 1.0f), TextAnchor.MiddleCenter, 48.0f);
-            victoryRankText = CreateLabel(card.transform, "VicRank", "RANK A", useTitle, 24, FontStyle.Bold, new Color(0.42f, 0.94f, 0.84f, 1.0f), TextAnchor.MiddleCenter, 34.0f);
-            CreateDivider(card.transform, new Color(0.75f, 0.64f, 0.34f, 0.65f));
+            // 2컬럼 임상 탈출 최종 보고서: 좌측 서사·선택지 + 우측 인주 도장 기록표 (청록 박스 제거)
+            GameObject root = new GameObject("VictoryCard");
+            root.transform.SetParent(parent, false);
+            RectTransform rt = root.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(1080.0f, 580.0f);
 
-            victoryNarrativeText = CreateLabel(card.transform, "VicNarrative", "옥상 헬기장 방화문을 열고 유전자 조작 연구소에서 벗어났습니다.\n변이체의 시야 사각지대를 뚫고 살아남은 기록이 보존됩니다.", useBody, 17, FontStyle.Normal, new Color(0.84f, 0.88f, 0.90f, 1.0f), TextAnchor.MiddleCenter, 74.0f);
-            victoryStatsText = CreateLabel(card.transform, "VicStats", "", useBody, 17, FontStyle.Bold, new Color(0.58f, 0.92f, 0.88f, 1.0f), TextAnchor.MiddleCenter, 102.0f);
+            HorizontalLayoutGroup split = root.AddComponent<HorizontalLayoutGroup>();
+            split.padding = new RectOffset(20, 20, 20, 20);
+            split.spacing = 44.0f;
+            split.childAlignment = TextAnchor.MiddleLeft;
+            split.childControlWidth = true;
+            split.childControlHeight = true;
+            split.childForceExpandWidth = false;
+            split.childForceExpandHeight = true;
 
-            victoryPrimaryButton = CreateMenuButton(card.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 48.0f, new Color(0.14f, 0.36f, 0.35f, 0.98f), new Color(0.20f, 0.52f, 0.50f, 1.0f), TextAnchor.MiddleCenter, 19, RequestRestartFromLobby);
-            CreateMenuButton(card.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, RequestReturnToTitle);
-            CreateMenuButton(card.transform, "Btn_VicQuit", "게임 종료", 44.0f, new Color(0.20f, 0.10f, 0.10f, 0.96f), new Color(0.42f, 0.16f, 0.16f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
+            // 좌측: 엔딩 대제목 + 서사 + 무테 3선택지
+            GameObject leftCol = new GameObject("VictoryNarrativeColumn");
+            leftCol.transform.SetParent(root.transform, false);
+            VerticalLayoutGroup leftVlg = leftCol.AddComponent<VerticalLayoutGroup>();
+            leftVlg.spacing = 14.0f;
+            leftVlg.childAlignment = TextAnchor.MiddleLeft;
+            leftVlg.childControlWidth = true;
+            leftVlg.childControlHeight = true;
+            leftVlg.childForceExpandWidth = true;
+            leftVlg.childForceExpandHeight = false;
+            LayoutElement leftLe = leftCol.AddComponent<LayoutElement>();
+            leftLe.flexibleWidth = 1.15f;
 
-            return card;
+            victoryTitleText = CreateLabel(leftCol.transform, "VicTitle", "연구소 탈출 성공", useDisplay, 40, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 54.0f);
+            CreateDivider(leftCol.transform, ScotomaUiTheme.PaleTungsten);
+            victoryNarrativeText = CreateLabel(leftCol.transform, "VicNarrative", "옥상 헬기장 방화문을 열고 유전자 조작 연구소에서 벗어났습니다.\n변이체의 시야 사각지대를 뚫고 살아남은 기록이 보존됩니다.", useBody, 17, FontStyle.Normal, ScotomaUiTheme.BoneIvory, TextAnchor.UpperLeft, 92.0f);
+            victoryNarrativeText.lineSpacing = 1.45f;
+
+            CreateSpacer(leftCol.transform, 18.0f);
+            victoryPrimaryButton = CreateEditorialButton(leftCol.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 46.0f, 19, TextAnchor.MiddleLeft, false, false, RequestRestartFromLobby, out _);
+            CreateEditorialButton(leftCol.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 42.0f, 17, TextAnchor.MiddleLeft, false, false, RequestReturnToTitle, out _);
+            CreateEditorialButton(leftCol.transform, "Btn_VicQuit", "게임 종료", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestQuitGame, out _);
+
+            CreateVerticalDivider(root.transform, ScotomaUiTheme.HairlineRuleStrong);
+
+            // 우측: 임상 최종 기록표 (인주 도장 + 랭크 + 통계)
+            GameObject rightCol = new GameObject("VictoryDossierColumn");
+            rightCol.transform.SetParent(root.transform, false);
+            VerticalLayoutGroup rightVlg = rightCol.AddComponent<VerticalLayoutGroup>();
+            rightVlg.padding = new RectOffset(8, 8, 28, 28);
+            rightVlg.spacing = 16.0f;
+            rightVlg.childAlignment = TextAnchor.UpperLeft;
+            rightVlg.childControlWidth = true;
+            rightVlg.childControlHeight = true;
+            rightVlg.childForceExpandWidth = true;
+            rightVlg.childForceExpandHeight = false;
+            LayoutElement rightLe = rightCol.AddComponent<LayoutElement>();
+            rightLe.minWidth = 400.0f;
+            rightLe.preferredWidth = 420.0f;
+
+            // 기밀 분류 도장 (1px 크림슨 헤어라인)
+            GameObject stampWrap = new GameObject("VicStampFrame");
+            stampWrap.transform.SetParent(rightCol.transform, false);
+            UnityEngine.UI.Image stampBg = stampWrap.AddComponent<UnityEngine.UI.Image>();
+            stampBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            stampBg.color = ScotomaUiTheme.CrimsonWash;
+            stampBg.raycastTarget = false;
+            Outline stampLine = stampWrap.AddComponent<Outline>();
+            stampLine.effectColor = ScotomaUiTheme.ArterialCrimson;
+            stampLine.effectDistance = new Vector2(1.0f, -1.0f);
+            HorizontalLayoutGroup stampHl = stampWrap.AddComponent<HorizontalLayoutGroup>();
+            stampHl.padding = new RectOffset(12, 12, 6, 6);
+            stampHl.childControlWidth = true;
+            stampHl.childControlHeight = true;
+            stampHl.childForceExpandWidth = true;
+            LayoutElement stampLe = stampWrap.AddComponent<LayoutElement>();
+            stampLe.preferredHeight = 32.0f;
+
+            victoryStampText = CreateLabel(stampWrap.transform, "VicStamp", "ESCAPE CONFIRMED // ROOFTOP HELIPAD", useBody, 13, FontStyle.Bold, ScotomaUiTheme.CrimsonText, TextAnchor.MiddleLeft, 20.0f);
+            victoryRankText = CreateLabel(rightCol.transform, "VicRank", "RANK A", useDisplay, 30, FontStyle.Bold, ScotomaUiTheme.PaleTungsten, TextAnchor.MiddleLeft, 42.0f);
+            CreateDivider(rightCol.transform, ScotomaUiTheme.HairlineRule);
+            victoryStatsText = CreateLabel(rightCol.transform, "VicStats", "", useBody, 15, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.UpperLeft, 136.0f);
+            victoryStatsText.lineSpacing = 1.50f;
+
+            root.SetActive(false);
+            return root;
         }
 
-        private GameObject BuildGameOverPanel(Transform parent, Font useTitle, Font useBody)
+        private GameObject BuildGameOverPanel(Transform parent, Font useDisplay, Font useBody)
         {
-            GameObject card = CreateCardShell(parent, "GameOverCard", 660.0f, 540.0f, new Color(0.86f, 0.20f, 0.18f, 0.94f));
-            CreateLabel(card.transform, "GoStamp", "SIGNAL LOST // SUBJECT TERMINATED", useBody, 16, FontStyle.Bold, new Color(0.96f, 0.34f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 24.0f);
-            CreateLabel(card.transform, "GoTitle", "변이체에게 포착됨", useTitle, 38, FontStyle.Bold, new Color(0.98f, 0.94f, 0.94f, 1.0f), TextAnchor.MiddleCenter, 54.0f);
-            CreateDivider(card.transform, new Color(0.76f, 0.22f, 0.20f, 0.68f));
+            // Experience 모드: 박스/테두리 완전 제거, 깊은 암전 위 중앙 미니멀 세리프 + 1px 적색선
+            GameObject root = new GameObject("GameOverCard");
+            root.transform.SetParent(parent, false);
+            RectTransform rt = root.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(720.0f, 520.0f);
 
-            gameOverReasonText = CreateLabel(card.transform, "GoReason", "", useBody, 19, FontStyle.Normal, new Color(0.90f, 0.86f, 0.86f, 1.0f), TextAnchor.MiddleCenter, 72.0f);
-            gameOverStatsText = CreateLabel(card.transform, "GoStats", "", useBody, 17, FontStyle.Bold, new Color(0.68f, 0.82f, 0.86f, 1.0f), TextAnchor.MiddleCenter, 88.0f);
+            VerticalLayoutGroup layout = root.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(24, 24, 24, 24);
+            layout.spacing = 14.0f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
 
-            gameOverPrimaryButton = CreateMenuButton(card.transform, "Btn_GoRetry", "현재 층 체크포인트에서 재도전", 52.0f, new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(0.68f, 0.20f, 0.20f, 1.0f), TextAnchor.MiddleCenter, 20, OnGameOverRetryClicked);
-            CreateMenuButton(card.transform, "Btn_GoTitle", "타이틀 메뉴로 돌아가기", 46.0f, new Color(0.13f, 0.16f, 0.20f, 0.96f), new Color(0.22f, 0.28f, 0.34f, 1.0f), TextAnchor.MiddleCenter, 19, RequestReturnToTitle);
-            CreateMenuButton(card.transform, "Btn_GoQuit", "게임 종료", 44.0f, new Color(0.18f, 0.10f, 0.10f, 0.96f), new Color(0.36f, 0.14f, 0.14f, 1.0f), TextAnchor.MiddleCenter, 18, RequestQuitGame);
+            CreateLabel(root.transform, "GoTitle", "변이체에게 포착됨", useDisplay, 46, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleCenter, 62.0f);
 
-            return card;
+            // 중앙 260px × 1px 마른 혈흔 적색 규칙선
+            GameObject ruleWrap = new GameObject("GoCrimsonRuleWrap");
+            ruleWrap.transform.SetParent(root.transform, false);
+            LayoutElement ruleWrapLe = ruleWrap.AddComponent<LayoutElement>();
+            ruleWrapLe.minHeight = 6.0f;
+            ruleWrapLe.preferredHeight = 6.0f;
+
+            GameObject ruleObj = new GameObject("GoCrimsonRule");
+            ruleObj.transform.SetParent(ruleWrap.transform, false);
+            RectTransform ruleRt = ruleObj.AddComponent<RectTransform>();
+            ruleRt.anchorMin = new Vector2(0.5f, 0.5f);
+            ruleRt.anchorMax = new Vector2(0.5f, 0.5f);
+            ruleRt.pivot = new Vector2(0.5f, 0.5f);
+            ruleRt.sizeDelta = new Vector2(260.0f, 1.5f);
+            UnityEngine.UI.Image ruleImg = ruleObj.AddComponent<UnityEngine.UI.Image>();
+            ruleImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            ruleImg.color = ScotomaUiTheme.ArterialCrimson;
+            ruleImg.raycastTarget = false;
+
+            CreateSpacer(root.transform, 4.0f);
+            gameOverReasonText = CreateLabel(root.transform, "GoReason", "", useBody, 19, FontStyle.Normal, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleCenter, 70.0f);
+            gameOverReasonText.lineSpacing = 1.40f;
+            gameOverStatsText = CreateLabel(root.transform, "GoStats", "", useBody, 15, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleCenter, 82.0f);
+            gameOverStatsText.lineSpacing = 1.42f;
+
+            CreateSpacer(root.transform, 18.0f);
+
+            GameObject btnCol = new GameObject("GoActions");
+            btnCol.transform.SetParent(root.transform, false);
+            VerticalLayoutGroup btnVlg = btnCol.AddComponent<VerticalLayoutGroup>();
+            btnVlg.padding = new RectOffset(140, 140, 0, 0);
+            btnVlg.spacing = 8.0f;
+            btnVlg.childControlWidth = true;
+            btnVlg.childControlHeight = true;
+            btnVlg.childForceExpandWidth = true;
+            btnVlg.childForceExpandHeight = false;
+
+            gameOverPrimaryButton = CreateEditorialButton(btnCol.transform, "Btn_GoRetry", "현재 층 체크포인트에서 재도전", 48.0f, 20, TextAnchor.MiddleCenter, true, true, OnGameOverRetryClicked, out _);
+            CreateEditorialButton(btnCol.transform, "Btn_GoTitle", "타이틀 메뉴로 돌아가기", 42.0f, 17, TextAnchor.MiddleCenter, false, true, RequestReturnToTitle, out _);
+            CreateEditorialButton(btnCol.transform, "Btn_GoQuit", "게임 종료", 40.0f, 16, TextAnchor.MiddleCenter, true, true, RequestQuitGame, out _);
+
+            root.SetActive(false);
+            return root;
         }
 
-        private GameObject CreateCardShell(Transform parent, string name, float width, float height, Color borderColor)
+        private GameObject CreateDarkroomSheet(Transform parent, string name, float width, float height, Color topRuleColor, int padL, int padR, int padT, int padB, bool showTopAccentRule = false)
         {
-            GameObject card = new GameObject(name);
-            card.transform.SetParent(parent, false);
-            RectTransform rt = card.AddComponent<RectTransform>();
+            GameObject sheet = new GameObject(name);
+            sheet.transform.SetParent(parent, false);
+            RectTransform rt = sheet.AddComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = Vector2.zero;
             rt.sizeDelta = new Vector2(width, height);
 
-            Image bg = card.AddComponent<Image>();
+            UnityEngine.UI.Image bg = sheet.AddComponent<UnityEngine.UI.Image>();
             bg.sprite = ScotomaUiTheme.GetTerminalPanelSprite();
-            bg.type = Image.Type.Sliced;
+            bg.type = UnityEngine.UI.Image.Type.Sliced;
             bg.color = Color.white;
 
-            Outline outline = card.AddComponent<Outline>();
-            outline.effectColor = new Color(borderColor.r, borderColor.g, borderColor.b, 0.52f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            if (showTopAccentRule)
+            {
+                GameObject topRule = new GameObject("TopAccentRule");
+                topRule.transform.SetParent(sheet.transform, false);
+                RectTransform trt = topRule.AddComponent<RectTransform>();
+                trt.anchorMin = new Vector2(0.0f, 1.0f);
+                trt.anchorMax = new Vector2(1.0f, 1.0f);
+                trt.pivot = new Vector2(0.5f, 1.0f);
+                trt.anchoredPosition = Vector2.zero;
+                trt.sizeDelta = new Vector2(0.0f, 2.0f);
+                UnityEngine.UI.Image trImg = topRule.AddComponent<UnityEngine.UI.Image>();
+                trImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+                trImg.color = topRuleColor;
+                trImg.raycastTarget = false;
+                LayoutElement trLe = topRule.AddComponent<LayoutElement>();
+                trLe.ignoreLayout = true;
+            }
 
-            Shadow shadow = card.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.72f);
-            shadow.effectDistance = new Vector2(8.0f, -10.0f);
-
-            VerticalLayoutGroup layout = card.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(40, 40, 32, 30);
-            layout.spacing = 12.0f;
+            VerticalLayoutGroup layout = sheet.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(padL, padR, padT, padB);
+            layout.spacing = 14.0f;
             layout.childAlignment = TextAnchor.UpperLeft;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            card.SetActive(false);
-            return card;
+            sheet.SetActive(false);
+            return sheet;
         }
 
         private static Text CreateLabel(Transform parent, string name, string text, Font font, int size, FontStyle style, Color color, TextAnchor align, float height)
@@ -2082,14 +2335,32 @@ namespace Scotoma.UI
 
         private static void CreateDivider(Transform parent, Color color)
         {
-            GameObject div = new GameObject("Divider");
+            ScotomaUiTheme.CreateHairline(parent, color, 1.0f, "HairlineDivider");
+        }
+
+        private static void CreateVerticalDivider(Transform parent, Color color)
+        {
+            GameObject div = new GameObject("VerticalHairline");
             div.transform.SetParent(parent, false);
-            Image img = div.AddComponent<Image>();
+            UnityEngine.UI.Image img = div.AddComponent<UnityEngine.UI.Image>();
+            img.sprite = ScotomaUiTheme.GetWhitePixelSprite();
             img.color = color;
             img.raycastTarget = false;
             LayoutElement le = div.AddComponent<LayoutElement>();
-            le.minHeight = 2.0f;
-            le.preferredHeight = 2.0f;
+            le.minWidth = 1.0f;
+            le.preferredWidth = 1.0f;
+            le.flexibleWidth = 0.0f;
+            le.flexibleHeight = 1.0f;
+        }
+
+        private static void CreateSpacer(Transform parent, float height)
+        {
+            GameObject spacer = new GameObject("Spacer");
+            spacer.transform.SetParent(parent, false);
+            LayoutElement le = spacer.AddComponent<LayoutElement>();
+            le.minHeight = height;
+            le.preferredHeight = height;
+            le.flexibleHeight = 0.0f;
         }
 
         private static GameObject CreateHorizontalRow(Transform parent, string name, float height)
@@ -2097,7 +2368,7 @@ namespace Scotoma.UI
             GameObject row = new GameObject(name);
             row.transform.SetParent(parent, false);
             HorizontalLayoutGroup hl = row.AddComponent<HorizontalLayoutGroup>();
-            hl.spacing = 14.0f;
+            hl.spacing = 16.0f;
             hl.childAlignment = TextAnchor.MiddleLeft;
             hl.childControlWidth = true;
             hl.childControlHeight = true;
@@ -2116,8 +2387,8 @@ namespace Scotoma.UI
             Text t = go.AddComponent<Text>();
             t.text = label;
             t.font = font;
-            t.fontSize = 18;
-            t.color = new Color(0.86f, 0.90f, 0.92f, 1.0f);
+            t.fontSize = 17;
+            t.color = ScotomaUiTheme.BoneIvory;
             t.alignment = TextAnchor.MiddleLeft;
             t.raycastTarget = false;
             LayoutElement le = go.AddComponent<LayoutElement>();
@@ -2130,33 +2401,34 @@ namespace Scotoma.UI
         private void CreateSliderRow(Transform parent, string label, float min, float max, Font font, out Slider slider, out Text valueText, UnityEngine.Events.UnityAction<float> onChanged)
         {
             GameObject row = CreateHorizontalRow(parent, "Row_" + label, 44.0f);
-            CreateRowLabel(row.transform, label, font, 175.0f);
+            CreateRowLabel(row.transform, label, font, 210.0f);
 
             GameObject sliderObj = new GameObject("Slider");
             sliderObj.transform.SetParent(row.transform, false);
             LayoutElement sLe = sliderObj.AddComponent<LayoutElement>();
             sLe.flexibleWidth = 1.0f;
-            sLe.preferredHeight = 32.0f;
+            sLe.preferredHeight = 30.0f;
 
-            // Track background
+            // 얇은 2px 헤어라인 트랙
             GameObject bgObj = new GameObject("Background");
             bgObj.transform.SetParent(sliderObj.transform, false);
             RectTransform bgRt = bgObj.AddComponent<RectTransform>();
-            bgRt.anchorMin = new Vector2(0.0f, 0.35f);
-            bgRt.anchorMax = new Vector2(1.0f, 0.65f);
-            bgRt.offsetMin = Vector2.zero;
-            bgRt.offsetMax = Vector2.zero;
-            Image bgImg = bgObj.AddComponent<Image>();
-            bgImg.color = new Color(0.16f, 0.20f, 0.24f, 1.0f);
+            bgRt.anchorMin = new Vector2(0.0f, 0.5f);
+            bgRt.anchorMax = new Vector2(1.0f, 0.5f);
+            bgRt.pivot = new Vector2(0.5f, 0.5f);
+            bgRt.sizeDelta = new Vector2(0.0f, 2.0f);
+            UnityEngine.UI.Image bgImg = bgObj.AddComponent<UnityEngine.UI.Image>();
+            bgImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            bgImg.color = ScotomaUiTheme.HairlineRuleStrong;
 
-            // Fill area
+            // Fill area (2px 텅스텐 채움)
             GameObject fillArea = new GameObject("Fill Area");
             fillArea.transform.SetParent(sliderObj.transform, false);
             RectTransform faRt = fillArea.AddComponent<RectTransform>();
-            faRt.anchorMin = new Vector2(0.0f, 0.35f);
-            faRt.anchorMax = new Vector2(1.0f, 0.65f);
-            faRt.offsetMin = Vector2.zero;
-            faRt.offsetMax = Vector2.zero;
+            faRt.anchorMin = new Vector2(0.0f, 0.5f);
+            faRt.anchorMax = new Vector2(1.0f, 0.5f);
+            faRt.pivot = new Vector2(0.5f, 0.5f);
+            faRt.sizeDelta = new Vector2(0.0f, 2.0f);
 
             GameObject fillObj = new GameObject("Fill");
             fillObj.transform.SetParent(fillArea.transform, false);
@@ -2165,24 +2437,26 @@ namespace Scotoma.UI
             fRt.anchorMax = Vector2.one;
             fRt.offsetMin = Vector2.zero;
             fRt.offsetMax = Vector2.zero;
-            Image fillImg = fillObj.AddComponent<Image>();
-            fillImg.color = new Color(0.28f, 0.78f, 0.74f, 1.0f);
+            UnityEngine.UI.Image fillImg = fillObj.AddComponent<UnityEngine.UI.Image>();
+            fillImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            fillImg.color = ScotomaUiTheme.PaleTungsten;
 
-            // Handle slide area
+            // 정밀 눈금 핀 핸들 (4×20px)
             GameObject handleArea = new GameObject("Handle Slide Area");
             handleArea.transform.SetParent(sliderObj.transform, false);
             RectTransform haRt = handleArea.AddComponent<RectTransform>();
             haRt.anchorMin = Vector2.zero;
             haRt.anchorMax = Vector2.one;
-            haRt.offsetMin = new Vector2(8.0f, 0.0f);
-            haRt.offsetMax = new Vector2(-8.0f, 0.0f);
+            haRt.offsetMin = new Vector2(4.0f, 0.0f);
+            haRt.offsetMax = new Vector2(-4.0f, 0.0f);
 
             GameObject handleObj = new GameObject("Handle");
             handleObj.transform.SetParent(handleArea.transform, false);
             RectTransform hRt = handleObj.AddComponent<RectTransform>();
-            hRt.sizeDelta = new Vector2(18.0f, 26.0f);
-            Image handleImg = handleObj.AddComponent<Image>();
-            handleImg.color = new Color(0.92f, 0.96f, 0.96f, 1.0f);
+            hRt.sizeDelta = new Vector2(6.0f, 20.0f);
+            UnityEngine.UI.Image handleImg = handleObj.AddComponent<UnityEngine.UI.Image>();
+            handleImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            handleImg.color = ScotomaUiTheme.BoneIvory;
 
             slider = sliderObj.AddComponent<Slider>();
             slider.minValue = min;
@@ -2191,64 +2465,160 @@ namespace Scotoma.UI
             slider.handleRect = hRt;
             slider.targetGraphic = handleImg;
             slider.direction = Slider.Direction.LeftToRight;
+            ColorBlock scb = slider.colors;
+            scb.normalColor = ScotomaUiTheme.BoneIvory;
+            scb.highlightedColor = ScotomaUiTheme.PaleTungsten;
+            scb.selectedColor = ScotomaUiTheme.PaleTungsten;
+            scb.pressedColor = ScotomaUiTheme.ClinicalOchre;
+            slider.colors = scb;
             slider.onValueChanged.AddListener(onChanged);
 
             GameObject valObj = new GameObject("ValueText");
             valObj.transform.SetParent(row.transform, false);
             valueText = valObj.AddComponent<Text>();
             valueText.font = font;
-            valueText.fontSize = 18;
-            valueText.fontStyle = FontStyle.Bold;
-            valueText.color = new Color(0.58f, 0.92f, 0.88f, 1.0f);
+            valueText.fontSize = 16;
+            valueText.fontStyle = FontStyle.Normal;
+            valueText.color = ScotomaUiTheme.PaleTungsten;
             valueText.alignment = TextAnchor.MiddleRight;
             valueText.raycastTarget = false;
             LayoutElement vLe = valObj.AddComponent<LayoutElement>();
-            vLe.minWidth = 72.0f;
-            vLe.preferredWidth = 72.0f;
+            vLe.minWidth = 76.0f;
+            vLe.preferredWidth = 76.0f;
             vLe.preferredHeight = 36.0f;
         }
 
-        private Button CreateMenuButton(Transform parent, string name, string label, float height, Color normalColor, Color highlightColor, TextAnchor alignment, int fontSize, UnityEngine.Events.UnityAction onClick)
+        private Button CreateEditorialButton(
+            Transform parent,
+            string name,
+            string label,
+            float height,
+            int fontSize,
+            TextAnchor alignment,
+            bool destructive,
+            bool bottomUnderlineMarker,
+            UnityEngine.Events.UnityAction onClick,
+            out Text labelText)
         {
             GameObject btnObj = new GameObject(name);
             btnObj.transform.SetParent(parent, false);
 
-            Image bg = btnObj.AddComponent<Image>();
-            bg.sprite = ScotomaUiTheme.GetHorrorButtonSprite();
-            bg.type = Image.Type.Sliced;
-            bg.color = Color.white;
+            UnityEngine.UI.Image wash = btnObj.AddComponent<UnityEngine.UI.Image>();
+            wash.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            wash.color = Color.clear;
+            wash.raycastTarget = true;
 
             Button btn = btnObj.AddComponent<Button>();
-            btn.targetGraphic = bg;
-            ColorBlock colors = btn.colors;
-            colors.normalColor = normalColor;
-            colors.highlightedColor = highlightColor;
-            colors.selectedColor = highlightColor;
-            colors.pressedColor = highlightColor * 0.85f;
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
+            btn.targetGraphic = wash;
+            btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(onClick);
 
             LayoutElement le = btnObj.AddComponent<LayoutElement>();
             le.minHeight = height;
             le.preferredHeight = height;
 
+            GameObject markerObj = new GameObject("FocusMarker");
+            markerObj.transform.SetParent(btnObj.transform, false);
+            RectTransform mRt = markerObj.AddComponent<RectTransform>();
+            if (bottomUnderlineMarker)
+            {
+                mRt.anchorMin = new Vector2(0.0f, 0.0f);
+                mRt.anchorMax = new Vector2(1.0f, 0.0f);
+                mRt.pivot = new Vector2(0.5f, 0.0f);
+                mRt.anchoredPosition = Vector2.zero;
+                mRt.sizeDelta = new Vector2(0.0f, 1.5f);
+            }
+            else
+            {
+                mRt.anchorMin = new Vector2(0.0f, 0.5f);
+                mRt.anchorMax = new Vector2(0.0f, 0.5f);
+                mRt.pivot = new Vector2(0.0f, 0.5f);
+                mRt.anchoredPosition = Vector2.zero;
+                mRt.sizeDelta = new Vector2(2.0f, Mathf.Min(22.0f, height * 0.52f));
+            }
+            UnityEngine.UI.Image markerImg = markerObj.AddComponent<UnityEngine.UI.Image>();
+            markerImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            markerImg.raycastTarget = false;
+
             GameObject txtObj = new GameObject("Label");
             txtObj.transform.SetParent(btnObj.transform, false);
             RectTransform trt = txtObj.AddComponent<RectTransform>();
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(18.0f, 0.0f);
-            trt.offsetMax = new Vector2(-18.0f, 0.0f);
+            float leftPad = alignment == TextAnchor.MiddleLeft ? 14.0f : 12.0f;
+            trt.offsetMin = new Vector2(leftPad, 0.0f);
+            trt.offsetMax = new Vector2(-12.0f, 0.0f);
 
             Text txt = txtObj.AddComponent<Text>();
             txt.text = label;
             txt.font = bodyFont != null ? bodyFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             txt.fontSize = fontSize;
-            txt.fontStyle = FontStyle.Bold;
-            txt.color = new Color(0.92f, 0.95f, 0.96f, 1.0f);
+            txt.fontStyle = FontStyle.Normal;
             txt.alignment = alignment;
             txt.raycastTarget = false;
+            labelText = txt;
+
+            ScotomaUiInteractiveRow row = btnObj.AddComponent<ScotomaUiInteractiveRow>();
+            Color normalColor = destructive ? ScotomaUiTheme.AshInk : ScotomaUiTheme.BoneIvory;
+            Color focusColor = destructive ? ScotomaUiTheme.CrimsonText : ScotomaUiTheme.PaleTungsten;
+            Color markerColor = destructive ? ScotomaUiTheme.ArterialCrimson : ScotomaUiTheme.PaleTungsten;
+            Color washColor = destructive ? ScotomaUiTheme.CrimsonWash : ScotomaUiTheme.PaleTungstenWash;
+            float slidePx = alignment == TextAnchor.MiddleLeft ? 6.0f : 0.0f;
+            row.Configure(txt, markerImg, wash, normalColor, focusColor, markerColor, washColor, slidePx);
+
+            return btn;
+        }
+
+        private Button CreateInlineOptionButton(Transform parent, string name, string initialValue, float height, int fontSize, UnityEngine.Events.UnityAction onClick, out Text valueText)
+        {
+            GameObject btnObj = new GameObject(name);
+            btnObj.transform.SetParent(parent, false);
+
+            UnityEngine.UI.Image wash = btnObj.AddComponent<UnityEngine.UI.Image>();
+            wash.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            wash.color = Color.clear;
+            wash.raycastTarget = true;
+
+            Button btn = btnObj.AddComponent<Button>();
+            btn.targetGraphic = wash;
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(onClick);
+
+            LayoutElement le = btnObj.AddComponent<LayoutElement>();
+            le.minHeight = height;
+            le.preferredHeight = height;
+
+            GameObject underline = new GameObject("ValueUnderline");
+            underline.transform.SetParent(btnObj.transform, false);
+            RectTransform uRt = underline.AddComponent<RectTransform>();
+            uRt.anchorMin = new Vector2(0.0f, 0.0f);
+            uRt.anchorMax = new Vector2(1.0f, 0.0f);
+            uRt.pivot = new Vector2(0.5f, 0.0f);
+            uRt.anchoredPosition = Vector2.zero;
+            uRt.sizeDelta = new Vector2(0.0f, 1.5f);
+            UnityEngine.UI.Image uImg = underline.AddComponent<UnityEngine.UI.Image>();
+            uImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            uImg.raycastTarget = false;
+
+            GameObject txtObj = new GameObject("Label");
+            txtObj.transform.SetParent(btnObj.transform, false);
+            RectTransform trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(12.0f, 0.0f);
+            trt.offsetMax = new Vector2(-12.0f, 0.0f);
+
+            Text txt = txtObj.AddComponent<Text>();
+            txt.text = initialValue;
+            txt.font = bodyFont != null ? bodyFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyle.Normal;
+            txt.alignment = TextAnchor.MiddleRight;
+            txt.raycastTarget = false;
+            valueText = txt;
+
+            ScotomaUiInteractiveRow row = btnObj.AddComponent<ScotomaUiInteractiveRow>();
+            row.Configure(txt, uImg, wash, ScotomaUiTheme.BoneIvory, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungstenWash, 0.0f);
 
             return btn;
         }
