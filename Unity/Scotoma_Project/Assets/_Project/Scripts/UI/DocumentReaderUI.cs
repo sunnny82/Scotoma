@@ -759,7 +759,8 @@ namespace Scotoma.UI
 
             GameObject stampBox = new GameObject("ClassifiedStampBox");
             stampBox.transform.SetParent(stampRow.transform, false);
-            stampBox.GetComponent<RectTransform>().localRotation = Quaternion.Euler(0.0f, 0.0f, -1.2f);
+            RectTransform stampBoxRt = stampBox.AddComponent<RectTransform>();
+            stampBoxRt.localRotation = Quaternion.Euler(0.0f, 0.0f, -1.2f);
             UnityEngine.UI.Image stampBoxBg = stampBox.AddComponent<UnityEngine.UI.Image>();
             stampBoxBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
             stampBoxBg.color = new Color(0.56f, 0.11f, 0.10f, 0.07f);
