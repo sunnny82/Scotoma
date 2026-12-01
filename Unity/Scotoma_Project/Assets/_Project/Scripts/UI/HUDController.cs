@@ -36,9 +36,9 @@ namespace Scotoma.UI
         [SerializeField] private bool useImmersiveNoHud = true;
         [SerializeField] private bool showTextPromptsInNoHud = false;
         [SerializeField] private Image reticleOuterRing;
-        [SerializeField] private Color idleReticleColor = new Color(0.90f, 0.94f, 0.96f, 0.34f);
-        [SerializeField] private Color availableReticleColor = new Color(0.92f, 0.90f, 0.83f, 0.86f);
-        [SerializeField] private Color lockedReticleColor = new Color(0.76f, 0.39f, 0.33f, 0.88f);
+        [SerializeField] private Color idleReticleColor = new Color(0.867f, 0.847f, 0.800f, 0.34f);
+        [SerializeField] private Color availableReticleColor = new Color(0.831f, 0.745f, 0.580f, 0.90f);
+        [SerializeField] private Color lockedReticleColor = new Color(0.816f, 0.314f, 0.286f, 0.88f);
         [SerializeField] private float idleDotSize = 7.0f;            // 1080p 기준 평상시 조준점 지름 (화면 높이 약 1.1%)
         [SerializeField] private float activeDotSize = 9.0f;          // 1080p 기준 상호작용 조준 시 지름 (화면 높이 약 1.5%)
         [SerializeField] private float outerRingSize = 28.0f;          // 1080p 기준 상호작용 외곽 링 지름 (화면 높이 약 4.1%)
@@ -589,8 +589,8 @@ namespace Scotoma.UI
             runtimeMonologueText.alignment = TextAnchor.MiddleCenter;
             runtimeMonologueText.fontSize = 26;
             runtimeMonologueText.fontStyle = FontStyle.Normal;
-            runtimeMonologueText.lineSpacing = 1.22f;
-            runtimeMonologueText.color = new Color(0.95f, 0.96f, 0.94f, 1.0f);
+            runtimeMonologueText.lineSpacing = 1.24f;
+            runtimeMonologueText.color = ScotomaUiTheme.BoneIvory;
             runtimeMonologueText.horizontalOverflow = HorizontalWrapMode.Wrap;
             runtimeMonologueText.verticalOverflow = VerticalWrapMode.Overflow;
             runtimeMonologueText.text = string.Empty;
@@ -625,7 +625,7 @@ namespace Scotoma.UI
                     float edgeX = Mathf.Min(nx, 1.0f - nx) * 2.0f;
                     float alphaX = Mathf.SmoothStep(0.0f, 1.0f, Mathf.Clamp01(edgeX / 0.28f));
                     byte a = (byte)Mathf.RoundToInt(alphaX * alphaY * 0.72f * 255.0f);
-                    px[y * width + x] = new Color32(6, 9, 11, a);
+                    px[y * width + x] = new Color32(7, 8, 7, a);
                 }
             }
             tex.SetPixels32(px);
@@ -750,27 +750,45 @@ namespace Scotoma.UI
             runtimeClosedCaptionGroup.blocksRaycasts = false;
             runtimeClosedCaptionGroup.interactable = false;
 
-            Image bg = runtimeClosedCaptionContainer.AddComponent<Image>();
-            bg.color = new Color(0.03f, 0.04f, 0.05f, 0.72f);
+            UnityEngine.UI.Image bg = runtimeClosedCaptionContainer.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = runtimeMonologueBackplateSprite != null ? runtimeMonologueBackplateSprite : CreateSoftSubtitleBackplateSprite(128, 32);
+            bg.color = Color.white;
             bg.raycastTarget = false;
+
+            GameObject ccRule = new GameObject("ClosedCaptionAccent");
+            ccRule.transform.SetParent(runtimeClosedCaptionContainer.transform, false);
+            RectTransform ccRuleRt = ccRule.AddComponent<RectTransform>();
+            ccRuleRt.anchorMin = new Vector2(0.5f, 0.0f);
+            ccRuleRt.anchorMax = new Vector2(0.5f, 0.0f);
+            ccRuleRt.pivot = new Vector2(0.5f, 0.0f);
+            ccRuleRt.anchoredPosition = new Vector2(0.0f, 4.0f);
+            ccRuleRt.sizeDelta = new Vector2(140.0f, 1.5f);
+            UnityEngine.UI.Image ccRuleImg = ccRule.AddComponent<UnityEngine.UI.Image>();
+            ccRuleImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            ccRuleImg.color = new Color(ScotomaUiTheme.ClinicalOchre.r, ScotomaUiTheme.ClinicalOchre.g, ScotomaUiTheme.ClinicalOchre.b, 0.75f);
+            ccRuleImg.raycastTarget = false;
 
             GameObject txtObj = new GameObject("ClosedCaptionsText");
             txtObj.transform.SetParent(runtimeClosedCaptionContainer.transform, false);
             RectTransform trt = txtObj.AddComponent<RectTransform>();
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(16.0f, 6.0f);
-            trt.offsetMax = new Vector2(-16.0f, -6.0f);
+            trt.offsetMin = new Vector2(24.0f, 8.0f);
+            trt.offsetMax = new Vector2(-24.0f, -6.0f);
 
             runtimeClosedCaptionText = txtObj.AddComponent<Text>();
             runtimeClosedCaptionText.raycastTarget = false;
             runtimeClosedCaptionText.alignment = TextAnchor.MiddleCenter;
             runtimeClosedCaptionText.fontSize = 18;
-            runtimeClosedCaptionText.fontStyle = FontStyle.Bold;
-            runtimeClosedCaptionText.lineSpacing = 1.18f;
-            runtimeClosedCaptionText.color = new Color(0.95f, 0.96f, 0.84f, 1.0f);
+            runtimeClosedCaptionText.fontStyle = FontStyle.Normal;
+            runtimeClosedCaptionText.lineSpacing = 1.22f;
+            runtimeClosedCaptionText.color = ScotomaUiTheme.BoneIvory;
             runtimeClosedCaptionText.font = ScotomaUiTheme.GetTerminalFont(false);
             runtimeClosedCaptionText.text = string.Empty;
+
+            Shadow ccShadow = txtObj.AddComponent<Shadow>();
+            ccShadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.90f);
+            ccShadow.effectDistance = new Vector2(1.2f, -1.2f);
 
             runtimeClosedCaptionContainer.SetActive(false);
         }
@@ -962,13 +980,24 @@ namespace Scotoma.UI
             runtimeOnboardingGroup.blocksRaycasts = false;
             runtimeOnboardingGroup.interactable = false;
 
-            Image bg = runtimeOnboardingContainer.AddComponent<Image>();
-            bg.color = new Color(0.04f, 0.06f, 0.08f, 0.78f);
+            UnityEngine.UI.Image bg = runtimeOnboardingContainer.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            bg.color = new Color(0.027f, 0.031f, 0.027f, 0.70f);
             bg.raycastTarget = false;
 
-            Outline outline = runtimeOnboardingContainer.AddComponent<Outline>();
-            outline.effectColor = new Color(0.26f, 0.68f, 0.66f, 0.55f);
-            outline.effectDistance = new Vector2(1.0f, -1.0f);
+            // 테두리 박스 대신 좌측 2px 텅스텐 수직 규칙선만 배치
+            GameObject leftBar = new GameObject("OnboardingRule");
+            leftBar.transform.SetParent(runtimeOnboardingContainer.transform, false);
+            RectTransform barRt = leftBar.AddComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0.0f, 0.14f);
+            barRt.anchorMax = new Vector2(0.0f, 0.86f);
+            barRt.pivot = new Vector2(0.0f, 0.5f);
+            barRt.anchoredPosition = Vector2.zero;
+            barRt.sizeDelta = new Vector2(2.0f, 0.0f);
+            UnityEngine.UI.Image barImg = leftBar.AddComponent<UnityEngine.UI.Image>();
+            barImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            barImg.color = ScotomaUiTheme.PaleTungsten;
+            barImg.raycastTarget = false;
 
             GameObject titleObj = new GameObject("OnboardingTitle");
             titleObj.transform.SetParent(runtimeOnboardingContainer.transform, false);
@@ -976,13 +1005,13 @@ namespace Scotoma.UI
             titleRt.anchorMin = new Vector2(0.0f, 1.0f);
             titleRt.anchorMax = new Vector2(1.0f, 1.0f);
             titleRt.pivot = new Vector2(0.5f, 1.0f);
-            titleRt.offsetMin = new Vector2(16.0f, -32.0f);
-            titleRt.offsetMax = new Vector2(-16.0f, -8.0f);
+            titleRt.offsetMin = new Vector2(18.0f, -32.0f);
+            titleRt.offsetMax = new Vector2(-16.0f, -10.0f);
             runtimeOnboardingTitleText = titleObj.AddComponent<Text>();
             runtimeOnboardingTitleText.font = ScotomaUiTheme.GetTerminalFont(true);
-            runtimeOnboardingTitleText.fontSize = 14;
+            runtimeOnboardingTitleText.fontSize = 13;
             runtimeOnboardingTitleText.fontStyle = FontStyle.Bold;
-            runtimeOnboardingTitleText.color = new Color(0.45f, 0.88f, 0.84f, 1.0f);
+            runtimeOnboardingTitleText.color = ScotomaUiTheme.PaleTungsten;
             runtimeOnboardingTitleText.alignment = TextAnchor.MiddleLeft;
             runtimeOnboardingTitleText.raycastTarget = false;
 
@@ -991,13 +1020,13 @@ namespace Scotoma.UI
             RectTransform bodyRt = bodyObj.AddComponent<RectTransform>();
             bodyRt.anchorMin = new Vector2(0.0f, 0.0f);
             bodyRt.anchorMax = new Vector2(1.0f, 1.0f);
-            bodyRt.offsetMin = new Vector2(16.0f, 10.0f);
+            bodyRt.offsetMin = new Vector2(18.0f, 10.0f);
             bodyRt.offsetMax = new Vector2(-16.0f, -34.0f);
             runtimeOnboardingBodyText = bodyObj.AddComponent<Text>();
             runtimeOnboardingBodyText.font = ScotomaUiTheme.GetTerminalFont(false);
-            runtimeOnboardingBodyText.fontSize = 17;
-            runtimeOnboardingBodyText.fontStyle = FontStyle.Bold;
-            runtimeOnboardingBodyText.color = new Color(0.93f, 0.96f, 0.96f, 1.0f);
+            runtimeOnboardingBodyText.fontSize = 16;
+            runtimeOnboardingBodyText.fontStyle = FontStyle.Normal;
+            runtimeOnboardingBodyText.color = ScotomaUiTheme.BoneIvory;
             runtimeOnboardingBodyText.alignment = TextAnchor.MiddleLeft;
             runtimeOnboardingBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             runtimeOnboardingBodyText.raycastTarget = false;
@@ -1760,23 +1789,37 @@ namespace Scotoma.UI
             rt.anchoredPosition = new Vector2(-24.0f, -22.0f);
             rt.sizeDelta = new Vector2(196.0f, 36.0f);
 
-            Image bg = runtimeSpeedrunContainer.AddComponent<Image>();
-            bg.color = new Color(0.03f, 0.045f, 0.055f, 0.72f);
+            UnityEngine.UI.Image bg = runtimeSpeedrunContainer.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            bg.color = new Color(0.027f, 0.031f, 0.027f, 0.58f);
             bg.raycastTarget = false;
+
+            GameObject srRule = new GameObject("SpeedrunRule");
+            srRule.transform.SetParent(runtimeSpeedrunContainer.transform, false);
+            RectTransform srRuleRt = srRule.AddComponent<RectTransform>();
+            srRuleRt.anchorMin = new Vector2(0.0f, 0.0f);
+            srRuleRt.anchorMax = new Vector2(1.0f, 0.0f);
+            srRuleRt.pivot = new Vector2(0.5f, 0.0f);
+            srRuleRt.anchoredPosition = Vector2.zero;
+            srRuleRt.sizeDelta = new Vector2(0.0f, 1.0f);
+            UnityEngine.UI.Image srRuleImg = srRule.AddComponent<UnityEngine.UI.Image>();
+            srRuleImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            srRuleImg.color = ScotomaUiTheme.HairlineRuleStrong;
+            srRuleImg.raycastTarget = false;
 
             GameObject txtObj = new GameObject("SpeedrunTimer_Text");
             txtObj.transform.SetParent(runtimeSpeedrunContainer.transform, false);
             RectTransform trt = txtObj.AddComponent<RectTransform>();
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(8.0f, 2.0f);
-            trt.offsetMax = new Vector2(-8.0f, -2.0f);
+            trt.offsetMin = new Vector2(10.0f, 2.0f);
+            trt.offsetMax = new Vector2(-10.0f, -2.0f);
 
             runtimeSpeedrunText = txtObj.AddComponent<Text>();
             runtimeSpeedrunText.font = ScotomaUiTheme.GetTerminalFont(false);
-            runtimeSpeedrunText.fontSize = 18;
-            runtimeSpeedrunText.fontStyle = FontStyle.Bold;
-            runtimeSpeedrunText.color = new Color(0.62f, 0.94f, 0.88f, 0.94f);
+            runtimeSpeedrunText.fontSize = 17;
+            runtimeSpeedrunText.fontStyle = FontStyle.Normal;
+            runtimeSpeedrunText.color = ScotomaUiTheme.PaleTungsten;
             runtimeSpeedrunText.alignment = TextAnchor.MiddleRight;
             runtimeSpeedrunText.raycastTarget = false;
             runtimeSpeedrunText.text = "TIME  00:00";
