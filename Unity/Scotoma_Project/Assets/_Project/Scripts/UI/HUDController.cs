@@ -118,6 +118,13 @@ namespace Scotoma.UI
         private Text runtimeContextPromptText;
         private CanvasGroup runtimeContextPromptGroup;
         private string lastRuntimeContextPrompt = string.Empty;
+        private string lastRawContextPrompt = string.Empty;
+        private bool lastContextPromptAvailable;
+        private ScotomaColorblindMode lastContextPromptColorblindMode = (ScotomaColorblindMode)(-1);
+        private int cachedCueFrame = -1;
+        private ReticleState cachedCueState = ReticleState.Idle;
+        private string cachedCuePrompt = string.Empty;
+        private bool cachedCueAvailable;
         private readonly System.Collections.Generic.Queue<MonologueEntry> monologueQueue = new System.Collections.Generic.Queue<MonologueEntry>(8);
         private string currentMonologueLine = string.Empty;
         private string lastQueuedMonologueLine = string.Empty;
@@ -705,6 +712,7 @@ namespace Scotoma.UI
                 {
                     runtimeContextPromptText.gameObject.SetActive(false);
                     lastRuntimeContextPrompt = string.Empty;
+                    lastRawContextPrompt = string.Empty;
                 }
                 return;
             }
@@ -714,18 +722,34 @@ namespace Scotoma.UI
                 runtimeContextPromptText.gameObject.SetActive(true);
             }
 
-            string displayPrompt = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off
-                ? (available ? "[○] " + prompt : "[✕] " + prompt)
-                : prompt;
-
-            if (!string.Equals(lastRuntimeContextPrompt, displayPrompt, System.StringComparison.Ordinal))
+            if (!string.Equals(lastRawContextPrompt, prompt, System.StringComparison.Ordinal) ||
+                lastContextPromptAvailable != available ||
+                lastContextPromptColorblindMode != ScotomaUserSettings.ColorblindMode)
             {
-                lastRuntimeContextPrompt = displayPrompt;
-                runtimeContextPromptText.text = displayPrompt;
+                lastRawContextPrompt = prompt;
+                lastContextPromptAvailable = available;
+                lastContextPromptColorblindMode = ScotomaUserSettings.ColorblindMode;
+
+                string displayPrompt = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off
+                    ? (available ? "[○] " + prompt : "[✕] " + prompt)
+                    : prompt;
+
+                if (!string.Equals(lastRuntimeContextPrompt, displayPrompt, System.StringComparison.Ordinal))
+                {
+                    lastRuntimeContextPrompt = displayPrompt;
+                    runtimeContextPromptText.text = displayPrompt;
+                }
             }
 
-            runtimeContextPromptText.color = available ? availableReticleColor : lockedReticleColor;
-            runtimeContextPromptGroup.alpha = Mathf.MoveTowards(runtimeContextPromptGroup.alpha, 1.0f, Time.unscaledDeltaTime * 14.0f);
+            Color promptColor = available ? availableReticleColor : lockedReticleColor;
+            if (runtimeContextPromptText.color != promptColor)
+            {
+                runtimeContextPromptText.color = promptColor;
+            }
+            if (runtimeContextPromptGroup.alpha < 0.999f)
+            {
+                runtimeContextPromptGroup.alpha = Mathf.MoveTowards(runtimeContextPromptGroup.alpha, 1.0f, Time.unscaledDeltaTime * 14.0f);
+            }
         }
 
         #region G3-06 Closed Captions (CC) & G1-06 Progressive Onboarding Guide
@@ -1100,7 +1124,10 @@ namespace Scotoma.UI
             }
             if (!runtimeOnboardingContainer.activeSelf) runtimeOnboardingContainer.SetActive(true);
 
-            runtimeOnboardingGroup.alpha = Mathf.MoveTowards(runtimeOnboardingGroup.alpha, 1.0f, Time.unscaledDeltaTime * 3.5f);
+            if (runtimeOnboardingGroup.alpha < 0.999f)
+            {
+                runtimeOnboardingGroup.alpha = Mathf.MoveTowards(runtimeOnboardingGroup.alpha, 1.0f, Time.unscaledDeltaTime * 3.5f);
+            }
             onboardingStepElapsed += Time.deltaTime;
 
             bool advance = false;
@@ -1247,7 +1274,10 @@ namespace Scotoma.UI
             }
             else if (monologueElapsed < fadeOutStart)
             {
-                runtimeMonologueGroup.alpha = 1.0f;
+                if (runtimeMonologueGroup.alpha < 0.999f)
+                {
+                    runtimeMonologueGroup.alpha = 1.0f;
+                }
             }
             else if (monologueElapsed < totalDuration)
             {
@@ -1456,10 +1486,14 @@ namespace Scotoma.UI
                     ringRectTransform.localScale = new Vector3(currentRingScale, currentRingScale, 1.0f);
                 }
 
-                if (Mathf.Abs(nextAlpha - currentRingAlpha) > 0.002f || nextAlpha > 0.002f)
+                targetRingColor.a = nextAlpha;
+                Color curRingColor = reticleOuterRing.color;
+                if (Mathf.Abs(nextAlpha - currentRingAlpha) > 0.002f ||
+                    Mathf.Abs(targetRingColor.r - curRingColor.r) > 0.002f ||
+                    Mathf.Abs(targetRingColor.g - curRingColor.g) > 0.002f ||
+                    Mathf.Abs(targetRingColor.b - curRingColor.b) > 0.002f)
                 {
                     currentRingAlpha = nextAlpha;
-                    targetRingColor.a = currentRingAlpha;
                     reticleOuterRing.color = targetRingColor;
                 }
             }
@@ -1473,9 +1507,19 @@ namespace Scotoma.UI
 
         /// <summary>
         /// 조준점 상태와 1줄 컨텍스트 프롬프트를 단일 경로로 판정하여 색상·문구 불일치와 프롬프트 누락을 차단합니다.
+        /// 동일 프레임 내 중복 호출을 캐시하여 불필요한 물리·시선 판정을 제거합니다.
         /// </summary>
         private void ResolveActiveInteractionCue(out ReticleState state, out string prompt, out bool available)
         {
+            int frame = Time.frameCount;
+            if (cachedCueFrame == frame)
+            {
+                state = cachedCueState;
+                prompt = cachedCuePrompt;
+                available = cachedCueAvailable;
+                return;
+            }
+
             state = ReticleState.Idle;
             prompt = string.Empty;
             available = false;
@@ -1486,31 +1530,35 @@ namespace Scotoma.UI
                 IInteractable target = playerInteractor.CurrentTarget;
                 prompt = target.GetInteractPrompt();
                 available = target.CanInteract();
-                if (!available && string.IsNullOrEmpty(prompt))
+                if (available || !string.IsNullOrEmpty(prompt))
                 {
-                    return;
+                    state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
                 }
-                state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
-                return;
             }
-
-            // 2. 로비 및 지하 발전기실 설비 (지하실 철문, 주분전반, 발전기, 게이트, 승강기, 정문, 사다리, 환풍구)
-            Camera cam = ResolveCachedCamera();
-            if (cam == null) return;
-
-            if (LobbyPowerAndPuzzleController.Instance != null &&
-                LobbyPowerAndPuzzleController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available))
+            else
             {
-                state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
-                return;
+                // 2. 로비 및 지하 발전기실 설비 (지하실 철문, 주분전반, 발전기, 게이트, 승강기, 정문, 사다리, 환풍구)
+                Camera cam = ResolveCachedCamera();
+                if (cam != null)
+                {
+                    if (LobbyPowerAndPuzzleController.Instance != null &&
+                        LobbyPowerAndPuzzleController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available))
+                    {
+                        state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
+                    }
+                    // 3. 2F~4F 승강기 호출 버튼 및 객실 출발 등 층 설비 조준 확인
+                    else if (FloorScenarioController.Instance != null &&
+                        FloorScenarioController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available))
+                    {
+                        state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
+                    }
+                }
             }
 
-            // 3. 2F~4F 승강기 호출 버튼 및 객실 출발 등 층 설비 조준 확인
-            if (FloorScenarioController.Instance != null &&
-                FloorScenarioController.Instance.TryGetActiveLookPrompt(cam, out prompt, out available))
-            {
-                state = available ? ReticleState.InteractableAvailable : ReticleState.InteractableLocked;
-            }
+            cachedCueFrame = frame;
+            cachedCueState = state;
+            cachedCuePrompt = prompt;
+            cachedCueAvailable = available;
         }
 
         /// <summary>
