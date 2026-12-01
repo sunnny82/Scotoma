@@ -140,5 +140,71 @@ namespace Scotoma.EditorScripts
                         return false;
             return true;
         }
+
+        /// <summary>
+        /// 정식 6개 스토리 씬과 몬스터 프리팹이 참조하는 자체(_Project) 3D 텍스처에 밉맵 스트리밍을 활성화하고
+        /// 불필요한 CPU Read/Write 복사본을 해제합니다. 외부 라이선스 에셋(G5-01 매니페스트)은 건드리지 않습니다.
+        /// </summary>
+        [MenuItem("Scotoma/Map/Optimize Project Texture Streaming")]
+        public static void OptimizeProjectTextureStreaming()
+        {
+            var roots = new List<string>(ReleaseBuildHygieneGuard.AllowedStoryBuildScenes)
+            {
+                "Assets/_Project/Resources/Prefabs/ScotomaMonster.prefab"
+            };
+            string[] deps = AssetDatabase.GetDependencies(roots.ToArray(), true);
+            int updated = 0;
+            int readableCleared = 0;
+
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                for (int i = 0; i < deps.Length; i++)
+                {
+                    string path = deps[i];
+                    if (!path.StartsWith("Assets/_Project/", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (path.IndexOf("/UI/", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                    if (importer == null) continue;
+                    if (importer.textureType == TextureImporterType.Sprite ||
+                        importer.textureType == TextureImporterType.GUI ||
+                        importer.textureType == TextureImporterType.Cursor)
+                        continue;
+
+                    bool dirty = false;
+                    if (!importer.mipmapEnabled)
+                    {
+                        importer.mipmapEnabled = true;
+                        dirty = true;
+                    }
+                    if (!importer.streamingMipmaps)
+                    {
+                        importer.streamingMipmaps = true;
+                        dirty = true;
+                    }
+                    if (importer.isReadable)
+                    {
+                        importer.isReadable = false;
+                        readableCleared++;
+                        dirty = true;
+                    }
+                    if (dirty)
+                    {
+                        importer.SaveAndReimport();
+                        updated++;
+                    }
+                }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
+
+            if (updated > 0)
+            {
+                AssetDatabase.SaveAssets();
+            }
+            Debug.Log($"[Render Optimization] Project 3D texture streaming updated: {updated} textures (isReadable cleared: {readableCleared}).");
+        }
     }
 }
