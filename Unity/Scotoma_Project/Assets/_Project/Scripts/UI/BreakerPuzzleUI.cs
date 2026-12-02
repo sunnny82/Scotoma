@@ -99,18 +99,23 @@ namespace Scotoma.UI
 
         private CanvasGroup rootCanvasGroup;
         private GameObject backdropRoot;
-        private Image panelBorderImage;
+        private RectTransform outerFrameRect;
+        private UnityEngine.UI.Image panelBorderImage;
         private Text stampText;
         private Text titleText;
         private Text subtitleText;
-        private Image statusLampImage;
+        private UnityEngine.UI.Image statusLampImage;
         private Text statusLampText;
         private Text loadReadoutText;
+        private RectTransform overloadDangerZoneRect;
         private RectTransform gaugeFillRect;
-        private Image gaugeFillImage;
+        private UnityEngine.UI.Image gaugeFillImage;
         private RectTransform gaugeTargetMarkerRect;
+        private RectTransform scaleTargetTickRect;
+        private Text scaleTargetLabel;
+        private Text scaleMaxLabel;
         private Text requiredChecklistText;
-        private Image statusBannerBg;
+        private UnityEngine.UI.Image statusBannerBg;
         private Text statusBannerText;
         private Button resetButton;
         private Button closeButton;
@@ -251,14 +256,20 @@ namespace Scotoma.UI
             if (isOverloadTripping)
             {
                 overloadTimer -= dt;
-                float flash = Mathf.PingPong(Time.unscaledTime * 16.0f, 1.0f);
+                float flash = Mathf.PingPong(Time.unscaledTime * 14.0f, 1.0f);
                 if (panelBorderImage != null)
                 {
-                    panelBorderImage.color = Color.Lerp(new Color(0.55f, 0.12f, 0.10f, 1.0f), new Color(1.0f, 0.28f, 0.18f, 1.0f), flash);
+                    panelBorderImage.color = Color.Lerp(ScotomaUiTheme.ArterialCrimson * 0.65f, ScotomaUiTheme.CrimsonText, flash);
                 }
                 if (statusLampImage != null)
                 {
-                    statusLampImage.color = flash > 0.5f ? new Color(1.0f, 0.22f, 0.14f, 1.0f) : new Color(0.35f, 0.08f, 0.08f, 1.0f);
+                    statusLampImage.color = flash > 0.5f ? ScotomaUiTheme.CrimsonText : ScotomaUiTheme.ArterialCrimson * 0.45f;
+                }
+                if (outerFrameRect != null && !ScotomaUserSettings.ReduceMotionSickness)
+                {
+                    float decay = Mathf.Clamp01(overloadTimer / OverloadTripDuration);
+                    float shakeX = Mathf.Sin(Time.unscaledTime * 72.0f) * 4.5f * decay;
+                    outerFrameRect.anchoredPosition = new Vector2(shakeX, 0.0f);
                 }
 
                 if (overloadTimer <= 0.0f)
@@ -331,12 +342,36 @@ namespace Scotoma.UI
             if (titleText != null) titleText.text = config.PanelTitle ?? "비상 전력 배전 제어반";
             if (subtitleText != null) subtitleText.text = config.Subtitle ?? string.Empty;
 
-            if (gaugeTargetMarkerRect != null && config.GaugeMaxKw > 0)
+            if (config.GaugeMaxKw > 0)
             {
                 float ratio = Mathf.Clamp01(config.TargetLoadKw / (float)config.GaugeMaxKw);
-                gaugeTargetMarkerRect.anchorMin = new Vector2(ratio, 0.0f);
-                gaugeTargetMarkerRect.anchorMax = new Vector2(ratio, 1.0f);
-                gaugeTargetMarkerRect.anchoredPosition = Vector2.zero;
+                if (gaugeTargetMarkerRect != null)
+                {
+                    gaugeTargetMarkerRect.anchorMin = new Vector2(ratio, 0.0f);
+                    gaugeTargetMarkerRect.anchorMax = new Vector2(ratio, 1.0f);
+                    gaugeTargetMarkerRect.anchoredPosition = Vector2.zero;
+                }
+                if (overloadDangerZoneRect != null)
+                {
+                    overloadDangerZoneRect.anchorMin = new Vector2(ratio, 0.0f);
+                    overloadDangerZoneRect.anchorMax = Vector2.one;
+                    overloadDangerZoneRect.offsetMin = Vector2.zero;
+                    overloadDangerZoneRect.offsetMax = Vector2.zero;
+                }
+                if (scaleTargetTickRect != null)
+                {
+                    scaleTargetTickRect.anchorMin = new Vector2(ratio, 0.0f);
+                    scaleTargetTickRect.anchorMax = new Vector2(ratio, 1.0f);
+                    scaleTargetTickRect.anchoredPosition = Vector2.zero;
+                }
+                if (scaleTargetLabel != null)
+                {
+                    scaleTargetLabel.text = "▲ 정격 " + config.TargetLoadKw + " kW";
+                }
+                if (scaleMaxLabel != null)
+                {
+                    scaleMaxLabel.text = config.GaugeMaxKw + " kW (과부하)";
+                }
             }
 
             isSolved = false;
@@ -476,6 +511,7 @@ namespace Scotoma.UI
             overloadTimer = 0.0f;
             solveConfirmTimer = 0.0f;
             targetAlpha = 0.0f;
+            if (outerFrameRect != null) outerFrameRect.anchoredPosition = Vector2.zero;
 
             if (rootCanvasGroup != null)
             {
@@ -639,6 +675,7 @@ namespace Scotoma.UI
         {
             isOverloadTripping = false;
             overloadTimer = 0.0f;
+            if (outerFrameRect != null) outerFrameRect.anchoredPosition = Vector2.zero;
 
             for (int i = 0; i < activeSwitchCount; i++)
             {
@@ -676,17 +713,17 @@ namespace Scotoma.UI
         {
             bool useSymbols = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off;
             ScotomaUserSettings.GetAccessibleSemanticColors(out Color accOk, out Color accWarn, out Color accDanger);
-            Color okColor = useSymbols ? accOk : new Color(0.20f, 0.92f, 0.46f, 1.0f);
-            Color warnColor = useSymbols ? accWarn : new Color(0.96f, 0.68f, 0.16f, 1.0f);
-            Color dangerColor = useSymbols ? accDanger : new Color(0.96f, 0.22f, 0.16f, 1.0f);
+            Color okColor = useSymbols ? accOk : new Color(0.68f, 0.78f, 0.56f, 1.0f);       // 절제된 임상 황동-세이지
+            Color warnColor = useSymbols ? accWarn : ScotomaUiTheme.ClinicalOchre;           // 호박색 텅스텐
+            Color dangerColor = useSymbols ? accDanger : ScotomaUiTheme.CrimsonText;         // 마른 혈흔 적색
 
             if (panelBorderImage != null)
             {
                 panelBorderImage.color = solvedNow
-                    ? okColor
+                    ? okColor * 0.78f
                     : overloaded
-                        ? dangerColor
-                        : new Color(0.28f, 0.34f, 0.36f, 1.0f);
+                        ? ScotomaUiTheme.ArterialCrimson
+                        : new Color(0.16f, 0.16f, 0.14f, 1.0f);
             }
 
             if (statusLampImage != null)
@@ -697,7 +734,7 @@ namespace Scotoma.UI
                         ? dangerColor
                         : currentLoadKw > 0
                             ? warnColor
-                            : dangerColor;
+                            : ScotomaUiTheme.ArterialCrimson * 0.65f;
             }
 
             if (statusLampText != null)
@@ -713,19 +750,21 @@ namespace Scotoma.UI
                     ? okColor
                     : overloaded
                         ? dangerColor
-                        : warnColor;
+                        : currentLoadKw > 0
+                            ? warnColor
+                            : ScotomaUiTheme.AshInk;
             }
 
             if (loadReadoutText != null)
             {
-                loadReadoutText.text = "현재 부하  " + currentLoadKw + " / " + activeConfig.TargetLoadKw + " kW";
+                loadReadoutText.text = "현재 부하   " + currentLoadKw + " / " + activeConfig.TargetLoadKw + " kW";
                 loadReadoutText.color = solvedNow
                     ? okColor
                     : overloaded
                         ? dangerColor
                         : currentLoadKw == activeConfig.TargetLoadKw
                             ? warnColor
-                            : new Color(0.90f, 0.94f, 0.93f, 1.0f);
+                            : ScotomaUiTheme.BoneIvory;
             }
 
             if (gaugeFillRect != null && gaugeFillImage != null && activeConfig.GaugeMaxKw > 0)
@@ -739,43 +778,44 @@ namespace Scotoma.UI
                 gaugeFillImage.color = solvedNow
                     ? okColor
                     : overloaded
-                        ? dangerColor
+                        ? ScotomaUiTheme.ArterialCrimson
                         : currentLoadKw == activeConfig.TargetLoadKw
-                            ? warnColor
-                            : new Color(0.22f, 0.72f, 0.78f, 1.0f);
+                            ? ScotomaUiTheme.PaleTungsten
+                            : warnColor;
             }
 
             if (requiredChecklistText != null && activeConfig.Switches != null)
             {
-                string reqSummary = "필수 회로 상태:  ";
+                string reqSummary = "필수 회로:  ";
                 bool first = true;
                 for (int i = 0; i < activeSwitchCount; i++)
                 {
                     if (!activeConfig.Switches[i].IsRequired) continue;
-                    if (!first) reqSummary += "   |   ";
+                    if (!first) reqSummary += "   ·   ";
                     first = false;
                     reqSummary += activeConfig.Switches[i].Label + " [" + (switchStates[i] ? "ON" : "OFF") + "]";
                 }
                 requiredChecklistText.text = reqSummary;
+                requiredChecklistText.color = solvedNow ? okColor : ScotomaUiTheme.AshInk;
             }
 
             if (statusBannerText != null)
             {
                 statusBannerText.text = statusMessage;
                 statusBannerText.color = solvedNow
-                    ? new Color(0.50f, 1.0f, 0.66f, 1.0f)
+                    ? okColor
                     : overloaded
-                        ? new Color(1.0f, 0.56f, 0.50f, 1.0f)
-                        : new Color(0.86f, 0.90f, 0.89f, 1.0f);
+                        ? dangerColor
+                        : ScotomaUiTheme.BoneIvory;
             }
 
             if (statusBannerBg != null)
             {
                 statusBannerBg.color = solvedNow
-                    ? new Color(0.08f, 0.26f, 0.14f, 0.95f)
+                    ? new Color(0.11f, 0.14f, 0.10f, 0.94f)
                     : overloaded
-                        ? new Color(0.32f, 0.08f, 0.08f, 0.95f)
-                        : new Color(0.09f, 0.12f, 0.14f, 0.95f);
+                        ? new Color(0.20f, 0.06f, 0.06f, 0.95f)
+                        : new Color(0.055f, 0.058f, 0.052f, 0.95f);
             }
 
             for (int i = 0; i < activeSwitchCount; i++)
@@ -807,23 +847,24 @@ namespace Scotoma.UI
             {
                 w.CardBackground.color = isOn
                     ? (overloaded
-                        ? new Color(0.28f, 0.11f, 0.11f, 0.98f)
+                        ? new Color(0.20f, 0.08f, 0.07f, 0.98f)
                         : solvedNow
-                            ? new Color(0.11f, 0.24f, 0.16f, 0.98f)
-                            : new Color(0.13f, 0.20f, 0.22f, 0.98f))
-                    : new Color(0.10f, 0.12f, 0.14f, 0.96f);
+                            ? new Color(0.12f, 0.14f, 0.10f, 0.98f)
+                            : new Color(0.13f, 0.12f, 0.095f, 0.98f))
+                    : new Color(0.075f, 0.078f, 0.070f, 0.96f);
             }
 
             bool useSymbols = ScotomaUserSettings.ColorblindMode != ScotomaColorblindMode.Off;
-            ScotomaUserSettings.GetAccessibleSemanticColors(out Color accOk, out _, out Color accDanger);
-            Color onLedColor = useSymbols ? accOk : new Color(0.22f, 0.96f, 0.48f, 1.0f);
-            Color dangerLedColor = useSymbols ? accDanger : new Color(1.0f, 0.22f, 0.16f, 1.0f);
+            ScotomaUserSettings.GetAccessibleSemanticColors(out Color accOk, out Color accWarn, out Color accDanger);
+            Color onLedColor = useSymbols ? accOk : (solvedNow ? new Color(0.68f, 0.78f, 0.56f, 1.0f) : ScotomaUiTheme.ClinicalOchre);
+            Color dangerLedColor = useSymbols ? accDanger : ScotomaUiTheme.CrimsonText;
+            Color leverOnColor = useSymbols ? accWarn : (solvedNow ? new Color(0.68f, 0.78f, 0.56f, 1.0f) : ScotomaUiTheme.PaleTungsten);
 
             if (w.TopLed != null)
             {
                 w.TopLed.color = isOn
                     ? (overloaded ? dangerLedColor : onLedColor)
-                    : new Color(0.34f, 0.14f, 0.14f, 1.0f);
+                    : new Color(0.22f, 0.11f, 0.10f, 1.0f);
             }
 
             if (w.StateBadgeText != null)
@@ -831,14 +872,14 @@ namespace Scotoma.UI
                 w.StateBadgeText.text = isOn ? (useSymbols ? "● ON" : "ON") : (useSymbols ? "○ OFF" : "OFF");
                 w.StateBadgeText.color = isOn
                     ? (overloaded ? dangerLedColor : onLedColor)
-                    : new Color(0.60f, 0.64f, 0.66f, 1.0f);
+                    : ScotomaUiTheme.FadedInk;
             }
 
             if (w.LeverTrack != null)
             {
                 w.LeverTrack.color = isOn
-                    ? (overloaded ? new Color(0.42f, 0.12f, 0.10f, 1.0f) : new Color(0.10f, 0.34f, 0.26f, 1.0f))
-                    : new Color(0.06f, 0.08f, 0.09f, 1.0f);
+                    ? (overloaded ? new Color(0.28f, 0.08f, 0.07f, 1.0f) : new Color(0.14f, 0.12f, 0.08f, 1.0f))
+                    : new Color(0.04f, 0.045f, 0.04f, 1.0f);
             }
 
             if (w.LeverHandle != null)
@@ -849,8 +890,8 @@ namespace Scotoma.UI
             if (w.LeverHandleImage != null)
             {
                 w.LeverHandleImage.color = isOn
-                    ? (overloaded ? new Color(0.95f, 0.34f, 0.26f, 1.0f) : new Color(0.30f, 0.90f, 0.54f, 1.0f))
-                    : new Color(0.42f, 0.47f, 0.50f, 1.0f);
+                    ? (overloaded ? ScotomaUiTheme.CrimsonText : leverOnColor)
+                    : new Color(0.34f, 0.33f, 0.30f, 1.0f);
             }
         }
 
@@ -894,38 +935,39 @@ namespace Scotoma.UI
             dimImg.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
             dimImg.color = Color.white;
 
-            // 산업용 부식 철제 외곽 프레임
+            // 산업용 부식 철판 외함 프레임
             GameObject outerFrame = new GameObject("BreakerEnclosure_Outer");
             outerFrame.transform.SetParent(backdropRoot.transform, false);
-            RectTransform outerRt = outerFrame.AddComponent<RectTransform>();
-            outerRt.anchorMin = new Vector2(0.5f, 0.5f);
-            outerRt.anchorMax = new Vector2(0.5f, 0.5f);
-            outerRt.pivot = new Vector2(0.5f, 0.5f);
-            outerRt.sizeDelta = new Vector2(960.0f, 690.0f);
-            panelBorderImage = outerFrame.AddComponent<Image>();
-            panelBorderImage.color = new Color(0.28f, 0.30f, 0.28f, 1.0f);
+            outerFrameRect = outerFrame.AddComponent<RectTransform>();
+            outerFrameRect.anchorMin = new Vector2(0.5f, 0.5f);
+            outerFrameRect.anchorMax = new Vector2(0.5f, 0.5f);
+            outerFrameRect.pivot = new Vector2(0.5f, 0.5f);
+            outerFrameRect.sizeDelta = new Vector2(980.0f, 700.0f);
+            panelBorderImage = outerFrame.AddComponent<UnityEngine.UI.Image>();
+            panelBorderImage.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            panelBorderImage.color = new Color(0.16f, 0.16f, 0.14f, 1.0f);
 
             GameObject innerPanel = new GameObject("BreakerEnclosure_Inner");
             innerPanel.transform.SetParent(outerFrame.transform, false);
             RectTransform innerRt = innerPanel.AddComponent<RectTransform>();
             innerRt.anchorMin = Vector2.zero;
             innerRt.anchorMax = Vector2.one;
-            innerRt.offsetMin = new Vector2(5.0f, 5.0f);
-            innerRt.offsetMax = new Vector2(-5.0f, -5.0f);
-            Image innerBg = innerPanel.AddComponent<Image>();
+            innerRt.offsetMin = new Vector2(3.0f, 3.0f);
+            innerRt.offsetMax = new Vector2(-3.0f, -3.0f);
+            UnityEngine.UI.Image innerBg = innerPanel.AddComponent<UnityEngine.UI.Image>();
             innerBg.sprite = ScotomaUiTheme.GetIndustrialPanelSprite();
-            innerBg.type = Image.Type.Sliced;
+            innerBg.type = UnityEngine.UI.Image.Type.Sliced;
             innerBg.color = Color.white;
 
             VerticalLayoutGroup mainLayout = innerPanel.AddComponent<VerticalLayoutGroup>();
-            mainLayout.padding = new RectOffset(34, 34, 26, 24);
+            mainLayout.padding = new RectOffset(38, 38, 28, 24);
             mainLayout.spacing = 14.0f;
             mainLayout.childControlWidth = true;
             mainLayout.childControlHeight = true;
             mainLayout.childForceExpandWidth = true;
             mainLayout.childForceExpandHeight = false;
 
-            // 1. 상단 헤더 (타이틀 + 우측 상태 램프)
+            // 1. 상단 음각 명판 헤더 (설비 코드 + 제어반 제목 + 우측 파일럿 램프)
             GameObject headerRow = new GameObject("HeaderRow");
             headerRow.transform.SetParent(innerPanel.transform, false);
             HorizontalLayoutGroup headerLayout = headerRow.AddComponent<HorizontalLayoutGroup>();
@@ -936,12 +978,12 @@ namespace Scotoma.UI
             headerLayout.childForceExpandWidth = false;
             headerLayout.childForceExpandHeight = false;
             LayoutElement headerLe = headerRow.AddComponent<LayoutElement>();
-            headerLe.preferredHeight = 76.0f;
+            headerLe.preferredHeight = 72.0f;
 
             GameObject titleCol = new GameObject("TitleCol");
             titleCol.transform.SetParent(headerRow.transform, false);
             VerticalLayoutGroup titleColLayout = titleCol.AddComponent<VerticalLayoutGroup>();
-            titleColLayout.spacing = 4.0f;
+            titleColLayout.spacing = 3.0f;
             titleColLayout.childControlWidth = true;
             titleColLayout.childControlHeight = true;
             titleColLayout.childForceExpandWidth = true;
@@ -949,59 +991,82 @@ namespace Scotoma.UI
             LayoutElement titleColLe = titleCol.AddComponent<LayoutElement>();
             titleColLe.flexibleWidth = 1.0f;
 
-            stampText = CreateText(titleCol.transform, "StampText", bodyFont, 15, FontStyle.Bold, new Color(0.86f, 0.42f, 0.24f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
-            titleText = CreateText(titleCol.transform, "TitleText", titleFont, 28, FontStyle.Bold, new Color(0.92f, 0.95f, 0.94f, 1.0f), TextAnchor.MiddleLeft, 36.0f);
+            Font displayFont = ScotomaUiTheme.GetDocumentFont(true);
+            stampText = CreateText(titleCol.transform, "StampText", bodyFont, 13, FontStyle.Bold, ScotomaUiTheme.ClinicalOchre, TextAnchor.MiddleLeft, 20.0f);
+            titleText = CreateText(titleCol.transform, "TitleText", displayFont != null ? displayFont : titleFont, 29, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 38.0f);
 
-            // 우측 상태 램프 박스
+            // 우측 음각 파일럿 램프 계기 박스
             GameObject lampBox = new GameObject("StatusLampBox");
             lampBox.transform.SetParent(headerRow.transform, false);
-            Image lampBoxBg = lampBox.AddComponent<Image>();
-            lampBoxBg.color = new Color(0.04f, 0.05f, 0.06f, 0.95f);
+            UnityEngine.UI.Image lampBoxBg = lampBox.AddComponent<UnityEngine.UI.Image>();
+            lampBoxBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            lampBoxBg.color = new Color(0.045f, 0.048f, 0.042f, 0.96f);
+            Outline lampBoxLine = lampBox.AddComponent<Outline>();
+            lampBoxLine.effectColor = ScotomaUiTheme.HairlineRuleStrong;
+            lampBoxLine.effectDistance = new Vector2(1.0f, -1.0f);
             HorizontalLayoutGroup lampLayout = lampBox.AddComponent<HorizontalLayoutGroup>();
-            lampLayout.padding = new RectOffset(14, 16, 10, 10);
+            lampLayout.padding = new RectOffset(14, 14, 10, 10);
             lampLayout.spacing = 10.0f;
             lampLayout.childAlignment = TextAnchor.MiddleCenter;
             lampLayout.childControlWidth = false;
             lampLayout.childControlHeight = false;
             LayoutElement lampBoxLe = lampBox.AddComponent<LayoutElement>();
-            lampBoxLe.preferredWidth = 170.0f;
-            lampBoxLe.preferredHeight = 52.0f;
+            lampBoxLe.preferredWidth = 176.0f;
+            lampBoxLe.preferredHeight = 46.0f;
+
+            GameObject lampBezel = new GameObject("LampBezel");
+            lampBezel.transform.SetParent(lampBox.transform, false);
+            RectTransform bezelRt = lampBezel.AddComponent<RectTransform>();
+            bezelRt.sizeDelta = new Vector2(18.0f, 18.0f);
+            UnityEngine.UI.Image bezelImg = lampBezel.AddComponent<UnityEngine.UI.Image>();
+            bezelImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            bezelImg.color = new Color(0.18f, 0.17f, 0.15f, 1.0f);
+            bezelImg.raycastTarget = false;
 
             GameObject lampDot = new GameObject("LampDot");
-            lampDot.transform.SetParent(lampBox.transform, false);
+            lampDot.transform.SetParent(lampBezel.transform, false);
             RectTransform lampDotRt = lampDot.AddComponent<RectTransform>();
-            lampDotRt.sizeDelta = new Vector2(18.0f, 18.0f);
-            statusLampImage = lampDot.AddComponent<Image>();
-            statusLampImage.color = new Color(0.90f, 0.20f, 0.16f, 1.0f);
+            lampDotRt.anchorMin = Vector2.zero;
+            lampDotRt.anchorMax = Vector2.one;
+            lampDotRt.offsetMin = new Vector2(3.0f, 3.0f);
+            lampDotRt.offsetMax = new Vector2(-3.0f, -3.0f);
+            statusLampImage = lampDot.AddComponent<UnityEngine.UI.Image>();
+            statusLampImage.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            statusLampImage.color = ScotomaUiTheme.ArterialCrimson;
+            statusLampImage.raycastTarget = false;
 
             GameObject lampTextObj = new GameObject("LampLabel");
             lampTextObj.transform.SetParent(lampBox.transform, false);
             RectTransform lampTextRt = lampTextObj.AddComponent<RectTransform>();
-            lampTextRt.sizeDelta = new Vector2(110.0f, 30.0f);
+            lampTextRt.sizeDelta = new Vector2(114.0f, 28.0f);
             statusLampText = lampTextObj.AddComponent<Text>();
             statusLampText.font = titleFont;
-            statusLampText.fontSize = 18;
+            statusLampText.fontSize = 16;
             statusLampText.fontStyle = FontStyle.Bold;
             statusLampText.alignment = TextAnchor.MiddleCenter;
-            statusLampText.color = new Color(0.94f, 0.82f, 0.56f, 1.0f);
+            statusLampText.color = ScotomaUiTheme.AshInk;
             statusLampText.text = "OFFLINE";
 
-            subtitleText = CreateText(innerPanel.transform, "SubtitleText", bodyFont, 17, FontStyle.Normal, new Color(0.68f, 0.74f, 0.74f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
+            subtitleText = CreateText(innerPanel.transform, "SubtitleText", bodyFont, 15, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleLeft, 22.0f);
 
-            // 2. 전력 부하 미터 섹션
+            // 2. 아날로그 눈금식 전력 부하 계기판 섹션
             GameObject meterBox = new GameObject("LoadMeterSection");
             meterBox.transform.SetParent(innerPanel.transform, false);
-            Image meterBg = meterBox.AddComponent<Image>();
-            meterBg.color = new Color(0.04f, 0.06f, 0.07f, 0.98f);
+            UnityEngine.UI.Image meterBg = meterBox.AddComponent<UnityEngine.UI.Image>();
+            meterBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            meterBg.color = new Color(0.045f, 0.048f, 0.042f, 0.96f);
+            Outline meterLine = meterBox.AddComponent<Outline>();
+            meterLine.effectColor = ScotomaUiTheme.HairlineRule;
+            meterLine.effectDistance = new Vector2(1.0f, -1.0f);
             VerticalLayoutGroup meterLayout = meterBox.AddComponent<VerticalLayoutGroup>();
-            meterLayout.padding = new RectOffset(20, 20, 14, 14);
+            meterLayout.padding = new RectOffset(20, 20, 14, 12);
             meterLayout.spacing = 10.0f;
             meterLayout.childControlWidth = true;
             meterLayout.childControlHeight = true;
             meterLayout.childForceExpandWidth = true;
             meterLayout.childForceExpandHeight = false;
             LayoutElement meterLe = meterBox.AddComponent<LayoutElement>();
-            meterLe.preferredHeight = 116.0f;
+            meterLe.preferredHeight = 120.0f;
 
             GameObject meterTopRow = new GameObject("MeterTopRow");
             meterTopRow.transform.SetParent(meterBox.transform, false);
@@ -1011,29 +1076,30 @@ namespace Scotoma.UI
             meterTopLayout.childForceExpandWidth = true;
             meterTopLayout.childForceExpandHeight = false;
             LayoutElement meterTopLe = meterTopRow.AddComponent<LayoutElement>();
-            meterTopLe.preferredHeight = 32.0f;
+            meterTopLe.preferredHeight = 30.0f;
 
-            loadReadoutText = CreateText(meterTopRow.transform, "LoadReadout", titleFont, 22, FontStyle.Bold, new Color(0.90f, 0.94f, 0.93f, 1.0f), TextAnchor.MiddleLeft, 30.0f);
-            requiredChecklistText = CreateText(meterTopRow.transform, "RequiredChecklist", bodyFont, 16, FontStyle.Bold, new Color(0.86f, 0.78f, 0.52f, 1.0f), TextAnchor.MiddleRight, 30.0f);
+            loadReadoutText = CreateText(meterTopRow.transform, "LoadReadout", titleFont, 21, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 30.0f);
+            requiredChecklistText = CreateText(meterTopRow.transform, "RequiredChecklist", bodyFont, 15, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleRight, 30.0f);
 
-            // 게이지 트랙 + 채우기 + 목표 정격선(60 kW)
+            // 계기판 게이지 트랙 + 과부하 레드존 + 호박색 부하 바 + 정격 핀 마커
             GameObject gaugeTrack = new GameObject("GaugeTrack");
             gaugeTrack.transform.SetParent(meterBox.transform, false);
-            Image gaugeTrackImg = gaugeTrack.AddComponent<Image>();
-            gaugeTrackImg.color = new Color(0.11f, 0.14f, 0.16f, 1.0f);
+            UnityEngine.UI.Image gaugeTrackImg = gaugeTrack.AddComponent<UnityEngine.UI.Image>();
+            gaugeTrackImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            gaugeTrackImg.color = new Color(0.095f, 0.10f, 0.090f, 1.0f);
             LayoutElement gaugeLe = gaugeTrack.AddComponent<LayoutElement>();
-            gaugeLe.preferredHeight = 28.0f;
+            gaugeLe.preferredHeight = 26.0f;
 
-            // 과부하 구간(60 kW 초과 영역) 붉은 사선 배경 표시
             GameObject dangerZone = new GameObject("OverloadDangerZone");
             dangerZone.transform.SetParent(gaugeTrack.transform, false);
-            RectTransform dangerRt = dangerZone.AddComponent<RectTransform>();
-            dangerRt.anchorMin = new Vector2(0.6667f, 0.0f);
-            dangerRt.anchorMax = Vector2.one;
-            dangerRt.offsetMin = Vector2.zero;
-            dangerRt.offsetMax = Vector2.zero;
-            Image dangerImg = dangerZone.AddComponent<Image>();
-            dangerImg.color = new Color(0.36f, 0.09f, 0.09f, 0.55f);
+            overloadDangerZoneRect = dangerZone.AddComponent<RectTransform>();
+            overloadDangerZoneRect.anchorMin = new Vector2(0.6667f, 0.0f);
+            overloadDangerZoneRect.anchorMax = Vector2.one;
+            overloadDangerZoneRect.offsetMin = Vector2.zero;
+            overloadDangerZoneRect.offsetMax = Vector2.zero;
+            UnityEngine.UI.Image dangerImg = dangerZone.AddComponent<UnityEngine.UI.Image>();
+            dangerImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            dangerImg.color = new Color(0.42f, 0.10f, 0.09f, 0.48f);
 
             GameObject fillObj = new GameObject("GaugeFill");
             fillObj.transform.SetParent(gaugeTrack.transform, false);
@@ -1042,55 +1108,69 @@ namespace Scotoma.UI
             gaugeFillRect.anchorMax = new Vector2(0.0f, 1.0f);
             gaugeFillRect.offsetMin = Vector2.zero;
             gaugeFillRect.offsetMax = Vector2.zero;
-            gaugeFillImage = fillObj.AddComponent<Image>();
-            gaugeFillImage.color = new Color(0.22f, 0.72f, 0.78f, 1.0f);
+            gaugeFillImage = fillObj.AddComponent<UnityEngine.UI.Image>();
+            gaugeFillImage.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            gaugeFillImage.color = ScotomaUiTheme.ClinicalOchre;
 
             GameObject targetMarker = new GameObject("TargetLoadMarker");
             targetMarker.transform.SetParent(gaugeTrack.transform, false);
             gaugeTargetMarkerRect = targetMarker.AddComponent<RectTransform>();
             gaugeTargetMarkerRect.anchorMin = new Vector2(0.6667f, 0.0f);
             gaugeTargetMarkerRect.anchorMax = new Vector2(0.6667f, 1.0f);
-            gaugeTargetMarkerRect.sizeDelta = new Vector2(4.0f, 8.0f);
-            Image markerImg = targetMarker.AddComponent<Image>();
-            markerImg.color = new Color(0.35f, 1.0f, 0.55f, 1.0f);
+            gaugeTargetMarkerRect.sizeDelta = new Vector2(3.0f, 8.0f);
+            UnityEngine.UI.Image markerImg = targetMarker.AddComponent<UnityEngine.UI.Image>();
+            markerImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            markerImg.color = ScotomaUiTheme.BoneIvory;
 
-            // 눈금 안내 텍스트
-            CreateText(meterBox.transform, "GaugeScaleCaption", bodyFont, 14, FontStyle.Normal, new Color(0.56f, 0.62f, 0.64f, 1.0f), TextAnchor.MiddleLeft, 20.0f).text =
-                "0 kW                                                                    ▲ 정격 목표 60 kW                           [과부하 차단 구역 90 kW]";
+            // 좌표 고정 눈금 축 (공백 문자열 제거 — 모든 해상도/프리셋에서 정밀 정렬)
+            GameObject scaleAxis = new GameObject("GaugeScaleAxis");
+            scaleAxis.transform.SetParent(meterBox.transform, false);
+            LayoutElement scaleLe = scaleAxis.AddComponent<LayoutElement>();
+            scaleLe.preferredHeight = 22.0f;
 
-            // 3. 5개 차단기 스위치 모듈 행
+            CreateAnchoredScaleLabel(scaleAxis.transform, "Tick_Zero", "0 kW", bodyFont, 0.0f, TextAnchor.MiddleLeft, ScotomaUiTheme.AshInk, 90.0f);
+            CreateAnchoredScaleLabel(scaleAxis.transform, "Tick_Mid", "30 kW", bodyFont, 0.3333f, TextAnchor.MiddleCenter, ScotomaUiTheme.FadedInk, 90.0f);
+            scaleTargetLabel = CreateAnchoredScaleLabel(scaleAxis.transform, "Tick_Target", "▲ 정격 60 kW", bodyFont, 0.6667f, TextAnchor.MiddleCenter, ScotomaUiTheme.PaleTungsten, 140.0f);
+            scaleTargetTickRect = scaleTargetLabel.rectTransform;
+            scaleMaxLabel = CreateAnchoredScaleLabel(scaleAxis.transform, "Tick_Max", "90 kW (과부하)", bodyFont, 1.0f, TextAnchor.MiddleRight, ScotomaUiTheme.CrimsonText, 140.0f);
+
+            // 3. 5개 차단기 스위치 베이 행
             GameObject switchRow = new GameObject("BreakerSwitchRow");
             switchRow.transform.SetParent(innerPanel.transform, false);
             HorizontalLayoutGroup switchLayout = switchRow.AddComponent<HorizontalLayoutGroup>();
-            switchLayout.spacing = 14.0f;
+            switchLayout.spacing = 12.0f;
             switchLayout.childControlWidth = true;
             switchLayout.childControlHeight = true;
             switchLayout.childForceExpandWidth = true;
             switchLayout.childForceExpandHeight = true;
             LayoutElement switchRowLe = switchRow.AddComponent<LayoutElement>();
-            switchRowLe.preferredHeight = 278.0f;
+            switchRowLe.preferredHeight = 282.0f;
 
             for (int i = 0; i < MaxSwitchSlots; i++)
             {
                 switchWidgets[i] = BuildSwitchWidget(switchRow.transform, i, titleFont, bodyFont);
             }
 
-            // 4. 상태 안내 배너
+            // 4. 상태 안내 표시줄
             GameObject bannerObj = new GameObject("StatusBanner");
             bannerObj.transform.SetParent(innerPanel.transform, false);
-            statusBannerBg = bannerObj.AddComponent<Image>();
-            statusBannerBg.color = new Color(0.09f, 0.12f, 0.14f, 0.95f);
+            statusBannerBg = bannerObj.AddComponent<UnityEngine.UI.Image>();
+            statusBannerBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            statusBannerBg.color = new Color(0.055f, 0.058f, 0.052f, 0.95f);
+            Outline bannerLine = bannerObj.AddComponent<Outline>();
+            bannerLine.effectColor = ScotomaUiTheme.HairlineRule;
+            bannerLine.effectDistance = new Vector2(1.0f, -1.0f);
             LayoutElement bannerLe = bannerObj.AddComponent<LayoutElement>();
-            bannerLe.preferredHeight = 44.0f;
+            bannerLe.preferredHeight = 42.0f;
 
-            statusBannerText = CreateText(bannerObj.transform, "StatusBannerText", bodyFont, 18, FontStyle.Bold, new Color(0.86f, 0.90f, 0.89f, 1.0f), TextAnchor.MiddleCenter, 44.0f);
+            statusBannerText = CreateText(bannerObj.transform, "StatusBannerText", bodyFont, 16, FontStyle.Normal, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleCenter, 42.0f);
             RectTransform btRt = statusBannerText.rectTransform;
             btRt.anchorMin = Vector2.zero;
             btRt.anchorMax = Vector2.one;
             btRt.offsetMin = new Vector2(14.0f, 0.0f);
             btRt.offsetMax = new Vector2(-14.0f, 0.0f);
 
-            // 5. 하단 조작 버튼 행 (초기화 / 닫기)
+            // 5. 하단 조작 행 (초기화 / 닫기)
             GameObject footerRow = new GameObject("FooterRow");
             footerRow.transform.SetParent(innerPanel.transform, false);
             HorizontalLayoutGroup footerLayout = footerRow.AddComponent<HorizontalLayoutGroup>();
@@ -1101,17 +1181,42 @@ namespace Scotoma.UI
             footerLayout.childForceExpandWidth = false;
             footerLayout.childForceExpandHeight = false;
             LayoutElement footerLe = footerRow.AddComponent<LayoutElement>();
-            footerLe.preferredHeight = 44.0f;
+            footerLe.preferredHeight = 42.0f;
 
-            Text hintFooter = CreateText(footerRow.transform, "ControlsHint", bodyFont, 15, FontStyle.Normal, new Color(0.60f, 0.66f, 0.68f, 1.0f), TextAnchor.MiddleLeft, 40.0f);
-            hintFooter.text = "조작: 마우스 클릭 또는 숫자키 [1~5] 차단기 토글";
+            Text hintFooter = CreateText(footerRow.transform, "ControlsHint", bodyFont, 14, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleLeft, 40.0f);
+            hintFooter.text = "조작: 클릭 또는 숫자키 [1~5] 차단기 레버 전환";
             LayoutElement hintLe = hintFooter.GetComponent<LayoutElement>();
             hintLe.flexibleWidth = 1.0f;
 
-            resetButton = CreateActionButton(footerRow.transform, "ResetBreakersButton", "[R] 차단기 초기화", bodyFont, new Color(0.24f, 0.22f, 0.16f, 1.0f), 190.0f, () => ResetSwitches(true));
-            closeButton = CreateActionButton(footerRow.transform, "ClosePanelButton", "[ESC] 패널 닫기", bodyFont, new Color(0.18f, 0.22f, 0.26f, 1.0f), 175.0f, ClosePuzzle);
+            resetButton = CreateActionButton(footerRow.transform, "ResetBreakersButton", "[R] 차단기 초기화", bodyFont, true, 180.0f, () => ResetSwitches(true));
+            closeButton = CreateActionButton(footerRow.transform, "ClosePanelButton", "[ESC] 패널 닫기", bodyFont, false, 168.0f, ClosePuzzle);
 
             backdropRoot.SetActive(false);
+        }
+
+        private static Text CreateAnchoredScaleLabel(Transform parent, string name, string text, Font font, float anchorX, TextAnchor alignment, Color color, float width)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            RectTransform rt = obj.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(anchorX, 0.0f);
+            rt.anchorMax = new Vector2(anchorX, 1.0f);
+            float pivotX = alignment == TextAnchor.MiddleLeft ? 0.0f : (alignment == TextAnchor.MiddleRight ? 1.0f : 0.5f);
+            rt.pivot = new Vector2(pivotX, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(width, 0.0f);
+
+            Text t = obj.AddComponent<Text>();
+            t.font = font;
+            t.fontSize = 13;
+            t.fontStyle = FontStyle.Normal;
+            t.color = color;
+            t.alignment = alignment;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            t.text = text;
+            return t;
         }
 
         private SwitchWidget BuildSwitchWidget(Transform parent, int index, Font titleFont, Font bodyFont)
@@ -1121,18 +1226,20 @@ namespace Scotoma.UI
             GameObject cardObj = new GameObject("BreakerModule_" + (index + 1));
             cardObj.transform.SetParent(parent, false);
             widget.Root = cardObj;
-            widget.CardBackground = cardObj.AddComponent<Image>();
-            widget.CardBackground.color = new Color(0.10f, 0.12f, 0.14f, 0.96f);
+            widget.CardBackground = cardObj.AddComponent<UnityEngine.UI.Image>();
+            widget.CardBackground.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            widget.CardBackground.color = new Color(0.075f, 0.078f, 0.070f, 0.96f);
 
-            Outline outline = cardObj.AddComponent<Outline>();
-            outline.effectColor = new Color(0.24f, 0.29f, 0.31f, 0.90f);
-            outline.effectDistance = new Vector2(2.0f, -2.0f);
+            Outline hairline = cardObj.AddComponent<Outline>();
+            hairline.effectColor = ScotomaUiTheme.HairlineRuleStrong;
+            hairline.effectDistance = new Vector2(1.0f, -1.0f);
 
             widget.Button = cardObj.AddComponent<Button>();
             ColorBlock cb = widget.Button.colors;
             cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.12f, 1.15f, 1.15f, 1.0f);
-            cb.pressedColor = new Color(0.85f, 0.90f, 0.92f, 1.0f);
+            cb.highlightedColor = new Color(1.16f, 1.13f, 1.06f, 1.0f);
+            cb.selectedColor = new Color(1.22f, 1.18f, 1.08f, 1.0f);
+            cb.pressedColor = new Color(0.86f, 0.85f, 0.82f, 1.0f);
             cb.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.85f);
             widget.Button.colors = cb;
             int capturedIndex = index;
@@ -1147,7 +1254,7 @@ namespace Scotoma.UI
             col.childForceExpandWidth = true;
             col.childForceExpandHeight = false;
 
-            // 상단 LED + ON/OFF + 숫자키 힌트 행
+            // 상단 베젤 파일럿 LED + ON/OFF + 숫자키
             GameObject topBar = new GameObject("TopBar");
             topBar.transform.SetParent(cardObj.transform, false);
             HorizontalLayoutGroup topLayout = topBar.AddComponent<HorizontalLayoutGroup>();
@@ -1158,21 +1265,34 @@ namespace Scotoma.UI
             LayoutElement topLe = topBar.AddComponent<LayoutElement>();
             topLe.preferredHeight = 24.0f;
 
+            GameObject ledBezel = new GameObject("LedBezel");
+            ledBezel.transform.SetParent(topBar.transform, false);
+            RectTransform ledBezelRt = ledBezel.AddComponent<RectTransform>();
+            ledBezelRt.sizeDelta = new Vector2(14.0f, 14.0f);
+            UnityEngine.UI.Image ledBezelImg = ledBezel.AddComponent<UnityEngine.UI.Image>();
+            ledBezelImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            ledBezelImg.color = new Color(0.18f, 0.17f, 0.15f, 1.0f);
+            ledBezelImg.raycastTarget = false;
+
             GameObject ledObj = new GameObject("LED");
-            ledObj.transform.SetParent(topBar.transform, false);
+            ledObj.transform.SetParent(ledBezel.transform, false);
             RectTransform ledRt = ledObj.AddComponent<RectTransform>();
-            ledRt.sizeDelta = new Vector2(14.0f, 14.0f);
-            widget.TopLed = ledObj.AddComponent<Image>();
-            widget.TopLed.color = new Color(0.34f, 0.14f, 0.14f, 1.0f);
+            ledRt.anchorMin = Vector2.zero;
+            ledRt.anchorMax = Vector2.one;
+            ledRt.offsetMin = new Vector2(2.0f, 2.0f);
+            ledRt.offsetMax = new Vector2(-2.0f, -2.0f);
+            widget.TopLed = ledObj.AddComponent<UnityEngine.UI.Image>();
+            widget.TopLed.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            widget.TopLed.color = new Color(0.22f, 0.11f, 0.10f, 1.0f);
             widget.TopLed.raycastTarget = false;
 
             GameObject stateObj = new GameObject("StateText");
             stateObj.transform.SetParent(topBar.transform, false);
             RectTransform stateRt = stateObj.AddComponent<RectTransform>();
-            stateRt.sizeDelta = new Vector2(46.0f, 22.0f);
+            stateRt.sizeDelta = new Vector2(52.0f, 22.0f);
             widget.StateBadgeText = stateObj.AddComponent<Text>();
             widget.StateBadgeText.font = titleFont;
-            widget.StateBadgeText.fontSize = 15;
+            widget.StateBadgeText.fontSize = 14;
             widget.StateBadgeText.fontStyle = FontStyle.Bold;
             widget.StateBadgeText.alignment = TextAnchor.MiddleLeft;
             widget.StateBadgeText.text = "OFF";
@@ -1181,20 +1301,20 @@ namespace Scotoma.UI
             GameObject keyObj = new GameObject("KeyHint");
             keyObj.transform.SetParent(topBar.transform, false);
             RectTransform keyRt = keyObj.AddComponent<RectTransform>();
-            keyRt.sizeDelta = new Vector2(36.0f, 22.0f);
+            keyRt.sizeDelta = new Vector2(34.0f, 22.0f);
             widget.KeyHintText = keyObj.AddComponent<Text>();
             widget.KeyHintText.font = bodyFont;
-            widget.KeyHintText.fontSize = 14;
+            widget.KeyHintText.fontSize = 13;
             widget.KeyHintText.alignment = TextAnchor.MiddleRight;
-            widget.KeyHintText.color = new Color(0.56f, 0.62f, 0.64f, 1.0f);
+            widget.KeyHintText.color = ScotomaUiTheme.FadedInk;
             widget.KeyHintText.text = "[" + (index + 1) + "]";
             widget.KeyHintText.raycastTarget = false;
 
-            // 회로 코드 및 한글 명칭
-            widget.CodeText = CreateText(cardObj.transform, "CodeText", bodyFont, 14, FontStyle.Bold, new Color(0.58f, 0.68f, 0.72f, 1.0f), TextAnchor.MiddleCenter, 20.0f);
-            widget.LabelText = CreateText(cardObj.transform, "LabelText", titleFont, 19, FontStyle.Bold, new Color(0.92f, 0.95f, 0.95f, 1.0f), TextAnchor.MiddleCenter, 28.0f);
+            // 음각 금속 명판 (회로 코드 및 명칭)
+            widget.CodeText = CreateText(cardObj.transform, "CodeText", bodyFont, 13, FontStyle.Bold, ScotomaUiTheme.AshInk, TextAnchor.MiddleCenter, 18.0f);
+            widget.LabelText = CreateText(cardObj.transform, "LabelText", titleFont, 18, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleCenter, 26.0f);
 
-            // 필수 회로 배지 슬롯 (고정 높이 유지해 버튼 정렬 균일화)
+            // 필수 회로 음각 표식 (슬림 1px 황동 헤어라인 스탬프)
             GameObject reqSlot = new GameObject("RequiredSlot");
             reqSlot.transform.SetParent(cardObj.transform, false);
             LayoutElement reqSlotLe = reqSlot.AddComponent<LayoutElement>();
@@ -1205,12 +1325,16 @@ namespace Scotoma.UI
             RectTransform reqRt = reqBadge.AddComponent<RectTransform>();
             reqRt.anchorMin = new Vector2(0.5f, 0.5f);
             reqRt.anchorMax = new Vector2(0.5f, 0.5f);
-            reqRt.sizeDelta = new Vector2(78.0f, 20.0f);
-            Image reqBg = reqBadge.AddComponent<Image>();
-            reqBg.color = new Color(0.62f, 0.34f, 0.10f, 0.95f);
+            reqRt.sizeDelta = new Vector2(76.0f, 20.0f);
+            UnityEngine.UI.Image reqBg = reqBadge.AddComponent<UnityEngine.UI.Image>();
+            reqBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            reqBg.color = new Color(0.769f, 0.545f, 0.247f, 0.14f);
             reqBg.raycastTarget = false;
+            Outline reqOutline = reqBadge.AddComponent<Outline>();
+            reqOutline.effectColor = ScotomaUiTheme.ClinicalOchre;
+            reqOutline.effectDistance = new Vector2(1.0f, -1.0f);
 
-            Text reqText = CreateText(reqBadge.transform, "ReqLabel", bodyFont, 13, FontStyle.Bold, new Color(1.0f, 0.94f, 0.78f, 1.0f), TextAnchor.MiddleCenter, 20.0f);
+            Text reqText = CreateText(reqBadge.transform, "ReqLabel", bodyFont, 12, FontStyle.Bold, ScotomaUiTheme.ClinicalOchre, TextAnchor.MiddleCenter, 20.0f);
             reqText.text = "필수 회로";
             RectTransform reqTextRt = reqText.rectTransform;
             reqTextRt.anchorMin = Vector2.zero;
@@ -1219,7 +1343,7 @@ namespace Scotoma.UI
             reqTextRt.offsetMax = Vector2.zero;
             widget.RequiredBadge = reqBadge;
 
-            // 기계식 차단기 레버 트랙 및 핸들
+            // 음각 기계식 차단기 레버 채널 + 중앙 슬롯 + 입체 금속 핸들
             GameObject leverArea = new GameObject("LeverArea");
             leverArea.transform.SetParent(cardObj.transform, false);
             LayoutElement leverAreaLe = leverArea.AddComponent<LayoutElement>();
@@ -1231,9 +1355,25 @@ namespace Scotoma.UI
             trackRt.anchorMin = new Vector2(0.5f, 0.5f);
             trackRt.anchorMax = new Vector2(0.5f, 0.5f);
             trackRt.sizeDelta = new Vector2(54.0f, 84.0f);
-            widget.LeverTrack = trackObj.AddComponent<Image>();
-            widget.LeverTrack.color = new Color(0.06f, 0.08f, 0.09f, 1.0f);
+            widget.LeverTrack = trackObj.AddComponent<UnityEngine.UI.Image>();
+            widget.LeverTrack.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            widget.LeverTrack.color = new Color(0.04f, 0.045f, 0.04f, 1.0f);
             widget.LeverTrack.raycastTarget = false;
+            Outline trackLine = trackObj.AddComponent<Outline>();
+            trackLine.effectColor = ScotomaUiTheme.HairlineRule;
+            trackLine.effectDistance = new Vector2(1.0f, -1.0f);
+
+            // 중앙 기계식 슬롯 홈
+            GameObject slotGroove = new GameObject("LeverSlotGroove");
+            slotGroove.transform.SetParent(trackObj.transform, false);
+            RectTransform grooveRt = slotGroove.AddComponent<RectTransform>();
+            grooveRt.anchorMin = new Vector2(0.5f, 0.12f);
+            grooveRt.anchorMax = new Vector2(0.5f, 0.88f);
+            grooveRt.sizeDelta = new Vector2(6.0f, 0.0f);
+            UnityEngine.UI.Image grooveImg = slotGroove.AddComponent<UnityEngine.UI.Image>();
+            grooveImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            grooveImg.color = new Color(0.015f, 0.018f, 0.015f, 1.0f);
+            grooveImg.raycastTarget = false;
 
             GameObject handleObj = new GameObject("LeverHandle");
             handleObj.transform.SetParent(trackObj.transform, false);
@@ -1242,12 +1382,28 @@ namespace Scotoma.UI
             widget.LeverHandle.anchorMax = new Vector2(0.5f, 0.5f);
             widget.LeverHandle.sizeDelta = new Vector2(46.0f, 26.0f);
             widget.LeverHandle.anchoredPosition = new Vector2(0.0f, -24.0f);
-            widget.LeverHandleImage = handleObj.AddComponent<Image>();
-            widget.LeverHandleImage.color = new Color(0.42f, 0.47f, 0.50f, 1.0f);
+            widget.LeverHandleImage = handleObj.AddComponent<UnityEngine.UI.Image>();
+            widget.LeverHandleImage.sprite = ScotomaUiTheme.GetHorrorButtonSprite();
+            widget.LeverHandleImage.type = UnityEngine.UI.Image.Type.Sliced;
+            widget.LeverHandleImage.color = new Color(0.34f, 0.33f, 0.30f, 1.0f);
             widget.LeverHandleImage.raycastTarget = false;
 
-            // 하단 kW 부하 수치 표시
-            widget.LoadText = CreateText(cardObj.transform, "LoadText", titleFont, 21, FontStyle.Bold, new Color(0.76f, 0.90f, 0.92f, 1.0f), TextAnchor.MiddleCenter, 30.0f);
+            // 핸들 상단 금속 경사 하이라이트 립
+            GameObject handleLip = new GameObject("HandleLip");
+            handleLip.transform.SetParent(handleObj.transform, false);
+            RectTransform lipRt = handleLip.AddComponent<RectTransform>();
+            lipRt.anchorMin = new Vector2(0.08f, 1.0f);
+            lipRt.anchorMax = new Vector2(0.92f, 1.0f);
+            lipRt.pivot = new Vector2(0.5f, 1.0f);
+            lipRt.anchoredPosition = new Vector2(0.0f, -2.0f);
+            lipRt.sizeDelta = new Vector2(0.0f, 2.0f);
+            UnityEngine.UI.Image lipImg = handleLip.AddComponent<UnityEngine.UI.Image>();
+            lipImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            lipImg.color = new Color(1.0f, 0.96f, 0.88f, 0.32f);
+            lipImg.raycastTarget = false;
+
+            // 하단 kW 정격 수치
+            widget.LoadText = CreateText(cardObj.transform, "LoadText", titleFont, 20, FontStyle.Bold, ScotomaUiTheme.PaleTungsten, TextAnchor.MiddleCenter, 28.0f);
 
             return widget;
         }
@@ -1272,34 +1428,47 @@ namespace Scotoma.UI
             return txt;
         }
 
-        private static Button CreateActionButton(Transform parent, string name, string label, Font font, Color bgColor, float width, Action onClick)
+        private static Button CreateActionButton(Transform parent, string name, string label, Font font, bool warningAccent, float width, Action onClick)
         {
             GameObject obj = new GameObject(name);
             obj.transform.SetParent(parent, false);
-            Image img = obj.AddComponent<Image>();
-            img.sprite = ScotomaUiTheme.GetHorrorButtonSprite();
-            img.type = Image.Type.Sliced;
-            img.color = bgColor;
+            UnityEngine.UI.Image wash = obj.AddComponent<UnityEngine.UI.Image>();
+            wash.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            wash.color = Color.clear;
+            wash.raycastTarget = true;
 
             LayoutElement le = obj.AddComponent<LayoutElement>();
             le.preferredWidth = width;
             le.preferredHeight = 40.0f;
 
             Button btn = obj.AddComponent<Button>();
-            ColorBlock cb = btn.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1.0f);
-            cb.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1.0f);
-            btn.colors = cb;
+            btn.targetGraphic = wash;
+            btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
-            Text txt = CreateText(obj.transform, "Label", font, 16, FontStyle.Bold, new Color(0.92f, 0.95f, 0.95f, 1.0f), TextAnchor.MiddleCenter, 40.0f);
+            GameObject underline = new GameObject("Underline");
+            underline.transform.SetParent(obj.transform, false);
+            RectTransform uRt = underline.AddComponent<RectTransform>();
+            uRt.anchorMin = new Vector2(0.0f, 0.0f);
+            uRt.anchorMax = new Vector2(1.0f, 0.0f);
+            uRt.pivot = new Vector2(0.5f, 0.0f);
+            uRt.anchoredPosition = Vector2.zero;
+            uRt.sizeDelta = new Vector2(0.0f, 1.5f);
+            UnityEngine.UI.Image uImg = underline.AddComponent<UnityEngine.UI.Image>();
+            uImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            uImg.raycastTarget = false;
+
+            Text txt = CreateText(obj.transform, "Label", font, 15, FontStyle.Normal, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleCenter, 40.0f);
             txt.text = label;
             RectTransform rt = txt.rectTransform;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
+
+            ScotomaUiInteractiveRow row = obj.AddComponent<ScotomaUiInteractiveRow>();
+            Color focusColor = warningAccent ? ScotomaUiTheme.ClinicalOchre : ScotomaUiTheme.PaleTungsten;
+            row.Configure(txt, uImg, wash, ScotomaUiTheme.AshInk, focusColor, focusColor, ScotomaUiTheme.PaleTungstenWash, 0.0f);
 
             return btn;
         }

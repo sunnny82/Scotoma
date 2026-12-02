@@ -42,12 +42,18 @@ namespace Scotoma.UI
         private Action onClosedReturnCallback;
 
         private Font titleFont;
+        private Font serifTitleFont;
         private Font bodyFont;
 
         private GameObject backdropRoot;
+        private CanvasGroup backdropCanvasGroup;
+        private float backdropFadeAlpha = 1.0f;
         private Button itemsTabButton;
         private Button cluesTabButton;
         private Button fragmentsTabButton;
+        private ScotomaUiInteractiveRow itemsTabRow;
+        private ScotomaUiInteractiveRow cluesTabRow;
+        private ScotomaUiInteractiveRow fragmentsTabRow;
         private Button closeButton;
         private Text itemsTabLabel;
         private Text cluesTabLabel;
@@ -112,6 +118,7 @@ namespace Scotoma.UI
         private void HandleLanguageChanged(ScotomaLanguage _)
         {
             titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            serifTitleFont = ScotomaUiTheme.GetDocumentFont(true);
             bodyFont = ScotomaUiTheme.GetTerminalFont(false);
             if (backdropRoot != null)
             {
@@ -119,7 +126,14 @@ namespace Scotoma.UI
                 for (int i = 0; i < texts.Length; i++)
                 {
                     if (texts[i] == null) continue;
-                    texts[i].font = texts[i].fontSize >= 24 ? titleFont : bodyFont;
+                    if (texts[i].fontSize >= 28 && serifTitleFont != null)
+                    {
+                        texts[i].font = serifTitleFont;
+                    }
+                    else
+                    {
+                        texts[i].font = texts[i].fontSize >= 20 ? titleFont : bodyFont;
+                    }
                 }
             }
             ApplyLocalizedChrome();
@@ -157,6 +171,19 @@ namespace Scotoma.UI
 
         private void Update()
         {
+            if (backdropCanvasGroup != null && backdropRoot != null && backdropRoot.activeSelf && backdropFadeAlpha < 0.999f)
+            {
+                if (ScotomaUserSettings.ReduceMotionSickness)
+                {
+                    backdropFadeAlpha = 1.0f;
+                }
+                else
+                {
+                    backdropFadeAlpha = Mathf.MoveTowards(backdropFadeAlpha, 1.0f, Time.unscaledDeltaTime * 7.5f);
+                }
+                backdropCanvasGroup.alpha = backdropFadeAlpha;
+            }
+
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
                 BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
             {
@@ -211,7 +238,7 @@ namespace Scotoma.UI
             isOpen = true;
             openedFrame = Time.frameCount;
             ApplyPlayerAndCursor(true);
-            if (backdropRoot != null) backdropRoot.SetActive(true);
+            ShowBackdropWithFade();
             SelectTab(initialTab);
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PaperRustle, 0.60f, 0.96f, 1.04f);
         }
@@ -223,9 +250,20 @@ namespace Scotoma.UI
             onClosedReturnCallback = onClosed;
             isOpen = true;
             openedFrame = Time.frameCount;
-            if (backdropRoot != null) backdropRoot.SetActive(true);
+            ShowBackdropWithFade();
             SelectTab(initialTab);
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PaperRustle, 0.60f, 0.96f, 1.04f);
+        }
+
+        private void ShowBackdropWithFade()
+        {
+            if (backdropRoot == null) return;
+            backdropRoot.SetActive(true);
+            if (backdropCanvasGroup != null)
+            {
+                backdropFadeAlpha = ScotomaUserSettings.ReduceMotionSickness ? 1.0f : 0.0f;
+                backdropCanvasGroup.alpha = backdropFadeAlpha;
+            }
         }
 
         public void CloseInventory()
@@ -307,23 +345,13 @@ namespace Scotoma.UI
             int clueCount = reader != null ? reader.ReadDocumentCount : 0;
             int fragCount = reader != null ? reader.CollectedFragmentCount : 0;
 
-            if (itemsTabLabel != null) itemsTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_items", "보유 아이템")} ({itemCount})";
-            if (cluesTabLabel != null) cluesTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_clues", "완성 단서")} ({clueCount}/{ClueDocumentBinder.TotalClueCount})";
-            if (fragmentsTabLabel != null) fragmentsTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_fragments", "단서 조각")} ({fragCount})";
+            if (itemsTabLabel != null) itemsTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_items", "보유 아이템")}  ({itemCount})";
+            if (cluesTabLabel != null) cluesTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_clues", "완성 단서")}  ({clueCount}/{ClueDocumentBinder.TotalClueCount})";
+            if (fragmentsTabLabel != null) fragmentsTabLabel.text = $"{ScotomaLocalization.Get("inventory.tab_fragments", "단서 조각")}  ({fragCount})";
 
-            ApplyTabButtonHighlight(itemsTabButton, activeTab == InventoryTab.Items);
-            ApplyTabButtonHighlight(cluesTabButton, activeTab == InventoryTab.CompletedClues);
-            ApplyTabButtonHighlight(fragmentsTabButton, activeTab == InventoryTab.Fragments);
-        }
-
-        private static void ApplyTabButtonHighlight(Button btn, bool selected)
-        {
-            if (btn == null) return;
-            ColorBlock cb = btn.colors;
-            cb.normalColor = selected ? new Color(0.16f, 0.38f, 0.38f, 0.98f) : new Color(0.11f, 0.14f, 0.18f, 0.95f);
-            cb.highlightedColor = selected ? new Color(0.22f, 0.48f, 0.48f, 1.0f) : new Color(0.18f, 0.26f, 0.30f, 1.0f);
-            cb.selectedColor = cb.highlightedColor;
-            btn.colors = cb;
+            if (itemsTabRow != null) itemsTabRow.SetActiveState(activeTab == InventoryTab.Items);
+            if (cluesTabRow != null) cluesTabRow.SetActiveState(activeTab == InventoryTab.CompletedClues);
+            if (fragmentsTabRow != null) fragmentsTabRow.SetActiveState(activeTab == InventoryTab.Fragments);
         }
 
         private void ClearRows()
@@ -375,13 +403,13 @@ namespace Scotoma.UI
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             RunProgressState p = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
 
-            AddItemIfOwned(p.HasBasementDoorKey, "지하실 입구 열쇠", "1층 서쪽 지하 전기실 철문 잠금 해제용 물리 열쇠");
-            AddItemIfOwned(p.HasLobby1FKeycard, "1층 보안 키카드", "1층 직원 게이트 통과 및 2층행 승강기 호출 권한");
-            AddItemIfOwned(p.HasFloor2To3FKeycard, "3층 임상 실험실 키카드", "2층에서 3층 약물 임상 실험실로 이동하는 승강기 키카드");
-            AddItemIfOwned(p.HasFloor3To4FKeycard, "4층 피실험자 병동 키카드", "3층에서 4층 피실험자 병동으로 이동하는 승강기 키카드");
-            AddItemIfOwned(p.HasMainEntrancePass, "1층 정문 관리자 마스터 패스", "1층 메인 로비 정문 출입 패드 생체·카드 인증용 마스터 패스");
-            AddItemIfOwned(p.HasNecrosisSyringe, "변이 세포 괴사 약물 주사기 (NC-7)", "4층 격리실 괴물의 정면 사각지대(±20°)에서 [E] 즉발 주입");
-            AddItemIfOwned(p.HasRooftopEscapeKey, "옥상 헬기장 탈출 열쇠", "4층 동쪽 비상계단 방화문을 열고 옥상 헬기장으로 탈출");
+            AddItemIfOwned(p.HasBasementDoorKey, "▪", "지하실 입구 열쇠", "1층 서쪽 지하 전기실 철문 잠금 해제용 물리 열쇠", false);
+            AddItemIfOwned(p.HasLobby1FKeycard, "▪", "1층 보안 키카드", "1층 직원 게이트 통과 및 2층행 승강기 호출 권한", false);
+            AddItemIfOwned(p.HasFloor2To3FKeycard, "▪", "3층 임상 실험실 키카드", "2층에서 3층 약물 임상 실험실로 이동하는 승강기 키카드", false);
+            AddItemIfOwned(p.HasFloor3To4FKeycard, "▪", "4층 피실험자 병동 키카드", "3층에서 4층 피실험자 병동으로 이동하는 승강기 키카드", false);
+            AddItemIfOwned(p.HasMainEntrancePass, "▪", "1층 정문 관리자 마스터 패스", "1층 메인 로비 정문 출입 패드 생체·카드 인증용 마스터 패스", false);
+            AddItemIfOwned(p.HasNecrosisSyringe, "◆", "변이 세포 괴사 약물 주사기 (NC-7)", "4층 격리실 괴물의 정면 사각지대(±20°)에서 [E] 즉발 주입", true);
+            AddItemIfOwned(p.HasRooftopEscapeKey, "▪", "옥상 헬기장 탈출 열쇠", "4층 동쪽 비상계단 방화문을 열고 옥상 헬기장으로 탈출", false);
 
             if (emptyStateText != null)
             {
@@ -390,29 +418,46 @@ namespace Scotoma.UI
             }
         }
 
-        private void AddItemIfOwned(bool owned, string itemName, string desc)
+        private void AddItemIfOwned(bool owned, string glyph, string itemName, string desc, bool isCriticalWeapon)
         {
             if (!owned) return;
             GameObject row = new GameObject("ItemRow_" + itemName);
             row.transform.SetParent(listContainer, false);
-            Image bg = row.AddComponent<Image>();
-            bg.color = new Color(0.09f, 0.13f, 0.16f, 0.94f);
-            bg.raycastTarget = false;
 
             VerticalLayoutGroup vlg = row.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(16, 16, 10, 10);
-            vlg.spacing = 4.0f;
+            vlg.padding = new RectOffset(8, 8, 12, 12);
+            vlg.spacing = 6.0f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
             LayoutElement le = row.AddComponent<LayoutElement>();
-            le.minHeight = 64.0f;
-            le.preferredHeight = 68.0f;
+            le.minHeight = 70.0f;
+            le.preferredHeight = 76.0f;
 
-            CreateText(row.transform, "ItemTitle", itemName, titleFont, 19, FontStyle.Bold, new Color(0.58f, 0.94f, 0.88f, 1.0f), TextAnchor.MiddleLeft, 24.0f);
-            CreateText(row.transform, "ItemDesc", desc, bodyFont, 15, FontStyle.Normal, new Color(0.80f, 0.85f, 0.87f, 1.0f), TextAnchor.MiddleLeft, 22.0f);
+            GameObject titleLine = new GameObject("ItemTitleRow");
+            titleLine.transform.SetParent(row.transform, false);
+            HorizontalLayoutGroup hl = titleLine.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 10.0f;
+            hl.childAlignment = TextAnchor.MiddleLeft;
+            hl.childControlWidth = true;
+            hl.childControlHeight = true;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
+            LayoutElement titleRowLe = titleLine.AddComponent<LayoutElement>();
+            titleRowLe.preferredHeight = 26.0f;
+
+            Text glyphTxt = CreateText(titleLine.transform, "Glyph", glyph, titleFont, 15, FontStyle.Normal, isCriticalWeapon ? ScotomaUiTheme.CrimsonText : ScotomaUiTheme.PaleTungsten, TextAnchor.MiddleCenter, 24.0f);
+            LayoutElement gLe = glyphTxt.GetComponent<LayoutElement>();
+            gLe.minWidth = 18.0f;
+            gLe.preferredWidth = 18.0f;
+
+            Text nameTxt = CreateText(titleLine.transform, "ItemTitle", itemName, titleFont, 19, FontStyle.Bold, isCriticalWeapon ? ScotomaUiTheme.CrimsonText : ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 26.0f);
+            nameTxt.GetComponent<LayoutElement>().flexibleWidth = 1.0f;
+
+            CreateText(row.transform, "ItemDesc", "      " + desc, bodyFont, 15, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleLeft, 22.0f);
+            ScotomaUiTheme.CreateHairline(row.transform, ScotomaUiTheme.HairlineRule, 1.0f, "RowHairline");
             spawnedRowObjects.Add(row);
         }
 
@@ -425,11 +470,11 @@ namespace Scotoma.UI
                 for (int i = 0; i < clues.Count; i++)
                 {
                     ClueDocumentData captured = clues[i];
-                    string badge = captured.DiagramType == ClueDiagramType.ScotomaVisionDiagram ? "  [시야각 도식]" : string.Empty;
+                    string badge = captured.DiagramType == ClueDiagramType.ScotomaVisionDiagram ? "   ·   시야검사 도식" : string.Empty;
                     Button btn = CreateRowButton(
                         listContainer,
                         "ClueRow_" + i,
-                        $"{i + 1:00}.  {captured.Title}{badge}",
+                        $"{i + 1:00}.   {captured.Title}{badge}",
                         () => DocumentReaderUI.EnsureInstance().OpenDocument(captured));
                     spawnedRowObjects.Add(btn.gameObject);
                 }
@@ -460,7 +505,7 @@ namespace Scotoma.UI
                     Button btn = CreateRowButton(
                         listContainer,
                         "FragRow_" + parentId,
-                        $"[복원 중 {gathered}/{total}]  {title}  —  클릭하여 확보된 내용 보기",
+                        $"○  [{gathered}/{total}]   {title}   —   확보된 단편 열람",
                         () => DocumentReaderUI.EnsureInstance().OpenFragmentPreviewForDocument(capturedParentId));
                     spawnedRowObjects.Add(btn.gameObject);
                 }
@@ -487,7 +532,9 @@ namespace Scotoma.UI
             gameObject.AddComponent<GraphicRaycaster>();
 
             titleFont = ScotomaUiTheme.GetTerminalFont(true);
+            serifTitleFont = ScotomaUiTheme.GetDocumentFont(true);
             bodyFont = ScotomaUiTheme.GetTerminalFont(false);
+            Font displayFont = serifTitleFont != null ? serifTitleFont : titleFont;
 
             backdropRoot = new GameObject("Inventory_Backdrop");
             backdropRoot.transform.SetParent(transform, false);
@@ -497,64 +544,65 @@ namespace Scotoma.UI
             bgRt.offsetMin = Vector2.zero;
             bgRt.offsetMax = Vector2.zero;
 
-            Image dim = backdropRoot.AddComponent<Image>();
+            backdropCanvasGroup = backdropRoot.AddComponent<CanvasGroup>();
+            backdropCanvasGroup.alpha = 1.0f;
+
+            UnityEngine.UI.Image dim = backdropRoot.AddComponent<UnityEngine.UI.Image>();
             dim.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
             dim.color = Color.white;
 
+            // 암실 에디토리얼 보관함 시트 (청록 Outline·아이브로우·중첩 카드 제거)
             GameObject card = new GameObject("InventoryCard");
             card.transform.SetParent(backdropRoot.transform, false);
             RectTransform cardRt = card.AddComponent<RectTransform>();
             cardRt.anchorMin = new Vector2(0.5f, 0.5f);
             cardRt.anchorMax = new Vector2(0.5f, 0.5f);
             cardRt.pivot = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(780.0f, 680.0f);
+            cardRt.sizeDelta = new Vector2(920.0f, 680.0f);
 
-            Image cardBg = card.AddComponent<Image>();
+            UnityEngine.UI.Image cardBg = card.AddComponent<UnityEngine.UI.Image>();
             cardBg.sprite = ScotomaUiTheme.GetTerminalPanelSprite();
-            cardBg.type = Image.Type.Sliced;
+            cardBg.type = UnityEngine.UI.Image.Type.Sliced;
             cardBg.color = Color.white;
 
-            Outline outline = card.AddComponent<Outline>();
-            outline.effectColor = new Color(0.32f, 0.72f, 0.68f, 0.55f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
-
             VerticalLayoutGroup layout = card.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(36, 36, 28, 26);
-            layout.spacing = 12.0f;
+            layout.padding = new RectOffset(46, 46, 36, 28);
+            layout.spacing = 14.0f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            CreateText(card.transform, "InvStamp", "SCOTOMA // FIELD INVENTORY & CLUE LOG", bodyFont, 14, FontStyle.Bold, new Color(0.45f, 0.86f, 0.82f, 1.0f), TextAnchor.MiddleLeft, 20.0f);
-            inventoryTitleText = CreateText(card.transform, "InvTitle", ScotomaLocalization.Get("inventory.title", "인벤토리 · 단서 보관함"), titleFont, 28, FontStyle.Bold, new Color(0.95f, 0.97f, 0.97f, 1.0f), TextAnchor.MiddleLeft, 38.0f);
+            inventoryTitleText = CreateText(card.transform, "InvTitle", ScotomaLocalization.Get("inventory.title", "인벤토리 · 단서 보관함"), displayFont, 32, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 44.0f);
 
-            // 3-Tab bar
+            // 3개 무테 하단 언더라인 탭 바
             GameObject tabRow = new GameObject("TabRow");
             tabRow.transform.SetParent(card.transform, false);
             HorizontalLayoutGroup tabLayout = tabRow.AddComponent<HorizontalLayoutGroup>();
-            tabLayout.spacing = 10.0f;
+            tabLayout.spacing = 20.0f;
             tabLayout.childControlWidth = true;
             tabLayout.childControlHeight = true;
             tabLayout.childForceExpandWidth = true;
             tabLayout.childForceExpandHeight = false;
             LayoutElement tabLe = tabRow.AddComponent<LayoutElement>();
-            tabLe.preferredHeight = 44.0f;
+            tabLe.preferredHeight = 42.0f;
 
-            itemsTabButton = CreateTabButton(tabRow.transform, "Tab_Items", "보유 아이템", out itemsTabLabel, () => SelectTab(InventoryTab.Items));
-            cluesTabButton = CreateTabButton(tabRow.transform, "Tab_Clues", "완성 단서", out cluesTabLabel, () => SelectTab(InventoryTab.CompletedClues));
-            fragmentsTabButton = CreateTabButton(tabRow.transform, "Tab_Fragments", "단서 조각", out fragmentsTabLabel, () => SelectTab(InventoryTab.Fragments));
+            itemsTabButton = CreateTabButton(tabRow.transform, "Tab_Items", "보유 아이템", out itemsTabLabel, out itemsTabRow, () => SelectTab(InventoryTab.Items));
+            cluesTabButton = CreateTabButton(tabRow.transform, "Tab_Clues", "완성 단서", out cluesTabLabel, out cluesTabRow, () => SelectTab(InventoryTab.CompletedClues));
+            fragmentsTabButton = CreateTabButton(tabRow.transform, "Tab_Fragments", "단서 조각", out fragmentsTabLabel, out fragmentsTabRow, () => SelectTab(InventoryTab.Fragments));
 
-            // Scrollable list area
+            ScotomaUiTheme.CreateHairline(card.transform, ScotomaUiTheme.HairlineRuleStrong, 1.0f, "TabBottomRule");
+
+            // 투명 스크롤 목록 영역 (중첩 박스 제거)
             GameObject vpObj = new GameObject("InventoryScroll_Viewport");
             vpObj.transform.SetParent(card.transform, false);
             RectTransform vpRt = vpObj.AddComponent<RectTransform>();
             vpObj.AddComponent<RectMask2D>();
-            Image vpBg = vpObj.AddComponent<Image>();
-            vpBg.color = new Color(0.04f, 0.05f, 0.07f, 0.58f);
+            UnityEngine.UI.Image vpBg = vpObj.AddComponent<UnityEngine.UI.Image>();
+            vpBg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
             LayoutElement vpLe = vpObj.AddComponent<LayoutElement>();
             vpLe.minHeight = 360.0f;
-            vpLe.preferredHeight = 430.0f;
+            vpLe.preferredHeight = 440.0f;
             vpLe.flexibleHeight = 1.0f;
 
             GameObject contentObj = new GameObject("InventoryScroll_Content");
@@ -564,11 +612,11 @@ namespace Scotoma.UI
             contentRt.anchorMax = new Vector2(1.0f, 1.0f);
             contentRt.pivot = new Vector2(0.5f, 1.0f);
             contentRt.anchoredPosition = Vector2.zero;
-            contentRt.sizeDelta = new Vector2(0.0f, 430.0f);
+            contentRt.sizeDelta = new Vector2(0.0f, 440.0f);
 
             VerticalLayoutGroup contentVlg = contentObj.AddComponent<VerticalLayoutGroup>();
-            contentVlg.padding = new RectOffset(14, 14, 12, 12);
-            contentVlg.spacing = 10.0f;
+            contentVlg.padding = new RectOffset(4, 10, 8, 8);
+            contentVlg.spacing = 4.0f;
             contentVlg.childControlWidth = true;
             contentVlg.childControlHeight = true;
             contentVlg.childForceExpandWidth = true;
@@ -586,19 +634,66 @@ namespace Scotoma.UI
             listScrollRect.movementType = ScrollRect.MovementType.Clamped;
             listScrollRect.scrollSensitivity = 28.0f;
 
-            emptyStateText = CreateText(contentObj.transform, "EmptyStateText", "", bodyFont, 17, FontStyle.Normal, new Color(0.68f, 0.74f, 0.76f, 1.0f), TextAnchor.MiddleCenter, 96.0f);
+            emptyStateText = CreateText(contentObj.transform, "EmptyStateText", "", bodyFont, 17, FontStyle.Normal, ScotomaUiTheme.AshInk, TextAnchor.MiddleCenter, 120.0f);
+            emptyStateText.lineSpacing = 1.40f;
             listContainer = contentObj.transform;
 
+            ScotomaUiTheme.CreateHairline(card.transform, ScotomaUiTheme.HairlineRule, 1.0f, "FooterRule");
             closeButton = CreateRowButton(card.transform, "Btn_CloseInventory", ScotomaLocalization.Get("inventory.close", "닫기  [Q / ESC]"), CloseInventory);
             closeButtonLabel = closeButton.GetComponentInChildren<Text>();
             backdropRoot.SetActive(false);
         }
 
-        private Button CreateTabButton(Transform parent, string name, string label, out Text labelText, UnityEngine.Events.UnityAction onClick)
+        private Button CreateTabButton(Transform parent, string name, string label, out Text labelText, out ScotomaUiInteractiveRow rowEffect, UnityEngine.Events.UnityAction onClick)
         {
-            Button btn = CreateRowButton(parent, name, label, onClick);
-            labelText = btn.GetComponentInChildren<Text>();
-            if (labelText != null) labelText.alignment = TextAnchor.MiddleCenter;
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+
+            UnityEngine.UI.Image wash = obj.AddComponent<UnityEngine.UI.Image>();
+            wash.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            wash.color = Color.clear;
+            wash.raycastTarget = true;
+
+            Button btn = obj.AddComponent<Button>();
+            btn.targetGraphic = wash;
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(onClick);
+
+            LayoutElement le = obj.AddComponent<LayoutElement>();
+            le.minHeight = 42.0f;
+            le.preferredHeight = 42.0f;
+
+            GameObject underline = new GameObject("TabUnderline");
+            underline.transform.SetParent(obj.transform, false);
+            RectTransform uRt = underline.AddComponent<RectTransform>();
+            uRt.anchorMin = new Vector2(0.0f, 0.0f);
+            uRt.anchorMax = new Vector2(1.0f, 0.0f);
+            uRt.pivot = new Vector2(0.5f, 0.0f);
+            uRt.anchoredPosition = Vector2.zero;
+            uRt.sizeDelta = new Vector2(0.0f, 2.0f);
+            UnityEngine.UI.Image uImg = underline.AddComponent<UnityEngine.UI.Image>();
+            uImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            uImg.raycastTarget = false;
+
+            GameObject txtObj = new GameObject("Label");
+            txtObj.transform.SetParent(obj.transform, false);
+            RectTransform trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(8.0f, 2.0f);
+            trt.offsetMax = new Vector2(-8.0f, 0.0f);
+
+            Text txt = txtObj.AddComponent<Text>();
+            txt.text = label;
+            txt.font = bodyFont != null ? bodyFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontSize = 17;
+            txt.fontStyle = FontStyle.Normal;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.raycastTarget = false;
+            labelText = txt;
+
+            rowEffect = obj.AddComponent<ScotomaUiInteractiveRow>();
+            rowEffect.Configure(txt, uImg, wash, ScotomaUiTheme.AshInk, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungstenWash, 0.0f);
             return btn;
         }
 
@@ -606,41 +701,65 @@ namespace Scotoma.UI
         {
             GameObject obj = new GameObject(name);
             obj.transform.SetParent(parent, false);
-            Image bg = obj.AddComponent<Image>();
-            bg.sprite = ScotomaUiTheme.GetHorrorButtonSprite();
-            bg.type = Image.Type.Sliced;
-            bg.color = Color.white;
+
+            UnityEngine.UI.Image wash = obj.AddComponent<UnityEngine.UI.Image>();
+            wash.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            wash.color = Color.clear;
+            wash.raycastTarget = true;
 
             Button btn = obj.AddComponent<Button>();
-            btn.targetGraphic = bg;
-            ColorBlock cb = btn.colors;
-            cb.normalColor = new Color(0.11f, 0.15f, 0.19f, 0.96f);
-            cb.highlightedColor = new Color(0.18f, 0.30f, 0.34f, 1.0f);
-            cb.selectedColor = cb.highlightedColor;
-            cb.pressedColor = new Color(0.14f, 0.24f, 0.28f, 1.0f);
-            btn.colors = cb;
+            btn.targetGraphic = wash;
+            btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(onClick);
 
             LayoutElement le = obj.AddComponent<LayoutElement>();
-            le.minHeight = 44.0f;
-            le.preferredHeight = 44.0f;
+            le.minHeight = 46.0f;
+            le.preferredHeight = 46.0f;
+
+            GameObject marker = new GameObject("FocusMarker");
+            marker.transform.SetParent(obj.transform, false);
+            RectTransform mRt = marker.AddComponent<RectTransform>();
+            mRt.anchorMin = new Vector2(0.0f, 0.5f);
+            mRt.anchorMax = new Vector2(0.0f, 0.5f);
+            mRt.pivot = new Vector2(0.0f, 0.5f);
+            mRt.anchoredPosition = Vector2.zero;
+            mRt.sizeDelta = new Vector2(2.0f, 22.0f);
+            UnityEngine.UI.Image mImg = marker.AddComponent<UnityEngine.UI.Image>();
+            mImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            mImg.raycastTarget = false;
+
+            GameObject bottomRule = new GameObject("RowRule");
+            bottomRule.transform.SetParent(obj.transform, false);
+            RectTransform bRt = bottomRule.AddComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0.0f, 0.0f);
+            bRt.anchorMax = new Vector2(1.0f, 0.0f);
+            bRt.pivot = new Vector2(0.5f, 0.0f);
+            bRt.anchoredPosition = Vector2.zero;
+            bRt.sizeDelta = new Vector2(0.0f, 1.0f);
+            UnityEngine.UI.Image bImg = bottomRule.AddComponent<UnityEngine.UI.Image>();
+            bImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            bImg.color = ScotomaUiTheme.HairlineRule;
+            bImg.raycastTarget = false;
 
             GameObject txtObj = new GameObject("Label");
             txtObj.transform.SetParent(obj.transform, false);
             RectTransform trt = txtObj.AddComponent<RectTransform>();
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(16.0f, 0.0f);
-            trt.offsetMax = new Vector2(-16.0f, 0.0f);
+            trt.offsetMin = new Vector2(14.0f, 0.0f);
+            trt.offsetMax = new Vector2(-12.0f, 0.0f);
 
             Text txt = txtObj.AddComponent<Text>();
             txt.text = label;
             txt.font = bodyFont != null ? bodyFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             txt.fontSize = 17;
-            txt.fontStyle = FontStyle.Bold;
-            txt.color = new Color(0.92f, 0.95f, 0.96f, 1.0f);
+            txt.fontStyle = FontStyle.Normal;
+            txt.color = ScotomaUiTheme.BoneIvory;
             txt.alignment = TextAnchor.MiddleLeft;
             txt.raycastTarget = false;
+
+            ScotomaUiInteractiveRow row = obj.AddComponent<ScotomaUiInteractiveRow>();
+            row.Configure(txt, mImg, wash, ScotomaUiTheme.BoneIvory, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungstenWash, 6.0f);
             return btn;
         }
 

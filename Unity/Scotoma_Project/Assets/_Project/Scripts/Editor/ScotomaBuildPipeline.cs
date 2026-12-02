@@ -166,6 +166,10 @@ namespace Scotoma.EditorScripts
 
             if (summary.result == BuildResult.Succeeded)
             {
+                if (!development)
+                {
+                    CleanupNonShippableReleaseArtifacts(outDir);
+                }
                 double mb = summary.totalSize / (1024.0 * 1024.0);
                 Debug.Log($"[ScotomaBuildPipeline] 빌드 성공: {outputPath} ({mb:F1} MB, {summary.totalTime.TotalSeconds:F1}s, Warnings={summary.totalWarnings})");
                 if (Application.isBatchMode) EditorApplication.Exit(0);
@@ -174,6 +178,32 @@ namespace Scotoma.EditorScripts
             {
                 Debug.LogError($"[ScotomaBuildPipeline] 빌드 실패: Result={summary.result}, Errors={summary.totalErrors}");
                 if (Application.isBatchMode) EditorApplication.Exit(1);
+            }
+        }
+
+        private static void CleanupNonShippableReleaseArtifacts(string outputDir)
+        {
+            if (string.IsNullOrEmpty(outputDir) || !Directory.Exists(outputDir)) return;
+            string[] patterns =
+            {
+                "*_BackUpThisFolder_ButDontShipItWithYourGame",
+                "*_BurstDebugInformation_DoNotShip"
+            };
+            for (int p = 0; p < patterns.Length; p++)
+            {
+                string[] dirs = Directory.GetDirectories(outputDir, patterns[p], SearchOption.TopDirectoryOnly);
+                for (int i = 0; i < dirs.Length; i++)
+                {
+                    try
+                    {
+                        Directory.Delete(dirs[i], true);
+                        Debug.Log($"[ScotomaBuildPipeline] 배포 제외 임시 폴더 제거: {dirs[i]}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[ScotomaBuildPipeline] 배포 제외 폴더 제거 실패({dirs[i]}): {ex.Message}");
+                    }
+                }
             }
         }
 
