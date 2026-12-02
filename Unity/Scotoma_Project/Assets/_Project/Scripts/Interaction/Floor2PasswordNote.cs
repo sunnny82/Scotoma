@@ -24,7 +24,7 @@ namespace Scotoma.Interaction
             var data = new ClueDocumentData
             {
                 DocumentId = "2F_Staff_Research_Access_Memo",
-                ClassificationStamp = "STAFF ONLY // 2F",
+                ClassificationStamp = "2F · STAFF ONLY",
                 Title = ScotomaLocalization.Get("research_keypad.note_title", "직원 인수인계 메모"),
                 MetadataLine = ScotomaLocalization.Get("research_keypad.note_meta", "연구실 출입 관리"),
                 BodyText = string.Format(ScotomaLocalization.Get("research_keypad.note_body",

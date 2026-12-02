@@ -67,15 +67,18 @@
     {"key": "research_keypad.title", "value": "研究室入室キーパッド"},
     {"key": "research_keypad.hint", "value": "4桁の暗証番号を入力"},
     {"key": "research_keypad.submit", "value": "確認"},
+    {"key": "research_keypad.close", "value": "閉じる"},
+    {"key": "research_keypad.clear", "value": "全消去"},
+    {"key": "research_keypad.back", "value": "1桁消去"},
     {"key": "research_keypad.denied", "value": "入室拒否 — 暗証番号が違います"},
     {"key": "research_pattern.prompt", "value": "[E] 研究端末認証"},
     {"key": "research_pattern.unlocked", "value": "設備室への入室許可"},
     {"key": "research_pattern.keypad_title", "value": "設備室認証"},
     {"key": "research_pattern.hint", "value": "移動結果の4桁を入力"},
     {"key": "research_pattern.title", "value": "キーパッド移動認証"},
-    {"key": "research_pattern.instructions", "value": "基準番号の各数字を出発点とし、同じ矢印を左から順にたどってください。"},
+    {"key": "research_pattern.instructions", "value": "基準番号の各桁から出発し、\n同じ矢印を左から順にたどってください。"},
     {"key": "research_pattern.seed", "value": "基準番号"},
     {"key": "research_pattern.layout", "value": "キー配置"},
-    {"key": "research_pattern.footer", "value": "途中で*と#を通過できます。\n最後に到着した4つの数字を順番に入力してください。"}
+    {"key": "research_pattern.footer", "value": "途中で * と # を通過できます。\n最後の4つの数字を順に入力してください。"}
   ]
 }

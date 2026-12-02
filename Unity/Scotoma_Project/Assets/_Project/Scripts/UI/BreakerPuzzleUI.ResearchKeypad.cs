@@ -2,6 +2,7 @@ using System;
 using Scotoma.Audio;
 using Scotoma.Core;
 using Scotoma.Player;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -16,13 +17,17 @@ namespace Scotoma.UI
         private bool patternMode;
         private RectTransform keypadEnclosure;
         private GameObject patternHintPanel;
-        private Text keypadClearLabel;
-        private Text keypadBackLabel;
+        private TMP_Text keypadClearLabel;
+        private TMP_Text keypadBackLabel;
         private GameObject keypadBackdrop;
-        private Text keypadHeader;
-        private Text keypadStatus;
-        private Text keypadDisplay;
-        private Text keypadSubmitLabel;
+        private CanvasGroup keypadCanvasGroup;
+        private TMP_Text keypadHeader;
+        private TMP_Text keypadStatus;
+        private TMP_Text keypadSubmitLabel;
+        private TMP_Text keypadCloseLabel;
+        private readonly TMP_Text[] keypadDigits = new TMP_Text[4];
+        private readonly Image[] keypadDigitRules = new Image[4];
+        private Image keypadPilot;
         private Button keypadFirstButton;
         private string keypadInput = string.Empty;
         private string keypadExpected;
@@ -48,6 +53,7 @@ namespace Scotoma.UI
             keypadInput = string.Empty;
             keypadHeader.text = ScotomaLocalization.Get("research_keypad.title", "연구실 출입 키패드");
             keypadSubmitLabel.text = ScotomaLocalization.Get("research_keypad.submit", "확인");
+            keypadCloseLabel.text = ScotomaLocalization.Get("research_keypad.close", "닫기");
             ResetKeypadStatus();
             RefreshResearchKeypadDisplay();
 
@@ -60,12 +66,17 @@ namespace Scotoma.UI
             keypadMode = true;
             isOpen = true;
             openedFrame = Time.frameCount;
+            keypadCanvasGroup.alpha = ScotomaUserSettings.ReduceMotionSickness ? 1f : 0f;
             keypadBackdrop.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(keypadFirstButton.gameObject);
         }
 
         private void UpdateResearchKeypad()
         {
+            if (keypadCanvasGroup.alpha < 1f)
+                keypadCanvasGroup.alpha = ScotomaUserSettings.ReduceMotionSickness ? 1f :
+                    Mathf.MoveTowards(keypadCanvasGroup.alpha, 1f, Time.unscaledDeltaTime * 8f);
+
             if (!isOpen || Time.frameCount <= openedFrame || PauseAndOptionsUI.IsOpen ||
                 DocumentReaderUI.IsReading) return;
             if (ScotomaInput.SecondaryCancelPressedThisFrame())
@@ -76,11 +87,16 @@ namespace Scotoma.UI
             int digit = ScotomaInput.ReadAccessKeypadDigitPressedThisFrame();
             if (digit >= 0) EnterKeypadDigit(digit);
             if (ScotomaInput.AccessKeypadBackspacePressedThisFrame()) EraseKeypadDigit();
+            EventSystem eventSystem = EventSystem.current;
             if (ScotomaInput.AccessKeypadSubmitPressedThisFrame())
             {
                 // Prevent the UI module from also submitting the currently focused digit.
-                EventSystem.current?.SetSelectedGameObject(null);
+                eventSystem?.SetSelectedGameObject(null);
                 SubmitResearchKeypad();
+            }
+            else if (eventSystem != null && eventSystem.currentSelectedGameObject == null)
+            {
+                eventSystem.SetSelectedGameObject(keypadFirstButton.gameObject);
             }
         }
 
@@ -117,7 +133,8 @@ namespace Scotoma.UI
                 keypadInput = string.Empty;
                 RefreshResearchKeypadDisplay();
                 keypadStatus.text = ScotomaLocalization.Get("research_keypad.denied", "접근 거부 — 비밀번호 불일치");
-                keypadStatus.color = ScotomaUiTheme.DriedCrimson;
+                keypadStatus.color = ScotomaUiTheme.CrimsonText;
+                keypadPilot.color = ScotomaUiTheme.CrimsonText;
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, keypadWorldPosition, 0.65f, 12f);
                 return;
             }
@@ -147,67 +164,91 @@ namespace Scotoma.UI
             keypadStatus.text = patternMode
                 ? ScotomaLocalization.Get("research_pattern.hint", "이동 결과 4자리 입력")
                 : ScotomaLocalization.Get("research_keypad.hint", "4자리 비밀번호 입력");
-            keypadStatus.color = ScotomaUiTheme.MutedAshText;
+            keypadStatus.color = ScotomaUiTheme.BoneIvory;
+            keypadPilot.color = ScotomaUiTheme.ClinicalOchre;
         }
 
         private void RefreshResearchKeypadDisplay()
         {
-            keypadDisplay.text = keypadInput.PadRight(4, '_');
+            for (int i = 0; i < keypadDigits.Length; i++)
+            {
+                TMP_Text digit = keypadDigits[i];
+                if (i < keypadInput.Length) digit.SetText("{0}", keypadInput[i] - '0');
+                else digit.text = string.Empty;
+
+                keypadDigitRules[i].color = i == keypadInput.Length
+                    ? ScotomaUiTheme.PaleTungsten
+                    : ScotomaUiTheme.HairlineRuleStrong;
+            }
         }
 
         private void BuildResearchKeypad()
         {
-            Font titleFont = ScotomaUiTheme.GetTerminalFont(true);
-            Font bodyFont = ScotomaUiTheme.GetTerminalFont(false);
-            Color panelColor = new Color(.08f, .10f, .11f, 1f);
-            Color buttonColor = new Color(.17f, .20f, .21f, 1f);
-
             RectTransform backdrop = KeypadRect(transform, "ResearchKeypad_Backdrop", Vector2.zero, Vector2.zero);
             backdrop.anchorMin = Vector2.zero;
             backdrop.anchorMax = Vector2.one;
             backdrop.offsetMin = Vector2.zero;
             backdrop.offsetMax = Vector2.zero;
-            backdrop.gameObject.AddComponent<Image>().color = ScotomaUiTheme.VoidBackdrop;
+            Image scrim = backdrop.gameObject.AddComponent<Image>();
+            scrim.sprite = ScotomaUiTheme.GetVignetteBackdropSprite();
+            scrim.color = ScotomaUiTheme.VoidUmberBlack;
+            keypadCanvasGroup = backdrop.gameObject.AddComponent<CanvasGroup>();
             keypadBackdrop = backdrop.gameObject;
 
-            RectTransform bezel = KeypadRect(backdrop, "ResearchKeypad_Enclosure", Vector2.zero, new Vector2(548f, 690f));
-            keypadEnclosure = bezel;
-            bezel.gameObject.AddComponent<Image>().color = new Color(.29f, .33f, .34f, 1f);
-            RectTransform panel = KeypadRect(bezel, "ResearchKeypad_Panel", Vector2.zero, new Vector2(536f, 678f));
-            panel.gameObject.AddComponent<Image>().color = panelColor;
+            keypadEnclosure = KeypadRect(backdrop, "ResearchKeypad_Enclosure", Vector2.zero, new Vector2(440, 620));
+            RectTransform panel = keypadEnclosure;
+            Image surface = panel.gameObject.AddComponent<Image>();
+            surface.sprite = ScotomaUiTheme.GetIndustrialPanelSprite();
+            surface.type = Image.Type.Sliced;
+            surface.raycastTarget = false;
 
-            KeypadText(panel, "AccessStamp", "SCOTOMA // 2F-A1", titleFont, 18, ScotomaUiTheme.OxidizedTeal,
-                new Vector2(0, 301), new Vector2(480, 32));
-            keypadHeader = KeypadText(panel, "KeypadTitle", "", titleFont, 30, ScotomaUiTheme.BoneWhiteText,
-                new Vector2(0, 264), new Vector2(490, 45));
-            keypadStatus = KeypadText(panel, "KeypadStatus", "", bodyFont, 19, ScotomaUiTheme.MutedAshText,
-                new Vector2(0, 218), new Vector2(490, 42));
+            keypadHeader = KeypadText(panel, "KeypadTitle", "", 29, ScotomaUiTheme.BoneIvory,
+                new Vector2(0, 255), new Vector2(352, 44), TextAlignmentOptions.MidlineLeft);
+            keypadHeader.characterSpacing = 6f;
+            KeypadMark(panel, "NameplateRule", new Vector2(0, 223), new Vector2(352, 1), ScotomaUiTheme.HairlineRuleStrong);
+            keypadPilot = KeypadMark(panel, "StatusLamp", new Vector2(-170, 194), new Vector2(8, 8), ScotomaUiTheme.ClinicalOchre);
+            keypadStatus = KeypadText(panel, "KeypadStatus", "", 21, ScotomaUiTheme.BoneIvory,
+                new Vector2(12, 194), new Vector2(328, 36), TextAlignmentOptions.MidlineLeft);
 
-            var screen = KeypadRect(panel, "KeypadDisplayFrame", new Vector2(0, 163), new Vector2(440, 68));
-            screen.gameObject.AddComponent<Image>().color = new Color(.015f, .045f, .041f, 1f);
-            keypadDisplay = KeypadText(screen, "KeypadDisplay", "", titleFont, 41, ScotomaUiTheme.OxidizedTeal,
-                Vector2.zero, new Vector2(420, 64));
+            RectTransform display = KeypadRect(panel, "KeypadDisplay", new Vector2(0, 132), new Vector2(352, 76));
+            Image glass = display.gameObject.AddComponent<Image>();
+            glass.color = ScotomaUiTheme.VoidUmberBlack;
+            glass.raycastTarget = false;
+            for (int i = 0; i < keypadDigits.Length; i++)
+            {
+                float x = (i - 1.5f) * 72f;
+                keypadDigits[i] = KeypadText(display, "Digit_" + i, "", 40, ScotomaUiTheme.PaleTungsten,
+                    new Vector2(x, 5), new Vector2(58, 48));
+                keypadDigitRules[i] = KeypadMark(display, "DigitRule_" + i, new Vector2(x, -24),
+                    new Vector2(40, 2), ScotomaUiTheme.HairlineRuleStrong);
+            }
 
+            var keySize = new Vector2(116, 52);
             for (int i = 0; i < 9; i++)
             {
                 int number = i + 1;
-                var button = KeypadButton(panel, "KeypadDigit_" + number, number.ToString(), bodyFont,
-                    buttonColor, new Vector2((i % 3 - 1) * 146f, 76f - i / 3 * 78f),
-                    new Vector2(132f, 66f), () => EnterKeypadDigit(number));
+                var button = KeypadButton(panel, "KeypadDigit_" + number, number.ToString(),
+                    new Vector2((i % 3 - 1) * keySize.x, 56f - i / 3 * keySize.y), keySize,
+                    () => EnterKeypadDigit(number), 30);
                 if (i == 0) keypadFirstButton = button;
             }
-            keypadClearLabel = KeypadButton(panel, "KeypadClear", "CLR", bodyFont, buttonColor, new Vector2(-146, -158),
-                new Vector2(132, 66), ClearKeypad).GetComponentInChildren<Text>(true);
-            KeypadButton(panel, "KeypadDigit_0", "0", bodyFont, buttonColor, new Vector2(0, -158),
-                new Vector2(132, 66), () => EnterKeypadDigit(0));
-            keypadBackLabel = KeypadButton(panel, "KeypadBack", "DEL", bodyFont, buttonColor, new Vector2(146, -158),
-                new Vector2(132, 66), EraseKeypadDigit).GetComponentInChildren<Text>(true);
+            keypadClearLabel = KeypadButton(panel, "KeypadClear", "", new Vector2(-116, -100), keySize,
+                ClearKeypad, 19).GetComponentInChildren<TMP_Text>(true);
+            KeypadButton(panel, "KeypadDigit_0", "0", new Vector2(0, -100), keySize, () => EnterKeypadDigit(0), 30);
+            keypadBackLabel = KeypadButton(panel, "KeypadBack", "", new Vector2(116, -100), keySize,
+                EraseKeypadDigit, 19).GetComponentInChildren<TMP_Text>(true);
 
-            var submit = KeypadButton(panel, "KeypadSubmit", "", titleFont, new Color(.19f, .36f, .32f, 1f),
-                new Vector2(0, -241), new Vector2(424, 61), SubmitResearchKeypad);
-            keypadSubmitLabel = submit.GetComponentInChildren<Text>(true);
-            KeypadButton(panel, "KeypadClose", "[ESC]", bodyFont, buttonColor,
-                new Vector2(0, -303), new Vector2(220, 39), () => CloseResearchKeypad(true));
+            for (int i = 0; i <= 4; i++)
+                KeypadMark(panel, "KeyRowRule_" + i, new Vector2(0, 82f - i * keySize.y),
+                    new Vector2(348, 1), ScotomaUiTheme.HairlineRule);
+            for (int i = 0; i < 2; i++)
+                KeypadMark(panel, "KeyColumnRule_" + i, new Vector2((i - 0.5f) * keySize.x, -22),
+                    new Vector2(1, 208), ScotomaUiTheme.HairlineRule);
+
+            keypadSubmitLabel = KeypadButton(panel, "KeypadSubmit", "", new Vector2(0, -180), new Vector2(348, 48),
+                SubmitResearchKeypad, 24, primary: true).GetComponentInChildren<TMP_Text>(true);
+            keypadCloseLabel = KeypadButton(panel, "KeypadClose", "", new Vector2(0, -248), new Vector2(220, 40),
+                () => CloseResearchKeypad(true), 20).GetComponentInChildren<TMP_Text>(true);
             keypadBackdrop.SetActive(false);
         }
 
@@ -222,34 +263,46 @@ namespace Scotoma.UI
             return rect;
         }
 
-        private static Text KeypadText(Transform parent, string name, string value, Font font, int fontSize,
-            Color color, Vector2 position, Vector2 size)
+        private static TMP_Text KeypadText(Transform parent, string name, string value, float fontSize,
+            Color color, Vector2 position, Vector2 size, TextAlignmentOptions alignment = TextAlignmentOptions.Midline)
         {
             var rect = KeypadRect(parent, name, position, size);
-            var textComponent = rect.gameObject.AddComponent<Text>();
-            textComponent.font = font;
+            var textComponent = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            textComponent.font = ScotomaUiTheme.GetTmpTerminalFont();
             textComponent.fontSize = fontSize;
             textComponent.text = value;
-            textComponent.alignment = TextAnchor.MiddleCenter;
+            textComponent.alignment = alignment;
             textComponent.color = color;
+            textComponent.textWrappingMode = TextWrappingModes.NoWrap;
+            textComponent.richText = false;
             textComponent.raycastTarget = false;
             return textComponent;
         }
 
-        private static Button KeypadButton(Transform parent, string name, string label, Font font, Color color,
-            Vector2 position, Vector2 size, Action pressed)
+        private static Image KeypadMark(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+        {
+            var mark = KeypadRect(parent, name, position, size).gameObject.AddComponent<Image>();
+            mark.color = color;
+            mark.raycastTarget = false;
+            return mark;
+        }
+
+        private static Button KeypadButton(Transform parent, string name, string label,
+            Vector2 position, Vector2 size, Action pressed, float fontSize, bool primary = false)
         {
             var rect = KeypadRect(parent, name, position, size);
             var image = rect.gameObject.AddComponent<Image>();
-            image.color = color;
+            image.color = primary ? ScotomaUiTheme.DarkroomSurface : Color.clear;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            var palette = button.colors;
-            palette.highlightedColor = new Color(.8f,.9f,.89f,1f);
-            palette.selectedColor = new Color(.65f,.82f,.8f,1f);
-            palette.pressedColor = new Color(.55f,.68f,.66f,1f);
-            button.colors = palette;
-            KeypadText(rect, "Label", label, font, 27, ScotomaUiTheme.BoneWhiteText, Vector2.zero, size);
+            button.transition = Selectable.Transition.None;
+            var wash = KeypadMark(rect, "FocusWash", Vector2.zero, size, Color.clear);
+            Color ink = primary ? ScotomaUiTheme.PaleTungsten : ScotomaUiTheme.BoneIvory;
+            var text = KeypadText(rect, "Label", label, fontSize, ink, Vector2.zero, size);
+            var underline = KeypadMark(rect, "FocusRule", new Vector2(0, -size.y * 0.5f + 3),
+                new Vector2(size.x - 14, 2), Color.clear);
+            rect.gameObject.AddComponent<ScotomaUiInteractiveRow>().Configure(text, underline, wash, ink,
+                ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungsten, ScotomaUiTheme.PaleTungstenWash, 0f);
             button.onClick.AddListener(() => pressed());
             return button;
         }
