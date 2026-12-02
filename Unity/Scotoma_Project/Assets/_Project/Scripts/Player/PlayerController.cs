@@ -152,6 +152,8 @@ namespace Scotoma.Player
         }
 
         public bool CanJump => mutationStage == PlayerMutationStage.Stage0_Normal && !IsCrouchingInternal();
+        public bool IsCrouching => IsCrouchingInternal();
+        public float LegStiffnessRemaining => legStiffnessTimer;
         public bool IsSprinting => isSprinting;
         public bool IsDizzyExhausted => isDizzyExhausted;
         public float SprintFatigueNormalized => sprintFatigueNormalized;
@@ -339,21 +341,36 @@ namespace Scotoma.Player
         /// <summary>
         /// 층 번호(1층~4층, 지하 B1=0, 옥상=5)에 따라 기획서 기준 변이 단계를 자동 설정합니다.
         /// 1F/B1/2F: Stage0_Normal | 3F: Stage1_NoJump | 4F 이상: Stage2_ShortSprintFatigue
+        /// 이미 상위 변이가 발현된 상태(FloorTransitionManager.HighestMutationStage)에서는 하위 층으로 이동해도 제약이 풀리지 않습니다.
         /// </summary>
         public void SetMutationStageByFloor(int floorNumber, bool playTransitionPulse = true)
         {
+            PlayerMutationStage targetStage;
             if (floorNumber <= 2)
             {
-                SetMutationStage(PlayerMutationStage.Stage0_Normal, playTransitionPulse);
+                targetStage = PlayerMutationStage.Stage0_Normal;
             }
             else if (floorNumber == 3)
             {
-                SetMutationStage(PlayerMutationStage.Stage1_NoJump, playTransitionPulse);
+                targetStage = PlayerMutationStage.Stage1_NoJump;
             }
             else
             {
-                SetMutationStage(PlayerMutationStage.Stage2_ShortSprintFatigue, playTransitionPulse);
+                targetStage = PlayerMutationStage.Stage2_ShortSprintFatigue;
             }
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm != null)
+            {
+                FacilityFloor clampedFloor = (FacilityFloor)Mathf.Clamp(floorNumber, (int)FacilityFloor.BasementB1, (int)FacilityFloor.RooftopHelipad);
+                PlayerMutationStage persistentStage = ftm.GetEffectiveMutationStage(clampedFloor);
+                if (persistentStage > targetStage)
+                {
+                    targetStage = persistentStage;
+                }
+            }
+
+            SetMutationStage(targetStage, playTransitionPulse && targetStage > mutationStage);
         }
 
         /// <summary>

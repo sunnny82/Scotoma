@@ -13,7 +13,7 @@ namespace Scotoma.Monster
     /// </summary>
     public sealed class RuntimeFloorNavGrid
     {
-        private const int MaxExpandIterations = 4096;
+        private const int MaxExpandIterations = 8192;
         private const float DiagonalCost = 1.41421356f;
 
         private readonly float cellSize;
@@ -120,6 +120,27 @@ namespace Scotoma.Monster
             if (!isBuilt) return false;
             if (!TryWorldToCell(worldPos, out int cx, out int cz)) return false;
             return walkable[cz * width + cx];
+        }
+
+        /// <summary>
+        /// 주어진 월드 좌표가 이미 보행 가능하면 그대로, 벽/가구에 겹치면 가장 가까운 보행 가능 셀 중심으로 스냅합니다.
+        /// </summary>
+        public bool TrySnapToNearestWalkable(Vector3 worldPos, out Vector3 snappedWorldPos, int maxRadiusCells = 10)
+        {
+            snappedWorldPos = worldPos;
+            if (!isBuilt || walkableCellCount == 0) return false;
+            if (!TryWorldToCellClamped(worldPos, out int cx, out int cz)) return false;
+            if (walkable[cz * width + cx])
+            {
+                snappedWorldPos = CellToWorld(cx, cz);
+                return true;
+            }
+            if (TryFindNearestWalkable(cx, cz, maxRadiusCells, out int nx, out int nz))
+            {
+                snappedWorldPos = CellToWorld(nx, nz);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

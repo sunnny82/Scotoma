@@ -1,0 +1,193 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Scotoma.Core;
+using Scotoma.Interaction;
+using Scotoma.Monster;
+using Scotoma.Player;
+using Scotoma.UI;
+
+namespace Scotoma.Tests.PlayMode
+{
+    public sealed class ScotomaPolishImprovementsPlayModeTests
+    {
+        private static IEnumerator LoadSceneAndWait(string sceneName, int frames = 5)
+        {
+            AsyncOperation op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+            while (op != null && !op.isDone) yield return null;
+            for (int i = 0; i < frames; i++) yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Requirement1_And_2_NoTemporaryHandMeshes_And_MinimalHudWorks()
+        {
+            ScotomaSettingsSnapshot snap = ScotomaUserSettings.CaptureSnapshot();
+            try
+            {
+                ScotomaUserSettings.ShowMinimalHud = true;
+                FloorTransitionManager.Instance?.ResetFullRun();
+                yield return LoadSceneAndWait("Entrance_Lobby", 5);
+
+                PlayerController player = Object.FindAnyObjectByType<PlayerController>();
+                Assert.IsNotNull(player);
+                PlayerViewmodelController vm = player.ViewmodelController;
+                Assert.IsNotNull(vm);
+                Assert.IsTrue(vm.IsRigBuilt);
+                Assert.IsFalse(vm.HasVisibleHandMesh, "No temporary procedural hand mesh should be visible");
+                Assert.AreEqual(0, vm.RigRoot.GetComponentsInChildren<MeshRenderer>(true).Length,
+                    "Viewmodel rig must contain zero procedural MeshRenderers when no custom prefab is assigned");
+
+                HUDController hud = HUDController.Instance ?? Object.FindAnyObjectByType<HUDController>();
+                Assert.IsNotNull(hud);
+                Assert.IsTrue(hud.IsMinimalHudVisible, "Minimal clinical HUD must be visible during gameplay");
+                Assert.IsFalse(string.IsNullOrEmpty(hud.MinimalHudHeaderText), "Minimal HUD header must show floor/status");
+                Assert.IsFalse(string.IsNullOrEmpty(hud.MinimalHudObjectiveText), "Minimal HUD objective hint must be populated");
+
+                ScotomaUserSettings.ShowMinimalHud = false;
+                yield return null;
+                Assert.IsFalse(hud.IsMinimalHudVisible, "Minimal HUD must hide when user setting is off");
+
+                ScotomaUserSettings.ShowMinimalHud = true;
+                yield return null;
+                Assert.IsTrue(hud.IsMinimalHudVisible);
+            }
+            finally
+            {
+                ScotomaUserSettings.RestoreSnapshot(snap, false);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Requirement3_Floor4MasterPassReturnTo1F_RetainsStage2Mutation()
+        {
+            yield return LoadSceneAndWait("Floor4_PatientWard", 5);
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            Assert.IsNotNull(ftm);
+            ftm.RecordKeycardCollected(KeycardRole.Floor4_MainEntrancePass);
+
+            PlayerController p4 = Object.FindAnyObjectByType<PlayerController>();
+            Assert.IsNotNull(p4);
+            Assert.AreEqual(PlayerMutationStage.Stage2_ShortSprintFatigue, p4.MutationStage);
+
+            // Simulate returning to 1F Lobby after acquiring Master Pass
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.Lobby1F);
+            yield return LoadSceneAndWait("Entrance_Lobby", 5);
+
+            PlayerController p1 = Object.FindAnyObjectByType<PlayerController>();
+            Assert.IsNotNull(p1);
+            Assert.AreEqual(PlayerMutationStage.Stage2_ShortSprintFatigue, p1.MutationStage,
+                "Returning from 4F to 1F with Master Pass must preserve Stage2 mutation constraints");
+            Assert.IsFalse(p1.CanJump, "Player must remain unable to jump after returning from 4F to 1F");
+
+            ftm.ResetFullRun();
+            yield return null;
+            Assert.AreEqual(PlayerMutationStage.Stage0_Normal, p1.MutationStage,
+                "ResetFullRun must restore Stage0_Normal for a new run");
+        }
+
+        [UnityTest]
+        public IEnumerator Requirement5_Floor2Keycard_IsUnoccludedByComputer()
+        {
+            FloorTransitionManager.Instance?.ResetFullRun();
+            yield return LoadSceneAndWait("Floor2_ResearchLab", 5);
+
+            FloorScenarioController ctrl = FloorScenarioController.Instance;
+            Assert.IsNotNull(ctrl);
+            Keycard card = ctrl.FloorObjectiveKeycard;
+            Assert.IsNotNull(card, "2F objective keycard must spawn");
+
+            GameObject crt = GameObject.Find("Observation_CRT_3.4");
+            Assert.IsNotNull(crt);
+
+            Vector2 cardXZ = new Vector2(card.transform.position.x, card.transform.position.z);
+            Vector2 crtXZ = new Vector2(crt.transform.position.x, crt.transform.position.z);
+            Assert.GreaterOrEqual(Vector2.Distance(cardXZ, crtXZ), 0.45f,
+                "Spawned 2F keycard must not overlap Observation_CRT_3.4");
+
+            Vector3 viewerEye = new Vector3(card.transform.position.x, 1.55f, card.transform.position.z - 1.05f);
+            bool blocked = Physics.Linecast(viewerEye, card.transform.position + Vector3.up * 0.04f, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore);
+            if (blocked)
+            {
+                bool hitCard = hit.transform == card.transform || hit.transform.IsChildOf(card.transform);
+                Assert.IsTrue(hitCard, $"Line of sight to 2F keycard was occluded by {hit.transform.name}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Requirement6_Floor3SecondBlackout_ControlTerminalUnlocksColdStorageSyringe()
+        {
+            FloorTransitionManager.Instance?.ResetFullRun();
+            yield return LoadSceneAndWait("Entrance_Lobby", 2);
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            Assert.IsNotNull(ftm);
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.PatientWard4F);
+            ftm.RecordKeycardCollected(KeycardRole.Floor4_MainEntrancePass);
+            ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ExperimentLab3F);
+
+            yield return LoadSceneAndWait("Floor3_ExperimentLab", 5);
+
+            FloorScenarioController ctrl = FloorScenarioController.Instance;
+            Assert.IsNotNull(ctrl);
+            NecrosisSyringePickup syringe = ctrl.ActiveSyringePickup;
+            Assert.IsNotNull(syringe, "NC-7 syringe must spawn in 3F during 2nd blackout");
+            Assert.IsTrue(syringe.IsLockedInColdStorage, "Syringe must start locked in cold storage until Control Room terminal is used");
+            Assert.IsFalse(syringe.CanInteract());
+
+            GameObject terminalObj = GameObject.Find("Runtime_3F_ColdStorage_Terminal");
+            Assert.IsNotNull(terminalObj, "East Observation Control terminal must spawn in 2nd blackout");
+            IInteractable terminal = terminalObj.GetComponent<IInteractable>();
+            Assert.IsNotNull(terminal);
+            Assert.IsTrue(terminal.CanInteract());
+
+            terminal.OnInteractComplete();
+            yield return null;
+
+            Assert.IsFalse(syringe.IsLockedInColdStorage, "Cold storage syringe must unlock after using Control Room terminal");
+            Assert.IsTrue(syringe.CanInteract());
+            Assert.IsTrue(ftm.Progress.IsFloor3ColdStorageUnlocked);
+
+            ftm.ResetFullRun();
+        }
+
+        [UnityTest]
+        public IEnumerator Requirement7_Floor4Monster_PatrolsMultiZoneWard_AllWalkable()
+        {
+            FloorTransitionManager.Instance?.ResetFullRun();
+            yield return LoadSceneAndWait("Floor4_PatientWard", 6);
+
+            FloorScenarioController ctrl = FloorScenarioController.Instance;
+            Assert.IsNotNull(ctrl);
+            MonsterAI monster = ctrl.ActiveMonster;
+            Assert.IsNotNull(monster);
+            Assert.IsTrue(monster.IsDynamicRoamEnabled, "4F monster must enable dynamic ward-wide roaming");
+            Assert.GreaterOrEqual(monster.PatrolWaypointCount, 10, "4F monster must patrol a multi-zone network (>= 10 waypoints)");
+
+            bool hasWest = false;
+            bool hasEast = false;
+            bool hasNorth = false;
+            var pathBuf = new System.Collections.Generic.List<Vector3>(32);
+
+            for (int i = 0; i < monster.PatrolWaypoints.Length; i++)
+            {
+                Vector3 wp = monster.PatrolWaypoints[i].position;
+                if (wp.x < -8.0f) hasWest = true;
+                if (wp.x > 8.0f) hasEast = true;
+                if (wp.z > 30.0f) hasNorth = true;
+
+                Assert.GreaterOrEqual(wp.z, 5.5f, $"Waypoint {i} ({wp}) must stay outside spawn safe zone Z < 5.5");
+                Assert.IsTrue(monster.NavGrid.IsWorldPositionWalkable(wp), $"Snapped waypoint {i} ({wp}) must be walkable");
+                Assert.IsTrue(monster.NavGrid.ComputePath(monster.transform.position, wp, pathBuf) && pathBuf.Count > 0,
+                    $"Monster must be able to compute a valid A* path to waypoint {i} ({wp})");
+            }
+
+            Assert.IsTrue(hasWest, "4F monster patrol must reach West ward wing");
+            Assert.IsTrue(hasEast, "4F monster patrol must reach East ward wing");
+            Assert.IsTrue(hasNorth, "4F monster patrol must reach North corridor");
+        }
+    }
+}

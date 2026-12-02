@@ -152,8 +152,6 @@ namespace Scotoma.EditorScripts
                 ProcessGameplayScene(entry.Path, entry.Floor, entry.BakeOcclusion, report);
             }
 
-            // 개발용 Map_Blockout_A에서도 삭제된 MapWalkthroughControls Missing Script 정리
-            StripMissingScriptsInScene("Assets/_Project/Scenes/Map_Blockout_A.unity", report);
             // Main.unity 무결성 확인
             StripMissingScriptsInScene("Assets/_Project/Scenes/Main.unity", report);
 

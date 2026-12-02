@@ -9,7 +9,7 @@ namespace Scotoma.EditorScripts
     /// <summary>Builds visibility data for the fixed facility map without changing its lighting or collision geometry.</summary>
     public static class MapOptimizationTools
     {
-        private const string ScenePath = "Assets/_Project/Scenes/Map_Blockout_A.unity";
+        private const string ScenePath = "Assets/_Project/Scenes/Floor2_ResearchLab.unity";
         private const string AreaName = "Map_Optimization";
         private const string MenuPath = "Scotoma/Map/Rebuild Facility Occlusion";
         private static Scene bakingScene;
@@ -20,7 +20,7 @@ namespace Scotoma.EditorScripts
             Scene scene = SceneManager.GetActiveScene();
             if (EditorApplication.isPlayingOrWillChangePlaymode || scene.path != ScenePath || SceneManager.sceneCount != 1)
             {
-                throw new InvalidOperationException("Open Map_Blockout_A in Edit Mode before rebuilding its visibility data.");
+                throw new InvalidOperationException("Open Floor2_ResearchLab in Edit Mode before rebuilding its visibility data.");
             }
             if (StaticOcclusionCulling.isRunning) throw new InvalidOperationException("Wait for the current visibility bake to finish.");
 

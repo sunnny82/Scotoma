@@ -141,6 +141,7 @@ namespace Scotoma.UI
         private Text closedCaptionsButtonText;
         private Text contextPromptsButtonText;
         private Text onboardingHintsButtonText;
+        private Text minimalHudButtonText;
         private Text languageButtonText;
         private Text crashDiagnosticsButtonText;
         private Text pauseTitleText;
@@ -1049,8 +1050,7 @@ namespace Scotoma.UI
             switch (sceneName)
             {
                 case "Entrance_Lobby": return "1F 메인 로비 / B1 전기실";
-                case "Floor2_ResearchLab":
-                case "Map_Blockout_A": return "2F 연구원 업무실";
+                case "Floor2_ResearchLab": return "2F 연구원 업무실";
                 case "Floor3_ExperimentLab": return "3F 약물 임상 실험실";
                 case "Floor4_PatientWard": return "4F 피실험자 병동";
                 case "Rooftop_Helipad": return "RF 옥상 헬기장";
@@ -1414,6 +1414,13 @@ namespace Scotoma.UI
             PlayUiClick(1.02f);
         }
 
+        private void OnToggleMinimalHudClicked()
+        {
+            ScotomaUserSettings.ShowMinimalHud = !ScotomaUserSettings.ShowMinimalHud;
+            RefreshOptionControlsFromSettings();
+            PlayUiClick(1.02f);
+        }
+
         private void OnCycleLanguageClicked()
         {
             ScotomaUserSettings.Language = ScotomaLocalization.NextLanguage(ScotomaUserSettings.Language);
@@ -1536,6 +1543,7 @@ namespace Scotoma.UI
             if (closedCaptionsButtonText != null) closedCaptionsButtonText.text = ScotomaUserSettings.ClosedCaptionsEnabled ? "켜짐 (환경음 자막 ON)" : "꺼짐 (OFF)";
             if (contextPromptsButtonText != null) contextPromptsButtonText.text = ScotomaUserSettings.ShowContextPrompts ? "켜짐 ([E] 프롬프트 표시)" : "꺼짐 (순수 조준점)";
             if (onboardingHintsButtonText != null) onboardingHintsButtonText.text = ScotomaUserSettings.OnboardingHintsEnabled ? "켜짐 (초반 가이드 표시)" : "꺼짐 (OFF)";
+            if (minimalHudButtonText != null) minimalHudButtonText.text = ScotomaUserSettings.ShowMinimalHud ? "켜짐 (층 · 상태 · 소지품 표시)" : "꺼짐 (순수 No-HUD)";
             if (languageButtonText != null) languageButtonText.text = ScotomaLocalization.GetLanguageDisplayName(ScotomaUserSettings.Language);
             if (crashDiagnosticsButtonText != null) crashDiagnosticsButtonText.text = ScotomaUserSettings.CrashDiagnosticsEnabled ? "켜짐 (로컬 크래시 로그 기록)" : "꺼짐 (OFF — 기본값)";
             if (speedrunTimerButtonText != null) speedrunTimerButtonText.text = ScotomaUserSettings.ShowSpeedrunTimer ? "켜짐 (우상단 타임어택 표시)" : "꺼짐 (No-HUD 기본)";
@@ -1822,6 +1830,8 @@ namespace Scotoma.UI
             CreateCycleRow(tab1, "상호작용 키 프롬프트", useBody, "켜짐 ([E] 프롬프트 표시)", out contextPromptsButtonText, OnToggleContextPromptsClicked);
             CreateDivider(tab1, ScotomaUiTheme.HairlineRule);
             CreateCycleRow(tab1, "초반 조작 온보딩 가이드", useBody, "켜짐 (초반 가이드 표시)", out onboardingHintsButtonText, OnToggleOnboardingHintsClicked);
+            CreateDivider(tab1, ScotomaUiTheme.HairlineRule);
+            CreateCycleRow(tab1, "최소 인게임 HUD", useBody, "켜짐 (층 · 상태 · 소지품 표시)", out minimalHudButtonText, OnToggleMinimalHudClicked);
 
             // 2. 디스플레이 · 그래픽 섹션
             Transform tab2 = CreateOptionsTabContainer(scrollContent, "TabPanel_DisplayGraphics", 2);

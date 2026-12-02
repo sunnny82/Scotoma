@@ -41,6 +41,8 @@ namespace Scotoma.Core
         private Keycard floorObjectiveKeycard;
         private Keycard runtimeRooftopKey;
         private NecrosisSyringePickup runtimeSyringePickup;
+        private Floor3ColdStorageTerminal coldStorageTerminal;
+        private Light coldStorageTerminalLed;
         private NextAreaElevator floorNextAreaElevator;
         private Transform emergencyStairEntry;
         private Quaternion emergencyStairOpenRotation;
@@ -93,6 +95,55 @@ namespace Scotoma.Core
 
         public FacilityFloor ActiveFloor => activeFloor;
         public MonsterAI ActiveMonster => runtimeMonster;
+        public Keycard FloorObjectiveKeycard => floorObjectiveKeycard;
+        public NecrosisSyringePickup ActiveSyringePickup => runtimeSyringePickup;
+
+        /// <summary>
+        /// 4층 정문 마스터 패스의 런당 랜덤 후보 위치(3곳)에 대응하는 단서 쪽지 위치 설명을 반환합니다.
+        /// </summary>
+        public static string GetFloor4PassLocationHint(int slotIndex)
+        {
+            switch (slotIndex)
+            {
+                case 1: return "북동쪽 간호 스테이션 당직 데스크 위";
+                case 2: return "북서쪽 C·2인실 병상 옆 탁자 위";
+                default: return "북서쪽 간호기록실 책상 위";
+            }
+        }
+
+        private sealed class Floor3ColdStorageTerminal : MonoBehaviour, IInteractable
+        {
+            private Action onUnlocked;
+            private bool isUnlocked;
+
+            public float HoldDuration => 0.0f;
+            public bool IsUnlocked => isUnlocked;
+
+            public void Configure(bool initiallyUnlocked, Action unlockCallback)
+            {
+                isUnlocked = initiallyUnlocked;
+                onUnlocked = unlockCallback;
+            }
+
+            public bool CanInteract() => !isUnlocked;
+
+            public string GetInteractPrompt()
+            {
+                return isUnlocked ? string.Empty : "[E] 약물 준비실 저온 보관함 비상 해제";
+            }
+
+            public void OnInteractComplete()
+            {
+                if (isUnlocked) return;
+                isUnlocked = true;
+                onUnlocked?.Invoke();
+            }
+
+            public void ResetInteractable()
+            {
+                isUnlocked = false;
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void BootstrapOnInitialLoad()
@@ -483,6 +534,9 @@ namespace Scotoma.Core
                         ? keyMarker.position
                         : (arrivalSpawnPosition + arrivalSpawnRotation * Vector3.forward * 4.0f + Vector3.up * 0.95f);
 
+                    // CRT 모니터(Observation_CRT_3.4)와 겹쳐 시야가 가려지는 현상을 런타임에도 이중 방지
+                    keyPos = EnsureFloor2KeycardClearOfMonitor(keyPos);
+
                     floorObjectiveKeycard = SpawnRuntimeKeycard(
                         "Runtime_Keycard_2F_To_3F",
                         keyPos,
@@ -566,10 +620,11 @@ namespace Scotoma.Core
             elevatorLedLight = CreateDiegeticLed("Runtime_3F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.18f, 0.08f), Color.red);
             stairLedLight = CreateDiegeticLed("Runtime_3F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.18f, 0.08f), Color.red);
 
-            // 4층행 보안 키카드 스폰 (관찰·통제실 마커 위치)
+            // 4층행 보안 키카드 스폰 (북동 투약 실험실 깊숙한 처치 카트 — 초반 10초 컷 방지 및 서쪽 우회로 탐색 유도)
             if (!progress.HasFloor3To4FKeycard)
             {
-                Vector3 keyPos = FindMarkerPosition("Floor4_Keycard_Position_NotImplemented", new Vector3(10.95f, 0.832f, 15.82f));
+                Vector3 keyPos = ResolveSceneObjectPosition("Dosing_Record_Left_On_Trolley", new Vector3(12.20f, 0.86f, 24.83f));
+                keyPos = new Vector3(keyPos.x - 0.14f, Mathf.Max(0.85f, keyPos.y + 0.02f), keyPos.z);
                 floorObjectiveKeycard = SpawnRuntimeKeycard(
                     "Runtime_Keycard_3F_To_4F",
                     keyPos,
@@ -580,11 +635,17 @@ namespace Scotoma.Core
                 floorObjectiveKeycard.OnKeycardCollected += HandleObjectiveKeycardCollected;
             }
 
-            // 변이 세포 괴사 약물 주사기 배치 (2차 정전 Code Black 비상 해제 시 3F 약물 준비실 단일 위치에만 스폰)
+            // 변이 세포 괴사 약물 주사기 배치 (2차 정전 시: 동측 관찰·통제실 단말 비상 해제 -> 북서 약물 준비실 최심부 작업대 회수 2단계 동선)
             bool isSecondBlackout3F = progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
             if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
             {
-                BindOrSpawnNecrosisSyringe("Prepared_Syringe_01", new Vector3(-6.81f, 0.90f, 26.70f));
+                Vector3 deepPrepPos = ResolveSceneObjectPosition("Preparation_Bench_A_Clinical_Worktop", new Vector3(-10.55f, 0.85f, 26.85f));
+                BindOrSpawnNecrosisSyringe(null, new Vector3(deepPrepPos.x, Mathf.Max(0.85f, deepPrepPos.y + 0.04f), deepPrepPos.z));
+                if (runtimeSyringePickup != null)
+                {
+                    runtimeSyringePickup.SetColdStorageLocked(!progress.IsFloor3ColdStorageUnlocked);
+                }
+                SpawnFloor3ColdStorageTerminal(progress.IsFloor3ColdStorageUnlocked);
             }
 
             // 3층 괴물 스폰 (복도 끝 First_Encounter_Position_NotImplemented에서 정면 응시 대기 -> 첫 조우 연출 후 순찰 시작)
@@ -660,10 +721,11 @@ namespace Scotoma.Core
             elevatorLedLight = CreateDiegeticLed("Runtime_4F_Elevator_LED", elevatorPortalPosition + new Vector3(0.0f, 0.18f, 0.10f), Color.red);
             stairLedLight = CreateDiegeticLed("Runtime_4F_Stair_LED", stairPortalPosition + new Vector3(0.0f, 0.18f, 0.10f), Color.red);
 
-            // 1층 로비 정문 출입증 스폰 (간호기록실 Main_Entrance_Pass_Future)
+            // 1층 로비 정문 출입증 스폰 (런당 3개 후보 구역 중 1곳 랜덤 배치: 북서 간호기록실 / 북동 간호 스테이션 / 북서 C·2인실)
             if (!progress.HasMainEntrancePass)
             {
-                Vector3 passPos = FindMarkerPosition("Main_Entrance_Pass_Future", new Vector3(-5.08f, 0.86f, 37.92f));
+                int passSlot = ftm != null ? ftm.ResolveFloor4PassSpawnIndex(3) : 0;
+                Vector3 passPos = ResolveFloor4PassSpawnPosition(passSlot);
                 floorObjectiveKeycard = SpawnRuntimeKeycard(
                     "Runtime_Pass_4F_MainEntrance",
                     passPos,
@@ -692,7 +754,7 @@ namespace Scotoma.Core
                 runtimeRooftopKey.gameObject.SetActive(progress.IsMonsterDefeated);
             }
 
-            // 4층 클라이맥스 괴물 스폰 (격리실 중심 순찰, 2차 정전 이후에만 정면 사각지대 ±20° 주사 처치 허용)
+            // 4층 클라이맥스 괴물 스폰 (전 병동 3-권역 13개 웨이포인트 다이내믹 순찰 — 스폰 안전구역 Z<5.5m 제외)
             if (!progress.IsMonsterDefeated)
             {
                 monsterSpawnPosition = new Vector3(isolationPos.x, 0.0f, isolationPos.z);
@@ -700,10 +762,22 @@ namespace Scotoma.Core
 
                 Transform[] waypoints4F = CreatePatrolWaypoints(new[]
                 {
+                    // 권역 1: 격리실 & 중앙 복도 축
                     monsterSpawnPosition,
-                    new Vector3(1.4f, 0.0f, 25.0f),
-                    new Vector3(8.0f, 0.0f, 25.0f),
-                    new Vector3(4.6f, 0.0f, 28.8f)
+                    new Vector3(1.40f, 0.0f, 25.00f),
+                    new Vector3(-1.20f, 0.0f, 25.00f),
+                    new Vector3(1.50f, 0.0f, 18.00f),
+                    new Vector3(-1.20f, 0.0f, 10.50f),
+                    // 권역 2: 서측 복도 & 병실·북서 기록실 축
+                    new Vector3(-13.50f, 0.0f, 15.50f),
+                    new Vector3(-12.50f, 0.0f, 22.50f),
+                    new Vector3(-12.50f, 0.0f, 32.50f),
+                    new Vector3(-4.80f, 0.0f, 33.00f),
+                    // 권역 3: 북동 간호 스테이션 & 동측 린넨·관찰실 축
+                    new Vector3(4.00f, 0.0f, 33.00f),
+                    new Vector3(12.00f, 0.0f, 31.50f),
+                    new Vector3(12.00f, 0.0f, 22.50f),
+                    new Vector3(12.00f, 0.0f, 13.00f)
                 });
 
                 runtimeMonster = SpawnRuntimeMonster(
@@ -713,6 +787,7 @@ namespace Scotoma.Core
                     isSecondBlackout4F,
                     true,
                     runtimeRooftopKey != null ? runtimeRooftopKey.gameObject : null);
+                runtimeMonster.ConfigureDynamicRoam(true, 5.5f);
                 runtimeMonster.PlayerHasNecrosisSyringe = progress.HasNecrosisSyringe;
             }
 
@@ -844,6 +919,18 @@ namespace Scotoma.Core
             if (runtimeSyringePickup != null && !progress.HasNecrosisSyringe)
             {
                 runtimeSyringePickup.ResetInteractable();
+                runtimeSyringePickup.SetColdStorageLocked(!progress.IsFloor3ColdStorageUnlocked);
+            }
+
+            if (coldStorageTerminal != null)
+            {
+                coldStorageTerminal.Configure(progress.IsFloor3ColdStorageUnlocked, HandleFloor3ColdStorageUnlocked);
+                if (coldStorageTerminalLed != null)
+                {
+                    coldStorageTerminalLed.color = progress.IsFloor3ColdStorageUnlocked
+                        ? new Color(0.15f, 1.0f, 0.35f)
+                        : new Color(0.95f, 0.56f, 0.16f);
+                }
             }
 
             if (runtimeRooftopKey != null && !progress.HasRooftopEscapeKey)
@@ -1162,6 +1249,94 @@ namespace Scotoma.Core
             else if (card.Role == KeycardRole.Floor4_MainEntrancePass)
             {
                 HUDController.Instance?.ShowMonologue("정문용 마스터 패스야... 이제 나갈 수 있을지도 몰라.", 4.2f);
+                // 마스터 패스 회수 직후 복귀 동선(중앙 복도) 쪽으로 변이체 순찰 유도하여 탈출 긴장감 강화
+                runtimeMonster?.DirectPatrolTowardPoint(new Vector3(1.50f, 0.0f, 18.00f));
+            }
+        }
+
+        private void SpawnFloor3ColdStorageTerminal(bool alreadyUnlocked)
+        {
+            Vector3 compPos = ResolveSceneObjectPosition("Control_Computer", new Vector3(10.40f, 0.84f, 15.88f));
+            GameObject termObj = new GameObject("Runtime_3F_ColdStorage_Terminal");
+            termObj.transform.SetParent(transform, false);
+            termObj.transform.position = new Vector3(compPos.x, Mathf.Max(0.95f, compPos.y + 0.16f), compPos.z);
+            runtimeObjects.Add(termObj);
+
+            BoxCollider col = termObj.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = new Vector3(0.62f, 0.46f, 0.54f);
+
+            coldStorageTerminal = termObj.AddComponent<Floor3ColdStorageTerminal>();
+            coldStorageTerminal.Configure(alreadyUnlocked, HandleFloor3ColdStorageUnlocked);
+
+            coldStorageTerminalLed = CreateDiegeticLed(
+                "Runtime_3F_ColdStorage_LED",
+                termObj.transform.position + new Vector3(0.0f, 0.18f, -0.22f),
+                alreadyUnlocked ? new Color(0.15f, 1.0f, 0.35f) : new Color(0.95f, 0.56f, 0.16f));
+        }
+
+        private void HandleFloor3ColdStorageUnlocked()
+        {
+            FloorTransitionManager.Instance?.RecordFloor3ColdStorageUnlocked();
+            if (runtimeSyringePickup != null)
+            {
+                runtimeSyringePickup.SetColdStorageLocked(false);
+            }
+            if (coldStorageTerminalLed != null)
+            {
+                coldStorageTerminalLed.color = new Color(0.15f, 1.0f, 0.35f);
+                coldStorageTerminalLed.intensity = 1.6f;
+            }
+            Vector3 sfxPos = coldStorageTerminal != null ? coldStorageTerminal.transform.position : new Vector3(10.40f, 1.0f, 15.88f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, sfxPos, 0.90f, 18.0f, 0.96f, 1.04f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, new Vector3(-10.55f, 1.0f, 26.85f), 0.72f, 28.0f, 0.90f, 0.98f);
+            HUDController.Instance?.ShowMonologue("북서쪽 약물 준비실 보관함 잠금이 풀렸어. 서둘러 주사기를 가져가자.", 4.4f);
+            // 동측 통제실에서 북서 준비실로 넘어가는 중앙 복도 교차로에 긴장감 조성
+            runtimeMonster?.DirectPatrolTowardPoint(new Vector3(0.0f, 0.0f, 19.0f));
+        }
+
+        private static Vector3 EnsureFloor2KeycardClearOfMonitor(Vector3 candidatePos)
+        {
+            GameObject crt = FloorSceneMarkerRegistry.ResolveObject("Observation_CRT_3.4") ?? GameObject.Find("Observation_CRT_3.4");
+            if (crt != null)
+            {
+                Vector3 crtPos = crt.transform.position;
+                float dx = candidatePos.x - crtPos.x;
+                float dz = candidatePos.z - crtPos.z;
+                if ((dx * dx + dz * dz) < 0.20f)
+                {
+                    return new Vector3(3.98f, 0.82f, 34.26f);
+                }
+            }
+            return candidatePos;
+        }
+
+        private static Vector3 ResolveSceneObjectPosition(string objectName, Vector3 fallback)
+        {
+            GameObject found = FloorSceneMarkerRegistry.ResolveObject(objectName);
+            if (found == null && !string.IsNullOrEmpty(objectName))
+            {
+                found = GameObject.Find(objectName);
+            }
+            return found != null ? found.transform.position : fallback;
+        }
+
+        private static Vector3 ResolveFloor4PassSpawnPosition(int slotIndex)
+        {
+            switch (slotIndex)
+            {
+                case 1:
+                {
+                    Vector3 desk = ResolveSceneObjectPosition("Shift_Log", new Vector3(3.83f, 0.86f, 38.22f));
+                    return new Vector3(desk.x + 0.35f, Mathf.Max(0.85f, desk.y + 0.02f), desk.z);
+                }
+                case 2:
+                {
+                    Vector3 pad = ResolveSceneObjectPosition("Patient_Notepad", new Vector3(-10.24f, 0.85f, 29.62f));
+                    return new Vector3(pad.x + 0.14f, Mathf.Max(0.85f, pad.y + 0.02f), pad.z - 0.25f);
+                }
+                default:
+                    return FindMarkerPosition("Main_Entrance_Pass_Future", new Vector3(-5.08f, 0.86f, 37.92f));
             }
         }
 
