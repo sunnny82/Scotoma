@@ -11,7 +11,7 @@ namespace Scotoma.EditorScripts
     /// <summary>Generates native Mesh LODs for dense, fixed Poly Haven props used by the facility.</summary>
     public static class MapMeshLodTools
     {
-        private const string ScenePath = "Assets/_Project/Scenes/Map_Blockout_A.unity";
+        private const string ScenePath = "Assets/_Project/Scenes/Floor2_ResearchLab.unity";
         private const string SourceRoot = "Assets/ThirdParty/PolyHaven/";
         private const int MinimumTriangles = 2000;
         private const int MaximumLod = 4;

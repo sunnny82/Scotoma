@@ -26,8 +26,7 @@ namespace Scotoma.Tests.EditMode
                 "Assets/_Project/Scenes/Floor2_ResearchLab.unity",
                 "Assets/_Project/Scenes/Floor3_ExperimentLab.unity",
                 "Assets/_Project/Scenes/Floor4_PatientWard.unity",
-                "Assets/_Project/Scenes/Rooftop_Helipad.unity",
-                "Assets/_Project/Scenes/Map_Blockout_A.unity"
+                "Assets/_Project/Scenes/Rooftop_Helipad.unity"
             };
             const string oldWalkthroughGuid = "ee0d1ee62b8d14149af4f29bd50010e8";
             foreach (string rel in scenesToCheck)

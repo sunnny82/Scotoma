@@ -129,6 +129,17 @@ namespace Scotoma.Monster
         private float stuckCheckTimer = 0.0f;
         private int consecutiveStuckCount = 0;
 
+        // 4F 전 병동 다이내믹 순찰 AI 상태 (비반복 링버퍼 · 교차로 정지 스캔 · 소프트 압박 가중치, 0-GC)
+        private bool enableDynamicRoam = false;
+        private float safeZoneMaxZ = 5.5f;
+        private int lastVisitedWaypointA = -1;
+        private int lastVisitedWaypointB = -1;
+        private int forcedNextWaypointIndex = -1;
+        private float timeSincePlayerSpotted = 0.0f;
+        private bool patrolScanActive = false;
+        private float patrolScanYawBase = 0.0f;
+        private float patrolScanDuration = 1.25f;
+
         public event Action OnMonsterDefeated;
         public event Action OnFirstEncounterTriggered;
         public event Action OnPlayerInjured;
@@ -156,6 +167,9 @@ namespace Scotoma.Monster
         public bool IsPlayerFlashlightExposing => PlayerFlashlightController.IsAnyFlashlightOn;
         public bool IsRecoiling => recoilStunTimer > 0.0f;
         public bool IsPatrolPaused => patrolPauseTimer > 0.0f;
+        public bool IsDynamicRoamEnabled => enableDynamicRoam;
+        public int PatrolWaypointCount => patrolWaypoints != null ? patrolWaypoints.Length : 0;
+        public Transform[] PatrolWaypoints => patrolWaypoints;
 
         public bool PlayerHasNecrosisSyringe
         {
@@ -250,12 +264,63 @@ namespace Scotoma.Monster
             patrolPauseTimer = 0.0f;
             recoilStunTimer = 0.0f;
             lastCatchWasAudio = false;
+            lastVisitedWaypointA = -1;
+            lastVisitedWaypointB = -1;
+            forcedNextWaypointIndex = -1;
+            timeSincePlayerSpotted = 0.0f;
+            patrolScanActive = false;
             activeNavPath.Clear();
             activeNavNodeIndex = 0;
             repathTimer = 0.0f;
 
             ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
             RebuildRuntimeNavGrid();
+        }
+
+        /// <summary>
+        /// 4층 등 다중 권역 미로 병동에서 고정 구역 학습을 방지하는 다이내믹 순찰 AI를 활성화합니다.
+        /// (최근 2지점 재방문 차단 · 교차로 경계 스캔 · 장시간 미조우 시 인접 복도 교차로 소프트 가중치)
+        /// </summary>
+        public void ConfigureDynamicRoam(bool enabled, float spawnSafeMaxZ = 5.5f)
+        {
+            enableDynamicRoam = enabled;
+            safeZoneMaxZ = Mathf.Max(0.0f, spawnSafeMaxZ);
+            timeSincePlayerSpotted = 0.0f;
+        }
+
+        /// <summary>
+        /// 스토리 이벤트(예: 마스터 패스 회수, 3F 통제실 단말 해제) 직후 순찰 중일 때
+        /// 지정 좌표와 가장 가까운 웨이포인트로 자연스럽게 순찰 경로를 유도합니다(순간이동 없음).
+        /// </summary>
+        public void DirectPatrolTowardPoint(Vector3 worldPoint)
+        {
+            if (currentState == MonsterState.Defeated || patrolWaypoints == null || patrolWaypoints.Length == 0) return;
+
+            int bestIdx = -1;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < patrolWaypoints.Length; i++)
+            {
+                if (patrolWaypoints[i] == null) continue;
+                Vector3 d = patrolWaypoints[i].position - worldPoint;
+                d.y = 0.0f;
+                float sq = d.sqrMagnitude;
+                if (sq < bestDistSq)
+                {
+                    bestDistSq = sq;
+                    bestIdx = i;
+                }
+            }
+
+            if (bestIdx < 0) return;
+            forcedNextWaypointIndex = bestIdx;
+            if (currentState == MonsterState.Patrolling)
+            {
+                currentWaypointIndex = bestIdx;
+                forcedNextWaypointIndex = -1;
+                patrolPauseTimer = 0.0f;
+                patrolScanActive = false;
+                repathTimer = 0.0f;
+            }
         }
 
         /// <summary>
@@ -453,9 +518,24 @@ namespace Scotoma.Monster
         {
             navGrid = new RuntimeFloorNavGrid(initialSpawnPosition, 28.0f, 28.0f, 0.42f, 0.30f);
             navGrid.BuildFromPhysics(transform, playerTarget);
+            SnapPatrolWaypointsToWalkableGrid();
             activeNavPath.Clear();
             activeNavNodeIndex = 0;
             repathTimer = 0.0f;
+        }
+
+        private void SnapPatrolWaypointsToWalkableGrid()
+        {
+            if (navGrid == null || !navGrid.IsBuilt || patrolWaypoints == null) return;
+            for (int i = 0; i < patrolWaypoints.Length; i++)
+            {
+                Transform wp = patrolWaypoints[i];
+                if (wp == null) continue;
+                if (navGrid.TrySnapToNearestWalkable(wp.position, out Vector3 snapped, 12))
+                {
+                    wp.position = new Vector3(snapped.x, wp.position.y, snapped.z);
+                }
+            }
         }
 
         private void OnEnable()
@@ -742,31 +822,112 @@ namespace Scotoma.Monster
 
         private bool ChooseNextPatrolWaypoint()
         {
-            int chosen = -1;
-            int eligible = 0;
-            for (int i = 0; i < patrolWaypoints.Length; i++)
+            if (patrolWaypoints == null || patrolWaypoints.Length == 0) return false;
+
+            if (forcedNextWaypointIndex >= 0 && forcedNextWaypointIndex < patrolWaypoints.Length && patrolWaypoints[forcedNextWaypointIndex] != null)
             {
-                Transform waypoint = patrolWaypoints[i];
-                if (i == currentWaypointIndex || waypoint == null) continue;
+                lastVisitedWaypointB = lastVisitedWaypointA;
+                lastVisitedWaypointA = currentWaypointIndex;
+                currentWaypointIndex = forcedNextWaypointIndex;
+                forcedNextWaypointIndex = -1;
+                return true;
+            }
 
-                Vector3 offset = waypoint.position - transform.position;
-                offset.y = 0.0f;
-                if (offset.sqrMagnitude < 0.1225f) continue;
+            bool applySoftDirectorBias = enableDynamicRoam &&
+                                         timeSincePlayerSpotted >= 18.0f &&
+                                         playerTarget != null &&
+                                         playerTarget.position.z >= safeZoneMaxZ &&
+                                         (playerController == null || !playerController.IsInjured);
 
-                if (UnityEngine.Random.Range(0, ++eligible) == 0) chosen = i;
+            bool excludeRecent = patrolWaypoints.Length >= 4;
+            int chosen = PickWeightedPatrolWaypoint(excludeRecent, applySoftDirectorBias);
+            if (chosen < 0 && excludeRecent)
+            {
+                chosen = PickWeightedPatrolWaypoint(false, applySoftDirectorBias);
             }
 
             if (chosen < 0) return false;
+            lastVisitedWaypointB = lastVisitedWaypointA;
+            lastVisitedWaypointA = currentWaypointIndex;
             currentWaypointIndex = chosen;
             return true;
         }
 
+        private int PickWeightedPatrolWaypoint(bool excludeRecent, bool applySoftDirectorBias)
+        {
+            float totalWeight = 0.0f;
+            int chosen = -1;
+            Vector3 selfPos = transform.position;
+            Vector3 playerPos = playerTarget != null ? playerTarget.position : Vector3.zero;
+
+            for (int i = 0; i < patrolWaypoints.Length; i++)
+            {
+                Transform waypoint = patrolWaypoints[i];
+                if (i == currentWaypointIndex || waypoint == null) continue;
+                if (excludeRecent && (i == lastVisitedWaypointA || i == lastVisitedWaypointB)) continue;
+
+                Vector3 wpPos = waypoint.position;
+                Vector3 offset = wpPos - selfPos;
+                offset.y = 0.0f;
+                float distSq = offset.sqrMagnitude;
+                if (distSq < 0.1225f) continue;
+
+                float weight = 1.0f;
+                if (enableDynamicRoam)
+                {
+                    // 권역 간 장거리 순찰을 장려해 단일 방/코너 맴돌기 방지
+                    if (distSq >= 100.0f) weight *= 1.45f;
+                    if (wpPos.z < safeZoneMaxZ) weight *= 0.10f;
+
+                    if (applySoftDirectorBias)
+                    {
+                        float dx = wpPos.x - playerPos.x;
+                        float dz = wpPos.z - playerPos.z;
+                        float pDistSq = dx * dx + dz * dz;
+                        // 플레이어 위치 자체가 아닌 7.5~19m 인접 복도 교차로에 소프트 가중치 부여 (공정 조우 유도)
+                        if (pDistSq >= 56.25f && pDistSq <= 361.0f)
+                        {
+                            weight *= 2.65f;
+                        }
+                    }
+                }
+
+                totalWeight += weight;
+                if (UnityEngine.Random.Range(0.0f, totalWeight) <= weight)
+                {
+                    chosen = i;
+                }
+            }
+
+            return chosen;
+        }
+
         private void ExecutePatrol()
         {
+            if (currentVisionZone == MonsterVisionZone.SideVision)
+            {
+                timeSincePlayerSpotted = 0.0f;
+            }
+            else
+            {
+                timeSincePlayerSpotted += Time.deltaTime;
+            }
+
             // 웨이포인트 도달 후 난이도별 짧은 정지/대기 리듬을 주어 정면 맹점 판독 및 4F 주사 타이밍을 제공
             if (patrolPauseTimer > 0.0f)
             {
                 patrolPauseTimer = Mathf.Max(0.0f, patrolPauseTimer - Time.deltaTime);
+                if (patrolScanActive && patrolScanDuration > 0.05f)
+                {
+                    float scanT = 1.0f - (patrolPauseTimer / patrolScanDuration);
+                    float scanYaw = Mathf.Sin(scanT * Mathf.PI * 2.0f) * 34.0f;
+                    Quaternion scanRot = Quaternion.Euler(0.0f, patrolScanYawBase + scanYaw, 0.0f);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, scanRot, Time.deltaTime * (rotationSpeed * 0.65f));
+                }
+                if (patrolPauseTimer <= 0.0f)
+                {
+                    patrolScanActive = false;
+                }
                 return;
             }
 
@@ -777,10 +938,14 @@ namespace Scotoma.Monster
                 targetPoint = patrolWaypoints[currentWaypointIndex].position;
                 targetPoint.y = transform.position.y;
 
-                if ((transform.position - targetPoint).sqrMagnitude < 0.1225f)
+                if ((transform.position - targetPoint).sqrMagnitude < 0.25f)
                 {
                     ChooseNextPatrolWaypoint();
-                    patrolPauseTimer = patrolWaypointPauseSeconds * UnityEngine.Random.Range(0.65f, 1.35f);
+                    float pause = patrolWaypointPauseSeconds * UnityEngine.Random.Range(0.65f, 1.35f);
+                    patrolPauseTimer = pause;
+                    patrolScanActive = enableDynamicRoam && UnityEngine.Random.value < 0.45f;
+                    patrolScanYawBase = transform.eulerAngles.y;
+                    patrolScanDuration = Mathf.Max(0.25f, pause);
                     return;
                 }
             }
@@ -810,6 +975,8 @@ namespace Scotoma.Monster
 
         private void ExecuteChase()
         {
+            timeSincePlayerSpotted = 0.0f;
+            patrolScanActive = false;
             // 측면 시야에 노출 중이면 실시간 위치를, 정면 맹점/차폐에 들어갔다면 마지막 목격 위치를 추적
             if (currentVisionZone == MonsterVisionZone.SideVision || currentDistanceToPlayer <= proximityContactRadius)
             {
@@ -968,6 +1135,10 @@ namespace Scotoma.Monster
             if (rooftopKeyObject != null)
             {
                 Vector3 dropPos = new Vector3(transform.position.x, 0.24f, transform.position.z) + transform.forward * 0.60f + transform.right * 0.45f;
+                if (navGrid != null && navGrid.IsBuilt && navGrid.TrySnapToNearestWalkable(dropPos, out Vector3 safeDrop, 6))
+                {
+                    dropPos = new Vector3(safeDrop.x, 0.24f, safeDrop.z);
+                }
                 rooftopKeyObject.transform.position = dropPos;
                 rooftopKeyObject.SetActive(true);
             }
@@ -1165,6 +1336,11 @@ namespace Scotoma.Monster
             searchTimer = 0.0f;
             currentFocusTimer = 0.0f;
             currentWaypointIndex = 0;
+            lastVisitedWaypointA = -1;
+            lastVisitedWaypointB = -1;
+            forcedNextWaypointIndex = -1;
+            timeSincePlayerSpotted = 0.0f;
+            patrolScanActive = false;
             patrolDirection = 1.0f;
             patrolPauseTimer = 0.0f;
             recoilStunTimer = 0.0f;
