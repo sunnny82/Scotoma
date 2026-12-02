@@ -166,8 +166,32 @@ namespace Scotoma.UI
         private int lastSpeedrunWholeSecond = -1;
         private readonly System.Text.StringBuilder speedrunBuilder = new System.Text.StringBuilder(32);
 
+        // 최소 인게임 임상 HUD (0-GC, Scotopic Clinical Palette 3-앵커: 좌상단 층/목표 · 좌하단 조건부 피로 · 우하단 소지품/조작)
+        private GameObject runtimeMinimalHudRoot;
+        private RectTransform minimalTopLeftRect;
+        private Image minimalTopLeftRule;
+        private Text minimalHeaderText;
+        private Text minimalObjectiveText;
+        private GameObject minimalExertionContainer;
+        private CanvasGroup minimalExertionGroup;
+        private RectTransform minimalExertionFillRect;
+        private Image minimalExertionFillImage;
+        private Text minimalExertionLabel;
+        private Text minimalItemsText;
+        private Text minimalControlsText;
+        private int lastMinimalHudStateHash = int.MinValue;
+        private int lastMinimalControlsHash = int.MinValue;
+        private float minimalJumpBlockedBannerTimer = 0.0f;
+        private bool wasMinimalHudOnboardingShifted = false;
+        private readonly System.Text.StringBuilder minimalHudBuilder = new System.Text.StringBuilder(128);
+
         public bool IsMonologueActive => monologueActive;
         public bool IsSpeedrunTimerVisible => runtimeSpeedrunContainer != null && runtimeSpeedrunContainer.activeSelf;
+        public bool IsMinimalHudVisible => runtimeMinimalHudRoot != null && runtimeMinimalHudRoot.activeSelf;
+        public string MinimalHudHeaderText => minimalHeaderText != null ? minimalHeaderText.text : string.Empty;
+        public string MinimalHudObjectiveText => minimalObjectiveText != null ? minimalObjectiveText.text : string.Empty;
+        public string MinimalHudItemsText => minimalItemsText != null ? minimalItemsText.text : string.Empty;
+        public bool IsMinimalExertionVisible => minimalExertionContainer != null && minimalExertionContainer.activeSelf && minimalExertionGroup != null && minimalExertionGroup.alpha > 0.05f;
         public string CurrentMonologueText => currentMonologueLine;
         public int QueuedMonologueCount => monologueQueue.Count;
         public float CurrentMonologueHoldDuration => monologueHoldDuration;
@@ -289,6 +313,7 @@ namespace Scotoma.UI
             InitializeRuntimeClosedCaptions();
             InitializeRuntimeOnboardingGuide();
             InitializeRuntimeSpeedrunTimer();
+            InitializeRuntimeMinimalHud();
             ApplyAccessibilitySettings();
             ApplyImmersiveNoHudVisibility();
         }
@@ -316,6 +341,13 @@ namespace Scotoma.UI
             if (runtimeOnboardingTitleText != null) runtimeOnboardingTitleText.font = ScotomaUiTheme.GetTerminalFont(true);
             if (runtimeOnboardingBodyText != null) runtimeOnboardingBodyText.font = runtimeMonologueFont;
             if (runtimeSpeedrunText != null) runtimeSpeedrunText.font = runtimeMonologueFont;
+            if (minimalHeaderText != null) minimalHeaderText.font = ScotomaUiTheme.GetTerminalFont(true);
+            if (minimalObjectiveText != null) minimalObjectiveText.font = runtimeMonologueFont;
+            if (minimalExertionLabel != null) minimalExertionLabel.font = ScotomaUiTheme.GetTerminalFont(true);
+            if (minimalItemsText != null) minimalItemsText.font = ScotomaUiTheme.GetTerminalFont(true);
+            if (minimalControlsText != null) minimalControlsText.font = runtimeMonologueFont;
+            lastMinimalHudStateHash = int.MinValue;
+            lastMinimalControlsHash = int.MinValue;
             if (onboardingStepIndex >= 0 && onboardingStepIndex < 4)
             {
                 RefreshOnboardingStepText();
@@ -349,6 +381,9 @@ namespace Scotoma.UI
             {
                 RefreshOnboardingStepText();
             }
+
+            lastMinimalHudStateHash = int.MinValue;
+            lastMinimalControlsHash = int.MinValue;
         }
 
         private Camera ResolveCachedCamera()
@@ -403,6 +438,7 @@ namespace Scotoma.UI
             UpdateClosedCaptions();
             UpdateOnboardingGuide();
             UpdateSpeedrunTimer();
+            UpdateRuntimeMinimalHud();
 
             if (!useImmersiveNoHud)
             {
@@ -1907,6 +1943,508 @@ namespace Scotoma.UI
             speedrunBuilder.Append(secs);
             runtimeSpeedrunText.text = speedrunBuilder.ToString();
         }
+
+        #region Minimal Clinical HUD (Scotopic Palette, 0-GC)
+
+        private void InitializeRuntimeMinimalHud()
+        {
+            if (!Application.isPlaying || runtimeMinimalHudRoot != null) return;
+            if (gameObject.scene.name == "Main") return;
+
+            Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
+            runtimeMinimalHudRoot = new GameObject("Runtime_MinimalClinical_HUD");
+            runtimeMinimalHudRoot.transform.SetParent(parentTransform, false);
+            RectTransform rootRt = runtimeMinimalHudRoot.AddComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            Font boldFont = ScotomaUiTheme.GetTerminalFont(true);
+            Font regularFont = ScotomaUiTheme.GetTerminalFont(false);
+            Sprite whitePx = ScotomaUiTheme.GetWhitePixelSprite();
+            Color scrimColor = new Color(0.027f, 0.031f, 0.027f, 0.52f);
+
+            // 1. 좌상단: 현재 층 · 전력 · 변이 제약 헤더 + 1줄 단기 목표
+            GameObject topLeft = new GameObject("MinimalHud_TopLeft");
+            topLeft.transform.SetParent(runtimeMinimalHudRoot.transform, false);
+            minimalTopLeftRect = topLeft.AddComponent<RectTransform>();
+            minimalTopLeftRect.anchorMin = new Vector2(0.0f, 1.0f);
+            minimalTopLeftRect.anchorMax = new Vector2(0.0f, 1.0f);
+            minimalTopLeftRect.pivot = new Vector2(0.0f, 1.0f);
+            minimalTopLeftRect.anchoredPosition = new Vector2(36.0f, -26.0f);
+            minimalTopLeftRect.sizeDelta = new Vector2(520.0f, 56.0f);
+
+            Image tlBg = topLeft.AddComponent<Image>();
+            tlBg.sprite = whitePx;
+            tlBg.color = scrimColor;
+            tlBg.raycastTarget = false;
+
+            GameObject tlRule = new GameObject("TopLeft_Hairline");
+            tlRule.transform.SetParent(topLeft.transform, false);
+            RectTransform tlRuleRt = tlRule.AddComponent<RectTransform>();
+            tlRuleRt.anchorMin = new Vector2(0.0f, 0.14f);
+            tlRuleRt.anchorMax = new Vector2(0.0f, 0.86f);
+            tlRuleRt.pivot = new Vector2(0.0f, 0.5f);
+            tlRuleRt.anchoredPosition = Vector2.zero;
+            tlRuleRt.sizeDelta = new Vector2(2.0f, 0.0f);
+            minimalTopLeftRule = tlRule.AddComponent<Image>();
+            minimalTopLeftRule.sprite = whitePx;
+            minimalTopLeftRule.color = ScotomaUiTheme.PaleTungsten;
+            minimalTopLeftRule.raycastTarget = false;
+
+            GameObject headerObj = new GameObject("MinimalHud_Header");
+            headerObj.transform.SetParent(topLeft.transform, false);
+            RectTransform headerRt = headerObj.AddComponent<RectTransform>();
+            headerRt.anchorMin = new Vector2(0.0f, 0.50f);
+            headerRt.anchorMax = new Vector2(1.0f, 1.0f);
+            headerRt.offsetMin = new Vector2(14.0f, 0.0f);
+            headerRt.offsetMax = new Vector2(-12.0f, -4.0f);
+            minimalHeaderText = headerObj.AddComponent<Text>();
+            minimalHeaderText.font = boldFont;
+            minimalHeaderText.fontSize = 14;
+            minimalHeaderText.fontStyle = FontStyle.Bold;
+            minimalHeaderText.color = ScotomaUiTheme.BoneIvory;
+            minimalHeaderText.alignment = TextAnchor.MiddleLeft;
+            minimalHeaderText.raycastTarget = false;
+            Shadow headerShadow = headerObj.AddComponent<Shadow>();
+            headerShadow.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.85f);
+            headerShadow.effectDistance = new Vector2(1.0f, -1.0f);
+
+            GameObject objTextObj = new GameObject("MinimalHud_Objective");
+            objTextObj.transform.SetParent(topLeft.transform, false);
+            RectTransform objRt = objTextObj.AddComponent<RectTransform>();
+            objRt.anchorMin = new Vector2(0.0f, 0.0f);
+            objRt.anchorMax = new Vector2(1.0f, 0.52f);
+            objRt.offsetMin = new Vector2(14.0f, 4.0f);
+            objRt.offsetMax = new Vector2(-12.0f, 0.0f);
+            minimalObjectiveText = objTextObj.AddComponent<Text>();
+            minimalObjectiveText.font = regularFont;
+            minimalObjectiveText.fontSize = 14;
+            minimalObjectiveText.color = ScotomaUiTheme.AshInk;
+            minimalObjectiveText.alignment = TextAnchor.MiddleLeft;
+            minimalObjectiveText.raycastTarget = false;
+
+            // 2. 좌하단: 조건부 호흡 피로 · 현기증 · 부상 · 점프 불가 헤어라인 바 (평상시 숨김)
+            minimalExertionContainer = new GameObject("MinimalHud_Exertion");
+            minimalExertionContainer.transform.SetParent(runtimeMinimalHudRoot.transform, false);
+            RectTransform exRt = minimalExertionContainer.AddComponent<RectTransform>();
+            exRt.anchorMin = new Vector2(0.0f, 0.0f);
+            exRt.anchorMax = new Vector2(0.0f, 0.0f);
+            exRt.pivot = new Vector2(0.0f, 0.0f);
+            exRt.anchoredPosition = new Vector2(36.0f, 34.0f);
+            exRt.sizeDelta = new Vector2(264.0f, 34.0f);
+
+            minimalExertionGroup = minimalExertionContainer.AddComponent<CanvasGroup>();
+            minimalExertionGroup.alpha = 0.0f;
+            minimalExertionGroup.blocksRaycasts = false;
+            minimalExertionGroup.interactable = false;
+
+            GameObject exLabelObj = new GameObject("Exertion_Label");
+            exLabelObj.transform.SetParent(minimalExertionContainer.transform, false);
+            RectTransform exLabelRt = exLabelObj.AddComponent<RectTransform>();
+            exLabelRt.anchorMin = new Vector2(0.0f, 0.32f);
+            exLabelRt.anchorMax = new Vector2(1.0f, 1.0f);
+            exLabelRt.offsetMin = Vector2.zero;
+            exLabelRt.offsetMax = Vector2.zero;
+            minimalExertionLabel = exLabelObj.AddComponent<Text>();
+            minimalExertionLabel.font = boldFont;
+            minimalExertionLabel.fontSize = 13;
+            minimalExertionLabel.fontStyle = FontStyle.Bold;
+            minimalExertionLabel.color = ScotomaUiTheme.PaleTungsten;
+            minimalExertionLabel.alignment = TextAnchor.MiddleLeft;
+            minimalExertionLabel.raycastTarget = false;
+
+            GameObject trackObj = new GameObject("Exertion_Track");
+            trackObj.transform.SetParent(minimalExertionContainer.transform, false);
+            RectTransform trackRt = trackObj.AddComponent<RectTransform>();
+            trackRt.anchorMin = new Vector2(0.0f, 0.0f);
+            trackRt.anchorMax = new Vector2(1.0f, 0.0f);
+            trackRt.pivot = new Vector2(0.0f, 0.0f);
+            trackRt.anchoredPosition = new Vector2(0.0f, 4.0f);
+            trackRt.sizeDelta = new Vector2(0.0f, 3.0f);
+            Image trackImg = trackObj.AddComponent<Image>();
+            trackImg.sprite = whitePx;
+            trackImg.color = ScotomaUiTheme.HairlineRuleStrong;
+            trackImg.raycastTarget = false;
+
+            GameObject fillObj = new GameObject("Exertion_Fill");
+            fillObj.transform.SetParent(trackObj.transform, false);
+            minimalExertionFillRect = fillObj.AddComponent<RectTransform>();
+            minimalExertionFillRect.anchorMin = Vector2.zero;
+            minimalExertionFillRect.anchorMax = new Vector2(0.0f, 1.0f);
+            minimalExertionFillRect.offsetMin = Vector2.zero;
+            minimalExertionFillRect.offsetMax = Vector2.zero;
+            minimalExertionFillImage = fillObj.AddComponent<Image>();
+            minimalExertionFillImage.sprite = whitePx;
+            minimalExertionFillImage.color = ScotomaUiTheme.PaleTungsten;
+            minimalExertionFillImage.raycastTarget = false;
+
+            // 3. 우하단: 핵심 소지품 칩 + 3키 조작 힌트
+            GameObject bottomRight = new GameObject("MinimalHud_BottomRight");
+            bottomRight.transform.SetParent(runtimeMinimalHudRoot.transform, false);
+            RectTransform brRt = bottomRight.AddComponent<RectTransform>();
+            brRt.anchorMin = new Vector2(1.0f, 0.0f);
+            brRt.anchorMax = new Vector2(1.0f, 0.0f);
+            brRt.pivot = new Vector2(1.0f, 0.0f);
+            brRt.anchoredPosition = new Vector2(-36.0f, 28.0f);
+            brRt.sizeDelta = new Vector2(560.0f, 52.0f);
+
+            Image brBg = bottomRight.AddComponent<Image>();
+            brBg.sprite = whitePx;
+            brBg.color = new Color(0.027f, 0.031f, 0.027f, 0.42f);
+            brBg.raycastTarget = false;
+
+            GameObject brRule = new GameObject("BottomRight_Hairline");
+            brRule.transform.SetParent(bottomRight.transform, false);
+            RectTransform brRuleRt = brRule.AddComponent<RectTransform>();
+            brRuleRt.anchorMin = new Vector2(0.0f, 0.0f);
+            brRuleRt.anchorMax = new Vector2(1.0f, 0.0f);
+            brRuleRt.pivot = new Vector2(0.5f, 0.0f);
+            brRuleRt.anchoredPosition = Vector2.zero;
+            brRuleRt.sizeDelta = new Vector2(0.0f, 1.0f);
+            Image brRuleImg = brRule.AddComponent<Image>();
+            brRuleImg.sprite = whitePx;
+            brRuleImg.color = ScotomaUiTheme.HairlineRuleStrong;
+            brRuleImg.raycastTarget = false;
+
+            GameObject itemsObj = new GameObject("MinimalHud_Items");
+            itemsObj.transform.SetParent(bottomRight.transform, false);
+            RectTransform itemsRt = itemsObj.AddComponent<RectTransform>();
+            itemsRt.anchorMin = new Vector2(0.0f, 0.50f);
+            itemsRt.anchorMax = new Vector2(1.0f, 1.0f);
+            itemsRt.offsetMin = new Vector2(12.0f, 0.0f);
+            itemsRt.offsetMax = new Vector2(-12.0f, -4.0f);
+            minimalItemsText = itemsObj.AddComponent<Text>();
+            minimalItemsText.font = boldFont;
+            minimalItemsText.fontSize = 13;
+            minimalItemsText.fontStyle = FontStyle.Bold;
+            minimalItemsText.color = ScotomaUiTheme.PaleTungsten;
+            minimalItemsText.alignment = TextAnchor.MiddleRight;
+            minimalItemsText.raycastTarget = false;
+
+            GameObject ctrlObj = new GameObject("MinimalHud_Controls");
+            ctrlObj.transform.SetParent(bottomRight.transform, false);
+            RectTransform ctrlRt = ctrlObj.AddComponent<RectTransform>();
+            ctrlRt.anchorMin = new Vector2(0.0f, 0.0f);
+            ctrlRt.anchorMax = new Vector2(1.0f, 0.50f);
+            ctrlRt.offsetMin = new Vector2(12.0f, 4.0f);
+            ctrlRt.offsetMax = new Vector2(-12.0f, 0.0f);
+            minimalControlsText = ctrlObj.AddComponent<Text>();
+            minimalControlsText.font = regularFont;
+            minimalControlsText.fontSize = 13;
+            minimalControlsText.color = new Color(ScotomaUiTheme.BoneIvory.r, ScotomaUiTheme.BoneIvory.g, ScotomaUiTheme.BoneIvory.b, 0.62f);
+            minimalControlsText.alignment = TextAnchor.MiddleRight;
+            minimalControlsText.raycastTarget = false;
+
+            lastMinimalHudStateHash = int.MinValue;
+            lastMinimalControlsHash = int.MinValue;
+            runtimeMinimalHudRoot.SetActive(ScotomaUserSettings.ShowMinimalHud);
+        }
+
+        private void UpdateRuntimeMinimalHud()
+        {
+            if (runtimeMinimalHudRoot == null) return;
+
+            bool shouldShow = ScotomaUserSettings.ShowMinimalHud &&
+                              !(FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsCaptureFramingActive) &&
+                              !PauseAndOptionsUI.IsOpen &&
+                              !DocumentReaderUI.IsReading &&
+                              !BreakerPuzzleUI.IsOpen &&
+                              !InventoryUI.IsOpen;
+
+            if (runtimeMinimalHudRoot.activeSelf != shouldShow)
+            {
+                runtimeMinimalHudRoot.SetActive(shouldShow);
+            }
+            if (!shouldShow) return;
+
+            // 1F 온보딩 가이드와 좌상단 겹침 방지
+            bool onboardingVisible = IsOnboardingActive && runtimeOnboardingGroup != null && runtimeOnboardingGroup.alpha > 0.05f;
+            if (minimalTopLeftRect != null && onboardingVisible != wasMinimalHudOnboardingShifted)
+            {
+                wasMinimalHudOnboardingShifted = onboardingVisible;
+                minimalTopLeftRect.anchoredPosition = onboardingVisible
+                    ? new Vector2(36.0f, -138.0f)
+                    : new Vector2(36.0f, -26.0f);
+            }
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            RunProgressState p = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
+            FacilityFloor displayFloor = ResolveDisplayFloor(p);
+            PlayerMutationStage stage = player != null ? player.MutationStage : PlayerMutationStage.Stage0_Normal;
+            bool isEn = ScotomaLocalization.CurrentLanguage == ScotomaLanguage.English;
+
+            int itemMask =
+                (p.HasBasementDoorKey ? 1 : 0) |
+                (p.HasLobby1FKeycard ? 2 : 0) |
+                (p.HasFloor2To3FKeycard ? 4 : 0) |
+                (p.HasFloor3To4FKeycard ? 8 : 0) |
+                (p.HasMainEntrancePass ? 16 : 0) |
+                (p.IsFloor3ColdStorageUnlocked ? 32 : 0) |
+                (p.HasNecrosisSyringe ? 64 : 0) |
+                (p.IsMonsterDefeated ? 128 : 0) |
+                (p.HasRooftopEscapeKey ? 256 : 0);
+
+            int stateHash = ((int)displayFloor << 20) ^ ((int)p.PowerState << 16) ^ ((int)stage << 12) ^ (itemMask << 2) ^ (isEn ? 1 : 0);
+            if (stateHash != lastMinimalHudStateHash)
+            {
+                lastMinimalHudStateHash = stateHash;
+                RefreshMinimalHudHeaderAndObjective(displayFloor, p, stage, isEn);
+                RefreshMinimalHudItems(p, isEn);
+            }
+
+            bool flashlightOn = PlayerFlashlightController.IsAnyFlashlightOn;
+            bool crouching = player != null && player.IsCrouching;
+            int ctrlHash = (flashlightOn ? 4 : 0) | (crouching ? 2 : 0) | (isEn ? 1 : 0);
+            if (ctrlHash != lastMinimalControlsHash)
+            {
+                lastMinimalControlsHash = ctrlHash;
+                RefreshMinimalHudControls(flashlightOn, crouching, isEn);
+            }
+
+            UpdateMinimalHudExertionBar(stage, isEn);
+        }
+
+        private FacilityFloor ResolveDisplayFloor(in RunProgressState p)
+        {
+            string sceneName = gameObject.scene.name;
+            if (sceneName == "Entrance_Lobby")
+            {
+                if (player != null && player.transform.position.y < -1.2f)
+                {
+                    return FacilityFloor.BasementB1;
+                }
+                return FacilityFloor.Lobby1F;
+            }
+            if (sceneName == "Floor2_ResearchLab") return FacilityFloor.ResearchLab2F;
+            if (sceneName == "Floor3_ExperimentLab") return FacilityFloor.ExperimentLab3F;
+            if (sceneName == "Floor4_PatientWard") return FacilityFloor.PatientWard4F;
+            if (sceneName == "Rooftop_Helipad") return FacilityFloor.RooftopHelipad;
+            return p.CurrentFloor;
+        }
+
+        private void RefreshMinimalHudHeaderAndObjective(FacilityFloor floor, in RunProgressState p, PlayerMutationStage stage, bool isEn)
+        {
+            if (minimalHeaderText == null || minimalObjectiveText == null) return;
+
+            minimalHudBuilder.Length = 0;
+            switch (floor)
+            {
+                case FacilityFloor.BasementB1: minimalHudBuilder.Append(isEn ? "B1 GENERATOR" : "B1 발전기실"); break;
+                case FacilityFloor.Lobby1F: minimalHudBuilder.Append(isEn ? "1F LOBBY" : "1F 메인 로비"); break;
+                case FacilityFloor.ResearchLab2F: minimalHudBuilder.Append(isEn ? "2F RESEARCH LAB" : "2F 연구원 업무실"); break;
+                case FacilityFloor.ExperimentLab3F: minimalHudBuilder.Append(isEn ? "3F EXPERIMENT LAB" : "3F 임상 실험실"); break;
+                case FacilityFloor.PatientWard4F: minimalHudBuilder.Append(isEn ? "4F PATIENT WARD" : "4F 피실험자 병동"); break;
+                case FacilityFloor.RooftopHelipad: minimalHudBuilder.Append(isEn ? "RF HELIPAD" : "RF 옥상 헬기장"); break;
+            }
+
+            if (p.PowerState == FacilityPowerState.InitialBlackout)
+            {
+                minimalHudBuilder.Append(isEn ? "  ·  BLACKOUT" : "  ·  1차 정전");
+            }
+            else if (p.PowerState == FacilityPowerState.SecondBlackout_Emergency)
+            {
+                minimalHudBuilder.Append(isEn ? "  ·  CODE BLACK" : "  ·  2차 비상 정전");
+            }
+
+            if (stage == PlayerMutationStage.Stage1_NoJump)
+            {
+                minimalHudBuilder.Append(isEn ? "  ·  NO JUMP" : "  ·  변이 I (점프 불가)");
+            }
+            else if (stage == PlayerMutationStage.Stage2_ShortSprintFatigue)
+            {
+                minimalHudBuilder.Append(isEn ? "  ·  STAGE II" : "  ·  변이 II (호흡 한계)");
+            }
+
+            minimalHeaderText.text = minimalHudBuilder.ToString();
+
+            if (minimalTopLeftRule != null)
+            {
+                minimalTopLeftRule.color = p.PowerState == FacilityPowerState.SecondBlackout_Emergency || stage == PlayerMutationStage.Stage2_ShortSprintFatigue
+                    ? ScotomaUiTheme.DriedCrimson
+                    : (p.PowerState == FacilityPowerState.InitialBlackout || stage == PlayerMutationStage.Stage1_NoJump)
+                        ? ScotomaUiTheme.ClinicalOchre
+                        : ScotomaUiTheme.PaleTungsten;
+            }
+
+            minimalObjectiveText.text = ResolveShortObjectiveHint(floor, p, isEn);
+        }
+
+        private static string ResolveShortObjectiveHint(FacilityFloor floor, in RunProgressState p, bool isEn)
+        {
+            if (p.PowerState == FacilityPowerState.InitialBlackout)
+            {
+                return !p.HasBasementDoorKey
+                    ? (isEn ? "Search 1F shop for basement key" : "1층 상점에서 지하 전기실 열쇠 탐색")
+                    : (isEn ? "Restore emergency power in B1" : "지하 전기실 비상 발전기 가동");
+            }
+
+            if (p.PowerState == FacilityPowerState.SecondBlackout_Emergency)
+            {
+                if (p.HasRooftopEscapeKey)
+                {
+                    return isEn ? "Take emergency stairs to Rooftop Helipad" : "비상계단으로 옥상 헬기장 탈출";
+                }
+                if (p.IsMonsterDefeated)
+                {
+                    return isEn ? "Recover Rooftop Key dropped on 4F" : "4층에 떨어진 옥상 열쇠 회수";
+                }
+                if (p.HasNecrosisSyringe)
+                {
+                    return isEn ? "Inject 4F specimen from its front blind spot" : "4층 변이체 정면 사각지대에서 NC-7 주사";
+                }
+                if (!p.IsFloor3ColdStorageUnlocked)
+                {
+                    return isEn ? "Unlock 3F cold storage at Observation Control" : "3층 관찰·통제실 단말로 약물 보관함 해제";
+                }
+                return isEn ? "Retrieve NC-7 syringe in 3F Drug Prep" : "3층 약물 준비실에서 NC-7 주사기 확보";
+            }
+
+            if (p.HasMainEntrancePass)
+            {
+                return floor == FacilityFloor.Lobby1F
+                    ? (isEn ? "Use Master Pass at 1F Main Entrance" : "1층 정문 단말기에 마스터 패스 인증")
+                    : (isEn ? "Return to 1F Main Entrance via elevator" : "승강기로 1층 정문으로 복귀");
+            }
+
+            switch (floor)
+            {
+                case FacilityFloor.BasementB1:
+                case FacilityFloor.Lobby1F:
+                    return !p.HasLobby1FKeycard
+                        ? (isEn ? "Retrieve 1F keycard at reception" : "1층 안내 데스크에서 보안 카드 확보")
+                        : (isEn ? "Board elevator to 2F Research Lab" : "승강기로 2층 연구실 이동");
+                case FacilityFloor.ResearchLab2F:
+                    return !p.HasFloor2To3FKeycard
+                        ? (isEn ? "Search 2F for 3F security keycard" : "2층 연구실에서 3층 보안 카드 탐색")
+                        : (isEn ? "Board elevator to 3F Experiment Lab" : "승강기로 3층 임상 실험실 이동");
+                case FacilityFloor.ExperimentLab3F:
+                    return !p.HasFloor3To4FKeycard
+                        ? (isEn ? "Evade specimen and find 4F keycard" : "변이체 시야를 피해 4층 보안 카드 탐색")
+                        : (isEn ? "Board elevator to 4F Patient Ward" : "승강기로 4층 피실험자 병동 이동");
+                case FacilityFloor.PatientWard4F:
+                    return isEn ? "Search 4F ward for Main Entrance Pass" : "4층 병동에서 1층 정문 마스터 패스 탐색";
+                default:
+                    return isEn ? "Reach the rescue helicopter" : "옥상 구조 헬기로 이동";
+            }
+        }
+
+        private void RefreshMinimalHudItems(in RunProgressState p, bool isEn)
+        {
+            if (minimalItemsText == null) return;
+
+            minimalHudBuilder.Length = 0;
+            bool any = false;
+            void AppendChip(string label)
+            {
+                if (any) minimalHudBuilder.Append("  ·  ");
+                minimalHudBuilder.Append(label);
+                any = true;
+            }
+
+            if (p.HasRooftopEscapeKey) AppendChip(isEn ? "[ROOFTOP KEY]" : "[옥상 열쇠]");
+            if (p.HasNecrosisSyringe && !p.IsMonsterDefeated) AppendChip(isEn ? "[NC-7 SYRINGE]" : "[NC-7 주사기]");
+            if (p.HasMainEntrancePass) AppendChip(isEn ? "[MASTER PASS]" : "[정문 패스]");
+            if (p.HasFloor3To4FKeycard && !p.HasMainEntrancePass) AppendChip(isEn ? "[4F CARD]" : "[4F 카드]");
+            if (p.HasFloor2To3FKeycard && !p.HasFloor3To4FKeycard) AppendChip(isEn ? "[3F CARD]" : "[3F 카드]");
+            if (p.HasLobby1FKeycard && !p.HasFloor2To3FKeycard) AppendChip(isEn ? "[1F CARD]" : "[1F 카드]");
+            if (p.HasBasementDoorKey && !p.IsBasementDoorUnlocked) AppendChip(isEn ? "[B1 KEY]" : "[지하 열쇠]");
+
+            minimalItemsText.text = any ? minimalHudBuilder.ToString() : string.Empty;
+        }
+
+        private void RefreshMinimalHudControls(bool flashlightOn, bool crouching, bool isEn)
+        {
+            if (minimalControlsText == null) return;
+            string flashKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Flashlight);
+            string crouchKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Crouch);
+            string invKey = ScotomaInput.GetBindingDisplayName(ScotomaRebindableAction.Inventory);
+
+            minimalHudBuilder.Length = 0;
+            minimalHudBuilder.Append('[').Append(flashKey).Append("] ");
+            minimalHudBuilder.Append(isEn ? (flashlightOn ? "Light ON" : "Light OFF") : (flashlightOn ? "손전등 ON" : "손전등 OFF"));
+            minimalHudBuilder.Append("  ·  [").Append(crouchKey).Append("] ");
+            minimalHudBuilder.Append(isEn ? (crouching ? "Crouched" : "Crouch") : (crouching ? "은신 중" : "웅크리기"));
+            minimalHudBuilder.Append("  ·  [").Append(invKey).Append("] ");
+            minimalHudBuilder.Append(isEn ? "Bag" : "가방");
+            minimalControlsText.text = minimalHudBuilder.ToString();
+        }
+
+        private void UpdateMinimalHudExertionBar(PlayerMutationStage stage, bool isEn)
+        {
+            if (minimalExertionContainer == null || minimalExertionGroup == null || player == null) return;
+
+            if (stage != PlayerMutationStage.Stage0_Normal && player.LegStiffnessRemaining > 0.05f)
+            {
+                minimalJumpBlockedBannerTimer = 1.15f;
+            }
+            else if (minimalJumpBlockedBannerTimer > 0.0f)
+            {
+                minimalJumpBlockedBannerTimer = Mathf.Max(0.0f, minimalJumpBlockedBannerTimer - Time.unscaledDeltaTime);
+            }
+
+            bool showDizzy = player.IsDizzyExhausted;
+            bool showInjured = player.IsInjured;
+            bool showFatigue = stage == PlayerMutationStage.Stage2_ShortSprintFatigue && player.SprintFatigueNormalized > 0.02f;
+            bool showJumpBlocked = minimalJumpBlockedBannerTimer > 0.01f;
+
+            bool shouldDisplay = showDizzy || showInjured || showFatigue || showJumpBlocked;
+            float targetAlpha = shouldDisplay ? 0.92f : 0.0f;
+            minimalExertionGroup.alpha = Mathf.MoveTowards(minimalExertionGroup.alpha, targetAlpha, Time.unscaledDeltaTime * 5.0f);
+
+            if (!shouldDisplay && minimalExertionGroup.alpha <= 0.01f)
+            {
+                return;
+            }
+
+            float fillRatio = 0.0f;
+            Color barColor = ScotomaUiTheme.PaleTungsten;
+            string label;
+
+            if (showInjured)
+            {
+                fillRatio = Mathf.Clamp01(player.InjuryRemaining / 18.0f);
+                barColor = ScotomaUiTheme.DriedCrimson;
+                label = isEn ? "INJURED — RECOVERING" : "부상 — 회복 중";
+            }
+            else if (showDizzy)
+            {
+                fillRatio = 1.0f;
+                barColor = ScotomaUiTheme.DriedCrimson;
+                label = isEn ? "HYPOXIA — DIZZY" : "호흡곤란 · 현기증";
+            }
+            else if (showFatigue)
+            {
+                fillRatio = Mathf.Clamp01(player.SprintFatigueNormalized);
+                barColor = fillRatio > 0.72f ? ScotomaUiTheme.DriedCrimson : ScotomaUiTheme.ClinicalOchre;
+                label = isEn ? "BREATH LIMIT" : "호흡 한계";
+            }
+            else
+            {
+                fillRatio = Mathf.Clamp01(minimalJumpBlockedBannerTimer / 1.15f);
+                barColor = ScotomaUiTheme.ClinicalOchre;
+                label = isEn ? "LEG STIFFNESS — NO JUMP" : "하지 경직 — 점프 불가";
+            }
+
+            if (minimalExertionLabel != null && !string.Equals(minimalExertionLabel.text, label, System.StringComparison.Ordinal))
+            {
+                minimalExertionLabel.text = label;
+                minimalExertionLabel.color = barColor;
+            }
+            if (minimalExertionFillRect != null)
+            {
+                Vector2 maxA = minimalExertionFillRect.anchorMax;
+                maxA.x = fillRatio;
+                minimalExertionFillRect.anchorMax = maxA;
+            }
+            if (minimalExertionFillImage != null && minimalExertionFillImage.color != barColor)
+            {
+                minimalExertionFillImage.color = barColor;
+            }
+        }
+
+        #endregion
 
         public void OnClickStart()
         {
