@@ -5,6 +5,7 @@ using Scotoma.Core;
 using Scotoma.Interaction;
 using Scotoma.Player;
 using Scotoma.UI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -46,10 +47,13 @@ namespace Scotoma.Tests.PlayMode
                 var player = Object.FindAnyObjectByType<PlayerController>();
                 Assert.IsTrue(puzzle.IsResearchKeypadOpen);
                 Assert.IsFalse(player.CanMove);
-                Assert.IsTrue(GameObject.Find("PatternSeed").GetComponent<Text>().text.Contains(Floor2PatternPassword.Seed));
-                var arrows = GameObject.Find("PatternArrows").GetComponent<Text>();
+                Assert.AreEqual(Floor2PatternPassword.Seed, GameObject.Find("PatternSeed").GetComponent<TMP_Text>().text);
+                var arrows = GameObject.Find("PatternArrows").GetComponent<TMP_Text>();
                 Assert.AreEqual(Floor2PatternPassword.ArrowSequence, arrows.text);
-                foreach (char arrow in "↑↓←→") Assert.IsTrue(arrows.font.HasCharacter(arrow));
+                arrows.ForceMeshUpdate();
+                Assert.AreEqual(arrows.text.Length, arrows.textInfo.characterCount);
+                for (int i = 0; i < arrows.textInfo.characterCount; i++)
+                    Assert.AreEqual(arrows.text[i], arrows.textInfo.characterInfo[i].character, "The hint must render every arrow.");
                 Assert.IsNotNull(GameObject.Find("PatternReference_9"));
                 Assert.IsNotNull(GameObject.Find("PatternReference_11"));
 
