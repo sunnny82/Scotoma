@@ -2,7 +2,7 @@ namespace Scotoma.UI
 {
     /// <summary>
     /// 인게임 크레딧 및 법적 라이선스 고지 화면(G6-02)에 표시되는 단일 출처 텍스트 카탈로그.
-    /// 저장소 루트 THIRD_PARTY_NOTICES.txt와 동일하게 CC BY 4.0 10종, CC0 1.0, 상용 스토어 EULA 및
+    /// 저장소 루트 THIRD_PARTY_NOTICES.txt와 동일하게 CC BY 4.0, CC0 1.0, 상용 스토어 EULA 및
     /// SIL Open Font License 1.1 전문을 수록합니다.
     /// </summary>
     public static class ScotomaCreditsCatalog
@@ -46,6 +46,9 @@ namespace Scotoma.UI
                 "10. \"Ladder, Railing and Flood Light Set Up\" by Dumokan Art (DudleyLong)\n" +
                 "    https://skfb.ly/6UuUU  (https://sketchfab.com/DudleyLong)\n" +
                 "    변경: 미터 단위 보정, 사다리·케이지 분리, URP 재질(1K)\n\n" +
+                "11. \"Seguro Digital de Acceso - Security Entry Lock\" by franciscomedina77\n" +
+                "    https://skfb.ly/oxQsw\n" +
+                "    변경: FBX 변환, 높이 34cm로 보정, URP 재질 및 황색 표시등 적용\n\n" +
                 "============================================================\n" +
                 "2. CC0 1.0 PUBLIC DOMAIN & STORE EULA 에셋\n" +
                 "============================================================\n\n" +
