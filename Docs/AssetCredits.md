@@ -1,5 +1,11 @@
 # 외부 에셋 크레딧
 
+## 2층 연구실 벽면 키패드 (2026-12-02)
+
+- "Seguro Digital de Acceso - Security Entry Lock" by franciscomedina77. [모델 출처](https://skfb.ly/oxQsw)
+- Creative Commons Attribution 4.0. [라이선스](https://creativecommons.org/licenses/by/4.0/)
+- GLB를 Unity용 FBX로 변환하고 높이를 34cm로 맞췄다. URP 재질과 황색 표시등을 적용해 연구실 차단문 옆에 배치했다. 모델 폴더의 `CREDITS.txt`에도 출처를 기록했다.
+
 ## 3층 임상 연구실 시범 소품 (2026-11-22)
 
 - "Microscope" by lionclaw0612 — https://sketchfab.com/3d-models/microscope-dd9e73d51edb43198bd40d0bbd2dd54e
