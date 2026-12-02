@@ -33,6 +33,7 @@ namespace Scotoma.Core
         public bool ClosedCaptionsEnabled;
         public bool ShowContextPrompts;
         public bool OnboardingHintsEnabled;
+        public bool ShowMinimalHud;
 
         public int TargetDisplayIndex;
         public int ResolutionWidth;
@@ -88,6 +89,7 @@ namespace Scotoma.Core
         private const string PrefClosedCaptions = "Scotoma_ClosedCaptions";
         private const string PrefShowContextPrompts = "Scotoma_ShowContextPrompts";
         private const string PrefOnboardingHints = "Scotoma_OnboardingHints";
+        private const string PrefShowMinimalHud = "Scotoma_ShowMinimalHud";
         private const string PrefLanguage = "Scotoma_Language";
         private const string PrefCrashDiagnostics = "Scotoma_CrashDiagnosticsOptIn";
         private const string PrefShowSpeedrunTimer = "Scotoma_ShowSpeedrunTimer";
@@ -128,6 +130,7 @@ namespace Scotoma.Core
         private static bool closedCaptionsEnabled = false;
         private static bool showContextPrompts = true;
         private static bool onboardingHintsEnabled = true;
+        private static bool showMinimalHud = true;
         private static ScotomaLanguage language = ScotomaLanguage.Korean;
         private static bool crashDiagnosticsEnabled = false;
         private static bool showSpeedrunTimer = false;
@@ -202,6 +205,7 @@ namespace Scotoma.Core
             closedCaptionsEnabled = PlayerPrefs.GetInt(PrefClosedCaptions, 0) != 0;
             showContextPrompts = PlayerPrefs.GetInt(PrefShowContextPrompts, 1) != 0;
             onboardingHintsEnabled = PlayerPrefs.GetInt(PrefOnboardingHints, 1) != 0;
+            showMinimalHud = PlayerPrefs.GetInt(PrefShowMinimalHud, 1) != 0;
             int defaultLang = (int)ScotomaLocalization.DetectSystemDefaultLanguage();
             int rawLang = PlayerPrefs.GetInt(PrefLanguage, defaultLang);
             language = ScotomaLocalization.NormalizeLanguage(rawLang);
@@ -682,6 +686,19 @@ namespace Scotoma.Core
             }
         }
 
+        public static bool ShowMinimalHud
+        {
+            get { EnsureLoaded(); return showMinimalHud; }
+            set
+            {
+                EnsureLoaded();
+                if (showMinimalHud == value) return;
+                showMinimalHud = value;
+                PlayerPrefs.SetInt(PrefShowMinimalHud, showMinimalHud ? 1 : 0);
+                OnSettingsChanged?.Invoke();
+            }
+        }
+
         public static ScotomaLanguage Language
         {
             get { EnsureLoaded(); return language; }
@@ -828,6 +845,7 @@ namespace Scotoma.Core
                 ClosedCaptionsEnabled = closedCaptionsEnabled,
                 ShowContextPrompts = showContextPrompts,
                 OnboardingHintsEnabled = onboardingHintsEnabled,
+                ShowMinimalHud = showMinimalHud,
                 TargetDisplayIndex = targetDisplayIndex,
                 ResolutionWidth = resolutionWidth,
                 ResolutionHeight = resolutionHeight,
@@ -869,6 +887,7 @@ namespace Scotoma.Core
             closedCaptionsEnabled = snapshot.ClosedCaptionsEnabled;
             showContextPrompts = snapshot.ShowContextPrompts;
             onboardingHintsEnabled = snapshot.OnboardingHintsEnabled;
+            showMinimalHud = snapshot.ShowMinimalHud;
 
             int displayCount = GetAvailableDisplayCount();
             targetDisplayIndex = Mathf.Clamp(snapshot.TargetDisplayIndex, 0, Mathf.Max(0, displayCount - 1));
@@ -993,6 +1012,7 @@ namespace Scotoma.Core
             closedCaptionsEnabled = false;
             showContextPrompts = true;
             onboardingHintsEnabled = true;
+            showMinimalHud = true;
             WriteAccessibilityPrefs();
         }
 
@@ -1040,6 +1060,7 @@ namespace Scotoma.Core
             PlayerPrefs.SetInt(PrefClosedCaptions, closedCaptionsEnabled ? 1 : 0);
             PlayerPrefs.SetInt(PrefShowContextPrompts, showContextPrompts ? 1 : 0);
             PlayerPrefs.SetInt(PrefOnboardingHints, onboardingHintsEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(PrefShowMinimalHud, showMinimalHud ? 1 : 0);
         }
 
         private static void WriteDisplayGraphicsPrefs()

@@ -35,7 +35,6 @@ namespace Scotoma.Core
             string name = activeScene.name;
             if (name != "Entrance_Lobby" &&
                 name != "Floor2_ResearchLab" &&
-                name != "Map_Blockout_A" &&
                 name != "Floor3_ExperimentLab" &&
                 name != "Floor4_PatientWard")
             {
@@ -103,10 +102,7 @@ namespace Scotoma.Core
                     BindLobby1FClues();
                     break;
                 case "Floor2_ResearchLab":
-                    BindResearchLab2FClues(false);
-                    break;
-                case "Map_Blockout_A":
-                    BindResearchLab2FClues(true);
+                    BindResearchLab2FClues();
                     break;
                 case "Floor3_ExperimentLab":
                     BindExperimentLab3FClues();
@@ -174,12 +170,12 @@ namespace Scotoma.Core
                 true);
         }
 
-        private void BindResearchLab2FClues(bool useBlockoutFallbackCoords)
+        private void BindResearchLab2FClues()
         {
             // 2F 유일 단서: 신경유전학 연구원의 1인칭 관찰 일지
             BindDocumentToFirstProp(
                 new[] { "Clue_2F_Vision_Report", "Hall_Duty_Log", "Research_Desk_Log", "Office_Binder" },
-                useBlockoutFallbackCoords,
+                false,
                 new Vector3(-4.85f, 1.06f, 13.31f),
                 new ClueDocumentData
                 {
@@ -213,8 +209,8 @@ namespace Scotoma.Core
             };
 
             BindFragmentToProp(
-                "Dosing_Subject_Record",
-                new Vector3(7.35f, 0.82f, 27.10f),
+                "Sample_Checkin_Record",
+                new Vector3(-5.40f, 0.92f, 10.75f),
                 new ClueFragmentData
                 {
                     FragmentId = "3F_Mutation_SideEffects#1",
@@ -226,8 +222,8 @@ namespace Scotoma.Core
                 });
 
             BindFragmentToProp(
-                "Control_Log_Binder",
-                new Vector3(9.65f, 0.82f, 15.95f),
+                "Cleaning_Checklist",
+                new Vector3(12.70f, 0.82f, 0.95f),
                 new ClueFragmentData
                 {
                     FragmentId = "3F_Mutation_SideEffects#2",
@@ -238,7 +234,7 @@ namespace Scotoma.Core
                     ParentDocument = sideEffectsDoc
                 });
 
-            // 2. 2차 정전 전용 핵심 단서 (2조각 복원): 약물 준비실 연구원의 마지막 메모
+            // 2. 2차 정전 전용 핵심 단서 (2조각 복원): 동측 관찰·통제실 및 서측 시료 보관실로 분산 배치
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             bool isSecondBlackout = ftm != null && ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
             if (isSecondBlackout)
@@ -248,9 +244,9 @@ namespace Scotoma.Core
                     DocumentId = "3F_Prep_NC7_Syringe",
                     ClassificationStamp = "LAB NOTE // NC-7 REAGENT",
                     Title = "약물 준비실 연구원의 마지막 메모",
-                    MetadataLine = "배치 코드: NC7-B04  |  3층 약물 준비실",
+                    MetadataLine = "배치 코드: NC7-B04  |  3층 임상 구역",
                     BodyText =
-                        "만약의 사태를 대비해 비상 봉쇄가 걸리면 준비실 저온 보관함 잠금이 풀리도록 손을 써 뒀다. 그 안에 변이 세포를 즉각 괴사시키는 고농도 시약(NC-7)을 주사기에 채워 두었다.\n\n" +
+                        "만약의 사태를 대비해 비상 봉쇄 시 동측 관찰·통제실 단말에서 북서쪽 약물 준비실 저온 보관함 잠금을 비상 해제할 수 있도록 손을 써 뒀다. 그 안에 변이 세포를 즉각 괴사시키는 고농도 시약(NC-7)을 주사기에 채워 두었다.\n\n" +
                         "이미 통제를 벗어난 개체를 멈출 수 있는 건 이것뿐이다. 하지만 옆으로 다가가면 절대 가까이 갈 수 없다.\n\n" +
                         "손이 떨려 내가 직접 쓰진 못했지만, 누군가 이걸 손에 넣는다면 녀석의 시야를 피해 정면 사각으로 바짝 파고든 순간 단번에 찔러 넣어야 한다.",
                     DiagramCaption = "[최종 메모 스케치] 측면 시야 회피 후 정면 사각에서 즉각 주입",
@@ -258,22 +254,22 @@ namespace Scotoma.Core
                 };
 
                 BindFragmentToProp(
-                    "Preparation_Log",
-                    new Vector3(-7.35f, 0.85f, 26.87f),
+                    "Observation_Record_Stack",
+                    new Vector3(6.00f, 0.82f, 15.75f),
                     new ClueFragmentData
                     {
                         FragmentId = "3F_Prep_NC7_Syringe#1",
                         ParentDocumentId = nc7Doc.DocumentId,
                         FragmentIndex = 1,
                         TotalFragments = 2,
-                        FragmentExcerpt = "비상 봉쇄가 걸리면 준비실 저온 보관함 잠금이 풀리도록 해 두었다. 안에 변이 세포를 괴사시키는 NC-7 시약을 주사기에 채워 두었다.",
+                        FragmentExcerpt = "비상 봉쇄가 걸리면 동측 관찰·통제실 단말에서 북서쪽 약물 준비실 저온 보관함 잠금을 해제할 수 있게 해 두었다. 안에 변이 세포를 괴사시키는 NC-7 시약을 채워 두었다.",
                         ParentDocument = nc7Doc
                     });
 
                 BindFragmentToSurfaceProp(
-                    new[] { "Preparation_Bench_A" },
-                    new Vector3(0.15f, 0.008f, -0.08f),
-                    new Vector3(-10.45f, 0.84f, 26.77f),
+                    new[] { "Specimen_Transit_Crate_B", "Island_Experiment_Record" },
+                    new Vector3(0.0f, 0.012f, 0.0f),
+                    new Vector3(-4.90f, 0.85f, 15.55f),
                     new ClueFragmentData
                     {
                         FragmentId = "3F_Prep_NC7_Syringe#2",
@@ -289,24 +285,30 @@ namespace Scotoma.Core
 
         private void BindPatientWard4FClues()
         {
-            // 1. 4층 초입 버려진 메모: 도주 연구원의 1인칭 쪽지
-            BindDocumentToProp(
-                "Abandoned_Patient_Memo",
-                new Vector3(1.82f, 0.83f, 17.95f),
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            int passSlot = ftm != null ? ftm.ResolveFloor4PassSpawnIndex(3) : 0;
+            string passLocationPhrase = FloorScenarioController.GetFloor4PassLocationHint(passSlot);
+
+            // 1. 4층 남서 공용 거실 버려진 메모: 도주 연구원의 1인칭 쪽지 (런당 마스터 패스 실제 스폰 구역과 동적 연동)
+            BindDocumentToSurfaceProp(
+                new[] { "Coffee_Table", "Bedside_Observation_Sheet" },
+                new Vector3(0.0f, 0.012f, 0.0f),
+                new Vector3(-10.30f, 0.56f, 9.40f),
                 new ClueDocumentData
                 {
                     DocumentId = "4F_MainPass_Location_Memo",
-                    ClassificationStamp = "TORN NOTE // 4F CORRIDOR",
+                    ClassificationStamp = "TORN NOTE // 4F DAY ROOM",
                     Title = "찢어진 긴급 쪽지",
-                    MetadataLine = "발견 위치: 4층 중앙 복도",
+                    MetadataLine = "발견 위치: 4층 남서 공용 거실",
                     BodyText =
-                        "격리실 앞쪽에서 발소리가 들려서 중앙 복도로는 도저히 지나갈 수 없었다.\n" +
-                        "병실 안쪽 통로로 겨우 돌아 북쪽 기록실까지 숨어들었지만, 숨이 턱까지 차올라 더는 뛸 힘이 없다.\n\n" +
-                        "아까 보안 팀장이 떨어뜨린 정문 마스터 패스를 기록실 책상 위에 올려 두고 간다. 내가 못 나가더라도 누군가 이걸 찾으면 제발 밖으로 나가 줬으면 좋겠다.",
+                        "중앙 복도와 병동 바깥쪽까지 발소리가 울려 퍼져서 한곳에 숨어 있을 수가 없었다.\n" +
+                        "병실 안쪽 통로로 겨우 돌아 피했지만, 숨이 턱까지 차올라 더는 뛸 힘이 없다.\n\n" +
+                        $"아까 보안 팀장이 떨어뜨린 정문 마스터 패스를 {passLocationPhrase}에 두고 간다. 내가 못 나가더라도 누군가 이걸 찾으면 제발 밖으로 나가 줬으면 좋겠다.",
                     DiagramType = ClueDiagramType.None
-                });
+                },
+                true);
 
-            // 2. 핵심 서사 단서 (2조각 복원): 4층 병동 당직자의 1인칭 기록
+            // 2. 핵심 서사 단서 (2조각 복원): 동측 관찰실 + 동북 린넨실로 분산 배치
             ClueDocumentData isolationDoc = new ClueDocumentData
             {
                 DocumentId = "4F_Isolation_RooftopKey_Chart",
@@ -314,35 +316,35 @@ namespace Scotoma.Core
                 Title = "격리실 소동 당직 기록",
                 MetadataLine = "작성: 4층 야간 당직자  |  4층 병동",
                 BodyText =
-                    "옥상 문을 열 열쇠를 들고 격리실 쪽을 확인하러 갔던 보안 주임이 끝내 돌아오지 못했다. 문틈으로 보니 안에서 그것이 어슬렁거리고 있었고, 바닥 어딘가에 열쇠가 굴러떨어진 것 같았다.\n\n" +
+                    "옥상 문을 열 열쇠를 들고 격리실 쪽을 확인하러 갔던 보안 주임이 끝내 돌아오지 못했다. 관찰창 너머로 보니 그것이 격리실 밖 복도까지 배회하기 시작했고, 열쇠는 녀석 주변 어딘가에 남은 것 같았다.\n\n" +
                     "정문이 막히면 남은 길은 옥상뿐인데, 저걸 치우지 못하면 열쇠에 손도 댈 수 없다.\n\n" +
-                    "아까 비상 봉쇄가 걸리면 아래층 약물 준비실 보관함이 열린다는 얘기를 들었다. 거기 남겨 둔 괴사 시약이라면 혹시 저걸 멈출 수 있지 않을까...",
+                    "아까 비상 봉쇄가 걸리면 아래층 3층 관찰·통제실 단말로 약물 준비실 보관함을 열 수 있다는 얘기를 들었다. 거기 남겨 둔 괴사 시약이라면 혹시 저걸 멈출 수 있지 않을까...",
                 DiagramType = ClueDiagramType.None
             };
 
             BindFragmentToProp(
-                "Open_Records",
-                new Vector3(-5.55f, 0.83f, 38.14f),
+                "Monitoring_Log_Sheets",
+                new Vector3(8.20f, 0.82f, 18.58f),
                 new ClueFragmentData
                 {
                     FragmentId = "4F_Isolation_RooftopKey_Chart#1",
                     ParentDocumentId = isolationDoc.DocumentId,
                     FragmentIndex = 1,
                     TotalFragments = 2,
-                    FragmentExcerpt = "옥상 열쇠를 들고 격리실 쪽을 확인하러 갔던 보안 주임이 끝내 돌아오지 못했다. 안에서 그것이 어슬렁거리고 있었고, 열쇠도 그 안쪽에 남은 것 같다.",
+                    FragmentExcerpt = "옥상 열쇠를 들고 격리실 쪽을 확인하러 갔던 보안 주임이 끝내 돌아오지 못했다. 관찰창 너머로 보니 그것이 복도까지 돌아다니고 있었고, 열쇠도 그쪽에 남은 것 같다.",
                     ParentDocument = isolationDoc
                 });
 
             BindFragmentToProp(
-                "Shift_Handover_Notes",
-                new Vector3(4.48f, 0.84f, 35.38f),
+                "Linen_Inventory_Log",
+                new Vector3(15.72f, 0.84f, 32.21f),
                 new ClueFragmentData
                 {
                     FragmentId = "4F_Isolation_RooftopKey_Chart#2",
                     ParentDocumentId = isolationDoc.DocumentId,
                     FragmentIndex = 2,
                     TotalFragments = 2,
-                    FragmentExcerpt = "비상 봉쇄가 걸리면 아래층 약물 준비실 보관함이 열린다고 했다. 거기 남겨 둔 괴사 시약이라면 혹시 저걸 멈출 수 있지 않을까...",
+                    FragmentExcerpt = "비상 봉쇄가 걸리면 3층 관찰·통제실 단말로 약물 준비실 저온 보관함을 열 수 있다고 했다. 거기 남겨 둔 괴사 시약이라면 혹시 저걸 멈출 수 있지 않을까...",
                     ParentDocument = isolationDoc
                 });
         }
@@ -354,7 +356,7 @@ namespace Scotoma.Core
             {
                 return;
             }
-            GameObject existingProp = !string.IsNullOrEmpty(propName) ? FloorSceneMarkerRegistry.ResolveObject(propName) : null;
+            GameObject existingProp = ResolveFirstActiveObject(new[] { propName });
             if (existingProp != null && TryComputeActiveVisualBounds(existingProp, out Bounds visualBounds))
             {
                 SpawnFragmentNodeAt(visualBounds.center, fragment, spawnPaperVisual, ComputeColliderSizeFromBounds(visualBounds));

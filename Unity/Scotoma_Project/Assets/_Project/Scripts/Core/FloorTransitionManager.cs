@@ -36,9 +36,11 @@ namespace Scotoma.Core
     {
         public FacilityFloor CurrentFloor;
         public FacilityPowerState PowerState;
+        public int HighestMutationStage;    // 단조 증가 변이 단계 (0=정상, 1=점프불가, 2=점프불가+단거리 달리기 피로)
 
         // 인벤토리 플래그
         public int BasementKeySpawnSlot;  // 0이면 미선택, 1부터 상점 내 위치 번호
+        public int Floor4PassSpawnSlot;   // 0이면 미선택, 1~3번 4F 정문 마스터 패스 후보 위치
         public bool HasBasementDoorKey;     // 1F 상점 구역 획득 -> 지하 전기실 입구 물리 열쇠
         public bool HasLobby1FKeycard;      // 1F 로비 키카드 (직원 게이트 통과 + 2F 엘리베이터 겸용)
         public bool HasFloor2To3FKeycard;   // 2F 연구실 획득 -> 3F행 키카드
@@ -54,6 +56,7 @@ namespace Scotoma.Core
         public bool HasBasementStairCollapsed;
         public bool IsStaffGateUnlockedAfterPower;
         public bool IsEmergencyStairwellUnlocked;
+        public bool IsFloor3ColdStorageUnlocked; // 2차 정전 시 3F 관찰·통제실 단말로 약물 준비실 저온보관함 잠금 해제 여부
         public bool HasSeenFirstEncounter3F;
         public bool HasCheckedLockedRooftopDoor;
         public bool IsMonsterDefeated;
@@ -65,6 +68,9 @@ namespace Scotoma.Core
             {
                 CurrentFloor = FacilityFloor.Lobby1F,
                 PowerState = FacilityPowerState.InitialBlackout,
+                HighestMutationStage = 0,
+                BasementKeySpawnSlot = 0,
+                Floor4PassSpawnSlot = 0,
                 HasBasementDoorKey = false,
                 HasLobby1FKeycard = false,
                 HasFloor2To3FKeycard = false,
@@ -78,6 +84,7 @@ namespace Scotoma.Core
                 HasBasementStairCollapsed = false,
                 IsStaffGateUnlockedAfterPower = false,
                 IsEmergencyStairwellUnlocked = false,
+                IsFloor3ColdStorageUnlocked = false,
                 HasSeenFirstEncounter3F = false,
                 HasCheckedLockedRooftopDoor = false,
                 IsMonsterDefeated = false,
@@ -230,6 +237,7 @@ namespace Scotoma.Core
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            PromoteHighestMutationStage(progress.CurrentFloor);
             HUDController.EnsureRuntimeReticleForActiveScene();
             LobbyPowerAndPuzzleController.EnsureForActiveScene();
             FloorScenarioController.EnsureForActiveScene();
@@ -321,9 +329,11 @@ namespace Scotoma.Core
                 progress.HasMainEntrancePass = true;
                 progress.HasNecrosisSyringe = true;
                 progress.IsEmergencyStairwellUnlocked = true;
+                progress.IsFloor3ColdStorageUnlocked = true;
                 progress.IsMonsterDefeated = true;
                 progress.HasRooftopEscapeKey = true;
             }
+            PromoteHighestMutationStage(floor);
             OnProgressChanged?.Invoke(progress);
         }
 
@@ -381,6 +391,7 @@ namespace Scotoma.Core
             yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
 
             progress = saveData.Progress;
+            PromoteHighestMutationStage(progress.CurrentFloor);
             runElapsedSeconds = saveData.RunElapsedSeconds;
             lastArrivalViaStairwell = saveData.LastArrivalViaStairwell;
 
@@ -511,14 +522,64 @@ namespace Scotoma.Core
         }
 
         /// <summary>
+        /// 특정 층에 처음 도달했을 때 발현되는 최소 변이 단계(0=정상, 1=점프불가, 2=점프불가+단거리 달리기 피로)를 계산합니다.
+        /// </summary>
+        public static int ComputeMinMutationStageForFloor(FacilityFloor floor)
+        {
+            if (floor >= FacilityFloor.PatientWard4F) return (int)PlayerMutationStage.Stage2_ShortSprintFatigue;
+            if (floor == FacilityFloor.ExperimentLab3F) return (int)PlayerMutationStage.Stage1_NoJump;
+            return (int)PlayerMutationStage.Stage0_Normal;
+        }
+
+        /// <summary>
+        /// 한 번 발현된 유전자 변이는 하위 층(1F/2F/3F)으로 복귀해도 풀리지 않도록
+        /// 단조 증가 최고 변이 단계와 스토리 진행 플래그를 합산해 유효 변이 단계를 반환합니다.
+        /// </summary>
+        public PlayerMutationStage GetEffectiveMutationStage(FacilityFloor? floorOverride = null)
+        {
+            FacilityFloor targetFloor = floorOverride ?? progress.CurrentFloor;
+            int stage = Mathf.Clamp(progress.HighestMutationStage, 0, (int)PlayerMutationStage.Stage2_ShortSprintFatigue);
+            stage = Mathf.Max(stage, ComputeMinMutationStageForFloor(targetFloor));
+            stage = Mathf.Max(stage, ComputeMinMutationStageForFloor(progress.CurrentFloor));
+
+            if (progress.HasMainEntrancePass ||
+                progress.PowerState == FacilityPowerState.SecondBlackout_Emergency ||
+                progress.IsEmergencyStairwellUnlocked ||
+                progress.IsFloor3ColdStorageUnlocked ||
+                progress.HasNecrosisSyringe ||
+                progress.HasRooftopEscapeKey ||
+                progress.IsMonsterDefeated ||
+                progress.HasCheckedLockedRooftopDoor)
+            {
+                stage = Mathf.Max(stage, (int)PlayerMutationStage.Stage2_ShortSprintFatigue);
+            }
+            else if (progress.HasSeenFirstEncounter3F || progress.HasFloor3To4FKeycard)
+            {
+                stage = Mathf.Max(stage, (int)PlayerMutationStage.Stage1_NoJump);
+            }
+
+            return (PlayerMutationStage)stage;
+        }
+
+        public void PromoteHighestMutationStage(FacilityFloor floor)
+        {
+            int effective = (int)GetEffectiveMutationStage(floor);
+            if (effective > progress.HighestMutationStage)
+            {
+                progress.HighestMutationStage = effective;
+            }
+        }
+
+        /// <summary>
         /// 현재 활성 씬의 플레이어(변이 단계), 괴물(주사기 보유·처치 여부), 오디오, 로비 퍼즐 상태를 영구 데이터와 동기화합니다.
         /// </summary>
         public void ApplyPersistentStateToActiveScene()
         {
+            PromoteHighestMutationStage(progress.CurrentFloor);
             PlayerController player = FindAnyObjectByType<PlayerController>();
             if (player != null)
             {
-                player.SetMutationStageByFloor((int)progress.CurrentFloor, false);
+                player.SetMutationStage(GetEffectiveMutationStage(), false);
             }
 
             MonsterAI monster = FindAnyObjectByType<MonsterAI>();
@@ -560,6 +621,7 @@ namespace Scotoma.Core
                     progress.HasBasementDoorKey = true;
                     break;
             }
+            PromoteHighestMutationStage(progress.CurrentFloor);
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
@@ -572,6 +634,25 @@ namespace Scotoma.Core
                 progress.BasementKeySpawnSlot = UnityEngine.Random.Range(1, candidateCount + 1);
             }
             return progress.BasementKeySpawnSlot - 1;
+        }
+
+        public int ResolveFloor4PassSpawnIndex(int candidateCount)
+        {
+            if (candidateCount <= 0) return -1;
+            if (progress.Floor4PassSpawnSlot < 1 || progress.Floor4PassSpawnSlot > candidateCount)
+            {
+                progress.Floor4PassSpawnSlot = UnityEngine.Random.Range(1, candidateCount + 1);
+            }
+            return progress.Floor4PassSpawnSlot - 1;
+        }
+
+        public void RecordFloor3ColdStorageUnlocked()
+        {
+            if (progress.IsFloor3ColdStorageUnlocked) return;
+            progress.IsFloor3ColdStorageUnlocked = true;
+            PromoteHighestMutationStage(progress.CurrentFloor);
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
         }
 
         public void RecordNecrosisSyringeCollected()
@@ -889,6 +970,7 @@ namespace Scotoma.Core
 
             // 2. 층 상태 갱신 및 대상 씬이 Build Settings(또는 에디터 경로)에 존재하면 실제 씬 로드
             progress.CurrentFloor = targetFloor;
+            PromoteHighestMutationStage(targetFloor);
             lastArrivalViaStairwell = !viaElevator;
 
             string targetSceneName = GetSceneNameForFloor(targetFloor);
@@ -922,7 +1004,8 @@ namespace Scotoma.Core
                 PlayerController activePlayer = FindAnyObjectByType<PlayerController>();
                 if (activePlayer != null)
                 {
-                    activePlayer.SetMutationStageByFloor((int)targetFloor, true);
+                    PlayerMutationStage effectiveStage = GetEffectiveMutationStage(targetFloor);
+                    activePlayer.SetMutationStage(effectiveStage, effectiveStage > activePlayer.MutationStage);
                 }
             }
 
