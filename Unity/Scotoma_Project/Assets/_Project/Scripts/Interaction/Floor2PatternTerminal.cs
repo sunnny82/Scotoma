@@ -62,9 +62,71 @@ namespace Scotoma.Interaction
 
     public sealed class Floor2PatternTerminal : MonoBehaviour, IInteractable
     {
+        private const string DisplayResourcePath = "Materials/ResearchCrt/";
+        private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
+
         [SerializeField] private Floor2ProgressionGate eastGate;
 
+        private MeshRenderer displayRenderer;
+        private MaterialPropertyBlock displayProperties;
+        private FloorTransitionManager displayProgress;
+        private int displayedFrame = -1;
+
         public float HoldDuration => 0f;
+
+        private void OnEnable()
+        {
+            Transform crt = transform.Find("Research_Access_CRT");
+            if (crt == null) return;
+
+            displayRenderer = crt.GetComponentInChildren<MeshRenderer>(true);
+            if (displayRenderer == null) return;
+            var material = Resources.Load<Material>(DisplayResourcePath + "M_Research_Access_CRT");
+            if (material == null) return;
+
+            displayRenderer.sharedMaterial = material;
+            displayProperties ??= new MaterialPropertyBlock();
+            displayedFrame = -1;
+            displayProgress = FloorTransitionManager.Instance;
+            if (displayProgress != null) displayProgress.OnProgressChanged += RefreshDisplay;
+            ScotomaLocalization.OnLanguageChanged += RefreshDisplayLanguage;
+            RefreshDisplayLanguage(ScotomaLocalization.CurrentLanguage);
+        }
+
+        private void OnDisable()
+        {
+            if (displayProgress != null) displayProgress.OnProgressChanged -= RefreshDisplay;
+            displayProgress = null;
+            ScotomaLocalization.OnLanguageChanged -= RefreshDisplayLanguage;
+        }
+
+        private void RefreshDisplayLanguage(ScotomaLanguage _) =>
+            RefreshDisplay(displayProgress != null ? displayProgress.Progress : default);
+
+        private void RefreshDisplay(RunProgressState progress)
+        {
+            // Use the progress flags shared by the east gate, including saves restored beyond 2F.
+            bool approved = progress.HasUnlockedFloor2EastUtilitiesGate || progress.HasFloor2To3FKeycard;
+            ScotomaLanguage language = ScotomaLocalization.CurrentLanguage;
+            int frame = (int)language * 2 + (approved ? 1 : 0);
+            if (displayRenderer == null || frame == displayedFrame) return;
+
+            string locale = language switch
+            {
+                ScotomaLanguage.English => "en",
+                ScotomaLanguage.Japanese => "ja",
+                ScotomaLanguage.SimplifiedChinese => "zh",
+                _ => "ko"
+            };
+            string state = approved ? "_Approved" : "_Standby";
+            var texture = Resources.Load<Texture2D>(DisplayResourcePath + locale + state);
+            if (texture == null) return;
+
+            displayRenderer.GetPropertyBlock(displayProperties);
+            displayProperties.SetTexture(EmissionMap, texture);
+            displayRenderer.SetPropertyBlock(displayProperties);
+            displayedFrame = frame;
+        }
 
         public bool CanInteract()
         {
