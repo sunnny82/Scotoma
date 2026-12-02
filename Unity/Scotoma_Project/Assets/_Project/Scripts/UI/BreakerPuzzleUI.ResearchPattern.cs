@@ -1,6 +1,7 @@
 using System;
 using Scotoma.Core;
 using Scotoma.Interaction;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,11 +9,11 @@ namespace Scotoma.UI
 {
     public sealed partial class BreakerPuzzleUI
     {
-        private Text patternTitle;
-        private Text patternInstructions;
-        private Text patternSeedLabel;
-        private Text patternLayoutLabel;
-        private Text patternFooter;
+        private TMP_Text patternTitle;
+        private TMP_Text patternInstructions;
+        private TMP_Text patternSeedLabel;
+        private TMP_Text patternLayoutLabel;
+        private TMP_Text patternFooter;
 
         public void OpenResearchPatternKeypad(Vector3 worldPosition, Action accepted)
         {
@@ -31,53 +32,70 @@ namespace Scotoma.UI
             if (active && patternHintPanel == null) BuildPatternHintPanel();
             if (patternHintPanel != null) patternHintPanel.SetActive(active);
             if (keypadEnclosure != null)
-                keypadEnclosure.anchoredPosition = active ? new Vector2(320f, 0f) : Vector2.zero;
-            if (keypadClearLabel != null) keypadClearLabel.text = active ? "* CLR" : "CLR";
-            if (keypadBackLabel != null) keypadBackLabel.text = active ? "# DEL" : "DEL";
+                keypadEnclosure.anchoredPosition = active ? new Vector2(278f, 0f) : Vector2.zero;
+            if (keypadClearLabel != null)
+            {
+                string clear = ScotomaLocalization.Get("research_keypad.clear", "지우기");
+                string back = ScotomaLocalization.Get("research_keypad.back", "한 칸 삭제");
+                keypadClearLabel.text = active ? "*  " + clear : clear;
+                keypadBackLabel.text = active ? "#  " + back : back;
+            }
 
             if (!active) return;
             patternTitle.text = ScotomaLocalization.Get("research_pattern.title", "키패드 이동 인증");
             patternInstructions.text = ScotomaLocalization.Get("research_pattern.instructions",
-                "기준 번호의 각 숫자에서 시작해 동일한 화살표를 왼쪽부터 차례로 따라가십시오.");
-            patternSeedLabel.text = ScotomaLocalization.Get("research_pattern.seed", "기준 번호") + "  " + Floor2PatternPassword.Seed;
+                "기준 번호의 각 숫자에서 시작해\n같은 화살표를 왼쪽부터 따라가세요.");
+            patternSeedLabel.text = ScotomaLocalization.Get("research_pattern.seed", "기준 번호");
             patternLayoutLabel.text = ScotomaLocalization.Get("research_pattern.layout", "키패드 배열");
             patternFooter.text = ScotomaLocalization.Get("research_pattern.footer",
-                "중간에 *와 #을 지나갈 수 있습니다.\n마지막에 도착한 숫자 4개를 순서대로 입력하십시오.");
+                "*와 #을 지나갈 수 있습니다.\n도착한 숫자 네 개를 순서대로 입력하세요.");
         }
 
         private void BuildPatternHintPanel()
         {
-            Font bold = ScotomaUiTheme.GetTerminalFont(true);
-            Font body = ScotomaUiTheme.GetTerminalFont(false);
-            RectTransform surround = KeypadRect(keypadBackdrop.transform, "PatternHint_Enclosure",
-                new Vector2(-300f, 0f), new Vector2(646f, 690f));
-            surround.gameObject.AddComponent<Image>().color = new Color(.29f,.33f,.34f,1f);
-            RectTransform panel = KeypadRect(surround, "PatternHint_Panel", Vector2.zero, new Vector2(634f,678f));
-            panel.gameObject.AddComponent<Image>().color = new Color(.08f,.10f,.11f,1f);
-            patternHintPanel = surround.gameObject;
-            patternTitle = KeypadText(panel, "PatternTitle", "", bold, 31, ScotomaUiTheme.BoneWhiteText,
-                new Vector2(0,297), new Vector2(590,51));
-            patternInstructions = KeypadText(panel, "PatternInstructions", "", body, 20, ScotomaUiTheme.MutedAshText,
-                new Vector2(0,230), new Vector2(580,75));
-            patternSeedLabel = KeypadText(panel, "PatternSeed", "", bold, 37, ScotomaUiTheme.OxidizedTeal,
-                new Vector2(0,155), new Vector2(570,53));
-            var arrowFrame = KeypadRect(panel, "PatternArrowFrame", new Vector2(0,91), new Vector2(574,62));
-            arrowFrame.gameObject.AddComponent<Image>().color = new Color(.015f,.045f,.041f,1f);
-            KeypadText(arrowFrame, "PatternArrows", Floor2PatternPassword.ArrowSequence, bold, 33,
-                ScotomaUiTheme.OxidizedTeal, Vector2.zero, new Vector2(558,58));
-            patternLayoutLabel = KeypadText(panel, "PatternLayoutTitle", "", body, 20, ScotomaUiTheme.MutedAshText,
-                new Vector2(0,31), new Vector2(520,34));
+            RectTransform sheet = KeypadRect(keypadBackdrop.transform, "PatternHint_Enclosure",
+                new Vector2(-232f, -8f), new Vector2(534f, 604f));
+            Image paper = sheet.gameObject.AddComponent<Image>();
+            paper.sprite = ScotomaUiTheme.GetAgedDossierPaperSprite();
+            paper.raycastTarget = false;
+            patternHintPanel = sheet.gameObject;
+
+            Color ink = ScotomaUiTheme.PaperWarmInk;
+            Color secondaryInk = ScotomaUiTheme.PaperMutedInk;
+            Color rule = secondaryInk;
+            rule.a = 0.45f;
+
+            patternTitle = KeypadText(sheet, "PatternTitle", "", 29, ink,
+                new Vector2(6, 246), new Vector2(426, 46), TextAlignmentOptions.MidlineLeft);
+            patternTitle.characterSpacing = 6f;
+            KeypadMark(sheet, "TitleRule", new Vector2(6, 214), new Vector2(426, 1), rule);
+            patternSeedLabel = KeypadText(sheet, "PatternSeedLabel", "", 19, secondaryInk,
+                new Vector2(-115, 183), new Vector2(184, 32), TextAlignmentOptions.MidlineLeft);
+            TMP_Text seed = KeypadText(sheet, "PatternSeed", Floor2PatternPassword.Seed, 35, ink,
+                new Vector2(109, 183), new Vector2(220, 56), TextAlignmentOptions.MidlineRight);
+            seed.characterSpacing = 12f;
+            TMP_Text arrows = KeypadText(sheet, "PatternArrows", Floor2PatternPassword.ArrowSequence, 33, ink,
+                new Vector2(6, 127), new Vector2(426, 52), TextAlignmentOptions.MidlineLeft);
+            arrows.characterSpacing = 4f;
+            KeypadMark(sheet, "SequenceRule", new Vector2(6, 97), new Vector2(426, 1), rule);
+
+            patternInstructions = KeypadText(sheet, "PatternInstructions", "", 21, ink,
+                new Vector2(6, 55), new Vector2(426, 68), TextAlignmentOptions.MidlineLeft);
+            patternLayoutLabel = KeypadText(sheet, "PatternLayoutTitle", "", 19, secondaryInk,
+                new Vector2(6, -4), new Vector2(426, 30), TextAlignmentOptions.MidlineLeft);
 
             for (int i = 0; i < Floor2PatternPassword.Layout.Length; i++)
             {
-                var square = KeypadRect(panel, "PatternReference_" + i, new Vector2((i%3-1)*84f,-24f-i/3*57f),
-                    new Vector2(76f,51f));
-                square.gameObject.AddComponent<Image>().color = new Color(.17f,.20f,.21f,1f);
-                KeypadText(square, "Key", Floor2PatternPassword.Layout[i].ToString(), bold, 29,
-                    ScotomaUiTheme.BoneWhiteText, Vector2.zero, new Vector2(72,49));
+                KeypadText(sheet, "PatternReference_" + i, Floor2PatternPassword.Layout[i].ToString(), 26, ink,
+                    new Vector2((i % 3 - 1) * 82f + 6f, -52f - i / 3 * 43f), new Vector2(82, 43));
             }
-            patternFooter = KeypadText(panel, "PatternFooter", "", body, 18, ScotomaUiTheme.MutedAshText,
-                new Vector2(0,-274), new Vector2(590,82));
+            for (int i = 0; i <= 4; i++)
+                KeypadMark(sheet, "LayoutRowRule_" + i, new Vector2(6, -30.5f - i * 43f), new Vector2(246, 1), rule);
+            for (int i = 0; i < 2; i++)
+                KeypadMark(sheet, "LayoutColumnRule_" + i, new Vector2((i - 0.5f) * 82f + 6f, -116.5f),
+                    new Vector2(1, 172), rule);
+            patternFooter = KeypadText(sheet, "PatternFooter", "", 19, ink,
+                new Vector2(6, -247), new Vector2(426, 68), TextAlignmentOptions.MidlineLeft);
             patternHintPanel.SetActive(false);
         }
     }
