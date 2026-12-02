@@ -34,6 +34,8 @@ namespace Scotoma.UI
         private bool documentHasDiagram;
         private Vector2 documentCanvasSize;
         private ScrollRect bodyScrollRect;
+        private GameObject scrollTrackRoot;
+        private RectTransform scrollThumbRect;
         private Text stampText;
         private Text titleText;
         private Text metaText;
@@ -146,6 +148,7 @@ namespace Scotoma.UI
 
             RefreshDocumentLayout(false);
             HandleDocumentScrollInput();
+            UpdateScrollIndicator();
 
             if (ScotomaInput.InteractPressedThisFrame() ||
                 ScotomaInput.SecondaryCancelPressedThisFrame())
@@ -509,6 +512,34 @@ namespace Scotoma.UI
             Canvas.ForceUpdateCanvases();
             bodyScrollRect.StopMovement();
             bodyScrollRect.verticalNormalizedPosition = Mathf.Clamp01(normalizedPosition);
+            UpdateScrollIndicator();
+        }
+
+        private void UpdateScrollIndicator()
+        {
+            if (scrollTrackRoot == null || scrollThumbRect == null || bodyScrollRect == null ||
+                bodyScrollRect.content == null || bodyScrollRect.viewport == null)
+            {
+                return;
+            }
+
+            float contentH = bodyScrollRect.content.rect.height;
+            float viewH = bodyScrollRect.viewport.rect.height;
+            bool canScroll = contentH > viewH + 2.0f && viewH > 1.0f;
+            if (scrollTrackRoot.activeSelf != canScroll)
+            {
+                scrollTrackRoot.SetActive(canScroll);
+            }
+            if (!canScroll) return;
+
+            float ratio = Mathf.Clamp(viewH / contentH, 0.14f, 0.92f);
+            float pos = Mathf.Clamp01(bodyScrollRect.verticalNormalizedPosition);
+            float minY = pos * (1.0f - ratio);
+            float maxY = minY + ratio;
+            scrollThumbRect.anchorMin = new Vector2(0.0f, minY);
+            scrollThumbRect.anchorMax = new Vector2(1.0f, maxY);
+            scrollThumbRect.offsetMin = Vector2.zero;
+            scrollThumbRect.offsetMax = Vector2.zero;
         }
 
         private void HandleDocumentScrollInput()
@@ -644,7 +675,7 @@ namespace Scotoma.UI
             cardShadow.effectDistance = new Vector2(10.0f, -12.0f);
 
             VerticalLayoutGroup layout = cardObj.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(68, 54, 42, 34);
+            layout.padding = new RectOffset(76, 56, 44, 34);
             layout.spacing = 12.0f;
             layout.childAlignment = TextAnchor.UpperLeft;
             layout.childControlWidth = true;
@@ -657,12 +688,39 @@ namespace Scotoma.UI
             scrollObj.transform.SetParent(cardObj.transform, false);
             RectTransform scrollRt = scrollObj.AddComponent<RectTransform>();
             scrollObj.AddComponent<RectMask2D>();
-            Image scrollBg = scrollObj.AddComponent<Image>();
+            UnityEngine.UI.Image scrollBg = scrollObj.AddComponent<UnityEngine.UI.Image>();
             scrollBg.color = new Color(0.0f, 0.0f, 0.0f, 0.001f);
             scrollBg.raycastTarget = true;
             LayoutElement scrollLayout = scrollObj.AddComponent<LayoutElement>();
             scrollLayout.minHeight = 1.0f;
             scrollLayout.flexibleHeight = 1.0f;
+
+            // 우측 미세 잉크 스크롤 진행 눈금 트랙 (오버플로 시에만 자동 표시)
+            scrollTrackRoot = new GameObject("ScrollProgressTrack");
+            scrollTrackRoot.transform.SetParent(scrollObj.transform, false);
+            RectTransform trackRt = scrollTrackRoot.AddComponent<RectTransform>();
+            trackRt.anchorMin = new Vector2(1.0f, 0.02f);
+            trackRt.anchorMax = new Vector2(1.0f, 0.98f);
+            trackRt.pivot = new Vector2(1.0f, 0.5f);
+            trackRt.anchoredPosition = new Vector2(-2.0f, 0.0f);
+            trackRt.sizeDelta = new Vector2(2.0f, 0.0f);
+            UnityEngine.UI.Image trackImg = scrollTrackRoot.AddComponent<UnityEngine.UI.Image>();
+            trackImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            trackImg.color = new Color(0.18f, 0.16f, 0.14f, 0.16f);
+            trackImg.raycastTarget = false;
+
+            GameObject thumbObj = new GameObject("ScrollProgressThumb");
+            thumbObj.transform.SetParent(scrollTrackRoot.transform, false);
+            scrollThumbRect = thumbObj.AddComponent<RectTransform>();
+            scrollThumbRect.anchorMin = new Vector2(0.0f, 0.5f);
+            scrollThumbRect.anchorMax = new Vector2(1.0f, 1.0f);
+            scrollThumbRect.offsetMin = Vector2.zero;
+            scrollThumbRect.offsetMax = Vector2.zero;
+            UnityEngine.UI.Image thumbImg = thumbObj.AddComponent<UnityEngine.UI.Image>();
+            thumbImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            thumbImg.color = new Color(0.32f, 0.28f, 0.24f, 0.62f);
+            thumbImg.raycastTarget = false;
+            scrollTrackRoot.SetActive(false);
 
             GameObject contentObj = new GameObject("DocumentScrollContent");
             contentObj.transform.SetParent(scrollObj.transform, false);
@@ -674,7 +732,7 @@ namespace Scotoma.UI
             contentRt.sizeDelta = Vector2.zero;
 
             VerticalLayoutGroup contentLayout = contentObj.AddComponent<VerticalLayoutGroup>();
-            contentLayout.padding = new RectOffset(0, 8, 0, 10);
+            contentLayout.padding = new RectOffset(0, 14, 0, 10);
             contentLayout.spacing = 12.0f;
             contentLayout.childAlignment = TextAnchor.UpperLeft;
             contentLayout.childControlWidth = true;
@@ -693,46 +751,54 @@ namespace Scotoma.UI
             bodyScrollRect.movementType = ScrollRect.MovementType.Clamped;
             bodyScrollRect.scrollSensitivity = 28.0f;
 
-            // 1. 기밀 스탬프 헤더 (붉은 도장 테두리 배지)
+            // 1. 임상 기밀 인주 도장 (컴팩트 좌측 정렬 + 미세 -1.2° 기울기 + 1px 적색 잉크 테두리)
+            GameObject stampRow = new GameObject("ClassifiedStampRow");
+            stampRow.transform.SetParent(contentObj.transform, false);
+            HorizontalLayoutGroup stampRowHl = stampRow.AddComponent<HorizontalLayoutGroup>();
+            stampRowHl.childAlignment = TextAnchor.MiddleLeft;
+            stampRowHl.childControlWidth = true;
+            stampRowHl.childControlHeight = true;
+            stampRowHl.childForceExpandWidth = false;
+            stampRowHl.childForceExpandHeight = false;
+            LayoutElement stampRowLe = stampRow.AddComponent<LayoutElement>();
+            stampRowLe.preferredHeight = 32.0f;
+
             GameObject stampBox = new GameObject("ClassifiedStampBox");
-            stampBox.transform.SetParent(contentObj.transform, false);
-            Image stampBoxBg = stampBox.AddComponent<Image>();
-            stampBoxBg.color = new Color(0.52f, 0.10f, 0.09f, 0.10f);
+            stampBox.transform.SetParent(stampRow.transform, false);
+            RectTransform stampBoxRt = stampBox.AddComponent<RectTransform>();
+            stampBoxRt.localRotation = Quaternion.Euler(0.0f, 0.0f, -1.2f);
+            UnityEngine.UI.Image stampBoxBg = stampBox.AddComponent<UnityEngine.UI.Image>();
+            stampBoxBg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            stampBoxBg.color = new Color(0.56f, 0.11f, 0.10f, 0.07f);
             stampBoxBg.raycastTarget = false;
             Outline stampOutline = stampBox.AddComponent<Outline>();
             stampOutline.effectColor = ScotomaUiTheme.StampCrimson;
-            stampOutline.effectDistance = new Vector2(1.5f, -1.5f);
+            stampOutline.effectDistance = new Vector2(1.2f, -1.2f);
             HorizontalLayoutGroup stampHl = stampBox.AddComponent<HorizontalLayoutGroup>();
-            stampHl.padding = new RectOffset(12, 12, 4, 4);
+            stampHl.padding = new RectOffset(12, 14, 4, 4);
             stampHl.childControlWidth = true;
             stampHl.childControlHeight = true;
-            stampHl.childForceExpandWidth = true;
+            stampHl.childForceExpandWidth = false;
             LayoutElement stampBoxLe = stampBox.AddComponent<LayoutElement>();
-            stampBoxLe.preferredHeight = 32.0f;
+            stampBoxLe.minWidth = 220.0f;
+            stampBoxLe.preferredHeight = 28.0f;
 
-            stampText = CreateStyledText(stampBox.transform, "StampText", stampMetaFont, 15, FontStyle.Bold, ScotomaUiTheme.StampCrimson, TextAnchor.MiddleLeft, 24.0f);
+            stampText = CreateStyledText(stampBox.transform, "StampText", stampMetaFont, 14, FontStyle.Bold, ScotomaUiTheme.StampCrimson, TextAnchor.MiddleLeft, 20.0f);
 
             // 2. 문서 제목 (명조체)
-            titleText = CreateStyledText(contentObj.transform, "TitleText", titleFont, 28, FontStyle.Bold, ScotomaUiTheme.InkCharcoal, TextAnchor.MiddleLeft, 44.0f);
+            titleText = CreateStyledText(contentObj.transform, "TitleText", titleFont, 29, FontStyle.Bold, ScotomaUiTheme.PaperWarmInk, TextAnchor.MiddleLeft, 44.0f);
 
             // 3. 메타데이터(문서번호·작성자·구역)
-            metaText = CreateStyledText(contentObj.transform, "MetaText", stampMetaFont, 15, FontStyle.Normal, ScotomaUiTheme.InkMuted, TextAnchor.MiddleLeft, 24.0f);
+            metaText = CreateStyledText(contentObj.transform, "MetaText", stampMetaFont, 14, FontStyle.Normal, ScotomaUiTheme.PaperMutedInk, TextAnchor.MiddleLeft, 22.0f);
 
-            // 4. 구분선 (잉크 먹선)
-            GameObject divider = new GameObject("HeaderDivider");
-            divider.transform.SetParent(contentObj.transform, false);
-            Image divImg = divider.AddComponent<Image>();
-            divImg.color = new Color(0.18f, 0.16f, 0.14f, 0.58f);
-            divImg.raycastTarget = false;
-            LayoutElement divLe = divider.AddComponent<LayoutElement>();
-            divLe.minHeight = 2.0f;
-            divLe.preferredHeight = 2.0f;
+            // 4. 구분선 (1px 잉크 먹선)
+            ScotomaUiTheme.CreateHairline(contentObj.transform, new Color(0.16f, 0.14f, 0.12f, 0.48f), 1.5f, "HeaderDivider");
 
             // 5. 임상 도식 영역 (Scotoma Vision Diagram 전용 — 도식 없는 문서는 자동 숨김)
             diagramSectionRoot = new GameObject("DiagramSection");
             diagramSectionRoot.transform.SetParent(contentObj.transform, false);
             VerticalLayoutGroup diagLayout = diagramSectionRoot.AddComponent<VerticalLayoutGroup>();
-            diagLayout.padding = new RectOffset(0, 0, 4, 14);
+            diagLayout.padding = new RectOffset(0, 0, 6, 14);
             diagLayout.spacing = 8.0f;
             diagLayout.childAlignment = TextAnchor.MiddleCenter;
             diagLayout.childControlWidth = true;
@@ -748,25 +814,26 @@ namespace Scotoma.UI
             rawLe.preferredWidth = 560.0f;
             rawLe.preferredHeight = 260.0f;
 
-            diagramCaptionText = CreateStyledText(diagramSectionRoot.transform, "DiagramCaption", bodyFont, 16, FontStyle.Bold, new Color(0.20f, 0.26f, 0.30f, 1.0f), TextAnchor.MiddleCenter, 28.0f);
+            diagramCaptionText = CreateStyledText(diagramSectionRoot.transform, "DiagramCaption", bodyFont, 15, FontStyle.Bold, ScotomaUiTheme.PaperMutedInk, TextAnchor.MiddleCenter, 26.0f);
             diagramSectionRoot.SetActive(false);
 
-            // 6. 본문은 실제 텍스트의 선호 높이만큼 스크롤 콘텐츠 안에서 확장한다.
+            // 6. 본문 (따뜻한 먹색 잉크, 넉넉한 행간)
             GameObject bodyObj = new GameObject("BodyText");
             bodyObj.transform.SetParent(contentObj.transform, false);
             bodyText = bodyObj.AddComponent<Text>();
             bodyText.font = bodyFont;
-            bodyText.fontSize = 21;
+            bodyText.fontSize = 20;
             bodyText.fontStyle = FontStyle.Normal;
-            bodyText.color = new Color(0.12f, 0.14f, 0.17f, 1.0f);
+            bodyText.color = ScotomaUiTheme.PaperWarmInk;
             bodyText.alignment = TextAnchor.UpperLeft;
             bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             bodyText.verticalOverflow = VerticalWrapMode.Overflow;
-            bodyText.lineSpacing = 1.32f;
+            bodyText.lineSpacing = 1.38f;
             bodyText.raycastTarget = false;
 
             // 7. 하단 닫기 안내 바
-            footerText = CreateStyledText(cardObj.transform, "FooterHint", bodyFont, 18, FontStyle.Bold, new Color(0.30f, 0.34f, 0.38f, 0.92f), TextAnchor.MiddleRight, 30.0f);
+            ScotomaUiTheme.CreateHairline(cardObj.transform, new Color(0.16f, 0.14f, 0.12f, 0.24f), 1.0f, "FooterDivider");
+            footerText = CreateStyledText(cardObj.transform, "FooterHint", bodyFont, 16, FontStyle.Bold, ScotomaUiTheme.PaperMutedInk, TextAnchor.MiddleRight, 26.0f);
 
             panelRoot.SetActive(false);
         }
@@ -792,9 +859,9 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// 괴물의 양옆 돌출 안구(좌우 측면 ±20°~160° 적색 위험 구역)와
-        /// 정면 중앙 사각지대(±20° 시안색 안전 구역) 및 근접 접촉 반경(1.5m)을 직관적으로 보여주는
-        /// 고해상도 임상 블루프린트 도식 텍스처를 런타임에 절차적으로 생성합니다.
+        /// 괴물의 양옆 돌출 안구(좌우 측면 ±20°~160° 적색 빗금 위험 구역)와
+        /// 정면 중앙 사각지대(±20° 시야검사 맹점 안전 접근 축) 및 근접 접촉 반경(1.5m)을
+        /// 실제 안과 시야검사지(Humphrey Perimetry) 잉크 도판 톤으로 절차적 생성합니다.
         /// </summary>
         private static Texture2D CreateScotomaDiagramTexture()
         {
@@ -808,21 +875,21 @@ namespace Scotoma.UI
             };
 
             Color32[] px = new Color32[w * h];
-            Color32 bg = new Color32(20, 26, 32, 255);
-            Color32 grid = new Color32(34, 44, 52, 255);
-            Color32 sideDanger = new Color32(175, 42, 34, 255);
-            Color32 sideEdge = new Color32(235, 78, 56, 255);
-            Color32 frontSafe = new Color32(36, 148, 152, 255);
-            Color32 frontEdge = new Color32(115, 240, 232, 255);
-            Color32 rearSafe = new Color32(42, 74, 86, 255);
-            Color32 proxRing = new Color32(235, 185, 65, 255);
-            Color32 headFill = new Color32(220, 224, 226, 255);
-            Color32 eyeFill = new Color32(255, 74, 48, 255);
-            Color32 border = new Color32(95, 118, 128, 255);
+            Color32 paperBg     = new Color32(204, 194, 173, 255); // 임상 검사지 용지
+            Color32 gridLine    = new Color32(174, 163, 142, 255); // 미세 방눈·경선
+            Color32 sideDanger  = new Color32(150, 38, 32, 255);   // 마른 혈흔 적색 위험 구역
+            Color32 sideEdge    = new Color32(138, 28, 24, 255);
+            Color32 frontSafe   = new Color32(118, 124, 96, 255);  // 임상 올리브-황동 맹점 안전축
+            Color32 frontEdge   = new Color32(58, 64, 46, 255);
+            Color32 rearSafe    = new Color32(128, 122, 112, 255); // 후방 사각 음영
+            Color32 proxRing    = new Color32(142, 92, 28, 255);   // 1.5m 황동 점선 링
+            Color32 headFill    = new Color32(42, 39, 34, 255);    // 먹색 피실험체 실루엣
+            Color32 eyeFill     = new Color32(168, 34, 28, 255);   // 적색 돌출 안구
+            Color32 inkBorder   = new Color32(56, 51, 44, 255);
 
             float cx = w * 0.5f;
             float cy = h * 0.44f; // 위쪽(+Y)이 괴물 정면(Forward)
-            float maxConeR = 118.0f;
+            float maxConeR = 116.0f;
             float proxR = 34.0f;
             float headR = 17.0f;
 
@@ -830,41 +897,59 @@ namespace Scotoma.UI
             {
                 for (int x = 0; x < w; x++)
                 {
-                    if (x < 2 || x >= w - 2 || y < 2 || y >= h - 2)
+                    // 이중 1px 임상 도표 테두리
+                    bool outerBorder = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                    bool innerBorder = (x == 4 || x == w - 5) && y >= 4 && y <= h - 5
+                                    || (y == 4 || y == h - 5) && x >= 4 && x <= w - 5;
+                    if (outerBorder)
                     {
-                        px[y * w + x] = border;
+                        px[y * w + x] = inkBorder;
                         continue;
                     }
 
-                    bool isGridLine = (x % 28 == 0) || (y % 28 == 0);
-                    Color32 c = isGridLine ? grid : bg;
+                    Color32 c = paperBg;
+                    if (innerBorder)
+                    {
+                        c = LerpColor(c, inkBorder, 0.35f);
+                    }
 
                     float dx = x - cx;
                     float dy = y - cy;
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float angleFromFront = Mathf.Atan2(Mathf.Abs(dx), dy) * Mathf.Rad2Deg;
+
+                    // 안과 시야검사 동심원 (30°/60°/90° 눈금) 및 30° 경선
+                    bool perimetryRing = Mathf.Abs(dist - maxConeR * 0.33f) < 0.7f
+                                      || Mathf.Abs(dist - maxConeR * 0.66f) < 0.7f
+                                      || Mathf.Abs(dist - maxConeR) < 0.85f;
+                    bool meridianLine = dist > headR && dist <= maxConeR + 6.0f
+                                     && (Mathf.Abs(dx) < 0.6f || Mathf.Abs(dy) < 0.6f || Mathf.Abs(angleFromFront % 30.0f) < 0.55f);
+                    if (perimetryRing || meridianLine)
+                    {
+                        c = LerpColor(c, gridLine, 0.75f);
+                    }
 
                     // 괴물 정면은 +Y 방향: 각도 0° = 정면 위, 90° = 좌/우 측면, 180° = 등 뒤
                     if (dist <= maxConeR && dist >= headR)
                     {
-                        float angleFromFront = Mathf.Atan2(Mathf.Abs(dx), dy) * Mathf.Rad2Deg;
-
                         if (angleFromFront <= 20.0f)
                         {
-                            // 정면 사각지대(±20°, Scotoma 안전/주사 접근 축)
-                            float blend = 0.58f * (1.0f - (dist / maxConeR) * 0.35f);
+                            // 정면 사각지대(±20°, Scotoma 맹점 / 안전 접근 축) — 미세 점묘 음영
+                            bool stipple = ((x % 4) == 0 && (y % 4) == 0);
+                            float blend = (stipple ? 0.44f : 0.24f) * (1.0f - (dist / maxConeR) * 0.25f);
                             c = LerpColor(c, frontSafe, blend);
-                            if (Mathf.Abs(angleFromFront - 20.0f) < 1.15f || Mathf.Abs(dx) < 1.2f && ((y / 6) % 2 == 0))
+                            if (Mathf.Abs(angleFromFront - 20.0f) < 0.95f || (Mathf.Abs(dx) < 0.9f && ((y / 6) % 2 == 0)))
                             {
                                 c = frontEdge;
                             }
                         }
                         else if (angleFromFront <= 160.0f)
                         {
-                            // 좌우 측면 초광각 감지 구역 (±20° ~ ±160°, 적색 위험)
-                            bool hatch = ((x + y) % 10) < 2;
-                            float blend = (hatch ? 0.62f : 0.42f) * (1.0f - (dist / maxConeR) * 0.30f);
+                            // 좌우 측면 초광각 감지 구역 (±20° ~ ±160°, 적색 잉크 사선 해칭)
+                            bool hatch = ((x + y) % 8) < 2;
+                            float blend = (hatch ? 0.56f : 0.22f) * (1.0f - (dist / maxConeR) * 0.22f);
                             c = LerpColor(c, sideDanger, blend);
-                            if (Mathf.Abs(angleFromFront - 160.0f) < 1.15f)
+                            if (Mathf.Abs(angleFromFront - 160.0f) < 0.95f)
                             {
                                 c = sideEdge;
                             }
@@ -872,41 +957,40 @@ namespace Scotoma.UI
                         else
                         {
                             // 후방 사각지대 (>160°)
-                            c = LerpColor(c, rearSafe, 0.42f);
+                            c = LerpColor(c, rearSafe, 0.28f);
                         }
 
-                        // 외곽 원호 테두리
-                        if (Mathf.Abs(dist - maxConeR) < 1.5f)
+                        // 외곽 원호 잉크선
+                        if (Mathf.Abs(dist - maxConeR) < 1.25f)
                         {
-                            c = angleFromFront <= 20.0f ? frontEdge : (angleFromFront <= 160.0f ? sideEdge : border);
+                            c = angleFromFront <= 20.0f ? frontEdge : (angleFromFront <= 160.0f ? sideEdge : inkBorder);
                         }
                     }
 
-                    // 근접 접촉 감지 링 (1.5m 경고 점선 원)
-                    if (Mathf.Abs(dist - proxR) < 1.4f)
+                    // 근접 접촉 감지 링 (1.5m 황동 점선 원)
+                    if (Mathf.Abs(dist - proxR) < 1.35f)
                     {
                         float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
-                        if (((int)(ang + 360.0f) / 12) % 2 == 0)
+                        if (((int)(ang + 360.0f) / 10) % 2 == 0)
                         {
                             c = proxRing;
                         }
                     }
 
-                    // 중앙 괴물 머리 실루엣
+                    // 중앙 괴물 머리 잉크 실루엣
                     if (dist <= headR)
                     {
                         c = headFill;
-                        // 정면 진행 방향 화살촉 노치
                         if (dy > 6.0f && Mathf.Abs(dx) < (headR - dy) * 0.65f)
                         {
-                            c = bg;
+                            c = paperBg;
                         }
                     }
 
                     // 좌/우 양옆 돌출 안구 (관자놀이 바깥쪽)
                     float leftEyeDist = Mathf.Sqrt((dx + headR + 2.0f) * (dx + headR + 2.0f) + (dy - 2.0f) * (dy - 2.0f));
                     float rightEyeDist = Mathf.Sqrt((dx - headR - 2.0f) * (dx - headR - 2.0f) + (dy - 2.0f) * (dy - 2.0f));
-                    if (leftEyeDist <= 6.2f || rightEyeDist <= 6.2f)
+                    if (leftEyeDist <= 5.8f || rightEyeDist <= 5.8f)
                     {
                         c = eyeFill;
                     }

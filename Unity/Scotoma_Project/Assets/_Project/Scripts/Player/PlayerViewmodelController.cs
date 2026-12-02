@@ -49,6 +49,7 @@ namespace Scotoma.Player
         private bool isCutscenePlaying = false;
         private float swayPhase = 0.0f;
         private float syringeReadyBlend = 0.0f;
+        private PlayerInteractor cachedInteractor;
         private Coroutine activeActionCoroutine;
         private Coroutine activeCutsceneCoroutine;
 
@@ -69,6 +70,7 @@ namespace Scotoma.Player
         {
             activeInstance = this;
             playerController = GetComponent<PlayerController>();
+            cachedInteractor = GetComponent<PlayerInteractor>();
             Camera cam = GetComponentInChildren<Camera>();
             if (cam != null)
             {
@@ -182,8 +184,8 @@ namespace Scotoma.Player
             float targetReady = 0.0f;
             if (activeItem == PlayerViewmodelItem.NecrosisSyringe)
             {
-                PlayerInteractor interactor = GetComponent<PlayerInteractor>();
-                if (interactor != null && interactor.CurrentTarget != null && interactor.CurrentTarget.CanInteract())
+                if (cachedInteractor == null) cachedInteractor = GetComponent<PlayerInteractor>();
+                if (cachedInteractor != null && cachedInteractor.CurrentTarget != null && cachedInteractor.CurrentTarget.CanInteract())
                 {
                     targetReady = 1.0f;
                 }
