@@ -79,6 +79,12 @@ license links, and a summary of modifications made for this game.
     - Modifications: Converted cm scale to meters in Unity space, split ladder/safety cage prefabs,
       generated Unity URP Lit materials & metallic/smoothness masks (max 1K).
 
+11) "Seguro Digital de Acceso - Security Entry Lock" by franciscomedina77
+    - Source: https://skfb.ly/oxQsw
+    - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+    - Modifications: Converted GLB to FBX, resized to 34 cm tall, applied URP materials and an amber
+      indicator, and fitted the model to the second-floor research gate.
+
 --------------------------------------------------------------------------------
 2. CC0 1.0 PUBLIC DOMAIN ASSETS
 --------------------------------------------------------------------------------

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Scotoma.EditorScripts
 {
     /// <summary>
-    /// 정식 빌드 완료 후 저장소 루트의 THIRD_PARTY_NOTICES.txt(CC BY 4.0 10종 + SIL OFL 1.1 전문 + CC0/EULA 고지)를
+    /// 정식 빌드 완료 후 저장소 루트의 THIRD_PARTY_NOTICES.txt(CC BY 4.0, SIL OFL 1.1, CC0 및 EULA 고지)를
     /// 빌드 출력 폴더 루트에 자동 동봉하는 후처리기(G6-02).
     /// </summary>
     public sealed class ThirdPartyNoticesBuildPostprocessor : IPostprocessBuildWithReport
