@@ -79,6 +79,27 @@
     {"key": "research_pattern.instructions", "value": "基準番号の各桁から出発し、\n同じ矢印を左から順にたどってください。"},
     {"key": "research_pattern.seed", "value": "基準番号"},
     {"key": "research_pattern.layout", "value": "キー配置"},
-    {"key": "research_pattern.footer", "value": "途中で * と # を通過できます。\n最後の4つの数字を順に入力してください。"}
+    {"key": "research_pattern.footer", "value": "途中で * と # を通過できます。\n最後の4つの数字を順に入力してください。"},
+    {"key": "west_signal.prep_fault", "value": "準備室の扉 · 駆動部故障"},
+    {"key": "west_signal.operate", "value": "[E] A1の入室回路を点検"},
+    {"key": "west_signal.remote_lock", "value": "研究室の扉 · A3記録室から遠隔操作"},
+    {"key": "west_signal.title", "value": "A3 記録室 · A1 入室回路"},
+    {"key": "west_signal.instructions", "value": "壁を避け、番号順に中継器を通過して出口へ進んでください。"},
+    {"key": "west_signal.retry", "value": "壁に接触 · E / Enter / Aでこの段階を再試行"},
+    {"key": "west_signal.stage", "value": "段階 {0} / {1}"},
+    {"key": "west_signal.exit", "value": "出口"},
+    {"key": "west_signal.next", "value": "接続完了 · E / Enter / Aで次の段階へ"},
+    {"key": "west_signal.missing", "value": "中継器をすべて通過してください · E / Enter / Aで再試行"},
+    {"key": "west_signal.relay_all", "value": "中継器 {0}/{1} · 出口へ"},
+    {"key": "west_signal.relay_count", "value": "中継器 {0}/{1} を通過"},
+    {"key": "west_signal.controls", "value": "WASD / 矢印 / スティック   操作      Esc / B   閉じる"},
+    {"key": "west_signal.begin", "value": "E / Enter / Aで信号送信"},
+    {"key": "observation_gate.pick_up", "value": "[E] 観察室のカードキーを拾う"},
+    {"key": "observation_gate.card_name", "value": "観察室カードキー"},
+    {"key": "observation_gate.card_description", "value": "2階北側の観察エリアへの入室用カード"},
+    {"key": "observation_gate.scan", "value": "[E] 観察室のカードキーをかざす"},
+    {"key": "observation_gate.card_required", "value": "観察室のカードキーが必要"},
+    {"key": "observation_gate.jammed", "value": "ドア駆動部故障"},
+    {"key": "observation_gate.fault_line", "value": "ドアが引っかかった。こっちからは開かない。"}
   ]
 }

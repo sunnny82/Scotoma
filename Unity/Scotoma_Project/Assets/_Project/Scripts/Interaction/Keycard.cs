@@ -14,7 +14,8 @@ namespace Scotoma.Interaction
         Floor3_ToElevator4F = 3,       // 3층 실험실 획득: 4층행 엘리베이터 키카드
         Floor4_MainEntrancePass = 4,   // 4층 병실 획득: 1층 정문 관리자 마스터 패스 (인증 시 2차 정전 발생)
         Rooftop_EscapeKey = 5,         // 4층 괴물 처치 후 획득: 옥상 헬기장 탈출 열쇠
-        Lobby1F_BasementDoorKey = 6    // 1층 상점 구역 획득: 지하 전기실 입구 물리 열쇠
+        Lobby1F_BasementDoorKey = 6,   // 1층 상점 구역 획득: 지하 전기실 입구 물리 열쇠
+        Floor2_ObservationAccess = 7  // 2층 동쪽 부품실 획득: 북쪽 관찰 구역 출입
     }
 
     /// <summary>
@@ -66,7 +67,7 @@ namespace Scotoma.Interaction
 
         private void SyncRoleFromId()
         {
-            if (keycardId >= 1 && keycardId <= 6)
+            if (keycardId >= 1 && keycardId <= (int)KeycardRole.Floor2_ObservationAccess)
             {
                 keycardRole = (KeycardRole)keycardId;
             }
@@ -93,6 +94,9 @@ namespace Scotoma.Interaction
                     break;
                 case KeycardRole.Lobby1F_BasementDoorKey:
                     cachedPrompt = "[E] 지하 전기실 열쇠 획득";
+                    break;
+                case KeycardRole.Floor2_ObservationAccess:
+                    cachedPrompt = Floor2ObservationGate.L("pick_up", "[E] 관찰실 키카드 획득");
                     break;
                 default:
                     cachedPrompt = $"[E] 보안 키카드 #{keycardId} 획득";

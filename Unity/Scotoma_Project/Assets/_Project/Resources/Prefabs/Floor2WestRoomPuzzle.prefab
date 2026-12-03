@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1757439025822440565
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3845730289081415019}
+  - component: {fileID: 262643299127972101}
+  m_Layer: 0
+  m_Name: Floor2WestRoomPuzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3845730289081415019
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1757439025822440565}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &262643299127972101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1757439025822440565}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d39ed2e37ae55734bbb7f8d9c97e0d9a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Interaction.Floor2WestRoomPuzzle
+  doorPrefab: {fileID: 8514078796379600099, guid: 6aea91011ae3afc4aa01cac995e836ea, type: 3}
+  cartPrefab: {fileID: 6233251815341595471, guid: 5dc416f62ea0c794f8c4f7551bf8686b, type: 3}
+  passPrefab: {fileID: 8729356620881184064, guid: 873e5a7255201cd499cf0f3c78616bd0, type: 3}
+  readerPrefab: {fileID: 108253526534021074, guid: a5f152b4556bdc44087c260c38bf9d8e, type: 3}
+  metal: {fileID: 2100000, guid: 4aa20a926d0073d4281b912a827a15b9, type: 2}
+  inset: {fileID: 2100000, guid: 8f7ad6e29c1e7ca4284e567fe69aed34, type: 2}
+  indicator: {fileID: 2100000, guid: 1eb631320cdecd44f845fd209da91fc3, type: 2}
