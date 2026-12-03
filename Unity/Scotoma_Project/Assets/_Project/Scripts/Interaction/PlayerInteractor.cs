@@ -79,7 +79,8 @@ namespace Scotoma.Interaction
         {
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
                 PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame ||
-                BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame)
+                BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame ||
+                InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame)
             {
                 ClearTarget();
                 return;
@@ -200,7 +201,10 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            bool pressed = ScotomaInput.InteractPressedThisFrame();
+            bool held = ScotomaInput.InteractHeld();
+            EventSystem eventSystem = EventSystem.current;
+            if ((!pressed && !held) || (eventSystem != null && eventSystem.IsPointerOverGameObject()))
             {
                 CancelHold();
                 return;
@@ -209,7 +213,7 @@ namespace Scotoma.Interaction
             if (!currentTarget.CanInteract())
             {
                 CancelHold();
-                if (ScotomaInput.InteractPressedThisFrame() && currentTarget is ILockedInteractableFeedback lockedFeedback)
+                if (pressed && currentTarget is ILockedInteractableFeedback lockedFeedback)
                 {
                     lockedFeedback.OnLockedInteractAttempt();
                 }
@@ -218,9 +222,10 @@ namespace Scotoma.Interaction
 
             // 즉발형 상호작용(HoldDuration <= 0, 단서 문서·키카드·주사기)은 PressedThisFrame으로 처리하여
             // 문서 닫기 직후 키를 잠깐 누르고 있어도 다음 프레임에 재열림되는 현상을 방지
-            if (currentTarget.HoldDuration <= 0.0f)
+            float holdDuration = currentTarget.HoldDuration;
+            if (holdDuration <= 0.0f)
             {
-                if (ScotomaInput.InteractPressedThisFrame())
+                if (pressed)
                 {
                     IInteractable completedTarget = currentTarget;
                     CancelHold();
@@ -233,12 +238,12 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            if (ScotomaInput.InteractHeld())
+            if (held)
             {
                 isHolding = true;
                 currentHoldTimer += Time.deltaTime;
 
-                if (currentHoldTimer >= currentTarget.HoldDuration)
+                if (currentHoldTimer >= holdDuration)
                 {
                     IInteractable completedTarget = currentTarget;
                     CancelHold();
