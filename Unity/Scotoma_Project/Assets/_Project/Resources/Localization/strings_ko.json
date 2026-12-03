@@ -79,6 +79,27 @@
     {"key": "research_pattern.instructions", "value": "기준 번호의 각 숫자에서 시작해\n같은 화살표를 왼쪽부터 따라가세요."},
     {"key": "research_pattern.seed", "value": "기준 번호"},
     {"key": "research_pattern.layout", "value": "키패드 배열"},
-    {"key": "research_pattern.footer", "value": "*와 #을 지나갈 수 있습니다.\n도착한 숫자 네 개를 순서대로 입력하세요."}
+    {"key": "research_pattern.footer", "value": "*와 #을 지나갈 수 있습니다.\n도착한 숫자 네 개를 순서대로 입력하세요."},
+    {"key": "west_signal.prep_fault", "value": "준비실 문 · 구동부 고장"},
+    {"key": "west_signal.operate", "value": "[E] A1 출입 회로 점검"},
+    {"key": "west_signal.remote_lock", "value": "연구실 문 · A3 기록실 원격 제어"},
+    {"key": "west_signal.title", "value": "A3 기록실 · A1 출입 회로"},
+    {"key": "west_signal.instructions", "value": "벽을 피해 번호 순서대로 중계기를 지나 출구에 도달하세요."},
+    {"key": "west_signal.retry", "value": "벽에 닿음 · E / Enter / A로 이 단계 재시도"},
+    {"key": "west_signal.stage", "value": "{0} / {1} 단계"},
+    {"key": "west_signal.exit", "value": "출구"},
+    {"key": "west_signal.next", "value": "연결 완료 · E / Enter / A로 다음 단계 시작"},
+    {"key": "west_signal.missing", "value": "중계기를 모두 거쳐야 함 · E / Enter / A로 재시도"},
+    {"key": "west_signal.relay_all", "value": "중계기 {0}/{1} 통과 · 출구로 이동"},
+    {"key": "west_signal.relay_count", "value": "중계기 {0}/{1} 통과"},
+    {"key": "west_signal.controls", "value": "WASD / 방향키 / 스틱   방향 전환      Esc / B   나가기"},
+    {"key": "west_signal.begin", "value": "E / Enter / A로 신호 전송"},
+    {"key": "observation_gate.pick_up", "value": "[E] 관찰실 키카드 획득"},
+    {"key": "observation_gate.card_name", "value": "관찰실 키카드"},
+    {"key": "observation_gate.card_description", "value": "2층 북쪽 관찰 구역 출입용 키카드"},
+    {"key": "observation_gate.scan", "value": "[E] 관찰실 키카드 찍기"},
+    {"key": "observation_gate.card_required", "value": "관찰실 키카드 필요"},
+    {"key": "observation_gate.jammed", "value": "문 구동부 고장"},
+    {"key": "observation_gate.fault_line", "value": "문이 걸렸어. 이쪽에서는 열리지 않아."}
   ]
 }

@@ -52,6 +52,7 @@ namespace Scotoma.Core
         private static InputAction secondaryCancelAction;
         private static InputAction quickResetAction;
         private static InputAction uiSubmitAction;
+        private static InputAction uiNavigateAction;
         private static InputAction uiCancelAction;
         private static readonly InputAction[] breakerSlotActions = new InputAction[5];
 
@@ -155,6 +156,7 @@ namespace Scotoma.Core
             secondaryCancelAction = null;
             quickResetAction = null;
             uiSubmitAction = null;
+            uiNavigateAction = null;
             uiCancelAction = null;
             for (int i = 0; i < breakerSlotActions.Length; i++)
             {
@@ -193,6 +195,7 @@ namespace Scotoma.Core
             if (uiMap != null)
             {
                 uiSubmitAction = uiMap.FindAction("Submit", false);
+                uiNavigateAction = uiMap.FindAction("Navigate", false);
                 uiCancelAction = uiMap.FindAction("Cancel", false);
             }
         }
@@ -209,6 +212,13 @@ namespace Scotoma.Core
         {
             EnsureInitialized();
             return moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
+        }
+
+        public static Vector2 ReadPuzzleDirection()
+        {
+            Vector2 move = ReadMove();
+            Vector2 navigation = uiNavigateAction != null ? uiNavigateAction.ReadValue<Vector2>() : Vector2.zero;
+            return navigation.sqrMagnitude > move.sqrMagnitude ? navigation : move;
         }
 
         /// <summary>

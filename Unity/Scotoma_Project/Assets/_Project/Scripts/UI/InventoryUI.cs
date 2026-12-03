@@ -390,6 +390,7 @@ namespace Scotoma.UI
             int c = 0;
             if (p.HasBasementDoorKey) c++;
             if (p.HasLobby1FKeycard) c++;
+            if (p.HasFloor2ObservationKeycard) c++;
             if (p.HasFloor2To3FKeycard) c++;
             if (p.HasFloor3To4FKeycard) c++;
             if (p.HasMainEntrancePass) c++;
@@ -405,6 +406,9 @@ namespace Scotoma.UI
 
             AddItemIfOwned(p.HasBasementDoorKey, "▪", "지하실 입구 열쇠", "1층 서쪽 지하 전기실 철문 잠금 해제용 물리 열쇠", false);
             AddItemIfOwned(p.HasLobby1FKeycard, "▪", "1층 보안 키카드", "1층 직원 게이트 통과 및 2층행 승강기 호출 권한", false);
+            AddItemIfOwned(p.HasFloor2ObservationKeycard, "▪",
+                Floor2ObservationGate.L("card_name", "관찰실 키카드"),
+                Floor2ObservationGate.L("card_description", "2층 북쪽 관찰 구역 출입용 키카드"), false);
             AddItemIfOwned(p.HasFloor2To3FKeycard, "▪", "3층 임상 실험실 키카드", "2층에서 3층 약물 임상 실험실로 이동하는 승강기 키카드", false);
             AddItemIfOwned(p.HasFloor3To4FKeycard, "▪", "4층 피실험자 병동 키카드", "3층에서 4층 피실험자 병동으로 이동하는 승강기 키카드", false);
             AddItemIfOwned(p.HasMainEntrancePass, "▪", "1층 정문 관리자 마스터 패스", "1층 메인 로비 정문 출입 패드 생체·카드 인증용 마스터 패스", false);

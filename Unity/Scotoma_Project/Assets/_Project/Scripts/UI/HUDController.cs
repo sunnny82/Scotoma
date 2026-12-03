@@ -99,8 +99,10 @@ namespace Scotoma.UI
         private float aspectReticleScale = 1.0f;
         private int lastScreenWidth = -1;
         private int lastScreenHeight = -1;
-        private Sprite runtimeDotSprite;
-        private Sprite runtimeRingSprite;
+        // Immutable sprites shared by the HUDs created as the player changes scenes.
+        private static Sprite sharedDotSprite;
+        private static Sprite sharedRingSprite;
+        private static Sprite sharedSubtitleBackplateSprite;
 
         // 시네마틱 독백 자막 큐 UI (No-HUD 몰입형, 덮어쓰기 차단 + 글자 수 비례 유지 시간 + 백플레이트)
         private struct MonologueEntry
@@ -111,7 +113,6 @@ namespace Scotoma.UI
 
         private GameObject runtimeMonologueContainer;
         private Image runtimeMonologueBackplate;
-        private Sprite runtimeMonologueBackplateSprite;
         private Text runtimeMonologueText;
         private CanvasGroup runtimeMonologueGroup;
         private Font runtimeMonologueFont;
@@ -181,6 +182,8 @@ namespace Scotoma.UI
         private Text minimalControlsText;
         private int lastMinimalHudStateHash = int.MinValue;
         private int lastMinimalControlsHash = int.MinValue;
+        private ulong displaySceneHandle = ulong.MaxValue;
+        private FacilityFloor? displaySceneFloor;
         private float minimalJumpBlockedBannerTimer = 0.0f;
         private bool wasMinimalHudOnboardingShifted = false;
         private readonly System.Text.StringBuilder minimalHudBuilder = new System.Text.StringBuilder(128);
@@ -407,24 +410,6 @@ namespace Scotoma.UI
                 runtimeInstance = null;
             }
 
-            if (runtimeDotSprite != null)
-            {
-                if (runtimeDotSprite.texture != null) Destroy(runtimeDotSprite.texture);
-                Destroy(runtimeDotSprite);
-            }
-
-            if (runtimeRingSprite != null)
-            {
-                if (runtimeRingSprite.texture != null) Destroy(runtimeRingSprite.texture);
-                Destroy(runtimeRingSprite);
-            }
-
-            if (runtimeMonologueBackplateSprite != null)
-            {
-                if (runtimeMonologueBackplateSprite.texture != null) Destroy(runtimeMonologueBackplateSprite.texture);
-                Destroy(runtimeMonologueBackplateSprite);
-            }
-
             runtimeMonologueFont = null;
         }
 
@@ -482,8 +467,8 @@ namespace Scotoma.UI
             if (!Application.isPlaying) return;
 
             // 어두운 배경과 밝은 배경 모두에서 또렷하도록 은은한 다크 테두리(Halo)가 포함된 고해상도 원형/링 스프라이트 생성
-            runtimeDotSprite = CreateProceduralCircleSprite(64, 0.0f, 0.72f, true);
-            runtimeRingSprite = CreateInteractionRingSprite(96);
+            if (sharedDotSprite == null) sharedDotSprite = CreateProceduralCircleSprite(64, 0.0f, 0.72f, true);
+            if (sharedRingSprite == null) sharedRingSprite = CreateInteractionRingSprite(96);
 
             Transform parentTransform = inGameHUD != null ? inGameHUD.transform : transform;
             float scaledDot = idleDotSize * aspectReticleScale;
@@ -510,7 +495,7 @@ namespace Scotoma.UI
                 crosshairDot.raycastTarget = false;
             }
 
-            crosshairDot.sprite = runtimeDotSprite;
+            crosshairDot.sprite = sharedDotSprite;
             Color initDotColor = idleReticleColor;
             initDotColor.a = idleFarAlpha;
             crosshairDot.color = initDotColor;
@@ -536,7 +521,7 @@ namespace Scotoma.UI
                 reticleOuterRing.raycastTarget = false;
             }
 
-            reticleOuterRing.sprite = runtimeRingSprite;
+            reticleOuterRing.sprite = sharedRingSprite;
             Color initRingColor = availableReticleColor;
             initRingColor.a = 0.0f;
             reticleOuterRing.color = initRingColor;
@@ -613,9 +598,8 @@ namespace Scotoma.UI
             runtimeMonologueGroup.interactable = false;
 
             // 좌우·상하 가장자리가 부드럽게 사라지는 소프트 그라데이션 백플레이트
-            runtimeMonologueBackplateSprite = CreateSoftSubtitleBackplateSprite(128, 32);
             runtimeMonologueBackplate = runtimeMonologueContainer.AddComponent<Image>();
-            runtimeMonologueBackplate.sprite = runtimeMonologueBackplateSprite;
+            runtimeMonologueBackplate.sprite = GetSubtitleBackplateSprite();
             runtimeMonologueBackplate.color = Color.white;
             runtimeMonologueBackplate.raycastTarget = false;
 
@@ -648,8 +632,12 @@ namespace Scotoma.UI
             runtimeMonologueContainer.SetActive(false);
         }
 
-        private static Sprite CreateSoftSubtitleBackplateSprite(int width, int height)
+        private static Sprite GetSubtitleBackplateSprite()
         {
+            if (sharedSubtitleBackplateSprite != null) return sharedSubtitleBackplateSprite;
+
+            const int width = 128;
+            const int height = 32;
             Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
             {
                 name = "Runtime_Subtitle_Backplate_Tex",
@@ -673,7 +661,8 @@ namespace Scotoma.UI
             }
             tex.SetPixels32(px);
             tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100.0f);
+            sharedSubtitleBackplateSprite = Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100.0f);
+            return sharedSubtitleBackplateSprite;
         }
 
         /// <summary>
@@ -811,7 +800,7 @@ namespace Scotoma.UI
             runtimeClosedCaptionGroup.interactable = false;
 
             UnityEngine.UI.Image bg = runtimeClosedCaptionContainer.AddComponent<UnityEngine.UI.Image>();
-            bg.sprite = runtimeMonologueBackplateSprite != null ? runtimeMonologueBackplateSprite : CreateSoftSubtitleBackplateSprite(128, 32);
+            bg.sprite = GetSubtitleBackplateSprite();
             bg.color = Color.white;
             bg.raycastTarget = false;
 
@@ -1655,6 +1644,7 @@ namespace Scotoma.UI
             IInteractable target = playerInteractor.CurrentTarget;
             if (target != null)
             {
+                ResolveActiveInteractionCue(out _, out string prompt, out bool available);
                 if (interactPromptText != null)
                 {
                     if (!interactPromptText.gameObject.activeSelf)
@@ -1662,19 +1652,18 @@ namespace Scotoma.UI
                         interactPromptText.gameObject.SetActive(true);
                     }
 
-                    string prompt = target.GetInteractPrompt();
                     if (!ReferenceEquals(lastInteractPrompt, prompt))
                     {
                         lastInteractPrompt = prompt;
                         interactPromptText.text = prompt;
                     }
 
-                    interactPromptText.color = target.CanInteract() ? normalStrainColor : mediumStrainColor;
+                    interactPromptText.color = available ? normalStrainColor : mediumStrainColor;
                 }
 
                 if (interactProgressSlider != null && !useImmersiveNoHud)
                 {
-                    bool showSlider = playerInteractor.IsHolding && target.CanInteract();
+                    bool showSlider = playerInteractor.IsHolding && available;
                     if (interactProgressSlider.gameObject.activeSelf != showSlider)
                     {
                         interactProgressSlider.gameObject.SetActive(showSlider);
@@ -2208,20 +2197,25 @@ namespace Scotoma.UI
 
         private FacilityFloor ResolveDisplayFloor(in RunProgressState p)
         {
-            string sceneName = gameObject.scene.name;
-            if (sceneName == "Entrance_Lobby")
+            var scene = gameObject.scene;
+            ulong handle = scene.handle.GetRawData();
+            if (handle != displaySceneHandle)
             {
-                if (player != null && player.transform.position.y < -1.2f)
+                displaySceneHandle = handle;
+                displaySceneFloor = scene.name switch
                 {
-                    return FacilityFloor.BasementB1;
-                }
-                return FacilityFloor.Lobby1F;
+                    "Entrance_Lobby" => FacilityFloor.Lobby1F,
+                    "Floor2_ResearchLab" => FacilityFloor.ResearchLab2F,
+                    "Floor3_ExperimentLab" => FacilityFloor.ExperimentLab3F,
+                    "Floor4_PatientWard" => FacilityFloor.PatientWard4F,
+                    "Rooftop_Helipad" => FacilityFloor.RooftopHelipad,
+                    _ => null
+                };
             }
-            if (sceneName == "Floor2_ResearchLab") return FacilityFloor.ResearchLab2F;
-            if (sceneName == "Floor3_ExperimentLab") return FacilityFloor.ExperimentLab3F;
-            if (sceneName == "Floor4_PatientWard") return FacilityFloor.PatientWard4F;
-            if (sceneName == "Rooftop_Helipad") return FacilityFloor.RooftopHelipad;
-            return p.CurrentFloor;
+
+            return displaySceneFloor == FacilityFloor.Lobby1F && player != null && player.transform.position.y < -1.2f
+                ? FacilityFloor.BasementB1
+                : displaySceneFloor ?? p.CurrentFloor;
         }
 
         private void RefreshMinimalHudHeaderAndObjective(FacilityFloor floor, in RunProgressState p, PlayerMutationStage stage, bool isEn)
