@@ -43,6 +43,7 @@ namespace Scotoma.Core
         public int Floor4PassSpawnSlot;   // 0이면 미선택, 1~3번 4F 정문 마스터 패스 후보 위치
         public bool HasBasementDoorKey;     // 1F 상점 구역 획득 -> 지하 전기실 입구 물리 열쇠
         public bool HasLobby1FKeycard;      // 1F 로비 키카드 (직원 게이트 통과 + 2F 엘리베이터 겸용)
+        public bool HasFloor2ObservationKeycard;
         public bool HasFloor2To3FKeycard;   // 2F 연구실 획득 -> 3F행 키카드
         public bool HasFloor3To4FKeycard;   // 3F 실험실 획득 -> 4F행 키카드
         public bool HasMainEntrancePass;    // 4F 병실 획득 -> 1F 정문 관리자 마스터 패스
@@ -52,6 +53,7 @@ namespace Scotoma.Core
         // 스토리 / 월드 이벤트 플래그
         public bool HasUnlockedFloor2WestResearchGate;
         public bool HasUnlockedFloor2EastUtilitiesGate;
+        public Floor2WestAccessStage WestRoomAccess;
         public bool IsBasementDoorUnlocked;
         public bool HasBasementStairCollapsed;
         public bool IsStaffGateUnlockedAfterPower;
@@ -608,6 +610,9 @@ namespace Scotoma.Core
                 case KeycardRole.Floor2_ToElevator3F:
                     progress.HasFloor2To3FKeycard = true;
                     break;
+                case KeycardRole.Floor2_ObservationAccess:
+                    progress.HasFloor2ObservationKeycard = true;
+                    break;
                 case KeycardRole.Floor3_ToElevator4F:
                     progress.HasFloor3To4FKeycard = true;
                     break;
@@ -699,6 +704,14 @@ namespace Scotoma.Core
         {
             if (progress.HasUnlockedFloor2EastUtilitiesGate) return;
             progress.HasUnlockedFloor2EastUtilitiesGate = true;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordFloor2ResearchRoomUnlocked()
+        {
+            if (progress.WestRoomAccess == Floor2WestAccessStage.ResearchOpen) return;
+            progress.WestRoomAccess = Floor2WestAccessStage.ResearchOpen;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }
