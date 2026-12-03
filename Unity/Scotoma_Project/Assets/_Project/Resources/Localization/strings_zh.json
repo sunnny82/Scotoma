@@ -79,6 +79,27 @@
     {"key": "research_pattern.instructions", "value": "从参考号码的每一位数字开始，\n每次都从左到右沿相同的箭头移动。"},
     {"key": "research_pattern.seed", "value": "参考号码"},
     {"key": "research_pattern.layout", "value": "键盘布局"},
-    {"key": "research_pattern.footer", "value": "途经时可以经过 * 和 #。\n按原顺序输入最后到达的四位数字。"}
+    {"key": "research_pattern.footer", "value": "途经时可以经过 * 和 #。\n按原顺序输入最后到达的四位数字。"},
+    {"key": "west_signal.prep_fault", "value": "准备室门 · 驱动装置故障"},
+    {"key": "west_signal.operate", "value": "[E] 检测 A1 门禁电路"},
+    {"key": "west_signal.remote_lock", "value": "研究室门 · 由 A3 档案室远程控制"},
+    {"key": "west_signal.title", "value": "A3 档案室 · A1 门禁电路"},
+    {"key": "west_signal.instructions", "value": "避开墙壁，按编号顺序经过中继器，再到达出口。"},
+    {"key": "west_signal.retry", "value": "触碰墙壁 · 按 E / Enter / A 重试本关"},
+    {"key": "west_signal.stage", "value": "第 {0} / {1} 关"},
+    {"key": "west_signal.exit", "value": "出口"},
+    {"key": "west_signal.next", "value": "连接完成 · 按 E / Enter / A 进入下一关"},
+    {"key": "west_signal.missing", "value": "请经过所有中继器 · 按 E / Enter / A 重试"},
+    {"key": "west_signal.relay_all", "value": "中继器 {0}/{1} · 前往出口"},
+    {"key": "west_signal.relay_count", "value": "已通过中继器 {0}/{1}"},
+    {"key": "west_signal.controls", "value": "WASD / 方向键 / 摇杆   转向      Esc / B   退出"},
+    {"key": "west_signal.begin", "value": "按 E / Enter / A 发送信号"},
+    {"key": "observation_gate.pick_up", "value": "[E] 拾取观察室门卡"},
+    {"key": "observation_gate.card_name", "value": "观察室门卡"},
+    {"key": "observation_gate.card_description", "value": "二层北侧观察区的门禁卡"},
+    {"key": "observation_gate.scan", "value": "[E] 刷观察室门卡"},
+    {"key": "observation_gate.card_required", "value": "需要观察室门卡"},
+    {"key": "observation_gate.jammed", "value": "门驱动装置故障"},
+    {"key": "observation_gate.fault_line", "value": "门卡住了。从这边打不开。"}
   ]
 }

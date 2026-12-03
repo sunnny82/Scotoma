@@ -79,6 +79,27 @@
     {"key": "research_pattern.instructions", "value": "Start at each digit of the reference number.\nFollow the arrows left to right each time."},
     {"key": "research_pattern.seed", "value": "Reference"},
     {"key": "research_pattern.layout", "value": "Keypad layout"},
-    {"key": "research_pattern.footer", "value": "You may pass through * and #.\nEnter the four end digits in order."}
+    {"key": "research_pattern.footer", "value": "You may pass through * and #.\nEnter the four end digits in order."},
+    {"key": "west_signal.prep_fault", "value": "Preparation room · Door drive fault"},
+    {"key": "west_signal.operate", "value": "[E] Diagnose A1 access circuit"},
+    {"key": "west_signal.remote_lock", "value": "Research door · Remote control from A3"},
+    {"key": "west_signal.title", "value": "A3 ARCHIVE · A1 ACCESS CIRCUIT"},
+    {"key": "west_signal.instructions", "value": "Avoid the walls, pass the numbered relays in order, then reach the exit."},
+    {"key": "west_signal.retry", "value": "Wall contact · E / Enter / A to retry this stage"},
+    {"key": "west_signal.stage", "value": "STAGE {0} / {1}"},
+    {"key": "west_signal.exit", "value": "EXIT"},
+    {"key": "west_signal.next", "value": "Link ready · E / Enter / A for the next stage"},
+    {"key": "west_signal.missing", "value": "Relays incomplete · E / Enter / A to retry"},
+    {"key": "west_signal.relay_all", "value": "Relays {0}/{1} · Head for the exit"},
+    {"key": "west_signal.relay_count", "value": "Relays {0}/{1} linked"},
+    {"key": "west_signal.controls", "value": "WASD / Arrows / Stick   Steer      Esc / B   Exit"},
+    {"key": "west_signal.begin", "value": "E / Enter / A to transmit"},
+    {"key": "observation_gate.pick_up", "value": "[E] Take observation keycard"},
+    {"key": "observation_gate.card_name", "value": "Observation Keycard"},
+    {"key": "observation_gate.card_description", "value": "Access card for the north observation wing on 2F"},
+    {"key": "observation_gate.scan", "value": "[E] Scan observation keycard"},
+    {"key": "observation_gate.card_required", "value": "Observation keycard required"},
+    {"key": "observation_gate.jammed", "value": "Door drive fault"},
+    {"key": "observation_gate.fault_line", "value": "The door is jammed. It won't open from here."}
   ]
 }
