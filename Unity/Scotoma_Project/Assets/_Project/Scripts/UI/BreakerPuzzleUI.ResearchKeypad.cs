@@ -162,7 +162,7 @@ namespace Scotoma.UI
         private void ResetKeypadStatus()
         {
             keypadStatus.text = patternMode
-                ? ScotomaLocalization.Get("research_pattern.hint", "이동 결과 4자리 입력")
+                ? string.Empty
                 : ScotomaLocalization.Get("research_keypad.hint", "4자리 비밀번호 입력");
             keypadStatus.color = ScotomaUiTheme.BoneIvory;
             keypadPilot.color = ScotomaUiTheme.ClinicalOchre;
