@@ -48,6 +48,7 @@ namespace Scotoma.Core
         public bool HasReleasedFloor2IsolationSubject;
         public bool HasOpenedFloor2IsolationAccess;
         public bool HasBreachedFloor2PreparationRoom;
+        public bool HasReachedFloor2PursuitCheckpoint;
         public bool HasFloor2To3FKeycard;   // 2F 연구실 획득 -> 3F행 키카드
         public bool HasFloor3To4FKeycard;   // 3F 실험실 획득 -> 4F행 키카드
         public bool HasMainEntrancePass;    // 4F 병실 획득 -> 1F 정문 관리자 마스터 패스
@@ -263,7 +264,7 @@ namespace Scotoma.Core
         }
 
         /// <summary>
-        /// 현재 층 진입 시점의 아이템·진행 상태 및 미완성 단서 조각 스냅샷을 저장합니다.
+        /// 현재 층 진입 또는 중간 체크포인트의 아이템·진행 상태 및 미완성 단서 조각을 저장합니다.
         /// 게임오버 시 이 스냅샷으로 롤백하되, 이미 완성한 단서는 유지합니다.
         /// </summary>
         public void CaptureFloorEntrySnapshot()
@@ -286,7 +287,7 @@ namespace Scotoma.Core
         }
 
         /// <summary>
-        /// 게임오버 시 현재 층에서 새로 획득한 아이템과 미완성 단서 조각만 층 진입 시점으로 롤백합니다.
+        /// 게임오버 시 현재 층의 마지막 체크포인트로 아이템과 미완성 단서 조각을 롤백합니다.
         /// 완성한 단서 문서와 이전 층 진행 상태는 그대로 유지됩니다.
         /// </summary>
         public void RollbackCurrentFloorItemsAndIncompleteFragments()
@@ -750,6 +751,13 @@ namespace Scotoma.Core
             progress.HasBreachedFloor2PreparationRoom = true;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
+        }
+
+        internal void RecordFloor2PursuitCheckpoint()
+        {
+            progress.HasReachedFloor2PursuitCheckpoint = true;
+            CaptureFloorEntrySnapshot();
+            SaveCurrentCheckpoint();
         }
 
         public void RecordBasementDoorUnlocked()
