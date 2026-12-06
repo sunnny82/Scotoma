@@ -234,6 +234,7 @@ namespace Scotoma.UI
 
         private void Update()
         {
+            if (cctvMode) { UpdateIsolationCctv(); return; }
             if (signalMode) { UpdateResearchSignal(); return; }
             if (keypadMode) { UpdateResearchKeypad(); return; }
             if (rootCanvasGroup == null) return;
@@ -476,6 +477,7 @@ namespace Scotoma.UI
 
         public void ClosePuzzle()
         {
+            if (cctvMode) { CloseIsolationCctv(true); return; }
             if (signalMode) { CloseResearchSignal(true); return; }
             if (keypadMode) { CloseResearchKeypad(true); return; }
             if (!isOpen) return;
@@ -501,6 +503,7 @@ namespace Scotoma.UI
 
         public void ForceCloseImmediate(bool restoreGameplayCursor)
         {
+            if (cctvMode) { CloseIsolationCctv(restoreGameplayCursor); return; }
             if (signalMode) { CloseResearchSignal(restoreGameplayCursor); return; }
             if (keypadMode) { CloseResearchKeypad(restoreGameplayCursor); return; }
             if (isOpen)

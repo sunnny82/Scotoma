@@ -84,6 +84,8 @@ namespace Scotoma.Monster
         [SerializeField] private bool playerHasNecrosisSyringe = true;
 
         private Vector3 initialSpawnPosition;
+        private Vector3? navCenterOverride;
+        private float scriptedPursuitRemaining;
         private Quaternion initialSpawnRotation;
         private Vector3 lastKnownPlayerPosition;
         private int currentWaypointIndex = 0;
@@ -242,7 +244,8 @@ namespace Scotoma.Monster
             bool allowSyringe,
             bool requireSyringe,
             GameObject rooftopKey,
-            MonsterState initialState = MonsterState.Patrolling)
+            MonsterState initialState = MonsterState.Patrolling,
+            Vector3? navCenter = null)
         {
             playerTarget = targetPlayer;
             gazeDetector = detector;
@@ -254,6 +257,8 @@ namespace Scotoma.Monster
             rooftopKeyObject = rooftopKey;
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
+            navCenterOverride = navCenter;
+            scriptedPursuitRemaining = 0f;
             lastKnownPlayerPosition = transform.position;
             stuckCheckAnchorPos = transform.position;
             stuckCheckTimer = 0.0f;
@@ -275,6 +280,16 @@ namespace Scotoma.Monster
 
             ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
             RebuildRuntimeNavGrid();
+        }
+
+        internal void BeginScriptedPursuit(float duration)
+        {
+            if (playerTarget == null || currentState == MonsterState.Defeated) return;
+            scriptedPursuitRemaining = duration;
+            lastKnownPlayerPosition = playerTarget.position;
+            currentState = MonsterState.Chasing;
+            chaseMemoryTimer = chaseMemoryDuration;
+            repathTimer = 0f;
         }
 
         /// <summary>
@@ -516,7 +531,7 @@ namespace Scotoma.Monster
 
         public void RebuildRuntimeNavGrid()
         {
-            navGrid = new RuntimeFloorNavGrid(initialSpawnPosition, 28.0f, 28.0f, 0.42f, 0.30f);
+            navGrid = new RuntimeFloorNavGrid(navCenterOverride ?? initialSpawnPosition, 28.0f, 28.0f, 0.42f, 0.30f);
             navGrid.BuildFromPhysics(transform, playerTarget);
             SnapPatrolWaypointsToWalkableGrid();
             activeNavPath.Clear();
@@ -712,6 +727,15 @@ namespace Scotoma.Monster
             {
                 currentState = MonsterState.Searching;
                 sideExposureTimer = 0.0f;
+                return;
+            }
+
+            if (scriptedPursuitRemaining > 0f)
+            {
+                scriptedPursuitRemaining -= Time.deltaTime;
+                lastKnownPlayerPosition = playerTarget.position;
+                chaseMemoryTimer = chaseMemoryDuration;
+                currentState = MonsterState.Chasing;
                 return;
             }
 
@@ -1281,6 +1305,7 @@ namespace Scotoma.Monster
                     float grace = Mathf.Max(1.5f, diff.InjuryStaggerGraceSeconds);
                     catchCooldownTimer = grace;
                     recoilStunTimer = grace;
+                    scriptedPursuitRemaining = 0f;
                     chaseMemoryTimer = 0.0f;
                     currentState = MonsterState.Searching;
                     searchTimer = searchDuration;
@@ -1319,6 +1344,7 @@ namespace Scotoma.Monster
         public void ResetMonster(Vector3 spawnPosition, Quaternion spawnRotation)
         {
             playingCapture = false;
+            scriptedPursuitRemaining = 0f;
             patrolMovementGrace = 0f;
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
