@@ -186,6 +186,9 @@ namespace Scotoma.Player
             set => canMove = value;
         }
 
+        internal bool IsForcedLookActive { get; private set; }
+        internal Vector3 ViewPosition => cameraTransform != null ? cameraTransform.position : transform.position;
+
         public GazeDetector GazeDetector
         {
             get => gazeDetector;
@@ -306,11 +309,11 @@ namespace Scotoma.Player
 
         private void Update()
         {
-            if (!canMove)
+            if (!canMove || IsForcedLookActive)
             {
                 // 모달 오버레이가 모두 닫힌 상태에서 커서 잠금이 풀려 있는 경우(MapWalkthroughControls 미부착 층 포함),
                 // 게임 화면 클릭 시 안전하게 1인칭 커서 캡처 및 이동 제어권을 복구합니다.
-                if (Cursor.lockState != CursorLockMode.Locked &&
+                if (!IsForcedLookActive && Cursor.lockState != CursorLockMode.Locked &&
                     !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
                     !DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                     !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
@@ -457,6 +460,25 @@ namespace Scotoma.Player
         public void SetLookPitch(float newPitch)
         {
             pitch = Mathf.Clamp(newPitch, minPitch, maxPitch);
+        }
+
+        internal void BeginForcedLook() => IsForcedLookActive = true;
+
+        internal void EndForcedLook() => IsForcedLookActive = false;
+
+        internal void AimForcedLook(Vector3 target, float degreesPerSecond)
+        {
+            if (!IsForcedLookActive || cameraTransform == null) return;
+
+            Vector3 direction = target - cameraTransform.position;
+            if (direction.sqrMagnitude < 0.0001f) return;
+
+            Vector3 angles = Quaternion.LookRotation(direction).eulerAngles;
+            float maxTurn = degreesPerSecond * Time.deltaTime;
+            float yaw = Mathf.MoveTowardsAngle(transform.eulerAngles.y, angles.y, maxTurn);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            SetLookPitch(Mathf.MoveTowards(pitch, Mathf.DeltaAngle(0f, angles.x), maxTurn));
+            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
         /// <summary>

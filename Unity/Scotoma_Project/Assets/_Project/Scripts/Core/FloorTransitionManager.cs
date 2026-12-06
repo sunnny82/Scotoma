@@ -44,6 +44,10 @@ namespace Scotoma.Core
         public bool HasBasementDoorKey;     // 1F 상점 구역 획득 -> 지하 전기실 입구 물리 열쇠
         public bool HasLobby1FKeycard;      // 1F 로비 키카드 (직원 게이트 통과 + 2F 엘리베이터 겸용)
         public bool HasFloor2ObservationKeycard;
+        public bool HasAuthorizedFloor2ObservationInterlock;
+        public bool HasReleasedFloor2IsolationSubject;
+        public bool HasOpenedFloor2IsolationAccess;
+        public bool HasBreachedFloor2PreparationRoom;
         public bool HasFloor2To3FKeycard;   // 2F 연구실 획득 -> 3F행 키카드
         public bool HasFloor3To4FKeycard;   // 3F 실험실 획득 -> 4F행 키카드
         public bool HasMainEntrancePass;    // 4F 병실 획득 -> 1F 정문 관리자 마스터 패스
@@ -712,6 +716,38 @@ namespace Scotoma.Core
         {
             if (progress.WestRoomAccess == Floor2WestAccessStage.ResearchOpen) return;
             progress.WestRoomAccess = Floor2WestAccessStage.ResearchOpen;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordFloor2ObservationInterlockAuthorized()
+        {
+            if (progress.HasAuthorizedFloor2ObservationInterlock) return;
+            progress.HasAuthorizedFloor2ObservationInterlock = true;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        public void RecordFloor2IsolationSubjectReleased()
+        {
+            if (progress.HasReleasedFloor2IsolationSubject) return;
+            progress.HasReleasedFloor2IsolationSubject = true;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        internal void RecordFloor2IsolationAccessOpened()
+        {
+            if (progress.HasOpenedFloor2IsolationAccess) return;
+            progress.HasOpenedFloor2IsolationAccess = true;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+        }
+
+        internal void RecordFloor2PreparationRoomBreached()
+        {
+            if (progress.HasBreachedFloor2PreparationRoom) return;
+            progress.HasBreachedFloor2PreparationRoom = true;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
         }

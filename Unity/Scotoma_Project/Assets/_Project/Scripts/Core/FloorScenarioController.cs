@@ -1354,6 +1354,24 @@ namespace Scotoma.Core
             HUDController.Instance?.ShowMonologue("윽...! 정신 차려야 해.", 3.6f);
         }
 
+        internal void BindFloor2EncounterMonster(MonsterAI monster)
+        {
+            if (activeFloor != FacilityFloor.ResearchLab2F || runtimeMonster != null) return;
+            runtimeMonster = monster;
+            monsterSpawnPosition = monster.transform.position;
+            monsterSpawnRotation = monster.transform.rotation;
+            monster.OnPlayerCaught += HandlePlayerCaught;
+            monster.OnPlayerInjured += HandlePlayerInjured;
+        }
+
+        internal void UnbindFloor2EncounterMonster(MonsterAI monster)
+        {
+            if (runtimeMonster != monster || monster == null) return;
+            monster.OnPlayerCaught -= HandlePlayerCaught;
+            monster.OnPlayerInjured -= HandlePlayerInjured;
+            runtimeMonster = null;
+        }
+
         private void HandleMonsterDefeated()
         {
             HUDController.Instance?.ShowMonologue("쓰러졌어... 뭔가가 바닥에 떨어졌는데.", 4.2f);
