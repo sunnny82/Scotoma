@@ -45,6 +45,7 @@ namespace Scotoma.Player
         }
         public Transform CallButton => callButton;
         public Transform CabinCenter => cabinCenter;
+        internal Vector3 DoorwayFloor => (leftClosed + rightClosed) * 0.5f;
 
         public void Configure(Transform left, Transform right, Transform button, Transform cabin, PlayerController player)
         {
@@ -112,7 +113,7 @@ namespace Scotoma.Player
             if (!DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                 !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
                 !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
-                Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove)
+                Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove && !actor.IsForcedLookActive)
             {
                 if (ScotomaInput.DebugResetPressedThisFrame())
                 {

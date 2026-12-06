@@ -560,7 +560,15 @@ namespace Scotoma.Core
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null || ftm.IsTransitioning) return;
             if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                if (isRespawning) return;
+                var escape = floorNextAreaElevator.GetComponent<Floor2ElevatorEscape>();
+                if (escape != null && escape.TryPlay(player, runtimeMonster,
+                    () => ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F)))
+                    return;
+
                 ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F);
+            }
             else
                 HandleElevatorPortalInteract(ftm);
         }
@@ -1014,6 +1022,13 @@ namespace Scotoma.Core
         /// </summary>
         public bool TryGetActiveLookPrompt(Camera cam, out string prompt, out bool isAvailable)
         {
+            if (player != null && player.IsForcedLookActive)
+            {
+                prompt = string.Empty;
+                isAvailable = false;
+                return false;
+            }
+
             FloorLookTarget target = EvaluateLookTargetInternal(cam, out isAvailable);
             if (target == FloorLookTarget.ElevatorDoor)
             {

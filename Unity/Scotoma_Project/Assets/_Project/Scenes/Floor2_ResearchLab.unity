@@ -184603,6 +184603,7 @@ GameObject:
   - component: {fileID: 1223803208}
   - component: {fileID: 1223803209}
   - component: {fileID: 1223803210}
+  - component: {fileID: 1223803211}
   m_Layer: 0
   m_Name: Normal_Elevator_2F
   m_TagString: Untagged
@@ -184682,6 +184683,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Audio.SurfaceAudioTag
   surface: 1
+--- !u!114 &1223803211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1223803207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dd9d5bf7699dc47aaba47aa7c2cbf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Scotoma.Runtime::Scotoma.Player.Floor2ElevatorEscape
+  playerLowerBody: {fileID: 1950839259330601855, guid: 760ce35352807834d95b7149f450af14, type: 3}
 --- !u!1 &1224970708
 GameObject:
   m_ObjectHideFlags: 0
