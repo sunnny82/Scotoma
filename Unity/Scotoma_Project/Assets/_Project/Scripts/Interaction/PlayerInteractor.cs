@@ -77,7 +77,8 @@ namespace Scotoma.Interaction
 
         private void Update()
         {
-            if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
+            if ((playerController != null && playerController.IsForcedLookActive) ||
+                DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
                 PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame ||
                 BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame ||
                 InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame)

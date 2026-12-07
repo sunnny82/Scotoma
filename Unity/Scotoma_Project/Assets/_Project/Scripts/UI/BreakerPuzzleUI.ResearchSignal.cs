@@ -400,19 +400,11 @@ namespace Scotoma.UI
             KeypadMark(board, "Display", Vector2.zero, new Vector2(MazeWidth, MazeHeight) * SignalTile,
                 new Color(0.065f, 0.061f, 0.047f));
             var wallColor = new Color(0.29f, 0.255f, 0.198f);
-            Color rule = ScotomaUiTheme.HairlineRule;
-            rule.a = 0.09f;
-            for (int x = 1; x < MazeWidth; ++x)
-                KeypadMark(board, "ColumnRule", new Vector2((x - MazeWidth * 0.5f) * SignalTile, 0f),
-                    new Vector2(1f, MazeHeight * SignalTile), rule);
-            for (int y = 1; y < MazeHeight; ++y)
-                KeypadMark(board, "RowRule", new Vector2(0f, (MazeHeight * 0.5f - y) * SignalTile),
-                    new Vector2(MazeWidth * SignalTile, 1f), rule);
             for (int y = 0; y < MazeHeight; ++y)
                 for (int x = 0; x < MazeWidth; ++x)
                 {
                     Vector2 center = SignalPoint(new Vector2Int(x, y));
-                    signalTiles[x, y] = KeypadMark(board, "Wall", center, Vector2.one * (SignalTile - 1f), wallColor);
+                    signalTiles[x, y] = KeypadMark(board, "Wall", center, Vector2.one * SignalTile, wallColor);
                 }
 
             signalEntryLabel = KeypadText(board, "Origin", "IN", 17, ScotomaUiTheme.BoneIvory,
