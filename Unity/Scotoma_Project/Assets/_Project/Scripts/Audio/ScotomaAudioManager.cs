@@ -682,7 +682,8 @@ namespace Scotoma.Audio
         /// <summary>
         /// 월드 좌표에서 ObjectPool 기반 3D 공간 효과음을 재생합니다 (GC 0바이트).
         /// </summary>
-        public void PlaySfx3D(ScotomaSfxId sfxId, Vector3 worldPosition, float volumeScale = 1.0f, float maxDistance = 22.0f, float pitchMin = 0.95f, float pitchMax = 1.05f)
+        public void PlaySfx3D(ScotomaSfxId sfxId, Vector3 worldPosition, float volumeScale = 1.0f,
+            float maxDistance = 22.0f, float pitchMin = 0.95f, float pitchMax = 1.05f, float minDistance = 1.5f)
         {
             if (disposed || isWorldAudioPaused || spatialSourcePool == null) return;
 
@@ -698,6 +699,7 @@ namespace Scotoma.Audio
             src.clip = clip;
             src.volume = finalVol;
             src.maxDistance = Mathf.Max(4.0f, maxDistance);
+            src.minDistance = Mathf.Clamp(minDistance, 0.01f, src.maxDistance);
             src.pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
             src.Play();
 

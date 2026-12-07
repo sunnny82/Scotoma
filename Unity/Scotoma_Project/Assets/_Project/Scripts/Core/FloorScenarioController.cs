@@ -51,6 +51,8 @@ namespace Scotoma.Core
 
         private Vector3 arrivalSpawnPosition;
         private Quaternion arrivalSpawnRotation = Quaternion.identity;
+        private Renderer floor2PursuitCheckpointTile;
+        private CharacterController floor2CheckpointPlayer;
         private Vector3 elevatorPortalPosition;
         private Vector3 stairPortalPosition;
         private Vector3 monsterSpawnPosition;
@@ -464,6 +466,12 @@ namespace Scotoma.Core
                 arrivalSpawnRotation = player.transform.rotation;
             }
 
+            GameObject checkpointDeck = FloorSceneMarkerRegistry.ResolveObject("Deck_12_8") ?? GameObject.Find("Deck_12_8");
+            floor2PursuitCheckpointTile = checkpointDeck?.GetComponentInChildren<Renderer>();
+            floor2CheckpointPlayer = player.GetComponent<CharacterController>();
+            if (IsFloor2PursuitCheckpointActive(progress))
+                TeleportToFloorCheckpoint();
+
             // 2층은 정상 신체 상태 (0단계: 걷기·달리기·점프·웅크리기 모두 가능)
             player.SetMutationStageByFloor(2, false);
 
@@ -555,12 +563,55 @@ namespace Scotoma.Core
             QueueDelayedMonologue(entryLine, 0.45f, 4.2f);
         }
 
+        private void UpdateFloor2PursuitCheckpoint()
+        {
+            if (floor2PursuitCheckpointTile == null || floor2CheckpointPlayer == null ||
+                !floor2CheckpointPlayer.isGrounded || player.IsForcedLookActive) return;
+
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null || ftm.IsTransitioning) return;
+
+            RunProgressState progress = ftm.Progress;
+            if (progress.CurrentFloor != FacilityFloor.ResearchLab2F ||
+                progress.PowerState != FacilityPowerState.PowerRestored ||
+                !progress.HasReleasedFloor2IsolationSubject || progress.HasReachedFloor2PursuitCheckpoint) return;
+
+            Bounds tile = floor2PursuitCheckpointTile.bounds;
+            tile.Expand(new Vector3(0f, 0.60f, 0f));
+            if (tile.Contains(player.transform.position)) ftm.RecordFloor2PursuitCheckpoint();
+        }
+
+        private bool IsFloor2PursuitCheckpointActive(RunProgressState progress) =>
+            activeFloor == FacilityFloor.ResearchLab2F && floor2PursuitCheckpointTile != null &&
+            progress.PowerState == FacilityPowerState.PowerRestored && progress.HasReachedFloor2PursuitCheckpoint;
+
+        private void TeleportToFloorCheckpoint()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm != null && IsFloor2PursuitCheckpointActive(ftm.Progress))
+            {
+                Vector3 spawn = floor2PursuitCheckpointTile.bounds.center + Vector3.up * 0.05f;
+                TeleportPlayerTo(spawn, Quaternion.LookRotation(Vector3.left));
+                return;
+            }
+
+            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+        }
+
         private void HandleNextAreaElevatorDeparted()
         {
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             if (ftm == null || ftm.IsTransitioning) return;
             if (activeFloor == FacilityFloor.ResearchLab2F)
+            {
+                if (isRespawning) return;
+                var escape = floorNextAreaElevator.GetComponent<Floor2ElevatorEscape>();
+                if (escape != null && escape.TryPlay(player, runtimeMonster,
+                    () => ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F)))
+                    return;
+
                 ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F);
+            }
             else
                 HandleElevatorPortalInteract(ftm);
         }
@@ -827,6 +878,7 @@ namespace Scotoma.Core
 
             if (isRespawning) return;
             if (!player.CanMove || Cursor.lockState != CursorLockMode.Locked) return;
+            if (activeFloor == FacilityFloor.ResearchLab2F) UpdateFloor2PursuitCheckpoint();
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
             if (ScotomaInput.InteractPressedThisFrame())
@@ -890,14 +942,20 @@ namespace Scotoma.Core
             if (player == null || isRespawning) return;
             FloorTransitionManager.Instance?.RollbackCurrentFloorItemsAndIncompleteFragments();
             RestoreCurrentFloorPickupsAfterRollback();
-            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            TeleportToFloorCheckpoint();
             player.ClearInjuryState();
             player.SetMutationStageByFloor((int)activeFloor, false);
-            if (runtimeMonster != null && !runtimeMonster.IsDefeated)
-            {
-                runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
-            }
+            ResetMonsterForFloorCheckpoint();
             RefreshPortalLedStates();
+        }
+
+        private void ResetMonsterForFloorCheckpoint()
+        {
+            if (runtimeMonster == null || runtimeMonster.IsDefeated) return;
+
+            runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
+            if (activeFloor == FacilityFloor.ResearchLab2F)
+                runtimeMonster.BeginScriptedPursuit(Floor2IsolationEncounter.PursuitDuration);
         }
 
         private void RestoreCurrentFloorPickupsAfterRollback()
@@ -1014,6 +1072,13 @@ namespace Scotoma.Core
         /// </summary>
         public bool TryGetActiveLookPrompt(Camera cam, out string prompt, out bool isAvailable)
         {
+            if (player != null && player.IsForcedLookActive)
+            {
+                prompt = string.Empty;
+                isAvailable = false;
+                return false;
+            }
+
             FloorLookTarget target = EvaluateLookTargetInternal(cam, out isAvailable);
             if (target == FloorLookTarget.ElevatorDoor)
             {
@@ -1354,6 +1419,24 @@ namespace Scotoma.Core
             HUDController.Instance?.ShowMonologue("윽...! 정신 차려야 해.", 3.6f);
         }
 
+        internal void BindFloor2EncounterMonster(MonsterAI monster)
+        {
+            if (activeFloor != FacilityFloor.ResearchLab2F || runtimeMonster != null) return;
+            runtimeMonster = monster;
+            monsterSpawnPosition = monster.transform.position;
+            monsterSpawnRotation = monster.transform.rotation;
+            monster.OnPlayerCaught += HandlePlayerCaught;
+            monster.OnPlayerInjured += HandlePlayerInjured;
+        }
+
+        internal void UnbindFloor2EncounterMonster(MonsterAI monster)
+        {
+            if (runtimeMonster != monster || monster == null) return;
+            monster.OnPlayerCaught -= HandlePlayerCaught;
+            monster.OnPlayerInjured -= HandlePlayerInjured;
+            runtimeMonster = null;
+        }
+
         private void HandleMonsterDefeated()
         {
             HUDController.Instance?.ShowMonologue("쓰러졌어... 뭔가가 바닥에 떨어졌는데.", 4.2f);
@@ -1455,7 +1538,7 @@ namespace Scotoma.Core
             ftm?.RollbackCurrentFloorItemsAndIncompleteFragments();
             RestoreCurrentFloorPickupsAfterRollback();
 
-            TeleportPlayerTo(arrivalSpawnPosition, arrivalSpawnRotation);
+            TeleportToFloorCheckpoint();
             if (player != null)
             {
                 player.CanMove = false;
@@ -1463,10 +1546,7 @@ namespace Scotoma.Core
                 player.SetMutationStageByFloor((int)activeFloor, false);
             }
 
-            if (runtimeMonster != null && !runtimeMonster.IsDefeated)
-            {
-                runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
-            }
+            ResetMonsterForFloorCheckpoint();
             RefreshPortalLedStates();
 
             if (ftm != null)

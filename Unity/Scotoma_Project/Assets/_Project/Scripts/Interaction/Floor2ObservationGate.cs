@@ -14,6 +14,7 @@ namespace Scotoma.Interaction
         [SerializeField] private Transform leftPanel;
         [SerializeField] private Transform rightPanel;
         [SerializeField] private BoxCollider blockingCollider;
+        [SerializeField] private BoxCollider rackPassageBarrier;
         [SerializeField] private Renderer statusIndicator;
         [SerializeField] private Material lockedMaterial;
         [SerializeField] private Material unlockedMaterial;
@@ -36,6 +37,7 @@ namespace Scotoma.Interaction
             leftClosed = leftPanel.localPosition;
             rightClosed = rightPanel.localPosition;
             blockingCollider.enabled = true;
+            if (rackPassageBarrier != null) rackPassageBarrier.enabled = true;
             statusIndicator.sharedMaterial = lockedMaterial;
             player = FindAnyObjectByType<PlayerController>();
             flow = FloorTransitionManager.Instance;
@@ -65,13 +67,16 @@ namespace Scotoma.Interaction
             blockingCollider.transform.InverseTransformPoint(player.transform.position).z > 0f &&
             !PauseAndOptionsUI.IsOpen && !DocumentReaderUI.IsReading && !InventoryUI.IsOpen && !BreakerPuzzleUI.IsOpen;
 
-        public bool CanInteract() => state == DoorState.Locked && CanUseReader() && flow.Progress.HasFloor2ObservationKeycard;
+        public bool CanInteract() => state == DoorState.Locked && CanUseReader() &&
+            flow.Progress.HasFloor2ObservationKeycard && Floor2EastInterlock.IsAuthorized(flow.Progress);
 
         public string GetInteractPrompt()
         {
             if (!CanUseReader()) return string.Empty;
             return state switch
             {
+                DoorState.Locked when !Floor2EastInterlock.IsAuthorized(flow.Progress) =>
+                    Floor2EastInterlock.L("east_interlock.reader_pending", "북쪽 출입 권한 없음 · A4 발전실에서 승인 필요"),
                 DoorState.Locked when flow.Progress.HasFloor2ObservationKeycard => L("scan", "[E] 관찰실 키카드 찍기"),
                 DoorState.Locked => L("card_required", "관찰실 키카드 필요"),
                 DoorState.Jammed => L("jammed", "문 구동부 고장"),
@@ -114,6 +119,7 @@ namespace Scotoma.Interaction
             yield return Slide(PanelTravel, StuckGapPerPanel, 0.23f);
             audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, doorway, 0.9f, 13f);
             state = DoorState.Jammed;
+            if (rackPassageBarrier != null) rackPassageBarrier.enabled = false;
             HUDController.Instance?.ShowMonologue(L("fault_line", "문이 걸렸어. 이쪽에서는 열리지 않아."), 3f);
         }
 
