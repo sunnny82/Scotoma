@@ -46,6 +46,7 @@ namespace Scotoma.Player
         public Transform CallButton => callButton;
         public Transform CabinCenter => cabinCenter;
         internal Vector3 DoorwayFloor => (leftClosed + rightClosed) * 0.5f;
+        internal float DoorOpenFraction => opening;
 
         public void Configure(Transform left, Transform right, Transform button, Transform cabin, PlayerController player)
         {
