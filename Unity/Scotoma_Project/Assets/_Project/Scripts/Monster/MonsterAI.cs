@@ -245,7 +245,8 @@ namespace Scotoma.Monster
             bool requireSyringe,
             GameObject rooftopKey,
             MonsterState initialState = MonsterState.Patrolling,
-            Vector3? navCenter = null)
+            Vector3? navCenter = null,
+            RuntimeFloorNavGrid preparedGrid = null)
         {
             playerTarget = targetPlayer;
             gazeDetector = detector;
@@ -279,7 +280,15 @@ namespace Scotoma.Monster
             repathTimer = 0.0f;
 
             ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
-            RebuildRuntimeNavGrid();
+            if (preparedGrid != null && preparedGrid.IsBuilt)
+            {
+                navGrid = preparedGrid;
+                SnapPatrolWaypointsToWalkableGrid();
+            }
+            else
+            {
+                RebuildRuntimeNavGrid();
+            }
         }
 
         internal void BeginScriptedPursuit(float duration)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Scotoma.Interaction;
@@ -83,10 +84,30 @@ namespace Scotoma.Monster
         public void BuildFromPhysics(Transform ignoreMonster, Transform ignorePlayer)
         {
             walkableCellCount = 0;
-            float capsuleBottomOffset = 0.44f;
-            float capsuleTopOffset = 1.62f;
+            SampleRows(0, height, ignoreMonster, ignorePlayer);
+            isBuilt = true;
+        }
 
-            for (int z = 0; z < height; z++)
+        internal IEnumerator BuildFromPhysicsOverFrames(Transform ignoreMonster, Transform ignorePlayer)
+        {
+            const int rowsPerFrame = 12;
+            walkableCellCount = 0;
+            isBuilt = false;
+            for (int row = 0; row < height; row += rowsPerFrame)
+            {
+                int end = Mathf.Min(row + rowsPerFrame, height);
+                SampleRows(row, end, ignoreMonster, ignorePlayer);
+                if (end < height) yield return null;
+            }
+            isBuilt = true;
+        }
+
+        private void SampleRows(int first, int end, Transform ignoreMonster, Transform ignorePlayer)
+        {
+            const float capsuleBottomOffset = 0.44f;
+            const float capsuleTopOffset = 1.62f;
+
+            for (int z = first; z < end; z++)
             {
                 float worldZ = originZ + (z + 0.5f) * cellSize;
                 for (int x = 0; x < width; x++)
@@ -112,7 +133,6 @@ namespace Scotoma.Monster
                 }
             }
 
-            isBuilt = true;
         }
 
         public bool IsWorldPositionWalkable(Vector3 worldPos)
