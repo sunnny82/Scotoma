@@ -36,6 +36,8 @@ namespace Scotoma.Interaction
         private bool preparationFlashlightWasOn;
         private MonsterAI preparationPursuer;
         private FloorScenarioController floorScenario;
+        private RuntimeFloorNavGrid preparationNavGrid;
+        private Vector3 preparationNavCenter;
 
         private bool CanReachSouthReader => player != null && southBlocker != null &&
             southBlocker.transform.InverseTransformPoint(player.transform.position).z > 0f;
@@ -185,8 +187,22 @@ namespace Scotoma.Interaction
         private IEnumerator ResumePreparationPursuer()
         {
             yield return null;
+            if (player != null) yield return PreparePursuitNavigation(creature.position.y);
             StartPreparationPursuit();
             aftermathRoutine = null;
+        }
+
+        private IEnumerator PreparePursuitNavigation(float floorY)
+        {
+            Vector3 center = new Vector3(0f, floorY, 21f);
+            if (preparationNavGrid == null || preparationNavCenter != center)
+            {
+                preparationNavCenter = center;
+                preparationNavGrid = new RuntimeFloorNavGrid(center);
+            }
+
+            Physics.SyncTransforms();
+            return preparationNavGrid.BuildFromPhysicsOverFrames(creature, player.transform);
         }
 
         private void StartPreparationPursuit()
@@ -198,7 +214,7 @@ namespace Scotoma.Interaction
             else preparationPursuer.ResetMonster(creature.position, creature.rotation);
             Physics.SyncTransforms();
             preparationPursuer.ConfigureRuntime(player.transform, player.GazeDetector, null, false, false, null,
-                navCenter: new Vector3(0f, creature.position.y, 21f));
+                navCenter: preparationNavCenter, preparedGrid: preparationNavGrid);
             floorScenario = FindAnyObjectByType<FloorScenarioController>();
             if (floorScenario != null) floorScenario.BindFloor2EncounterMonster(preparationPursuer);
             preparationPursuer.enabled = true;
@@ -247,7 +263,9 @@ namespace Scotoma.Interaction
             creatureAnimator.SetInteger(AnimatorState, (int)MonsterState.Chasing);
             creatureAnimator.SetFloat(AnimatorSpeed, rushSpeed);
             creatureAnimator.speed = 1.10f;
-            while ((creature.position - threshold).sqrMagnitude > 0.0004f)
+            // The doorway has opened. Sample the changed layout while the creature moves through it.
+            IEnumerator navigation = PreparePursuitNavigation(threshold.y);
+            while (navigation.MoveNext() || (creature.position - threshold).sqrMagnitude > 0.0004f)
             {
                 creature.position = Vector3.MoveTowards(creature.position, threshold, rushSpeed * Time.deltaTime);
                 yield return null;
