@@ -11,7 +11,8 @@ namespace Scotoma.Player
     public sealed class Floor2ElevatorEscape : MonoBehaviour
     {
         private const float MaximumPursuerDistance = 5.5f;
-        private const float BeginClosingAt = 1.18f;
+        private const float BeginClosingAt = 0.72f;
+        private const float ImpactHold = 0.26f;
         private static readonly int MonsterStateId = Animator.StringToHash("State");
         private static readonly int MonsterSpeedId = Animator.StringToHash("Speed");
 
@@ -25,6 +26,7 @@ namespace Scotoma.Player
         private Animator monsterAnimator;
         private Transform monsterHips;
         private Transform monsterSpine;
+        private Transform monsterHead;
         private Transform middleFinger;
         private Transform[] fingers;
         private Quaternion[] fingerRest;
@@ -36,10 +38,11 @@ namespace Scotoma.Player
         private Light shotLight;
         private Vector3 doorway, outward, sideways;
         private Vector3 monsterStart, playerStart, startingEye, cameraLocalPosition, hipsRest;
-        private Quaternion monsterRotation, startingView, cameraLocalRotation, spineRest, legHeading;
+        private Quaternion monsterRotation, startingView, cameraLocalRotation, spineRest, headRest, legHeading;
         private Quaternion leftFootRest, rightFootRest;
         private float playerPitch, cameraFov, monsterPlaybackSpeed, monsterAnimationSpeed;
         private float approachDuration, time;
+        private float doorsClosedAt = -1f;
         private int monsterAnimationState;
         private bool sequenceRunning;
         private bool monsterPoseHeld;
@@ -73,6 +76,7 @@ namespace Scotoma.Player
             monsterRightLeg = Limb.Find(monsterBones, "Right_UpperLeg", "Right_LowerLeg", "Right_Foot");
             monsterHips = FindBone(monsterBones, "Hips");
             monsterSpine = FindBone(monsterBones, "Spine");
+            monsterHead = FindBone(monsterBones, "Head");
             middleFinger = FindBone(monsterBones, "Right_MiddleProximal");
             if (grabbingArm == null || monsterHips == null || monsterSpine == null ||
                 monsterLeftLeg == null || monsterRightLeg == null) return false;
@@ -152,6 +156,7 @@ namespace Scotoma.Player
 
             hipsRest = monsterHips.localPosition;
             spineRest = monsterSpine.localRotation;
+            if (monsterHead != null) headRest = monsterHead.localRotation;
             grabbingArm.StoreRestPose();
             monsterLeftLeg.StoreRestPose();
             monsterRightLeg.StoreRestPose();
@@ -181,10 +186,18 @@ namespace Scotoma.Player
                 time += Time.deltaTime;
                 yield return null;
             }
-            audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, doorway + outward * 0.19f + Vector3.up * 1.38f,
-                0.86f, 18f, 0.72f, 0.82f);
-
             bool closed = !elevator.IsOpen && !elevator.IsMoving;
+            if (closed)
+            {
+                doorsClosedAt = time;
+                audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, Point(0f, 0.13f, 1.38f), 0.96f, 18f, 0.72f, 0.82f);
+                while (time < doorsClosedAt + ImpactHold)
+                {
+                    time += Time.deltaTime;
+                    yield return null;
+                }
+            }
+
             Restore(true);
             if (closed) depart?.Invoke();
         }
@@ -195,15 +208,19 @@ namespace Scotoma.Player
 
             float beat = time - approachDuration;
             float fall = Ease(beat, 0.09f, 0.49f);
-            float pullFree = Ease(beat, 0.54f, 1.12f);
-            float lookUp = Ease(beat, 1.06f, 1.65f);
-            float grip = Ease(beat, -0.10f, 0.17f) * (1f - Ease(beat, 0.75f, 1.13f));
+            float pullFree = Ease(beat, 0.54f, 1.04f);
+            float lookUp = Ease(beat, 0.78f, 1.32f);
+            float grip = Ease(beat, -0.10f, 0.17f) * (1f - Ease(beat, 0.66f, 0.95f));
             float step = Ease(time, 0f, approachDuration);
+            float closing = 1f - elevator.DoorOpenFraction;
+            float charge = Ease(closing, 0.23f, 0.86f);
+            float impactRecovery = doorsClosedAt < 0f ? 0f : Ease(time, doorsClosedAt, doorsClosedAt + ImpactHold);
 
             Vector3 exterior = Point(0.27f, 0.93f, monsterStart.y - doorway.y);
             Vector3 monsterRecoil = outward * (0.19f * pullFree);
+            Vector3 nearDoor = Point(0.035f, Mathf.Lerp(0.43f, 0.76f, impactRecovery), monsterStart.y - doorway.y);
             pursuer.transform.SetPositionAndRotation(
-                Vector3.Lerp(monsterStart, exterior, step) + monsterRecoil,
+                Vector3.Lerp(Vector3.Lerp(monsterStart, exterior, step) + monsterRecoil, nearDoor, charge),
                 Quaternion.Slerp(monsterRotation, Quaternion.LookRotation(-outward), step));
 
             legs.transform.SetPositionAndRotation(
@@ -219,10 +236,18 @@ namespace Scotoma.Player
 
             if (monsterPoseHeld)
             {
-                float lunge = Ease(beat, -0.06f, 0.21f) * (1f - Ease(beat, 0.78f, 1.26f));
-                monsterHips.localPosition = hipsRest + monsterHips.parent.InverseTransformVector(Vector3.down * (0.74f * lunge));
+                float crouch = Ease(beat, -0.06f, 0.21f) * (1f - Ease(beat, 0.74f, 1.17f));
+                float lean = charge * (1f - impactRecovery);
+                monsterHips.localPosition = hipsRest + monsterHips.parent.InverseTransformVector(Vector3.down * (0.74f * crouch + 0.12f * lean));
                 monsterSpine.localRotation = spineRest;
-                monsterSpine.rotation = Quaternion.AngleAxis(58f * lunge, pursuer.transform.right) * monsterSpine.rotation;
+                monsterSpine.rotation = Quaternion.AngleAxis(58f * crouch + 22f * lean, pursuer.transform.right) * monsterSpine.rotation;
+                if (monsterHead != null)
+                {
+                    monsterHead.localRotation = headRest;
+                    monsterHead.rotation = Quaternion.AngleAxis(-42f * lean, pursuer.transform.right) * monsterHead.rotation;
+                    float headDepth = Vector3.Dot(monsterHead.position - doorway, outward);
+                    if (charge > 0f) pursuer.transform.position += outward * Mathf.Max(0f, 0.24f - headDepth);
+                }
                 grabbingArm.Reset();
                 monsterLeftLeg.Reset();
                 monsterRightLeg.Reset();
@@ -231,12 +256,13 @@ namespace Scotoma.Player
                 Vector3 reach = wrist - grabbingArm.StartPosition;
                 float extra = Mathf.Clamp(reach.magnitude - grabbingArm.Reach + 0.035f, 0f, 0.45f);
                 monsterHips.position += reach.normalized * (extra * grip);
-                monsterLeftLeg.Solve(Vector3.Lerp(monsterLeftLeg.End.position, Point(0.43f, 0.75f, 0.13f), lunge), -outward);
-                monsterRightLeg.Solve(Vector3.Lerp(monsterRightLeg.End.position, Point(0.08f, 1.08f, 0.13f), lunge), -outward);
+                Vector3 frontFoot = Vector3.Lerp(Point(0.43f, 0.75f, 0.13f), Point(0.22f, 0.34f, 0.13f), charge);
+                Vector3 backFoot = Vector3.Lerp(Point(0.08f, 1.08f, 0.13f), Point(-0.19f, 0.82f, 0.13f), charge);
+                monsterLeftLeg.Solve(Vector3.Lerp(monsterLeftLeg.End.position, frontFoot, Mathf.Max(crouch, lean)), -outward);
+                monsterRightLeg.Solve(Vector3.Lerp(monsterRightLeg.End.position, backFoot, Mathf.Max(crouch, lean)), -outward);
                 Vector3 palm = Vector3.Lerp(grabbingArm.End.position, wrist, grip);
-                Vector3 doorHand = Point(0.06f, 0.15f, 1.31f);
-                float reachDoor = Ease(beat, 0.90f, 1.49f);
-                grabbingArm.Solve(Vector3.Lerp(palm, doorHand, reachDoor), outward + sideways * 0.64f);
+                Vector3 doorHand = Point(-0.14f, 0.24f, 1.36f);
+                grabbingArm.Solve(Vector3.Lerp(palm, doorHand, lean), outward + sideways * 0.64f);
                 ShapeGrip(ankle, grip);
             }
 
@@ -246,9 +272,16 @@ namespace Scotoma.Player
             float depth = Mathf.Lerp(-0.53f, -0.89f, pullFree) - 0.29f * lookUp;
             Vector3 eye = Point(0.035f, depth, 1.49f - drop * fall + 0.15f * lookUp);
             Vector3 cameraPoint = Vector3.Lerp(startingEye, eye, settle);
-            Vector3 focus = Vector3.Lerp(rightLeg.End.position + Vector3.up * 0.19f, Point(0.06f, 0.28f, 1.31f), lookUp);
-            view.transform.SetPositionAndRotation(cameraPoint,
-                Quaternion.Slerp(startingView, Quaternion.LookRotation(focus - cameraPoint), settle));
+            Vector3 face = monsterHead != null ? monsterHead.position + Vector3.up * 0.10f : Point(0.06f, 0.28f, 1.48f);
+            Vector3 focus = Vector3.Lerp(rightLeg.End.position + Vector3.up * 0.19f, face, lookUp);
+            Quaternion cameraRotation = Quaternion.Slerp(startingView, Quaternion.LookRotation(focus - cameraPoint), settle);
+            if (impactRecovery > 0f && view.transform.parent != null)
+            {
+                Transform cameraParent = view.transform.parent;
+                cameraPoint = Vector3.Lerp(cameraPoint, cameraParent.TransformPoint(cameraLocalPosition), impactRecovery);
+                cameraRotation = Quaternion.Slerp(cameraRotation, cameraParent.rotation * cameraLocalRotation, impactRecovery);
+            }
+            view.transform.SetPositionAndRotation(cameraPoint, cameraRotation);
             float closeup = Ease(beat, -0.25f, 0.23f) * (1f - lookUp);
             view.fieldOfView = Mathf.Lerp(cameraFov, Mathf.Min(cameraFov, reduceMotion ? 67f : 56f), closeup);
         }
@@ -324,6 +357,7 @@ namespace Scotoma.Player
                     monsterRightLeg.Reset();
                     monsterHips.localPosition = hipsRest;
                     monsterSpine.localRotation = spineRest;
+                    if (monsterHead != null) monsterHead.localRotation = headRest;
                     for (int i = 0; i < fingers.Length; ++i) fingers[i].localRotation = fingerRest[i];
                 }
                 monsterAnimator.speed = monsterPlaybackSpeed;
@@ -353,6 +387,7 @@ namespace Scotoma.Player
                 Destroy(shotLight.gameObject);
             }
             monsterPoseHeld = false;
+            doorsClosedAt = -1f;
             time = 0f;
         }
 
