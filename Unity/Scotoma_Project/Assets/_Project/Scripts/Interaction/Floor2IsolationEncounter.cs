@@ -24,6 +24,7 @@ namespace Scotoma.Interaction
         };
         private static readonly int AnimatorState = Animator.StringToHash("State");
         private static readonly int AnimatorSpeed = Animator.StringToHash("Speed");
+        private static readonly int AnimatorPatrolSpeed = Animator.StringToHash("PatrolSpeed");
         private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
 
         [SerializeField] private Transform eastPanels;
@@ -91,6 +92,7 @@ namespace Scotoma.Interaction
         {
             UpdatePlayerLook();
             UpdatePreparationFocus();
+            UpdateRamFootwork();
             if (releaseRoutine == null) return;
             creatureAnimator.transform.localRotation = restBody * Quaternion.Euler(bodyPitch, 0f, bodyRoll);
             if (creatureHead != null)
@@ -335,6 +337,7 @@ namespace Scotoma.Interaction
         {
             creatureAnimator.SetInteger(AnimatorState, speed > 0f ? (int)MonsterState.Patrolling : (int)MonsterState.Idle);
             creatureAnimator.SetFloat(AnimatorSpeed, speed);
+            creatureAnimator.SetFloat(AnimatorPatrolSpeed, speed);
             creatureAnimator.speed = speed > 0f ? Mathf.Clamp(speed / 1.65f, 0.68f, 1.28f) : 1f;
         }
 
