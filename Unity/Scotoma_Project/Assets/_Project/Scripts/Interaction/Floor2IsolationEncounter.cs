@@ -91,6 +91,7 @@ namespace Scotoma.Interaction
         {
             UpdatePlayerLook();
             UpdatePreparationFocus();
+            UpdateRamFootwork();
             if (releaseRoutine == null) return;
             creatureAnimator.transform.localRotation = restBody * Quaternion.Euler(bodyPitch, 0f, bodyRoll);
             if (creatureHead != null)

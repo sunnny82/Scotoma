@@ -36,6 +36,8 @@ namespace Scotoma.Interaction
         private bool preparationOpen;
 
         internal Vector3 PreparationDoorPosition => seals[0].transform.position;
+        internal Vector3 PreparationDoorInsideFace => seals[0].transform.TransformPoint(
+            seals[0].center + Vector3.forward * (seals[0].size.z * 0.5f));
         internal Vector3 PreparationDoorExterior => PreparationDoorPosition - seals[0].transform.forward * 1.12f +
             Vector3.up * 0.045f;
         internal Vector3 PreparationDoorViewpoint => PreparationDoorPosition + seals[0].transform.TransformDirection(
