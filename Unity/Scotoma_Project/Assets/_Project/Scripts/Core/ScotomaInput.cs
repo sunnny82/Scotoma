@@ -33,6 +33,7 @@ namespace Scotoma.Core
         private const string ResourcesInputAssetPath = "Input/ScotomaControls";
         private const float LegacyMouseDeltaScale = 0.1f;
         private const float GamepadLookDegreesPerSecond = 72.0f;
+        private const float GamepadLookDeadzone = 0.16f;
 
         private static InputActionAsset actionAsset;
         private static InputActionMap playerMap;
@@ -237,11 +238,13 @@ namespace Scotoma.Core
             if (lookGamepadAction != null)
             {
                 Vector2 stick = lookGamepadAction.ReadValue<Vector2>();
-                if (stick.sqrMagnitude > 0.0001f)
+                float magnitude = stick.magnitude;
+                if (magnitude > GamepadLookDeadzone)
                 {
+                    // Preserve the maximum turn speed and ease in from the drift threshold.
+                    float adjusted = Mathf.InverseLerp(GamepadLookDeadzone, 1f, magnitude);
                     float padScale = GamepadLookDegreesPerSecond * Mathf.Max(0.25f, sensitivity * 0.5f) * Time.deltaTime;
-                    delta.x += stick.x * padScale;
-                    delta.y += stick.y * padScale;
+                    delta += stick * (adjusted * padScale / magnitude);
                 }
             }
             return delta;
