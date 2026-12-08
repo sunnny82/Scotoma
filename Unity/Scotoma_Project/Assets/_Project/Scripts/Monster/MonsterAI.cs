@@ -101,6 +101,7 @@ namespace Scotoma.Monster
 
         private static readonly int AnimStateHash = Animator.StringToHash("State");
         private static readonly int AnimSpeedHash = Animator.StringToHash("Speed");
+        private static readonly int AnimPatrolSpeedHash = Animator.StringToHash("PatrolSpeed");
         private static readonly int AnimFirstEncounterHash = Animator.StringToHash("TriggerFirstEncounter");
         private static readonly int AnimSyringeHitHash = Animator.StringToHash("TriggerSyringeHit");
         private static readonly int AnimDeathHash = Animator.StringToHash("TriggerDeath");
@@ -484,7 +485,10 @@ namespace Scotoma.Monster
             if (currentState != MonsterState.Patrolling) patrolMovementGrace = 0f;
             monsterAnimator.SetInteger(AnimStateHash, stateCode);
             // 실제 이동 속도를 부드럽게 전달해 걷기/달리기 재생 템포를 맞춘다.
-            monsterAnimator.SetFloat(AnimSpeedHash, Mathf.Max(0f, moveSpeed), 0.08f, Time.deltaTime);
+            float animationSpeed = Mathf.Max(0f, moveSpeed);
+            monsterAnimator.SetFloat(AnimSpeedHash, animationSpeed, 0.08f, Time.deltaTime);
+            // Keep the outgoing walk at walking cadence while the chase clip is blending in.
+            monsterAnimator.SetFloat(AnimPatrolSpeedHash, Mathf.Min(animationSpeed, patrolSpeed), 0.08f, Time.deltaTime);
         }
 
         private void UpdateMonsterSpatialAudio(float moveSpeed)
@@ -1403,6 +1407,7 @@ namespace Scotoma.Monster
                 monsterAnimator.ResetTrigger(AnimDeathHash);
                 monsterAnimator.SetInteger(AnimStateHash, 1);
                 monsterAnimator.SetFloat(AnimSpeedHash, 0.0f);
+                monsterAnimator.SetFloat(AnimPatrolSpeedHash, 0.0f);
                 monsterAnimator.Play("Patrol", 0, 0.0f);
             }
 
