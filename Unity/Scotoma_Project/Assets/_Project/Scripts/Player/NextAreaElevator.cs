@@ -27,6 +27,7 @@ namespace Scotoma.Player
 
         private Vector3 leftClosed, rightClosed;
         private float opening;
+        private double? scheduledCloseAt;
         private bool targetOpen, initialized;
         private Camera actorCamera;
         private Func<bool> accessValidator;
@@ -69,8 +70,14 @@ namespace Scotoma.Player
         public void ForceCloseDoors()
         {
             if (!initialized) return;
+            CancelScheduledClose();
             targetOpen = false;
         }
+
+        // The shot and the doors share a game-time deadline even if a frame straddles the start.
+        internal void ScheduleClose(double startTime) => scheduledCloseAt = startTime;
+
+        internal void CancelScheduledClose() => scheduledCloseAt = null;
 
         public void SyncCabinLightVisual()
         {
@@ -128,11 +135,19 @@ namespace Scotoma.Player
                     }
                 }
             }
+            bool scheduledClose = scheduledCloseAt.HasValue && Time.timeAsDouble >= scheduledCloseAt.Value;
+            if (scheduledClose) targetOpen = false;
             if (!targetOpen && opening > .001f && InDoorway())
             {
+                CancelScheduledClose();
+                scheduledClose = false;
                 targetOpen = true;
             }
-            float next = Mathf.MoveTowards(opening, targetOpen ? 1 : 0, Time.deltaTime / Mathf.Max(.1f, openingSeconds));
+            float duration = Mathf.Max(.1f, openingSeconds);
+            float next = scheduledClose
+                ? Mathf.Min(opening, 1f - Mathf.Clamp01((float)(Time.timeAsDouble - scheduledCloseAt.Value) / duration))
+                : Mathf.MoveTowards(opening, targetOpen ? 1 : 0, Time.deltaTime / duration);
+            if (scheduledClose && next <= 0f) CancelScheduledClose();
             if (Mathf.Approximately(next, opening)) return;
             opening = next;
             ApplyDoors();
@@ -234,6 +249,7 @@ namespace Scotoma.Player
         public void ResetDoors()
         {
             if (!initialized) return;
+            CancelScheduledClose();
             targetOpen = InDoorway();
             opening = targetOpen ? 1 : 0;
             ApplyDoors();

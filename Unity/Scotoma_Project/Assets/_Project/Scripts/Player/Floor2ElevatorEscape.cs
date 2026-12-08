@@ -11,7 +11,15 @@ namespace Scotoma.Player
     public sealed class Floor2ElevatorEscape : MonoBehaviour
     {
         private const float MaximumPursuerDistance = 5.5f;
-        private const float BeginClosingAt = 0.72f;
+        private const float DragDistance = 3.75f;
+        private const float FallEndsAt = 0.5f;
+        private const float SecondPullStartsAt = 1.4f;
+        private const float KickStartsAt = 2.55f;
+        private const float KickExtendsAt = 2.71f;
+        private const float KickContactAt = 2.86f;
+        private const float RecoilEndsAt = 3.24f;
+        private const float FeetInsideAt = 5.45f;
+        private const float BeginClosingAt = 5.85f;
         private const float ImpactHold = 0.26f;
         private static readonly int MonsterStateId = Animator.StringToHash("State");
         private static readonly int MonsterSpeedId = Animator.StringToHash("Speed");
@@ -27,12 +35,13 @@ namespace Scotoma.Player
         private Transform monsterHips;
         private Transform monsterSpine;
         private Transform monsterHead;
+        private Transform[] monsterSkinBones;
         private Transform middleFinger;
         private Transform[] fingers;
         private Quaternion[] fingerRest;
         private GameObject legs;
-        private Limb leftLeg, rightLeg, grabbingArm;
-        private Limb monsterLeftLeg, monsterRightLeg;
+        private TwoBoneLimb leftLeg, rightLeg, grabbingArm, supportingArm;
+        private TwoBoneLimb monsterLeftLeg, monsterRightLeg;
         private PlayerFlashlightController flashlight;
         private bool flashlightWasOn;
         private Light shotLight;
@@ -42,6 +51,7 @@ namespace Scotoma.Player
         private Quaternion leftFootRest, rightFootRest;
         private float playerPitch, cameraFov, monsterPlaybackSpeed, monsterAnimationSpeed;
         private float approachDuration, time;
+        private double startedAt;
         private float doorsClosedAt = -1f;
         private int monsterAnimationState;
         private bool sequenceRunning;
@@ -71,9 +81,12 @@ namespace Scotoma.Player
             if (view == null || monsterAnimator == null) return false;
 
             Transform[] monsterBones = monsterAnimator.GetComponentsInChildren<Transform>(true);
-            grabbingArm = Limb.Find(monsterBones, "Right_UpperArm", "Right_LowerArm", "Right_Hand");
-            monsterLeftLeg = Limb.Find(monsterBones, "Left_UpperLeg", "Left_LowerLeg", "Left_Foot");
-            monsterRightLeg = Limb.Find(monsterBones, "Right_UpperLeg", "Right_LowerLeg", "Right_Foot");
+            SkinnedMeshRenderer monsterSkin = monsterAnimator.GetComponentInChildren<SkinnedMeshRenderer>();
+            monsterSkinBones = monsterSkin != null ? monsterSkin.bones : monsterBones;
+            grabbingArm = TwoBoneLimb.Find(monsterBones, "Right_UpperArm", "Right_LowerArm", "Right_Hand");
+            supportingArm = TwoBoneLimb.Find(monsterBones, "Left_UpperArm", "Left_LowerArm", "Left_Hand");
+            monsterLeftLeg = TwoBoneLimb.Find(monsterBones, "Left_UpperLeg", "Left_LowerLeg", "Left_Foot");
+            monsterRightLeg = TwoBoneLimb.Find(monsterBones, "Right_UpperLeg", "Right_LowerLeg", "Right_Foot");
             monsterHips = FindBone(monsterBones, "Hips");
             monsterSpine = FindBone(monsterBones, "Spine");
             monsterHead = FindBone(monsterBones, "Head");
@@ -83,8 +96,8 @@ namespace Scotoma.Player
 
             legs = Instantiate(playerLowerBody, doorway, Quaternion.identity, transform);
             Transform[] playerBones = legs.GetComponentsInChildren<Transform>(true);
-            leftLeg = Limb.Find(playerBones, "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot");
-            rightLeg = Limb.Find(playerBones, "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot");
+            leftLeg = TwoBoneLimb.Find(playerBones, "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot");
+            rightLeg = TwoBoneLimb.Find(playerBones, "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot");
             Transform leftToe = FindBone(playerBones, "Bip01 L Toe0");
             Transform rightToe = FindBone(playerBones, "Bip01 R Toe0");
             if (leftLeg == null || rightLeg == null || leftToe == null || rightToe == null)
@@ -126,6 +139,8 @@ namespace Scotoma.Player
             MovePlayer(elevator.CabinCenter.position + Vector3.up * 0.035f);
             view.transform.SetPositionAndRotation(startingEye, startingView);
             SetShotLight();
+            startedAt = Time.timeAsDouble;
+            elevator.ScheduleClose(startedAt + approachDuration + BeginClosingAt);
             StartCoroutine(Play(depart));
             return true;
         }
@@ -148,16 +163,14 @@ namespace Scotoma.Player
         private IEnumerator Play(Action depart)
         {
             var audio = ScotomaAudioManager.Instance;
-            while (time < approachDuration)
-            {
-                time += Time.deltaTime;
-                yield return null;
-            }
+            double contactAt = startedAt + approachDuration;
+            while (Time.timeAsDouble < contactAt) yield return null;
 
             hipsRest = monsterHips.localPosition;
             spineRest = monsterSpine.localRotation;
             if (monsterHead != null) headRest = monsterHead.localRotation;
             grabbingArm.StoreRestPose();
+            supportingArm?.StoreRestPose();
             monsterLeftLeg.StoreRestPose();
             monsterRightLeg.StoreRestPose();
             for (int i = 0; i < fingers.Length; ++i) fingerRest[i] = fingers[i].localRotation;
@@ -165,37 +178,20 @@ namespace Scotoma.Player
             monsterPoseHeld = true;
             audio?.PlaySfx3D(ScotomaSfxId.MonsterBreath, doorway + outward * 0.55f + Vector3.up * 0.7f, 0.82f, 14f);
 
-            while (time < approachDuration + 0.51f)
-            {
-                time += Time.deltaTime;
-                yield return null;
-            }
+            while (Time.timeAsDouble < contactAt + FallEndsAt) yield return null;
             audio?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.69f, 0.85f, 0.95f);
-            while (time < approachDuration + BeginClosingAt)
-            {
-                time += Time.deltaTime;
-                yield return null;
-            }
-
-            elevator.ForceCloseDoors();
+            while (Time.timeAsDouble < contactAt + KickContactAt) yield return null;
+            audio?.PlaySfx3D(ScotomaSfxId.LandingThud, Point(0.26f, DragDistance + 0.68f, 0.38f), 0.62f, 11f, 0.93f, 1.03f);
+            double closeAt = contactAt + BeginClosingAt;
+            while (Time.timeAsDouble < closeAt) yield return null;
             audio?.PlaySfx3D(ScotomaSfxId.DoorSlide, doorway + Vector3.up, 0.88f, 16f);
-            float closingTime = 0f;
-            while (closingTime < 1.8f && elevator.IsMoving)
-            {
-                closingTime += Time.deltaTime;
-                time += Time.deltaTime;
-                yield return null;
-            }
+            while (Time.timeAsDouble < closeAt + 1.8f && elevator.IsMoving) yield return null;
             bool closed = !elevator.IsOpen && !elevator.IsMoving;
             if (closed)
             {
-                doorsClosedAt = time;
+                doorsClosedAt = (float)(Time.timeAsDouble - startedAt);
                 audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, Point(0f, 0.13f, 1.38f), 0.96f, 18f, 0.72f, 0.82f);
-                while (time < doorsClosedAt + ImpactHold)
-                {
-                    time += Time.deltaTime;
-                    yield return null;
-                }
+                while (Time.timeAsDouble < startedAt + doorsClosedAt + ImpactHold) yield return null;
             }
 
             Restore(true);
@@ -206,74 +202,120 @@ namespace Scotoma.Player
         {
             if (!sequenceRunning || legs == null || view == null || pursuer == null) return;
 
+            time = (float)(Time.timeAsDouble - startedAt);
             float beat = time - approachDuration;
-            float fall = Ease(beat, 0.09f, 0.49f);
-            float pullFree = Ease(beat, 0.54f, 1.04f);
-            float lookUp = Ease(beat, 0.78f, 1.32f);
-            float grip = Ease(beat, -0.10f, 0.17f) * (1f - Ease(beat, 0.66f, 0.95f));
+            float fall = Ease(beat, 0f, FallEndsAt);
+            float firstPull = Ease(beat, FallEndsAt, SecondPullStartsAt - 0.13f);
+            float secondPull = Ease(beat, SecondPullStartsAt, KickStartsAt - 0.12f);
+            float drag = 0.10f * firstPull + 0.17f * secondPull;
+            float recoil = Ease(beat, KickContactAt, RecoilEndsAt);
+            float kickLean = Ease(beat, KickStartsAt, KickContactAt) * (1f - recoil);
+            float recover = Ease(beat, KickContactAt + 0.08f, FeetInsideAt);
+            float retreat = Ease(beat, KickContactAt, FeetInsideAt);
+            float lookUp = Ease(beat, RecoilEndsAt + 0.12f, FeetInsideAt - 0.18f);
+            float grip = Ease(beat, -0.10f, 0.12f) * (1f - Ease(beat, KickContactAt, KickContactAt + 0.15f));
             float step = Ease(time, 0f, approachDuration);
             float closing = 1f - elevator.DoorOpenFraction;
-            float charge = Ease(closing, 0.23f, 0.86f);
+            float launch = Ease(beat, FeetInsideAt, BeginClosingAt);
+            float charge = 0.19f * launch + 0.81f * Ease(closing, 0f, 0.88f);
             float impactRecovery = doorsClosedAt < 0f ? 0f : Ease(time, doorsClosedAt, doorsClosedAt + ImpactHold);
 
-            Vector3 exterior = Point(0.27f, 0.93f, monsterStart.y - doorway.y);
-            Vector3 monsterRecoil = outward * (0.19f * pullFree);
-            Vector3 nearDoor = Point(0.035f, Mathf.Lerp(0.43f, 0.76f, impactRecovery), monsterStart.y - doorway.y);
+            float distanceDragged = DragDistance * (0.33f * firstPull + 0.67f * secondPull);
+            float playerDistance = distanceDragged * (1f - retreat);
+            float monsterReturn = Ease(beat, RecoilEndsAt + 0.48f, BeginClosingAt + 0.65f);
+            float monsterDistance = distanceDragged * (1f - monsterReturn);
+            float monsterDepth = Mathf.Lerp(0.93f + 0.32f * recoil + 0.22f * drag * (1f - recoil),
+                Mathf.Lerp(0.60f, 1.02f, impactRecovery), charge);
+            float monsterSide = Mathf.Lerp(0.27f, 0.035f, charge);
+            Vector3 monsterPosition = Point(monsterSide, monsterDistance + monsterDepth, monsterStart.y - doorway.y);
             pursuer.transform.SetPositionAndRotation(
-                Vector3.Lerp(Vector3.Lerp(monsterStart, exterior, step) + monsterRecoil, nearDoor, charge),
+                Vector3.Lerp(monsterStart, monsterPosition, step),
                 Quaternion.Slerp(monsterRotation, Quaternion.LookRotation(-outward), step));
 
-            legs.transform.SetPositionAndRotation(
-                Point(-0.03f, Mathf.Lerp(-0.61f, -1.02f, pullFree), -0.11f - 0.21f * fall),
-                legHeading);
+            Vector3 BodyPoint(float x, float depth, float y) => Point(x, playerDistance + depth, y);
+            float kickAdvance = 0.20f * kickLean;
+            float bodyDepth = Mathf.Lerp(-0.61f + drag, -1.14f, retreat) + kickAdvance - 0.06f * launch;
+            legs.transform.SetPositionAndRotation(BodyPoint(-0.03f, bodyDepth, -0.11f - 0.21f * fall), legHeading);
             leftLeg.Reset();
             rightLeg.Reset();
-            leftLeg.Solve(Point(-0.17f, Mathf.Lerp(-0.60f, -0.89f, pullFree), 0.108f), Vector3.up + outward * 0.42f);
-            rightLeg.Solve(Point(0.18f, Mathf.Lerp(Mathf.Lerp(-0.38f, 0.18f, step) + 0.11f * fall, -0.55f, pullFree),
-                0.105f + 0.08f * grip + 0.065f * Mathf.Sin(pullFree * Mathf.PI)), Vector3.up + outward * 0.38f);
-            leftLeg.End.rotation = legHeading * leftFootRest;
+            float freeFootRetreat = Ease(beat, KickContactAt, FeetInsideAt - 0.68f);
+            float grabbedFootRetreat = Ease(beat, KickContactAt, FeetInsideAt);
+            float chamber = Ease(beat, KickStartsAt, KickExtendsAt);
+            float extension = Ease(beat, KickExtendsAt, KickContactAt);
+            float withdraw = Ease(beat, KickContactAt, RecoilEndsAt);
+            float kickFraming = chamber * (1f - withdraw);
+            Vector3 leftFoot = BodyPoint(-0.17f, Mathf.Lerp(-0.60f + drag, -0.99f, freeFootRetreat), 0.108f);
+            Vector3 kick = Vector3.Lerp(BodyPoint(-0.24f, -0.31f + drag, 0.25f), BodyPoint(0.26f, 0.70f, 0.38f), extension);
+            Vector3 kickKnee = Vector3.up * 0.24f - sideways * 0.78f + outward * 0.30f;
+            Vector3 leftKnee = Vector3.Lerp(Vector3.up + outward * 0.42f, kickKnee, kickFraming);
+            leftLeg.Solve(Vector3.Lerp(leftFoot, kick, kickFraming), leftKnee);
+            rightLeg.Solve(BodyPoint(0.18f, Mathf.Lerp(Mathf.Lerp(-0.38f, 0.18f, step) + 0.11f * fall + drag, -0.59f, grabbedFootRetreat),
+                0.105f + 0.08f * grip + 0.065f * Mathf.Sin(grabbedFootRetreat * Mathf.PI)), Vector3.up + outward * 0.38f);
+            leftLeg.End.rotation = Quaternion.AngleAxis(-35f * extension * (1f - withdraw), sideways) * legHeading * leftFootRest;
             rightLeg.End.rotation = Quaternion.AngleAxis(-18f * grip, sideways) * legHeading * rightFootRest;
 
             if (monsterPoseHeld)
             {
-                float crouch = Ease(beat, -0.06f, 0.21f) * (1f - Ease(beat, 0.74f, 1.17f));
-                float lean = charge * (1f - impactRecovery);
-                monsterHips.localPosition = hipsRest + monsterHips.parent.InverseTransformVector(Vector3.down * (0.74f * crouch + 0.12f * lean));
+                float crouch = Ease(beat, -0.06f, 0.21f) * (1f - recover);
+                float lean = (0.16f * launch + 0.84f * charge) * (1f - impactRecovery);
+                Vector3 hipsOffset = Vector3.down * (0.63f * crouch + 0.12f * lean) - outward * (0.24f * kickLean);
+                monsterHips.localPosition = hipsRest + monsterHips.parent.InverseTransformVector(hipsOffset);
                 monsterSpine.localRotation = spineRest;
-                monsterSpine.rotation = Quaternion.AngleAxis(58f * crouch + 22f * lean, pursuer.transform.right) * monsterSpine.rotation;
+                float flinch = 16f * recoil * (1f - recover);
+                // Keep the reach low and the head above it while the ankle is held.
+                monsterSpine.rotation = Quaternion.AngleAxis(18f * crouch - flinch + 22f * lean, pursuer.transform.right) * monsterSpine.rotation;
                 if (monsterHead != null)
                 {
                     monsterHead.localRotation = headRest;
-                    monsterHead.rotation = Quaternion.AngleAxis(-42f * lean, pursuer.transform.right) * monsterHead.rotation;
-                    float headDepth = Vector3.Dot(monsterHead.position - doorway, outward);
-                    if (charge > 0f) pursuer.transform.position += outward * Mathf.Max(0f, 0.24f - headDepth);
+                    monsterHead.rotation = Quaternion.AngleAxis(-9f * crouch - 42f * lean, pursuer.transform.right) * monsterHead.rotation;
                 }
                 grabbingArm.Reset();
+                supportingArm?.Reset();
                 monsterLeftLeg.Reset();
                 monsterRightLeg.Reset();
                 Vector3 ankle = rightLeg.End.position;
-                Vector3 wrist = ankle + outward * 0.11f + sideways * 0.065f + Vector3.up * 0.075f;
+                Vector3 wrist = ankle + outward * 0.11f - sideways * 0.06f + Vector3.up * 0.075f;
                 Vector3 reach = wrist - grabbingArm.StartPosition;
                 float extra = Mathf.Clamp(reach.magnitude - grabbingArm.Reach + 0.035f, 0f, 0.45f);
                 monsterHips.position += reach.normalized * (extra * grip);
-                Vector3 frontFoot = Vector3.Lerp(Point(0.43f, 0.75f, 0.13f), Point(0.22f, 0.34f, 0.13f), charge);
-                Vector3 backFoot = Vector3.Lerp(Point(0.08f, 1.08f, 0.13f), Point(-0.19f, 0.82f, 0.13f), charge);
-                monsterLeftLeg.Solve(Vector3.Lerp(monsterLeftLeg.End.position, frontFoot, Mathf.Max(crouch, lean)), -outward);
-                monsterRightLeg.Solve(Vector3.Lerp(monsterRightLeg.End.position, backFoot, Mathf.Max(crouch, lean)), -outward);
-                Vector3 palm = Vector3.Lerp(grabbingArm.End.position, wrist, grip);
-                Vector3 doorHand = Point(-0.14f, 0.24f, 1.36f);
-                grabbingArm.Solve(Vector3.Lerp(palm, doorHand, lean), outward + sideways * 0.64f);
+                float catchStep = Ease(beat, KickContactAt + 0.03f, RecoilEndsAt + 0.1f);
+                float resetStep = Ease(beat, RecoilEndsAt + 0.13f, RecoilEndsAt + 0.46f);
+                float leadStep = Ease(beat, FeetInsideAt + 0.05f, BeginClosingAt + 0.36f);
+                float trailStep = Ease(closing, 0.37f, 0.82f);
+                Vector3 frontFoot = Point(Mathf.Lerp(0.43f, 0.22f, leadStep),
+                    monsterDistance + Mathf.Lerp(0.75f + 0.22f * resetStep, 0.34f, leadStep),
+                    0.13f + 0.10f * Mathf.Sin(resetStep * Mathf.PI) + 0.15f * Mathf.Sin(leadStep * Mathf.PI));
+                Vector3 backFoot = Point(Mathf.Lerp(0.08f, -0.19f, trailStep),
+                    monsterDistance + Mathf.Lerp(1.08f + 0.36f * catchStep, 0.82f, trailStep),
+                    0.13f + 0.12f * Mathf.Sin(catchStep * Mathf.PI) + 0.10f * Mathf.Sin(trailStep * Mathf.PI));
+                float strideWeight = (1f - Ease(beat, KickStartsAt, KickContactAt)) * Ease(distanceDragged, 0f, 0.25f);
+                float returnDistance = DragDistance * monsterReturn;
+                float returnStride = Ease(returnDistance, 0f, 0.28f) * (1f - charge);
+                frontFoot += StepOffset(distanceDragged, strideWeight, 0f, outward) +
+                    StepOffset(returnDistance, returnStride, 0.5f, -outward);
+                backFoot += StepOffset(distanceDragged, strideWeight, 0.5f, outward) +
+                    StepOffset(returnDistance, returnStride, 0f, -outward);
+                float footPlant = Ease(beat, -0.06f, 0.21f) * (1f - impactRecovery);
+                monsterLeftLeg.Solve(Vector3.Lerp(monsterLeftLeg.End.position, frontFoot, footPlant), -outward);
+                monsterRightLeg.Solve(Vector3.Lerp(monsterRightLeg.End.position, backFoot, footPlant), -outward);
+                float armSwing = 0.20f * Mathf.Sin(returnDistance * (2f * Mathf.PI / 0.94f)) * Ease(returnDistance, 0f, 0.28f);
+                PoseArms(wrist, grip, lean * (1f - Ease(monsterDistance, 0.12f, 0.94f)), footPlant,
+                    armSwing * (1f - lean));
                 ShapeGrip(ankle, grip);
+                KeepMonsterOutside(Ease(beat, FeetInsideAt, BeginClosingAt));
             }
 
             bool reduceMotion = ScotomaUserSettings.ReduceMotionSickness;
             float settle = Ease(time, 0f, Mathf.Max(reduceMotion ? 0.62f : 0.42f, approachDuration));
-            float drop = reduceMotion ? 0.12f : 0.28f;
-            float depth = Mathf.Lerp(-0.53f, -0.89f, pullFree) - 0.29f * lookUp;
-            Vector3 eye = Point(0.035f, depth, 1.49f - drop * fall + 0.15f * lookUp);
+            float drop = reduceMotion ? 0.38f : 0.67f;
+            float depth = Mathf.Lerp(-0.53f + drag, -1.05f, retreat) - 0.05f * launch + kickAdvance;
+            Vector3 eye = BodyPoint(0f, depth, 1.49f - drop * fall + 0.16f * lookUp + 0.08f * kickFraming);
             Vector3 cameraPoint = Vector3.Lerp(startingEye, eye, settle);
-            Vector3 face = monsterHead != null ? monsterHead.position + Vector3.up * 0.10f : Point(0.06f, 0.28f, 1.48f);
-            Vector3 focus = Vector3.Lerp(rightLeg.End.position + Vector3.up * 0.19f, face, lookUp);
+            Vector3 face = monsterHead != null ? monsterHead.position + Vector3.up * 0.10f : Point(0.06f, monsterDistance + 0.28f, 1.48f);
+            Vector3 gripFocus = Vector3.Lerp(rightLeg.End.position + Vector3.up * 0.09f, face, 0.36f);
+            Vector3 kickFocus = Vector3.Lerp(leftLeg.End.position, face, 0.45f);
+            Vector3 focus = Vector3.Lerp(Vector3.Lerp(gripFocus, kickFocus, chamber * (1f - lookUp)), face, lookUp);
+            focus -= sideways * Vector3.Dot(focus - doorway, sideways);
             Quaternion cameraRotation = Quaternion.Slerp(startingView, Quaternion.LookRotation(focus - cameraPoint), settle);
             if (impactRecovery > 0f && view.transform.parent != null)
             {
@@ -282,15 +324,62 @@ namespace Scotoma.Player
                 cameraRotation = Quaternion.Slerp(cameraRotation, cameraParent.rotation * cameraLocalRotation, impactRecovery);
             }
             view.transform.SetPositionAndRotation(cameraPoint, cameraRotation);
-            float closeup = Ease(beat, -0.25f, 0.23f) * (1f - lookUp);
-            view.fieldOfView = Mathf.Lerp(cameraFov, Mathf.Min(cameraFov, reduceMotion ? 67f : 56f), closeup);
+            float closeup = Ease(beat, -0.25f, 0.23f) * (1f - Mathf.Max(chamber, lookUp));
+            view.fieldOfView = Mathf.Lerp(cameraFov, Mathf.Min(cameraFov, reduceMotion ? 69f : 60f), closeup);
+        }
+
+        private void KeepMonsterOutside(float amount)
+        {
+            if (amount <= 0f) return;
+
+            // Once the hand lets go, keep the whole animated pose on the corridor side of the panels.
+            float clearance = 0f;
+            for (int i = 0; i < monsterSkinBones.Length; i++)
+            {
+                Transform bone = monsterSkinBones[i];
+                if (bone == null) continue;
+                float depth = Vector3.Dot(bone.position - doorway, outward);
+                clearance = Mathf.Max(clearance, (bone == monsterHead ? 0.29f : 0.20f) - depth);
+            }
+            pursuer.transform.position += outward * (clearance * amount);
         }
 
         private Vector3 Point(float x, float depth, float y) =>
             doorway + sideways * x + outward * depth + Vector3.up * y;
 
+        private static Vector3 StepOffset(float distance, float weight, float phaseOffset, Vector3 direction)
+        {
+            const float strideLength = 0.94f;
+            const float swingFraction = 0.38f;
+            float phase = Mathf.Repeat(distance / strideLength + phaseOffset, 1f);
+            float swing = Mathf.Clamp01(phase / swingFraction);
+            float along = strideLength * (Mathf.SmoothStep(0f, 1f, swing) - phase - 0.31f);
+            return (direction * along + Vector3.up * (0.14f * Mathf.Sin(swing * Mathf.PI))) * weight;
+        }
+
         private static float Ease(float value, float start, float end) =>
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, value));
+
+        private void PoseArms(Vector3 wrist, float grip, float lean, float weight, float swing)
+        {
+            float reach = Mathf.Max(weight, Mathf.Max(grip, lean));
+            if (reach <= 0f) return;
+
+            Vector3 root = pursuer.transform.position;
+            Vector3 loweredRight = root - sideways * 0.39f + outward * swing + Vector3.up * 0.71f;
+            Vector3 palm = Vector3.Lerp(Vector3.Lerp(grabbingArm.End.position, loweredRight, weight), wrist, grip);
+            Vector3 doorHand = Point(-0.34f, 0.38f, 1.18f);
+            Vector3 restBend = (grabbingArm.JointPosition - grabbingArm.StartPosition).normalized;
+            // The pursuer faces the cabin, so its right elbow bends toward the opposite side of the doorway axis.
+            Vector3 outsideBend = (-sideways + outward * 0.34f - Vector3.up * 0.28f).normalized;
+            Vector3 bend = Vector3.Slerp(restBend, outsideBend, Mathf.SmoothStep(0f, 1f, reach));
+            grabbingArm.Solve(Vector3.Lerp(palm, doorHand, lean), bend);
+
+            if (supportingArm == null) return;
+            Vector3 loweredLeft = root + sideways * 0.42f - outward * (0.08f + swing) + Vector3.up * 0.75f;
+            supportingArm.Solve(Vector3.Lerp(supportingArm.End.position, loweredLeft, weight),
+                sideways + outward * 0.13f - Vector3.up * 0.62f);
+        }
 
         private void ShapeGrip(Vector3 ankle, float amount)
         {
@@ -341,6 +430,7 @@ namespace Scotoma.Player
         private void Restore(bool stayInCabin)
         {
             sequenceRunning = false;
+            elevator.CancelScheduledClose();
             if (legs != null)
             {
                 legs.SetActive(false);
@@ -353,6 +443,7 @@ namespace Scotoma.Player
                 if (monsterPoseHeld)
                 {
                     grabbingArm.Reset();
+                    supportingArm?.Reset();
                     monsterLeftLeg.Reset();
                     monsterRightLeg.Reset();
                     monsterHips.localPosition = hipsRest;
@@ -367,6 +458,8 @@ namespace Scotoma.Player
             if (pursuer != null)
             {
                 if (!stayInCabin) pursuer.transform.SetPositionAndRotation(monsterStart, monsterRotation);
+                else if (!elevator.IsOpen && !elevator.IsMoving)
+                    pursuer.transform.position = Point(0.12f, 1.24f, monsterStart.y - doorway.y);
                 pursuer.enabled = true;
             }
             if (player != null)
@@ -403,62 +496,5 @@ namespace Scotoma.Player
 
         private static Transform FindBone(Transform[] transforms, string name) =>
             Array.Find(transforms, bone => bone.name == name);
-
-        private sealed class Limb
-        {
-            private readonly Transform upper, lower;
-            private Quaternion upperRest, lowerRest, endRest;
-
-            private Limb(Transform upper, Transform lower, Transform end)
-            {
-                this.upper = upper;
-                this.lower = lower;
-                End = end;
-                StoreRestPose();
-            }
-
-            internal Transform End { get; }
-            internal Vector3 StartPosition => upper.position;
-            internal float Reach => Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, End.position);
-
-            internal static Limb Find(Transform[] bones, string upperName, string lowerName, string endName)
-            {
-                Transform upper = FindBone(bones, upperName);
-                Transform lower = FindBone(bones, lowerName);
-                Transform end = FindBone(bones, endName);
-                return upper != null && lower != null && end != null ? new Limb(upper, lower, end) : null;
-            }
-
-            internal void StoreRestPose()
-            {
-                upperRest = upper.localRotation;
-                lowerRest = lower.localRotation;
-                endRest = End.localRotation;
-            }
-
-            internal void Reset()
-            {
-                upper.localRotation = upperRest;
-                lower.localRotation = lowerRest;
-                End.localRotation = endRest;
-            }
-
-            internal void Solve(Vector3 goal, Vector3 bend)
-            {
-                Vector3 from = upper.position;
-                Vector3 offset = goal - from;
-                if (offset.sqrMagnitude < 0.0001f) return;
-                Vector3 direction = offset.normalized;
-                float first = Vector3.Distance(from, lower.position);
-                float second = Vector3.Distance(lower.position, End.position);
-                float reach = Mathf.Clamp(offset.magnitude, Mathf.Abs(first - second) + 0.001f, first + second - 0.001f);
-                float along = (first * first - second * second + reach * reach) / (2f * reach);
-                float height = Mathf.Sqrt(Mathf.Max(0f, first * first - along * along));
-                Vector3 joint = from + direction * along + Vector3.ProjectOnPlane(bend, direction).normalized * height;
-                upper.rotation = Quaternion.FromToRotation(lower.position - from, joint - from) * upper.rotation;
-                Vector3 endpoint = from + direction * reach;
-                lower.rotation = Quaternion.FromToRotation(End.position - lower.position, endpoint - lower.position) * lower.rotation;
-            }
-        }
     }
 }
