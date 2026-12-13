@@ -13,7 +13,7 @@ namespace Scotoma.UI
                 "SCOTOMA: Blind Angle (스코토마: 사각지대)\n" +
                 "3D 1인칭 시선 역학 심리 공포 게임\n\n" +
                 "============================================================\n" +
-                "1. CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0) — 10종\n" +
+                "1. CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0) — 12종\n" +
                 "   License: https://creativecommons.org/licenses/by/4.0/\n" +
                 "============================================================\n\n" +
                 "01. \"Microscope\" by lionclaw0612\n" +
@@ -49,6 +49,9 @@ namespace Scotoma.UI
                 "11. \"Seguro Digital de Acceso - Security Entry Lock\" by franciscomedina77\n" +
                 "    https://skfb.ly/oxQsw\n" +
                 "    변경: FBX 변환, 높이 34cm로 보정, URP 재질 및 황색 표시등 적용\n\n" +
+                "12. \"EC 135\" by GRIP420\n" +
+                "    https://skfb.ly/67ZY7\n" +
+                "    변경: URP 재질과 텍스처 변환, 옥상 착륙장에 맞춘 크기·배치, 로터 회전축 분리\n\n" +
                 "============================================================\n" +
                 "2. CC0 1.0 PUBLIC DOMAIN & STORE EULA 에셋\n" +
                 "============================================================\n\n" +

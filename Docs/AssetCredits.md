@@ -62,6 +62,11 @@
   - 경로: `Assets/ThirdParty/Sketchfab/SimpleElevator`
   - 변경: 원본 GLB에서 닫힌 외부 문·프레임·버튼·표시부를 추출해 Unity 메시·프리팹으로 변환, URP 재질과 크기·방향 조정. 로비에서는 정적 외형으로 사용한다. 지하 복귀용 객실·손잡이·버튼·거울도 추출하고 객실 지붕 일부를 제거해 천장 비상구를 구성했다. 원본 애니메이션 GLB는 보존했다.
 
+- "EC 135" (https://skfb.ly/67ZY7) by GRIP420, [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+  - 원본: https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2
+  - 경로: `Assets/ThirdParty/Sketchfab/EC135`.
+  - 변경: URP 재질 변환, 텍스처 크기 조정 및 금속도·매끄러움 마스크 패킹, 옥상 착륙장에 맞춘 크기·배치, 로터 회전축 분리. 원본 FBX는 그대로 보존한다.
+
 ## Sketchfab — 지하 탈출 구간 준비 에셋 (2026-11-16)
 
 - "Free modular air duct kit" (https://skfb.ly/ox98F) by Just8 is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).

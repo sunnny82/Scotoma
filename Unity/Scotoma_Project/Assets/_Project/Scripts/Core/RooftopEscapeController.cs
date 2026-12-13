@@ -24,6 +24,7 @@ namespace Scotoma.Core
         [SerializeField] private Transform helicopterRoot;
         [SerializeField] private Transform mainRotorPivot;
         [SerializeField] private Transform tailRotorPivot;
+        [SerializeField] private Transform cabinCameraAnchor;
         [SerializeField] private Light searchlight;
         [SerializeField] private Light[] helipadBeaconLights;
 
@@ -286,6 +287,13 @@ namespace Scotoma.Core
             float elapsed = 0.0f;
             bool fadeStarted = false;
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            bool useCabinCamera = playerCamera != null && cabinCameraAnchor != null;
+            if (useCabinCamera)
+            {
+                if (ftm != null) yield return ftm.PlayExternalFade(0.0f, 1.0f, 0.28f);
+                playerCamera.transform.SetPositionAndRotation(cabinCameraAnchor.position, cabinCameraAnchor.rotation);
+                if (ftm != null) StartCoroutine(ftm.PlayExternalFade(1.0f, 0.0f, 0.35f));
+            }
 
             while (elapsed < takeoffDurationSeconds)
             {
@@ -304,7 +312,11 @@ namespace Scotoma.Core
                     helicopterRoot.rotation = Quaternion.Euler(pitchTilt, initialHeliYaw, 0.0f);
                 }
 
-                if (playerCamera != null && helicopterRoot != null)
+                if (useCabinCamera)
+                {
+                    playerCamera.transform.SetPositionAndRotation(cabinCameraAnchor.position, cabinCameraAnchor.rotation);
+                }
+                else if (playerCamera != null && helicopterRoot != null)
                 {
                     Vector3 seatPos = helicopterRoot.position + new Vector3(0.0f, 1.55f, -0.4f);
                     playerCamera.transform.position = Vector3.Lerp(camStartPos, seatPos, Mathf.Min(1.0f, p * 2.2f));

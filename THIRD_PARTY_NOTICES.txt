@@ -8,7 +8,7 @@ Attribution 4.0 (CC BY 4.0) notices include creator attribution, source links,
 license links, and a summary of modifications made for this game.
 
 --------------------------------------------------------------------------------
-1. CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0) — SKETCHFAB ASSETS (10 ITEMS)
+1. CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0) — SKETCHFAB ASSETS (12 ITEMS)
    License full text: https://creativecommons.org/licenses/by/4.0/
 --------------------------------------------------------------------------------
 
@@ -84,6 +84,12 @@ license links, and a summary of modifications made for this game.
     - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
     - Modifications: Converted GLB to FBX, resized to 34 cm tall, applied URP materials and an amber
       indicator, and fitted the model to the second-floor research gate.
+
+12) "EC 135" by GRIP420
+    - Source: https://skfb.ly/67ZY7
+    - License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+    - Modifications: Converted materials to URP, resized textures, packed metallic and smoothness,
+      adjusted scene scale and placement, and separated the rotor pivots for animation.
 
 --------------------------------------------------------------------------------
 2. CC0 1.0 PUBLIC DOMAIN ASSETS
