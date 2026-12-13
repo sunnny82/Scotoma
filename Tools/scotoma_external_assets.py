@@ -72,6 +72,13 @@ PACKS = [
         "license": "Unity Asset Store Standard EULA",
         "source": "Unity Asset Store / RetroStyleGames",
     },
+    {
+        "id": "hospital-horror-pack-dnk",
+        "name": "PBR - Hospital Horror Pack. Free (DNK_DEV)",
+        "relativeRoot": "Assets/Dnk_Dev/HospitalHorrorPack",
+        "license": "Unity Asset Store Standard EULA",
+        "source": "Unity Asset Store / DNK_DEV (80117)",
+    },
 ]
 
 CI_STUB_MARKER_REL = "Assets/ThirdParty/.scotoma_ci_stubs.json"

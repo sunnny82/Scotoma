@@ -1,8 +1,8 @@
 # 클린 클론 및 외부 라이선스 에셋 부트스트랩 가이드 (G5-01)
 
-SCOTOMA 저장소는 Unity Asset Store EULA 및 Fab Standard License 약관(원본 소스 파일의 공개 재배포 금지)을 준수하기 위해 5종의 서드파티 원본 에셋을 `.gitignore`로 제외하고 `.meta` 파일(GUID)과 SHA-256 락 매니페스트만 Git에 보관합니다.
+SCOTOMA 저장소는 별도로 설치해야 하는 서드파티 원본 에셋 6종을 `.gitignore`로 제외하고 `.meta` 파일(GUID)과 SHA-256 매니페스트를 Git에 보관합니다.
 
-## 대상 외부 라이선스 팩 (5종)
+## 대상 외부 라이선스 팩 (6종)
 
 | 팩 ID | 경로 (`Unity/Scotoma_Project/` 기준) | 라이선스 |
 | :--- | :--- | :--- |
@@ -11,6 +11,7 @@ SCOTOMA 저장소는 Unity Asset Store EULA 및 Fab Standard License 약관(원�
 | `staff-gate-retrostyle` | `Assets/ThirdParty/RetroStyleGames/StaffGate` | Fab Standard License |
 | `electrical-shield-factoryprops` | `Assets/ThirdParty/FactoryProps/ElectricalShield` | Unity Asset Store Standard EULA |
 | `gas-station-retrostyle` | `Assets/RetroStyleGames` | Unity Asset Store Standard EULA |
+| `hospital-horror-pack-dnk` | `Assets/Dnk_Dev/HospitalHorrorPack` | Unity Asset Store Standard EULA |
 
 ---
 
@@ -34,7 +35,7 @@ python Tools/scotoma_external_assets.py restore
 # SHA-256 매니페스트 갱신
 python Tools/scotoma_external_assets.py generate-manifest
 
-# _Project 참조 에셋만 경량 패키징 (또는 --referenced-only 제거 시 5종 전체 패키징)
+# _Project 참조 에셋만 경량 패키징 (또는 --referenced-only 제거 시 6종 전체 패키징)
 python Tools/scotoma_external_assets.py pack --output "scotoma_external_v1.zip" --referenced-only
 ```
 

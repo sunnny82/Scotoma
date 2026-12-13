@@ -37,5 +37,5 @@ steamcmd +login <STEAM_BUILD_ACCOUNT> +run_app_build "C:\Scotoma\Tools\steampipe
 | :--- | :---: | :--- |
 | `UNITY_CI_ENABLED` | Variable (`true`) | Unity 라이선스 시크릿 등록 후 GitHub Actions 내 Unity 테스트 잡 활성화 |
 | `UNITY_LICENSE` / `UNITY_EMAIL` / `UNITY_PASSWORD` | Secret | `game-ci` 헤드리스 Unity 라이선스 인증 |
-| `SCOTOMA_ASSET_BUNDLE_URL` | Secret | 릴리즈 빌드 시 `.gitignore` 제외 외부 라이선스 에셋 5종 복원 URL |
+| `SCOTOMA_ASSET_BUNDLE_URL` | Secret | 릴리즈 빌드 시 `.gitignore` 제외 외부 라이선스 에셋 6종 복원 URL |
 | `STEAM_APP_ID` / `STEAM_USERNAME` / `STEAM_CONFIG_VDF` | Secret | SteamPipe 자동 업로드 인증 |

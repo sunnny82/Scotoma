@@ -136,6 +136,7 @@
 - 출처: https://assetstore.unity.com/packages/3d/environments/pbr-hospital-horror-pack-free-80117
 - 제작자: DNK_DEV
 - 로컬 경로: `Assets/Dnk_Dev/HospitalHorrorPack/`
+- 설치: Unity Package Manager의 **My Assets**에서 v1.2를 설치한다. 공개 소스에는 참조 보존용 `.meta`를 기록하며, 원본 에셋은 개별 설치 후 `python Tools/scotoma_external_assets.py verify`로 확인한다.
 - Unity `.meta` `AssetOrigin` 공식 임포트 증빙 (`P_BedBedding.prefab.meta`, `P_Med_box_01.prefab.meta`):
   - `licenseType: Store`
   - `productId: 80117`

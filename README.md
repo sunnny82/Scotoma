@@ -36,14 +36,18 @@
 ---
 
 ## 3. 클린 클론 부트스트랩 및 빌드
-1. 저장소 클론 후 `.gitignore` 제외 외부 라이선스 에셋 5종을 복원합니다 (`Docs/CleanCloneBootstrap.md` 참고):
-   ```powershell
-   python Tools/scotoma_external_assets.py restore --source <ASSET_BUNDLE_ZIP_OR_URL>
-   python Tools/scotoma_external_assets.py verify
-   ```
-2. Unity `6000.6.0f1`에서 `Unity/Scotoma_Project`를 엽니다.
-3. 자동화 테스트 실행: `Window → General → Test Runner`에서 EditMode & PlayMode 전수 실행.
-4. 헤드리스 CLI 빌드 및 SteamPipe 배포 절차는 [Docs/BuildAndReleasePipeline.md](Docs/BuildAndReleasePipeline.md)를 참고하세요.
+
+Windows 실행 빌드는 압축을 모두 푼 뒤 `SCOTOMA.exe`를 실행합니다. Unity 에디터에서 소스를 열 경우에는 Unity `6000.6.0f1`의 `Unity/Scotoma_Project`에서 아래 에셋을 준비합니다.
+
+| 에셋 | 공개 클론에서 설치하는 방법 |
+| :--- | :--- |
+| [Free Street Litter Sampler](https://www.fab.com/listings/ac54468d-10f8-4498-b062-991daf114dfd), [Free Surface Decals](https://taproot-solutions-llc.itch.io/free-surface-decals) | FBX ZIP과 `.unitypackage`를 `Temp/Imports/PolyHaven/`에 두고 디테일 에셋 설치 절차를 따릅니다. [설치 절차](Docs/MapDetailAssets.md) |
+| [Turnstile Fare Gate – Subway Vending Machine](https://www.fab.com/listings/8e96e3cc-c578-46af-a4fe-e3e72b292bc7) | FBX ZIP을 `Temp/Imports/Fab/rsg_ny_subway_station_gates_vending_fbx.zip`에 두고 `python Tools/import_staff_gate.py`를 실행합니다. 에디터에서 `Prepare Lobby Staff Gate`와 `Prepare Lobby Amenities`로 재질을 준비합니다. |
+| [Electrical shield](https://assetstore.unity.com/packages/3d/props/electrical-shield-118266) | **My Assets**에서 다운로드한 뒤 `python Tools/install_electrical_shield.py`를 실행합니다. 이미 Unity에 임포트했다면 `python Tools/install_electrical_shield.py --manifest-only`를 실행한 뒤 `Prepare Lobby Electrical Room` 메뉴를 사용합니다. |
+| [Gas & Dash FREE](https://assetstore.unity.com/packages/3d/environments/gas-dash-free-modular-gas-station-convenience-store-with-interio-422960) | **My Assets**에서 다운로드·임포트합니다. 원래 폴더인 `Assets/RetroStyleGames/GasStation`을 사용합니다. |
+| [PBR - Hospital Horror Pack. Free v1.2](https://assetstore.unity.com/packages/3d/environments/pbr-hospital-horror-pack-free-80117) | **My Assets**에서 다운로드·임포트합니다. `Assets/Dnk_Dev/HospitalHorrorPack`의 경로를 유지합니다. |
+
+위 팩의 원본 대신 Git에 보관된 `.meta`가 씬의 에셋 참조를 유지합니다. 설치 후 `python Tools/scotoma_external_assets.py verify`로 누락 파일과 버전을 확인하세요. 팀용 번들은 [외부 에셋 복원 가이드](Docs/CleanCloneBootstrap.md), Windows 빌드는 [빌드 가이드](Docs/BuildAndReleasePipeline.md)를 참고하세요.
 
 ---
 

@@ -3,10 +3,10 @@
   "unityProjectSubdir": "Unity/Scotoma_Project",
   "ciStubMarker": "Assets/ThirdParty/.scotoma_ci_stubs.json",
   "summary": {
-    "packCount": 5,
-    "totalFiles": 427,
-    "totalReferencedFiles": 159,
-    "totalBytes": 831030056
+    "packCount": 6,
+    "totalFiles": 503,
+    "totalReferencedFiles": 184,
+    "totalBytes": 1218228045
   },
   "packs": [
     {
@@ -3054,6 +3054,550 @@
           "size": 192085,
           "sha256": "7f086a5b0573d56dc21c7a1b30af236b693203a349accb380252e63bfa817dc0",
           "guid": "bc92c3ab18adc6749b96ea8c545b2b25",
+          "referencedByProject": true
+        }
+      ]
+    },
+    {
+      "id": "hospital-horror-pack-dnk",
+      "name": "PBR - Hospital Horror Pack. Free (DNK_DEV)",
+      "relativeRoot": "Assets/Dnk_Dev/HospitalHorrorPack",
+      "license": "Unity Asset Store Standard EULA",
+      "source": "Unity Asset Store / DNK_DEV (80117)",
+      "fileCount": 76,
+      "referencedCount": 25,
+      "totalBytes": 387197989,
+      "files": [
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1/LightingData.asset",
+          "size": 9674772,
+          "sha256": "0f4794c807281c3a84f2a2ff94c1e16507649df19d3ff234280e6ed546d93327",
+          "guid": "d2113f1c55e9a5747883139522a6c5dc",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1.unity",
+          "size": 102760,
+          "sha256": "cbcccce411c93d026b3b87f1b2d30c265a703246f711a2a583018ae5613228a6",
+          "guid": "b6ca1756db6b14945b4116ce8880ae82",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Map_Hosp1Settings.lighting",
+          "size": 1801,
+          "sha256": "77e1bc4b71068d473646938663e6690d640a50467e0269a49cebf1e71f75a9cf",
+          "guid": "a11ce9533a58ee04c8ab50deabd223cd",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/M_BedBedding.mat",
+          "size": 4223,
+          "sha256": "ea4b33cab172c65df17964dccda59157332fc6a5aaa519f65bb25bb8aadf60d4",
+          "guid": "96ad2410114456e40aa2cc44f2fe16c9",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Bed_Metal_01.mat",
+          "size": 4122,
+          "sha256": "d92820c1baf4bff91a5740922acfcea172bc9446f845848c4fd3d6ccb3960c69",
+          "guid": "ae4076d094d20da4da7dc8fa3ae36015",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Bed_Metal_01s.mat",
+          "size": 4369,
+          "sha256": "5c517af53c11f6fe5bccad256b27c407b15933a3b099b717acad5e4af53cf0eb",
+          "guid": "80cb81cea798afb43987837e11469c6f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Door_01.mat",
+          "size": 4152,
+          "sha256": "cd0fd600ce4498a2d51ab571fd293b6aa5e06d295c620cedb54a01402f5192b6",
+          "guid": "a79fd100eebc3e946a5d6df1a792fe30",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Door_01_G.mat",
+          "size": 4943,
+          "sha256": "b84c62e4d4ca488c728362905e5ce717a658643aa25b275df687d1e4d2465a11",
+          "guid": "52c326e58d79dae4b84c4fe3a0970284",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Lamp.mat",
+          "size": 4207,
+          "sha256": "529f7459e6cea3cffbbcc294eec9964fe467d9e20dd3deec8577c0963e809828",
+          "guid": "6a26c29b0186b3949a52130085310c48",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Lamp_Off.mat",
+          "size": 2050,
+          "sha256": "120e772cf19d31c09fabf2844ee737f3caba8d4363d659fce12cf10e03a1b060",
+          "guid": "43e1eaee58e6e1f42a8e6d905a406298",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Med_box_01.mat",
+          "size": 4114,
+          "sha256": "9e438d7c3f8d913ba39e7b7dad6998a79fd7186ef241e44ab8a755a6a5858c40",
+          "guid": "5185afe064a3d8541a43d014b7ed46ba",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Tile01.mat",
+          "size": 4152,
+          "sha256": "bf465e44a7a0176c7272ff397c93682c3900cd3faa97f341660b1f544cbea3d5",
+          "guid": "c062415a802b2f846916a90dadc80f5a",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Tile02.mat",
+          "size": 4154,
+          "sha256": "37432e75d8efdc80ea29f93490e1b528376b18faffadf07e26558e6810ba75c5",
+          "guid": "6eedf1229b2548749afd34673f053a76",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Walllime01_C.mat",
+          "size": 4154,
+          "sha256": "a3b94fce0f7b946ecf121ad0a3ceda714fe89193ec9fff8e35eb6800af457216",
+          "guid": "8a7f3e3f34602944ca9b0a89e0f7be30",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/Materials/Mat_Walllime02.mat",
+          "size": 4095,
+          "sha256": "977e713444a0b59a290d3ae5058dbe0ce4b01a71e6a47922e2776cc94fa39a68",
+          "guid": "dd4ae9458a7d1694c8fa66432938e049",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Bed_01.FBX",
+          "size": 70176,
+          "sha256": "c4f4f1004f23d288ab6aa689ec9a8a7378f266d0a4457be77b3b79be1aa68b3e",
+          "guid": "efb3f1e9df15fc34d82fd632fb94d875",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_BedBedding_01.FBX",
+          "size": 77424,
+          "sha256": "b59702372f5417dea2a009eb2ecd3dde5d2f0ed5d440539fc193796cc026fd43",
+          "guid": "9909a7e3782d08b4490fb850b1ebd7fd",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Ceiling_01.obj",
+          "size": 565,
+          "sha256": "5040ba1bf8a17f5ab2c053bebe5029b5e752358ce6032bd4edb0547af3e5ea23",
+          "guid": "fb6d3eae3b4e46e46a8b71b5faa7e6a3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Column_01.FBX",
+          "size": 27856,
+          "sha256": "fa44c6ffd88af5b44dcc37949dd203ac5e5b5a33374dc556f2b2ad8ccad8d96a",
+          "guid": "9287a4cf151cef34fb2bf51cfb3565a7",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Door_01.obj",
+          "size": 53394,
+          "sha256": "29839ee9917daca59e0e216f9e98d425a45970ccdfa45c37873af70a054c3625",
+          "guid": "8c088c51437f8e84c8ccf368945d30c0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Floor_01.obj",
+          "size": 586,
+          "sha256": "fab4dcea253ebacba06ab067eb8f564dec05a7407e848a09139bf8846ff0d4ce",
+          "guid": "3565346867580db48870fbcfd66de77b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Floor_02.obj",
+          "size": 5335,
+          "sha256": "f732746a07013294854d81fcbee944d90ec2364d00884790623a9cae8aea945a",
+          "guid": "2ec12a10dd1a99b498eec7fd09146b7b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Lamp.obj",
+          "size": 2449,
+          "sha256": "cecf8e73fa30c0ff5e4320ae090913021cbcf4d0a07f1f764a802cb2c403d4e8",
+          "guid": "99d1229755c80d54d975792177cdddee",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Med_box_01.FBX",
+          "size": 27664,
+          "sha256": "746e4e010553eaecb2d98e7e5398c84175f31e3b0ae256e82af9bed60b8737e9",
+          "guid": "18ce9342c786442408d15b750748b72c",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Module_DoorRoom_01.obj",
+          "size": 12843,
+          "sha256": "734e2ea8bd7e86ffa49a766516c1d88c5d8de4a6e9589e72eb2d6a368d902a4f",
+          "guid": "0d79e6eeb6fa3724482d6c497796a964",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Module_DoorRoom_02.obj",
+          "size": 25812,
+          "sha256": "cda9e47e175a92da9789261f0aaab87de1a361e87cd909eb621019d2682fd018",
+          "guid": "2e7ceb9bdea64d749a31eaaf90027994",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Wall_01.obj",
+          "size": 1756,
+          "sha256": "e5c11aca131580d081187ab1273986dc730e7a62aee332db76d340f336e8c23a",
+          "guid": "220440116ec5d2f4fa6d4c4b8a9e095b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Models/SM_Wall_02.obj",
+          "size": 14946,
+          "sha256": "a27ffad15bbd3d8a36896e00fbb1e5ea941989e69cd33cf5b0fbb19f0ab615d5",
+          "guid": "2e7a8487ab4626741848c28337daebd1",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Bed_01.prefab",
+          "size": 2940,
+          "sha256": "d72e2ab9387ce39d9796a82aacf35bc5d2d652c16aeda90405c866ffe713ef4d",
+          "guid": "2ca85dfd1a5ba8d45b36c20053b13142",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_BedBedding.prefab",
+          "size": 6294,
+          "sha256": "c2f453110d16033f0118071185b1d1892e50554faa5ae4e688e0e7ee70c849f2",
+          "guid": "73dd7a893b9f3b547a73fc800af96e4f",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Ceiling_01.prefab",
+          "size": 3982,
+          "sha256": "e40713e7e8413cd3de2e0da983f94f7b496e88d65700da60e6957af1d0196b8d",
+          "guid": "b0f7abaadca23ea4d910efe028624076",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Column_01.prefab",
+          "size": 3089,
+          "sha256": "2a08cf7a173e0f0d4d318a789d8fe78d63a7a17fb6930002d6dde1ee0dfffb1d",
+          "guid": "65968727b1724da49a554ba4d50f4ad4",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Door_01_.prefab",
+          "size": 7161,
+          "sha256": "135862ebe7205db8a06bbc41ec721e5a6f6dfd9de093b6623bde11fc4989437a",
+          "guid": "df2f14ece3a3a0847aad4f1407b39c50",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Door_01_Base.prefab",
+          "size": 4036,
+          "sha256": "70e6f46fd2b3f12e8992cf0de1d01203370ba2545f28f23f87b6d7350873712e",
+          "guid": "6d0f69892e260164b9b56372f7556fdb",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Floor_01.prefab",
+          "size": 3978,
+          "sha256": "9c67aac72b5514c3b82b60cb10faf0617eb7d9f539bb2f4ed44cb23ff6d99d7c",
+          "guid": "b826295956c65444987d7baae67c5858",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Floor_02.prefab",
+          "size": 6480,
+          "sha256": "571c40c7c54086a1218f15c9527cc757c9f46b94fa8b89640de685b7a30145e3",
+          "guid": "695e9c39c231cfa41a135e68073a9772",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Lamp.prefab",
+          "size": 3236,
+          "sha256": "eeb0040890d5318f4973596cccdab29105480f762d62847f32fa3e849350d675",
+          "guid": "dc8f3955c063af240afd23143f496335",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Med_box_01.prefab",
+          "size": 3130,
+          "sha256": "a8143367ed8f64d6c588a1c0ecb1181df761870a63d98638e5524ff0cd823ece",
+          "guid": "eeefdd9044a28504abd5e39c9e8fe5d0",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Module_DoorRoom_01.prefab",
+          "size": 19706,
+          "sha256": "0acdfeab73dca544a4ff351e7603a47d9ae1d015ce98bb6002345d4ba3b26b5e",
+          "guid": "3889b3008743b404aba704ca0f2f2989",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Module_DoorRoom_02.prefab",
+          "size": 26272,
+          "sha256": "453f14588cae11f85eb314f4c0f0e1852129dd6e743b5023fb73389222447d6b",
+          "guid": "7e4b8910ee9acf842b022199caf324c8",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Wall_01.prefab",
+          "size": 7100,
+          "sha256": "8fcad641e95081a0a0187f6eb306c066a4641ea311844e24f53c8dc44aeed23a",
+          "guid": "a73967be39a7cc74ca310e8a9d9de82d",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Prefab/P_Wall_02.prefab",
+          "size": 7098,
+          "sha256": "aefb3c43b276772ac863a907503159d8dfaf9d9f070246f999a8d2215ed3ea7a",
+          "guid": "a71dd1fa6efddfa41990980cd044de47",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01.tga",
+          "size": 16777260,
+          "sha256": "bf4b1d3e5969826eb7757efbe2df3b456121a2988f833234326ccab10c1bcd78",
+          "guid": "6febee19ac762cf46aa78cebb2d48dfa",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01_M.psd",
+          "size": 26035717,
+          "sha256": "488dca78428396dca7b16b5553e1c8d837f60ed2707810b4e536e6225c9bda6d",
+          "guid": "933f5a2bcdadaca40a718461c8fe3ecb",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01_M.tga",
+          "size": 16777260,
+          "sha256": "fe08ef03d6066768af470b0c16c58095898828679d6dad9a61fddec449210c5f",
+          "guid": "b0d09a717c8c74d429116d820bcf49f0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01_N.psd",
+          "size": 19206674,
+          "sha256": "fb6b9ef564ba820aa5cb1d5ec48fb1533081eb6110d39a82345f238543f17329",
+          "guid": "bfe7e5cf3ad491a4e84b3cb14ce08ce3",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Bed_Metal_01_N.tga",
+          "size": 16777260,
+          "sha256": "c33f42e98aae593e3504324ce9c103910d89f2ab9734c3d89399a60982144022",
+          "guid": "ac78e263370d86646b803867f58812db",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_BedBedding.tga",
+          "size": 12582956,
+          "sha256": "43e4b57d2ff3e18957ecbc6c15156f92e108ff0ed67c471d6a8b3616ceafb0f7",
+          "guid": "65fc25f6168a5594f8e69299285e76d5",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_BedBedding_AO.tga",
+          "size": 16777260,
+          "sha256": "833db94149cf8c486c20fb65b0e447904d2d81febc50615fe52366b3b7413fcb",
+          "guid": "9ff408b0cb141da43ba77e4a49f64c19",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_BedBedding_N.tga",
+          "size": 12582956,
+          "sha256": "98e3fc2cfb53bc6b378bf30d870324a4491c2740cfd0ef13503e6cccf79470c4",
+          "guid": "e6c17b59ff07a9e49990101f18210ea1",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_BedBedding_S.tga",
+          "size": 16777260,
+          "sha256": "e6bc70f90dfb26d86b9b28aa9fa78430f643414e00bc66e2bcf7a8f973520aab",
+          "guid": "78afc70bb0dd78744be4bc4a5446876e",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_A.tga",
+          "size": 12582956,
+          "sha256": "c61951b505f2ba1bf8a57bc0b9e2ee8bc3a64a61a3a5b553e32345be82c35c21",
+          "guid": "6a09d6b8923975e4b9af12a04e9d39fe",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_G.png",
+          "size": 692192,
+          "sha256": "63f8d6f9097fa11c7d8107c60ae385dbfddd04b4d690bb9adbd5fc683bc21384",
+          "guid": "1169160aab534cd4aaf32738057f4341",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_G_N.png",
+          "size": 639210,
+          "sha256": "a1d907c0cc353a4e8d8ff2f05e8a865862c12f984a5fd404a559946976d5af0f",
+          "guid": "96068c214ec55854a9b721fffd6570a0",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_MR.tga",
+          "size": 16777260,
+          "sha256": "eac7b2c7ca8906252c8de72477e9944c0cabb42b70d7fef3529e50e673f4a686",
+          "guid": "ace021d20dc4fee42905fc84d876b02b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Door_01_N.tga",
+          "size": 12582956,
+          "sha256": "f99635d1d7a24a7095d1aecd82a6f0b946248e27fb8f44b27db69e27cab62438",
+          "guid": "1187c62cb03f7a243bd9b242817bc2e6",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Lamp.png",
+          "size": 10958015,
+          "sha256": "8eadfaccf66f9601d029c097093b621e05312ebe0e2e5ca4551186c068d6a6a3",
+          "guid": "7d080a928d4dfe9469d81fcb65783a4a",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Lamp_E.png",
+          "size": 633500,
+          "sha256": "3027966c31732e557a7a3633a475be179d543d9c569645299c37c5380ba96d30",
+          "guid": "fa12d4b1eb5b8f946ac445d33bf0eddc",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Lamp_M.png",
+          "size": 6979865,
+          "sha256": "a4da35ff3581994566b305076f6ef2f2c6f22eff16efd8c11afe34e4cd0ef842",
+          "guid": "b86fb20848ffead4eae4033d276cac3d",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Lamp_N.png",
+          "size": 15424024,
+          "sha256": "2d3697b0777653f0a0867965fcd836f4b08987c90a7eb365546405cd0cbcaec6",
+          "guid": "75cc079cbae9eca4b923796faecd0ce5",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Med_box_01.tga",
+          "size": 16777260,
+          "sha256": "b42c7bad7056f06801a7f9fc94babc41e6e395eda26596dad6017959d3d44acf",
+          "guid": "71fcdacc93daf0e46bca8ddba2ef798f",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Med_box_01_M.tga",
+          "size": 16777260,
+          "sha256": "d3b897e683e5c1eb8bff1d50add514d1d8221e66ebe46eee4dac7c6690bcc1f6",
+          "guid": "4b37689a686d65946bcdd617ca41bf1b",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Med_box_01_N.tga",
+          "size": 16777260,
+          "sha256": "445794656a6ae43aea506f0983713ef6d0cc1cd8c77157e3267e1a1c63d4ba8f",
+          "guid": "270dba9cddd76504188a0bc9a4718876",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile01_C.tga",
+          "size": 12582956,
+          "sha256": "11a1bd300566190e7e368455ced9ff4fbe9216fdde2d96ed3956f9310981a0c6",
+          "guid": "f1de0460afd04b642a261aef2e069024",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile01_N.tga",
+          "size": 12582956,
+          "sha256": "cdc0fbbb7a7f9c240c4b331452d7f66f62c75683ef55f49d6dc1d0a277c5d507",
+          "guid": "9f55a5c8d4742cc47954204866783093",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile01_R.TGA",
+          "size": 12582956,
+          "sha256": "619766822d32109ccace9a66d62f1f04c0f37b76e21ed0f80edac0024a9778ca",
+          "guid": "300acc0be6e47024690a4baa38095d44",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile02_C.TGA",
+          "size": 3108908,
+          "sha256": "c89da334e26ce73e0440f1bd894cd5452394590ee463075ac9a04b5e1b7c1108",
+          "guid": "7b98973f5058c8d489993665865ac405",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile02_N.tga",
+          "size": 3108908,
+          "sha256": "2575b7188f1229f9cea22f53f7a0b03ded9a215fe0e0a763f1155a331198912d",
+          "guid": "2c2941ed45c0e7f4486cb3adc97f188e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile02_R.TGA",
+          "size": 3108908,
+          "sha256": "86af8c77f60511795f959e358ae46737e37075a29c791cbd554f76730e3b0150",
+          "guid": "dbe39981618f6f141b9a6aa20aa1ed9e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile03.tga",
+          "size": 3145772,
+          "sha256": "afe4585f891bd4a080fcc0c2c043256b92fa77f2eaf0c91fc1f0f3467d52de70",
+          "guid": "ce657f6d6152f1f4da298034f080aa03",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Tile03_N.tga",
+          "size": 786476,
+          "sha256": "ed7bde90cd42dc2d0eaee5cb05a8f16f8e8e29a7ac8ed35cb27da527eac631b5",
+          "guid": "ebc9188e67cba8944bb3818d0e18fca7",
+          "referencedByProject": false
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Walllime01_C.TGA",
+          "size": 6291500,
+          "sha256": "c50fce4a5a1b42aa92cf1f51b45381cb9ac41e87b74b231e5b3fb9c35f7afa76",
+          "guid": "cae203f5c6ff2144a923288d09757339",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Walllime01_N.TGA",
+          "size": 6291500,
+          "sha256": "f114192eefd6ed30de4b5e9e073c5a50a6b6116d711b0190784b63d05a0a1a54",
+          "guid": "598acd9ebe884f440a97da6f8426483e",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Walllime01_R.TGA",
+          "size": 6291500,
+          "sha256": "761f0d61313663ace6a9b4f579d2b6cc6078c29f1606491bbf2ef02b2dee6556",
+          "guid": "b8bb4830a55b4464fbf9f91f387148e4",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Walllime02_C.tga",
+          "size": 12582956,
+          "sha256": "252cb4f28d702bd56c3ca3cea59a287a80a46e4434861fe895a48866c8c4d4ce",
+          "guid": "ef4dc55c98f1e38479f254791f71a51b",
+          "referencedByProject": true
+        },
+        {
+          "path": "Assets/Dnk_Dev/HospitalHorrorPack/Textures/T_Walllime02_N.tga",
+          "size": 12582956,
+          "sha256": "785c615e806701aec40f1f412b116c0fee2c84a39581a6c75ad25c5072398334",
+          "guid": "d1208c33c57b6694aa1982e7193cba8e",
           "referencedByProject": true
         }
       ]

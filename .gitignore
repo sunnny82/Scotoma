@@ -151,6 +151,11 @@ secrets.json
 !/Unity/Scotoma_Project/Assets/RetroStyleGames/**/
 !/Unity/Scotoma_Project/Assets/RetroStyleGames/**/*.meta
 
+# Hospital Horror Pack is restored from each user's Asset Store download.
+/Unity/Scotoma_Project/Assets/Dnk_Dev/HospitalHorrorPack/**
+!/Unity/Scotoma_Project/Assets/Dnk_Dev/HospitalHorrorPack/**/
+!/Unity/Scotoma_Project/Assets/Dnk_Dev/HospitalHorrorPack/**/*.meta
+
 # Temporary CI stub marker & downloaded asset bundles (G5-01)
 /Unity/Scotoma_Project/Assets/ThirdParty/.scotoma_ci_stubs.json
 /Unity/Scotoma_Project/Assets/ThirdParty/.scotoma_ci_stubs.json.meta
