@@ -101,6 +101,7 @@
     {"key": "observation_gate.card_required", "value": "需要观察室门卡"},
     {"key": "observation_gate.jammed", "value": "门驱动装置故障"},
     {"key": "observation_gate.fault_line", "value": "门卡住了。从这边打不开。"},
+    {"key": "observation_gate.exit_card_required", "value": "需要三楼门禁卡 · 位于 A9 观察室的 CRT 显示器旁"},
     {"key": "east_interlock.w_bypass", "value": "旁路"},
     {"key": "east_interlock.w_service", "value": "维护"},
     {"key": "east_interlock.mode_test", "value": "测试"},

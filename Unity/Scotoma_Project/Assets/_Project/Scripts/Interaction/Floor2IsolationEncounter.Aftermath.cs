@@ -50,7 +50,7 @@ namespace Scotoma.Interaction
             southBlocker.transform.InverseTransformPoint(player.transform.position).z > 0f;
 
         private bool CanScanSouthAccess => clearedEastThreshold && CanReachSouthReader &&
-            southBlocker.enabled && accessRoutine == null && flow.Progress.HasFloor2ObservationKeycard;
+            southBlocker.enabled && accessRoutine == null && HasExitKeycard && flow.Progress.HasFloor2ObservationKeycard;
 
         private void InitializeAftermath()
         {
@@ -67,6 +67,7 @@ namespace Scotoma.Interaction
             if (!CanUseControls || !CanReachSouthReader || !southBlocker.enabled || accessRoutine != null)
                 return string.Empty;
             if (!clearedEastThreshold) return L("access_sealed", "A7 격리 중 · 이송 완료 대기");
+            if (!HasExitKeycard) return Floor2ObservationGate.ExitCardHint;
             return flow.Progress.HasFloor2ObservationKeycard
                 ? L("access_scan", "[E] 관찰실 키카드 찍기")
                 : L("access_card_required", "관찰실 키카드 필요");
@@ -75,9 +76,9 @@ namespace Scotoma.Interaction
         private void RefreshSouthAccess()
         {
             if (flow == null || southBlocker == null) return;
-            bool open = flow.Progress.HasOpenedFloor2IsolationAccess;
+            bool open = HasExitKeycard && flow.Progress.HasOpenedFloor2IsolationAccess;
             if (southReaderIndicator != null)
-                southReaderIndicator.sharedMaterial = clearedEastThreshold || open ? releasedMaterial : sealedMaterial;
+                southReaderIndicator.sharedMaterial = HasExitKeycard && (clearedEastThreshold || open) ? releasedMaterial : sealedMaterial;
             if (accessRoutine != null) return;
             southBlocker.enabled = !open;
             southPanels.gameObject.SetActive(!open);

@@ -101,6 +101,7 @@
     {"key": "observation_gate.card_required", "value": "観察室のカードキーが必要"},
     {"key": "observation_gate.jammed", "value": "ドア駆動部故障"},
     {"key": "observation_gate.fault_line", "value": "ドアが引っかかった。こっちからは開かない。"},
+    {"key": "observation_gate.exit_card_required", "value": "3階行きカードキーが必要・A9観察室のCRTの横"},
     {"key": "east_interlock.w_bypass", "value": "迂回"},
     {"key": "east_interlock.w_service", "value": "整備"},
     {"key": "east_interlock.mode_test", "value": "試験"},

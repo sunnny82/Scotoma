@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using Scotoma.Audio;
 using Scotoma.Core;
+using Scotoma.Interaction;
 using Scotoma.Monster;
 using UnityEngine;
 
@@ -10,7 +11,8 @@ namespace Scotoma.Player
     [RequireComponent(typeof(NextAreaElevator))]
     public sealed class Floor2ElevatorEscape : MonoBehaviour
     {
-        private const float MaximumPursuerDistance = 5.5f;
+        private const float MaximumLiveApproachDistance = 5.5f;
+        private const float StagedApproachDelay = 0.43f;
         private const float DragDistance = 3.75f;
         private const float FallEndsAt = 0.5f;
         private const float SecondPullStartsAt = 1.4f;
@@ -30,8 +32,13 @@ namespace Scotoma.Player
         private NextAreaElevator elevator;
         private PlayerController player;
         private Camera view;
-        private MonsterAI pursuer;
+        private Transform pursuer;
+        private MonsterAI pursuerAi;
+        private Floor2IsolationEncounter encounter;
+        private bool pursuerWasEnabled;
+        private bool encounterInterrupted;
         private Animator monsterAnimator;
+        private AnimatorCullingMode monsterCullingMode;
         private Transform monsterHips;
         private Transform monsterSpine;
         private Transform monsterHead;
@@ -46,11 +53,11 @@ namespace Scotoma.Player
         private bool flashlightWasOn;
         private Light shotLight;
         private Vector3 doorway, outward, sideways;
-        private Vector3 monsterStart, playerStart, startingEye, cameraLocalPosition, hipsRest;
+        private Vector3 monsterStart, approachStart, playerStart, startingEye, cameraLocalPosition, hipsRest;
         private Quaternion monsterRotation, startingView, cameraLocalRotation, spineRest, headRest, legHeading;
         private Quaternion leftFootRest, rightFootRest;
         private float playerPitch, cameraFov, monsterPlaybackSpeed, monsterAnimationSpeed;
-        private float approachDuration, time;
+        private float approachDelay, approachDuration, time;
         private double startedAt;
         private float doorsClosedAt = -1f;
         private int monsterAnimationState;
@@ -59,22 +66,21 @@ namespace Scotoma.Player
 
         private void Awake() => elevator = GetComponent<NextAreaElevator>();
 
-        internal bool TryPlay(PlayerController target, MonsterAI monster, Action depart)
+        internal bool TryPlay(PlayerController target, Transform monster, Floor2IsolationEncounter isolation, Action depart)
         {
             if (sequenceRunning) return true;
-            if (playerLowerBody == null || target == null || monster == null || !monster.isActiveAndEnabled ||
-                monster.CurrentState != MonsterState.Chasing || !elevator.IsPlayerInsideCabin || !elevator.IsOpen)
+            if (playerLowerBody == null || target == null || monster == null || !monster.gameObject.activeInHierarchy ||
+                !elevator.IsPlayerInsideCabin || !elevator.IsOpen)
                 return false;
 
             doorway = elevator.DoorwayFloor;
             outward = Vector3.ProjectOnPlane(doorway - elevator.CabinCenter.position, Vector3.up).normalized;
             sideways = Vector3.Cross(Vector3.up, outward);
             Vector3 exterior = doorway + outward * 0.93f + sideways * 0.27f;
-            Vector3 offset = monster.transform.position - exterior;
-            if (Vector3.Dot(monster.transform.position - doorway, outward) < 0.35f ||
-                offset.sqrMagnitude > MaximumPursuerDistance * MaximumPursuerDistance ||
-                !HasClearApproach(monster.transform, target.transform, exterior))
-                return false;
+            Vector3 offset = monster.position - exterior;
+            bool liveApproach = Vector3.Dot(monster.position - doorway, outward) >= 0.35f &&
+                offset.sqrMagnitude <= MaximumLiveApproachDistance * MaximumLiveApproachDistance &&
+                HasClearApproach(monster, target.transform, exterior);
 
             view = target.GetComponentInChildren<Camera>();
             monsterAnimator = monster.GetComponentInChildren<Animator>();
@@ -115,6 +121,10 @@ namespace Scotoma.Player
             rightFootRest = rightLeg.End.rotation;
             player = target;
             pursuer = monster;
+            encounter = isolation;
+            encounterInterrupted = encounter != null && encounter.SuspendCreatureForElevator();
+            pursuerAi = pursuer.GetComponent<MonsterAI>();
+            pursuerWasEnabled = pursuerAi != null && pursuerAi.enabled;
             playerStart = player.transform.position;
             playerPitch = player.CurrentPitch;
             startingEye = view.transform.position;
@@ -122,19 +132,26 @@ namespace Scotoma.Player
             cameraLocalPosition = view.transform.localPosition;
             cameraLocalRotation = view.transform.localRotation;
             cameraFov = view.fieldOfView;
-            monsterStart = pursuer.transform.position;
-            monsterRotation = pursuer.transform.rotation;
+            monsterStart = pursuer.position;
+            monsterRotation = pursuer.rotation;
+            monsterCullingMode = monsterAnimator.cullingMode;
             monsterPlaybackSpeed = monsterAnimator.speed;
             monsterAnimationState = monsterAnimator.GetInteger(MonsterStateId);
             monsterAnimationSpeed = monsterAnimator.GetFloat(MonsterSpeedId);
-            approachDuration = Mathf.Clamp(offset.magnitude / 4.8f, 0.23f, 1.12f);
+            approachStart = liveApproach ? monsterStart : Point(0.16f, 4.9f, 0.045f);
+            approachDelay = liveApproach ? 0f : StagedApproachDelay;
+            approachDuration = approachDelay + Mathf.Clamp(Vector3.Distance(approachStart, exterior) / 4.8f, 0.23f, 1.12f);
             fingers = Array.FindAll(monsterBones, bone =>
                 bone.name.StartsWith("Right_", StringComparison.Ordinal) &&
                 bone.name.EndsWith("Proximal", StringComparison.Ordinal) && bone.childCount > 0);
             fingerRest = new Quaternion[fingers.Length];
 
             sequenceRunning = true;
-            pursuer.enabled = false;
+            if (pursuerAi != null) pursuerAi.enabled = false;
+            monsterAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            monsterAnimator.speed = 1f;
+            monsterAnimator.SetInteger(MonsterStateId, (int)MonsterState.Chasing);
+            monsterAnimator.SetFloat(MonsterSpeedId, 4.8f);
             player.BeginForcedLook();
             MovePlayer(elevator.CabinCenter.position + Vector3.up * 0.035f);
             view.transform.SetPositionAndRotation(startingEye, startingView);
@@ -164,6 +181,13 @@ namespace Scotoma.Player
         {
             var audio = ScotomaAudioManager.Instance;
             double contactAt = startedAt + approachDuration;
+            if (approachDelay > 0f)
+            {
+                while (Time.timeAsDouble < startedAt + approachDelay) yield return null;
+                audio?.PlaySfx3D(ScotomaSfxId.MonsterFootstep, approachStart, 0.78f, 13f);
+                while (Time.timeAsDouble < (startedAt + approachDelay + contactAt) * 0.5) yield return null;
+                audio?.PlaySfx3D(ScotomaSfxId.MonsterFootstep, Point(0.2f, 2.65f, 0.12f), 0.84f, 13f);
+            }
             while (Time.timeAsDouble < contactAt) yield return null;
 
             hipsRest = monsterHips.localPosition;
@@ -199,7 +223,7 @@ namespace Scotoma.Player
                 while (Time.timeAsDouble < startedAt + doorsClosedAt + ImpactHold) yield return null;
             }
 
-            Restore(true);
+            Restore(closed);
             if (closed) depart?.Invoke();
         }
 
@@ -219,7 +243,7 @@ namespace Scotoma.Player
             float retreat = Ease(beat, KickContactAt, FeetInsideAt);
             float lookUp = Ease(beat, RecoilEndsAt + 0.12f, FeetInsideAt - 0.18f);
             float grip = Ease(beat, -0.10f, 0.12f) * (1f - Ease(beat, KickContactAt, KickContactAt + 0.15f));
-            float step = Ease(time, 0f, approachDuration);
+            float step = Ease(time, approachDelay, approachDuration);
             float closing = 1f - elevator.DoorOpenFraction;
             float launch = Ease(beat, FeetInsideAt, BeginClosingAt);
             float charge = 0.19f * launch + 0.81f * Ease(closing, 0f, 0.88f);
@@ -232,10 +256,13 @@ namespace Scotoma.Player
             float monsterDepth = Mathf.Lerp(0.93f + 0.32f * recoil + 0.22f * drag * (1f - recoil),
                 Mathf.Lerp(0.60f, 1.02f, impactRecovery), charge);
             float monsterSide = Mathf.Lerp(0.27f, 0.035f, charge);
-            Vector3 monsterPosition = Point(monsterSide, monsterDistance + monsterDepth, monsterStart.y - doorway.y);
-            pursuer.transform.SetPositionAndRotation(
-                Vector3.Lerp(monsterStart, monsterPosition, step),
-                Quaternion.Slerp(monsterRotation, Quaternion.LookRotation(-outward), step));
+            Vector3 monsterPosition = Point(monsterSide, monsterDistance + monsterDepth, approachStart.y - doorway.y);
+            if (time >= approachDelay)
+            {
+                Quaternion facing = Quaternion.LookRotation(-outward);
+                pursuer.SetPositionAndRotation(Vector3.Lerp(approachStart, monsterPosition, step),
+                    approachDelay > 0f ? facing : Quaternion.Slerp(monsterRotation, facing, step));
+            }
 
             Vector3 BodyPoint(float x, float depth, float y) => Point(x, playerDistance + depth, y);
             float kickAdvance = 0.20f * kickLean;
@@ -268,11 +295,11 @@ namespace Scotoma.Player
                 monsterSpine.localRotation = spineRest;
                 float flinch = 16f * recoil * (1f - recover);
                 // Keep the reach low and the head above it while the ankle is held.
-                monsterSpine.rotation = Quaternion.AngleAxis(18f * crouch - flinch + 22f * lean, pursuer.transform.right) * monsterSpine.rotation;
+                monsterSpine.rotation = Quaternion.AngleAxis(18f * crouch - flinch + 22f * lean, pursuer.right) * monsterSpine.rotation;
                 if (monsterHead != null)
                 {
                     monsterHead.localRotation = headRest;
-                    monsterHead.rotation = Quaternion.AngleAxis(-9f * crouch - 42f * lean, pursuer.transform.right) * monsterHead.rotation;
+                    monsterHead.rotation = Quaternion.AngleAxis(-9f * crouch - 42f * lean, pursuer.right) * monsterHead.rotation;
                 }
                 grabbingArm.Reset();
                 supportingArm?.Reset();
@@ -311,12 +338,18 @@ namespace Scotoma.Player
             }
 
             bool reduceMotion = ScotomaUserSettings.ReduceMotionSickness;
-            float settle = Ease(time, 0f, Mathf.Max(reduceMotion ? 0.62f : 0.42f, approachDuration));
+            float settleDuration = approachDelay > 0f ? approachDelay : Mathf.Max(reduceMotion ? 0.62f : 0.42f, approachDuration);
+            float settle = Ease(time, 0f, settleDuration);
             float drop = reduceMotion ? 0.38f : 0.67f;
             float depth = Mathf.Lerp(-0.53f + drag, -1.05f, retreat) - 0.05f * launch + kickAdvance;
             Vector3 eye = BodyPoint(0f, depth, 1.49f - drop * fall + 0.16f * lookUp + 0.08f * kickFraming);
             Vector3 cameraPoint = Vector3.Lerp(startingEye, eye, settle);
-            Vector3 face = monsterHead != null ? monsterHead.position + Vector3.up * 0.10f : Point(0.06f, monsterDistance + 0.28f, 1.48f);
+            Vector3 face = Point(0.06f, monsterDistance + 0.28f, 1.48f);
+            if (monsterHead != null && time >= approachDelay)
+            {
+                Vector3 monsterFace = monsterHead.position + Vector3.up * 0.10f;
+                face = approachDelay > 0f ? Vector3.Lerp(face, monsterFace, Ease(time, approachDelay, approachDelay + 0.19f)) : monsterFace;
+            }
             Vector3 gripFocus = Vector3.Lerp(rightLeg.End.position + Vector3.up * 0.09f, face, 0.36f);
             Vector3 kickFocus = Vector3.Lerp(leftLeg.End.position, face, 0.45f);
             Vector3 focus = Vector3.Lerp(Vector3.Lerp(gripFocus, kickFocus, chamber * (1f - lookUp)), face, lookUp);
@@ -346,7 +379,7 @@ namespace Scotoma.Player
                 float depth = Vector3.Dot(bone.position - doorway, outward);
                 clearance = Mathf.Max(clearance, (bone == monsterHead ? 0.29f : 0.20f) - depth);
             }
-            pursuer.transform.position += outward * (clearance * amount);
+            pursuer.position += outward * (clearance * amount);
         }
 
         private Vector3 Point(float x, float depth, float y) =>
@@ -370,7 +403,7 @@ namespace Scotoma.Player
             float reach = Mathf.Max(weight, Mathf.Max(grip, lean));
             if (reach <= 0f) return;
 
-            Vector3 root = pursuer.transform.position;
+            Vector3 root = pursuer.position;
             Vector3 loweredRight = root - sideways * 0.39f + outward * swing + Vector3.up * 0.71f;
             Vector3 palm = Vector3.Lerp(Vector3.Lerp(grabbingArm.End.position, loweredRight, weight), wrist, grip);
             Vector3 doorHand = Point(-0.34f, 0.38f, 1.18f);
@@ -456,17 +489,18 @@ namespace Scotoma.Player
                     if (monsterHead != null) monsterHead.localRotation = headRest;
                     for (int i = 0; i < fingers.Length; ++i) fingers[i].localRotation = fingerRest[i];
                 }
+                monsterAnimator.cullingMode = monsterCullingMode;
                 monsterAnimator.speed = monsterPlaybackSpeed;
                 monsterAnimator.SetInteger(MonsterStateId, monsterAnimationState);
                 monsterAnimator.SetFloat(MonsterSpeedId, monsterAnimationSpeed);
             }
             if (pursuer != null)
             {
-                if (!stayInCabin) pursuer.transform.SetPositionAndRotation(monsterStart, monsterRotation);
+                if (!stayInCabin) pursuer.SetPositionAndRotation(monsterStart, monsterRotation);
                 else if (!elevator.IsOpen && !elevator.IsMoving)
-                    pursuer.transform.position = Point(0.12f, 1.24f, monsterStart.y - doorway.y);
-                pursuer.enabled = true;
+                    pursuer.position = Point(0.12f, 1.24f, approachStart.y - doorway.y);
             }
+            if (pursuerAi != null) pursuerAi.enabled = pursuerWasEnabled;
             if (player != null)
             {
                 if (!stayInCabin) MovePlayer(playerStart);
@@ -487,6 +521,8 @@ namespace Scotoma.Player
             monsterPoseHeld = false;
             doorsClosedAt = -1f;
             time = 0f;
+            if (!stayInCabin && encounterInterrupted && encounter != null)
+                encounter.RestoreCreatureAfterElevatorAbort();
         }
 
         private void MovePlayer(Vector3 point)

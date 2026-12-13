@@ -574,7 +574,8 @@ namespace Scotoma.Core
             RunProgressState progress = ftm.Progress;
             if (progress.CurrentFloor != FacilityFloor.ResearchLab2F ||
                 progress.PowerState != FacilityPowerState.PowerRestored ||
-                !progress.HasReleasedFloor2IsolationSubject || progress.HasReachedFloor2PursuitCheckpoint) return;
+                !progress.HasFloor2To3FKeycard || !progress.HasReleasedFloor2IsolationSubject ||
+                progress.HasReachedFloor2PursuitCheckpoint) return;
 
             Bounds tile = floor2PursuitCheckpointTile.bounds;
             tile.Expand(new Vector3(0f, 0.60f, 0f));
@@ -583,7 +584,8 @@ namespace Scotoma.Core
 
         private bool IsFloor2PursuitCheckpointActive(RunProgressState progress) =>
             activeFloor == FacilityFloor.ResearchLab2F && floor2PursuitCheckpointTile != null &&
-            progress.PowerState == FacilityPowerState.PowerRestored && progress.HasReachedFloor2PursuitCheckpoint;
+            progress.PowerState == FacilityPowerState.PowerRestored && progress.HasFloor2To3FKeycard &&
+            progress.HasReachedFloor2PursuitCheckpoint;
 
         private void TeleportToFloorCheckpoint()
         {
@@ -604,9 +606,11 @@ namespace Scotoma.Core
             if (ftm == null || ftm.IsTransitioning) return;
             if (activeFloor == FacilityFloor.ResearchLab2F)
             {
-                if (isRespawning) return;
+                if (isRespawning || !ftm.Progress.HasFloor2To3FKeycard) return;
                 var escape = floorNextAreaElevator.GetComponent<Floor2ElevatorEscape>();
-                if (escape != null && escape.TryPlay(player, runtimeMonster,
+                var encounter = FindAnyObjectByType<Floor2IsolationEncounter>();
+                Transform creature = runtimeMonster != null ? runtimeMonster.transform : encounter?.EscapeCreature;
+                if (escape != null && escape.TryPlay(player, creature, encounter,
                     () => ftm.TryTravelByElevator(FacilityFloor.ExperimentLab3F)))
                     return;
 

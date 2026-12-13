@@ -101,6 +101,7 @@
     {"key": "observation_gate.card_required", "value": "관찰실 키카드 필요"},
     {"key": "observation_gate.jammed", "value": "문 구동부 고장"},
     {"key": "observation_gate.fault_line", "value": "문이 걸렸어. 이쪽에서는 열리지 않아."},
+    {"key": "observation_gate.exit_card_required", "value": "3층행 키카드 필요 · A9 관찰실 CRT 옆"},
     {"key": "east_interlock.w_bypass", "value": "우회"},
     {"key": "east_interlock.w_service", "value": "정비"},
     {"key": "east_interlock.mode_test", "value": "시험"},

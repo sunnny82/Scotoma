@@ -163,6 +163,13 @@ namespace Scotoma.UI
         private void SubmitCctv()
         {
             if (cctvSolved) return;
+            if (!cctvEncounter.HasExitKeycard)
+            {
+                cctvStatus.color = ScotomaUiTheme.ClinicalOchre;
+                cctvStatus.text = Floor2ObservationGate.ExitCardHint;
+                ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalDenied, 0.58f);
+                return;
+            }
             if (cctvMarks[0] < 0 || cctvMarks[1] < 0)
             {
                 cctvStatus.color = ScotomaUiTheme.ClinicalOchre;

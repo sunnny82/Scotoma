@@ -109,6 +109,7 @@ namespace Scotoma.Interaction
             RefreshSouthAccess();
             if (released == progress.HasReleasedFloor2IsolationSubject)
             {
+                if (released && releaseRoutine == null) RefreshEastAccess();
                 if (!progress.HasBreachedFloor2PreparationRoom && preparationPursuer != null && preparationPursuer.enabled)
                 {
                     StopAftermath();
@@ -117,7 +118,7 @@ namespace Scotoma.Interaction
                 return;
             }
             released = progress.HasReleasedFloor2IsolationSubject;
-            if (released)
+            if (released && HasExitKeycard)
             {
                 SetMonitor(Texture2D.blackTexture);
                 releaseRoutine = StartCoroutine(ReleaseCreature());
@@ -182,12 +183,40 @@ namespace Scotoma.Interaction
 
         private void RestoreConfiguration()
         {
-            SetEastShutterOpen(released);
-            PositionEastPanels(released ? 1f : 0f);
+            RefreshEastAccess();
             if (!released) creature.SetPositionAndRotation(hidingPosition, hidingRotation);
             ResetPose();
             SetMonitor(released ? clearedDisplay : standbyDisplay);
             RestoreAftermath();
+        }
+
+        internal bool HasExitKeycard => flow != null && flow.Progress.HasFloor2To3FKeycard;
+        internal Transform EscapeCreature => creature;
+
+        internal bool SuspendCreatureForElevator()
+        {
+            bool interrupted = releaseRoutine != null || aftermathRoutine != null;
+            if (!interrupted) return false;
+
+            if (releaseRoutine != null) StopCoroutine(releaseRoutine);
+            releaseRoutine = null;
+            ReleasePlayerLook();
+            StopAftermath();
+            RefreshEastAccess();
+            ResetPose();
+            return true;
+        }
+
+        internal void RestoreCreatureAfterElevatorAbort()
+        {
+            if (isActiveAndEnabled) RestoreConfiguration();
+        }
+
+        private void RefreshEastAccess()
+        {
+            bool open = released && HasExitKeycard;
+            SetEastShutterOpen(open);
+            PositionEastPanels(open ? 1f : 0f);
         }
 
         private bool CanUseControls =>
@@ -231,7 +260,7 @@ namespace Scotoma.Interaction
 
         internal bool TrySynchronize(int isolationFrame, int corridorFrame)
         {
-            if (flow == null || flow.IsTransitioning || released ||
+            if (!HasExitKeycard || flow.IsTransitioning || released ||
                 isolationFrame < 0 || isolationFrame >= MarkerCount || corridorFrame < 0 || corridorFrame >= MarkerCount)
                 return false;
             if (Mathf.Abs(CommonTime(0, MarkerTime(0, isolationFrame)) - ContinuousAlarm) > 0.01f ||
@@ -266,8 +295,12 @@ namespace Scotoma.Interaction
                 PositionEastPanels(Mathf.SmoothStep(0f, 1f, elapsed / openDuration));
                 yield return null;
             }
-            PositionEastPanels(1f);
-            SetEastShutterOpen(true);
+            RefreshEastAccess();
+            if (!HasExitKeycard)
+            {
+                releaseRoutine = null;
+                yield break;
+            }
             yield return HoldAndListen(0.72f, -12f, 30f);
 
             watchingPlayer = FindAnyObjectByType<PlayerController>();

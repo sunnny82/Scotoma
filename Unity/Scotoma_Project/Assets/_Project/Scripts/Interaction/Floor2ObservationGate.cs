@@ -29,6 +29,7 @@ namespace Scotoma.Interaction
         private Vector3 leftClosed;
         private Vector3 rightClosed;
         private DoorState state;
+        private bool showedExitCardHint;
 
         public float HoldDuration => 0f;
 
@@ -42,16 +43,16 @@ namespace Scotoma.Interaction
             player = FindAnyObjectByType<PlayerController>();
             flow = FloorTransitionManager.Instance;
             if (flow == null) return;
-            flow.OnProgressChanged += SynchronizeCard;
-            SynchronizeCard(flow.Progress);
+            flow.OnProgressChanged += SynchronizeProgress;
+            SynchronizeProgress(flow.Progress);
         }
 
         private void OnDestroy()
         {
-            if (flow != null) flow.OnProgressChanged -= SynchronizeCard;
+            if (flow != null) flow.OnProgressChanged -= SynchronizeProgress;
         }
 
-        private void SynchronizeCard(RunProgressState progress)
+        private void SynchronizeProgress(RunProgressState progress)
         {
             if (progress.HasFloor2ObservationKeycard)
             {
@@ -61,6 +62,30 @@ namespace Scotoma.Interaction
             {
                 accessCard.ResetInteractable();
             }
+            UpdateRackBarrier(progress.HasFloor2To3FKeycard);
+        }
+
+        private void UpdateRackBarrier(bool hasExitCard)
+        {
+            if (rackPassageBarrier != null)
+                rackPassageBarrier.enabled = state != DoorState.Jammed || !hasExitCard;
+        }
+
+        private void Update()
+        {
+            if (state != DoorState.Jammed || showedExitCardHint || rackPassageBarrier == null ||
+                !rackPassageBarrier.enabled || player == null || !player.CanMove || player.IsForcedLookActive ||
+                flow == null || flow.IsTransitioning || HUDController.Instance == null)
+                return;
+
+            Bounds approach = rackPassageBarrier.bounds;
+            Vector3 position = player.transform.position;
+            if (position.x < approach.min.x || position.x > approach.max.x ||
+                position.z < approach.center.z || position.z > approach.max.z + 4f)
+                return;
+
+            HUDController.Instance.ShowMonologue(ExitCardHint, 3f);
+            showedExitCardHint = true;
         }
 
         private bool CanUseReader() => flow != null && !flow.IsTransitioning && player != null &&
@@ -119,7 +144,7 @@ namespace Scotoma.Interaction
             yield return Slide(PanelTravel, StuckGapPerPanel, 0.23f);
             audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, doorway, 0.9f, 13f);
             state = DoorState.Jammed;
-            if (rackPassageBarrier != null) rackPassageBarrier.enabled = false;
+            UpdateRackBarrier(flow != null && flow.Progress.HasFloor2To3FKeycard);
             HUDController.Instance?.ShowMonologue(L("fault_line", "문이 걸렸어. 이쪽에서는 열리지 않아."), 3f);
         }
 
@@ -148,5 +173,6 @@ namespace Scotoma.Interaction
         }
 
         internal static string L(string key, string fallback) => ScotomaLocalization.Get("observation_gate." + key, fallback);
+        internal static string ExitCardHint => L("exit_card_required", "3층행 키카드 필요 · A9 관찰실 CRT 옆");
     }
 }

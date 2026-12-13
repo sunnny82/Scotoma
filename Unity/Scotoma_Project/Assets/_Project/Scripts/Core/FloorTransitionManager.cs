@@ -398,6 +398,7 @@ namespace Scotoma.Core
             yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
 
             progress = saveData.Progress;
+            if (!progress.HasFloor2To3FKeycard) progress.HasReachedFloor2PursuitCheckpoint = false;
             PromoteHighestMutationStage(progress.CurrentFloor);
             runElapsedSeconds = saveData.RunElapsedSeconds;
             lastArrivalViaStairwell = saveData.LastArrivalViaStairwell;
@@ -731,7 +732,7 @@ namespace Scotoma.Core
 
         public void RecordFloor2IsolationSubjectReleased()
         {
-            if (progress.HasReleasedFloor2IsolationSubject) return;
+            if (!progress.HasFloor2To3FKeycard || progress.HasReleasedFloor2IsolationSubject) return;
             progress.HasReleasedFloor2IsolationSubject = true;
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
@@ -755,6 +756,7 @@ namespace Scotoma.Core
 
         internal void RecordFloor2PursuitCheckpoint()
         {
+            if (!progress.HasFloor2To3FKeycard || progress.HasReachedFloor2PursuitCheckpoint) return;
             progress.HasReachedFloor2PursuitCheckpoint = true;
             CaptureFloorEntrySnapshot();
             SaveCurrentCheckpoint();

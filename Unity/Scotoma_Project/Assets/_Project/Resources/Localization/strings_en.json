@@ -101,6 +101,7 @@
     {"key": "observation_gate.card_required", "value": "Observation keycard required"},
     {"key": "observation_gate.jammed", "value": "Door drive fault"},
     {"key": "observation_gate.fault_line", "value": "The door is jammed. It won't open from here."},
+    {"key": "observation_gate.exit_card_required", "value": "3F keycard required · Beside the CRT in A9 Observation"},
     {"key": "east_interlock.w_bypass", "value": "Bypass"},
     {"key": "east_interlock.w_service", "value": "Service"},
     {"key": "east_interlock.mode_test", "value": "Test"},
