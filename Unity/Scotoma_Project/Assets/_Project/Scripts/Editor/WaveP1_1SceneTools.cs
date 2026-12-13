@@ -77,6 +77,7 @@ namespace Scotoma.EditorScripts
             "Floor3_Keycard_Position_NotImplemented",
             "Keycard_2F_Spawn",
             "Keycard_3F_Spawn",
+            "Security_Communications_Radio",
 
             // 3F Experiment Lab & Vertical Core
             "Upper_Emergency_Stair_Exit",

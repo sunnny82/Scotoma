@@ -53,6 +53,7 @@ namespace Scotoma.Core
         public bool HasFloor3To4FKeycard;   // 3F 실험실 획득 -> 4F행 키카드
         public bool HasMainEntrancePass;    // 4F 병실 획득 -> 1F 정문 관리자 마스터 패스
         public bool HasNecrosisSyringe;     // 변이 세포 괴사 약물 주사기 (4F 괴물 처치용)
+        public bool HasHelicopterRescueRequest;
         public bool HasRooftopEscapeKey;    // 4F 괴물 처치 후 획득 -> 옥상 탈출 열쇠
 
         // 스토리 / 월드 이벤트 플래그
@@ -296,7 +297,9 @@ namespace Scotoma.Core
             if (hasFloorEntrySnapshot)
             {
                 bool keepSeenEncounter = progress.HasSeenFirstEncounter3F;
+                bool keepRescueRequest = progress.HasHelicopterRescueRequest;
                 progress = floorEntryProgressSnapshot;
+                progress.HasHelicopterRescueRequest |= keepRescueRequest;
                 if (keepSeenEncounter)
                 {
                     progress.HasSeenFirstEncounter3F = true;
@@ -335,6 +338,7 @@ namespace Scotoma.Core
                 progress.PowerState = FacilityPowerState.SecondBlackout_Emergency;
                 progress.HasMainEntrancePass = true;
                 progress.HasNecrosisSyringe = true;
+                progress.HasHelicopterRescueRequest = true;
                 progress.IsEmergencyStairwellUnlocked = true;
                 progress.IsFloor3ColdStorageUnlocked = true;
                 progress.IsMonsterDefeated = true;
@@ -398,6 +402,12 @@ namespace Scotoma.Core
             yield return FadeOverlay(runtimeFadeGroup != null ? runtimeFadeGroup.alpha : 0.0f, 1.0f, 0.35f);
 
             progress = saveData.Progress;
+            // Saves made beyond this objective before the radio was added can continue from there.
+            if (progress.IsFloor3ColdStorageUnlocked || progress.HasNecrosisSyringe ||
+                progress.IsMonsterDefeated || progress.HasRooftopEscapeKey)
+            {
+                progress.HasHelicopterRescueRequest = true;
+            }
             if (!progress.HasFloor2To3FKeycard) progress.HasReachedFloor2PursuitCheckpoint = false;
             PromoteHighestMutationStage(progress.CurrentFloor);
             runElapsedSeconds = saveData.RunElapsedSeconds;
@@ -677,6 +687,18 @@ namespace Scotoma.Core
             ScotomaSteamManager.Instance?.UnlockAchievement(ScotomaAchievementId.ACH_OBTAIN_NC7_SYRINGE);
             SaveCurrentCheckpoint();
             OnProgressChanged?.Invoke(progress);
+        }
+
+        internal bool TryRecordHelicopterRescueRequest()
+        {
+            if (isTransitioning || progress.CurrentFloor != FacilityFloor.ResearchLab2F ||
+                progress.PowerState != FacilityPowerState.SecondBlackout_Emergency ||
+                progress.HasHelicopterRescueRequest) return false;
+
+            progress.HasHelicopterRescueRequest = true;
+            SaveCurrentCheckpoint();
+            OnProgressChanged?.Invoke(progress);
+            return true;
         }
 
         public void RecordPowerState(FacilityPowerState powerState)

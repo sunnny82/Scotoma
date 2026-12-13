@@ -2181,7 +2181,8 @@ namespace Scotoma.UI
                 (p.IsFloor3ColdStorageUnlocked ? 32 : 0) |
                 (p.HasNecrosisSyringe ? 64 : 0) |
                 (p.IsMonsterDefeated ? 128 : 0) |
-                (p.HasRooftopEscapeKey ? 256 : 0);
+                (p.HasRooftopEscapeKey ? 256 : 0) |
+                (p.HasHelicopterRescueRequest ? 512 : 0);
 
             int stateHash = ((int)displayFloor << 20) ^ ((int)p.PowerState << 16) ^ ((int)stage << 12) ^ (itemMask << 2) ^ (isEn ? 1 : 0);
             if (stateHash != lastMinimalHudStateHash)
@@ -2284,6 +2285,10 @@ namespace Scotoma.UI
 
             if (p.PowerState == FacilityPowerState.SecondBlackout_Emergency)
             {
+                if (!p.HasHelicopterRescueRequest)
+                {
+                    return ScotomaLocalization.Get("rescue.objective", "2층 보안실 무전기로 SOS 송신");
+                }
                 if (p.HasRooftopEscapeKey)
                 {
                     return isEn ? "Take emergency stairs to Rooftop Helipad" : "비상계단으로 옥상 헬기장 탈출";

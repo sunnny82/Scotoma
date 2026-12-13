@@ -309,6 +309,11 @@ namespace Scotoma.Core
             return !IsRebinding && primaryClickAction != null && primaryClickAction.WasPressedThisFrame();
         }
 
+        internal static bool IsRescueRadioKeyHeld()
+        {
+            return !IsRebinding && Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+        }
+
         public static bool SecondaryCancelPressedThisFrame()
         {
             EnsureInitialized();

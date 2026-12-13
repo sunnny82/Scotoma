@@ -1509,7 +1509,8 @@ namespace Scotoma.Core
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PowerDownBlackout, 0.95f, 0.97f, 1.03f);
             ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(false, true);
             HUDController.Instance?.ShowMonologue("생체 스캐너가... 나한테 반응했어?!", 4.0f, true);
-            HUDController.Instance?.ShowMonologue("전력이 또 끊겼어... 어딘가 잠금이 풀리는 소리가 들렸는데.", 4.6f);
+            HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.blackout",
+                "또 정전이야. 비상계단이 열렸어. 2층 보안실 무전기로 구조 헬기를 불러야 해."), 5.2f);
 
             OnEmergencyEvacuationProtocolActivated?.Invoke();
         }

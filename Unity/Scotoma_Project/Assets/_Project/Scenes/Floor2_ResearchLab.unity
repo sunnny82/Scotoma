@@ -167134,6 +167134,8 @@ MonoBehaviour:
     Target: {fileID: 1369603961}
   - Key: Emergency_Fire_Door_Hinge
     Target: {fileID: 1765316757}
+  - Key: Security_Communications_Radio
+    Target: {fileID: 570541228}
 --- !u!4 &1103798527
 Transform:
   m_ObjectHideFlags: 0

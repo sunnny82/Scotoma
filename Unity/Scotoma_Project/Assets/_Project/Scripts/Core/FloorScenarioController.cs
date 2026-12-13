@@ -448,6 +448,9 @@ namespace Scotoma.Core
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
             RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
 
+            Transform rescueRadio = FindFirstMarkerTransform("Security_Communications_Radio");
+            Floor2RescueRadio.Bind(rescueRadio);
+
             bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
             Transform spawnMarker = viaStair
                 ? FindFirstMarkerTransform("Stair_Arrival_From_1F", "Stair_Arrival_From_2F", "Emergency_Stair_Connection_NotImplemented", "Stair_Arrival_From_Roof")
@@ -560,6 +563,10 @@ namespace Scotoma.Core
             string entryLine = (viaStair || progress.PowerState == FacilityPowerState.SecondBlackout_Emergency)
                 ? "여기도 어둠뿐이네..."
                 : "여긴 연구원 구역인가... 아무도 없어.";
+            if (progress.PowerState == FacilityPowerState.SecondBlackout_Emergency && !progress.HasHelicopterRescueRequest)
+            {
+                entryLine = ScotomaLocalization.Get("rescue.locate_radio", "보안실에 무전기가 있었지. 거기서 구조 헬기를 불러야 해.");
+            }
             QueueDelayedMonologue(entryLine, 0.45f, 4.2f);
         }
 
@@ -692,7 +699,7 @@ namespace Scotoma.Core
 
             // 변이 세포 괴사 약물 주사기 배치 (2차 정전 시: 동측 관찰·통제실 단말 비상 해제 -> 북서 약물 준비실 최심부 작업대 회수 2단계 동선)
             bool isSecondBlackout3F = progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
-            if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
+            if (isSecondBlackout3F && progress.HasHelicopterRescueRequest && !progress.HasNecrosisSyringe)
             {
                 Vector3 deepPrepPos = ResolveSceneObjectPosition("Preparation_Bench_A_Clinical_Worktop", new Vector3(-10.55f, 0.85f, 26.85f));
                 BindOrSpawnNecrosisSyringe(null, new Vector3(deepPrepPos.x, Mathf.Max(0.85f, deepPrepPos.y + 0.04f), deepPrepPos.z));
@@ -737,7 +744,10 @@ namespace Scotoma.Core
             }
             else if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
             {
-                QueueDelayedMonologue("여기도 정전이야... 숨소리만 울리네.", 0.4f, 4.2f);
+                string line = progress.HasHelicopterRescueRequest
+                    ? ScotomaLocalization.Get("rescue.find_nc7", "동쪽 통제실에서 약물 보관함 잠금을 풀어야 해.")
+                    : ScotomaLocalization.Get("rescue.locate_radio", "보안실에 무전기가 있었지. 거기서 구조 헬기를 불러야 해.");
+                QueueDelayedMonologue(line, 0.4f, 4.2f);
             }
             else
             {
@@ -1415,7 +1425,10 @@ namespace Scotoma.Core
             {
                 runtimeMonster.PlayerHasNecrosisSyringe = true;
             }
-            HUDController.Instance?.ShowMonologue("차가운 약액이 차 있어... 쓸 곳이 있을 거야.", 4.0f);
+            HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.syringe_acquired",
+                "NC-7을 챙겼어. 여기 있는 놈한테는 열쇠가 안 보여."), 3.8f);
+            HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.key_on_fourth",
+                "아까 4층 병동에서 본 놈이 옥상 열쇠를 갖고 있었어. 4층으로 돌아가자."), 4.4f);
         }
 
         private void HandlePlayerInjured()
@@ -1449,7 +1462,8 @@ namespace Scotoma.Core
         private void HandleRooftopKeyCollected(Keycard key)
         {
             RefreshPortalLedStates();
-            HUDController.Instance?.ShowMonologue("옥상 열쇠야.", 3.6f);
+            HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.roof_key_acquired",
+                "옥상 열쇠야. 비상계단으로 올라가서 구조 헬기에 타자."), 3.6f);
         }
 
         private void HandlePlayerCaught()

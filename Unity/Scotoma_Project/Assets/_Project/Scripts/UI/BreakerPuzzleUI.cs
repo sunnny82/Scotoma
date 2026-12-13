@@ -202,7 +202,7 @@ namespace Scotoma.UI
 
         private void HandleSettingsChanged()
         {
-            if (isOpen && hasConfiguredPreset && !keypadMode)
+            if (isOpen && hasConfiguredPreset && !keypadMode && !morseMode)
             {
                 EvaluateAndRefresh(false);
             }
@@ -222,6 +222,7 @@ namespace Scotoma.UI
 
             runtimeTitleFont = null;
             runtimeBodyFont = null;
+            if (morseToneClip != null) Destroy(morseToneClip);
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode loadMode)
@@ -234,6 +235,7 @@ namespace Scotoma.UI
 
         private void Update()
         {
+            if (morseMode) { UpdateRescueMorse(); return; }
             if (cctvMode) { UpdateIsolationCctv(); return; }
             if (signalMode) { UpdateResearchSignal(); return; }
             if (keypadMode) { UpdateResearchKeypad(); return; }
@@ -477,6 +479,7 @@ namespace Scotoma.UI
 
         public void ClosePuzzle()
         {
+            if (morseMode) { CloseRescueMorse(true); return; }
             if (cctvMode) { CloseIsolationCctv(true); return; }
             if (signalMode) { CloseResearchSignal(true); return; }
             if (keypadMode) { CloseResearchKeypad(true); return; }
@@ -503,6 +506,7 @@ namespace Scotoma.UI
 
         public void ForceCloseImmediate(bool restoreGameplayCursor)
         {
+            if (morseMode) { CloseRescueMorse(restoreGameplayCursor); return; }
             if (cctvMode) { CloseIsolationCctv(restoreGameplayCursor); return; }
             if (signalMode) { CloseResearchSignal(restoreGameplayCursor); return; }
             if (keypadMode) { CloseResearchKeypad(restoreGameplayCursor); return; }
