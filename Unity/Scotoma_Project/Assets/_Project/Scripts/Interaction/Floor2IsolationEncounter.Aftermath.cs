@@ -335,6 +335,7 @@ namespace Scotoma.Interaction
                 yield return null;
             }
             audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, doorway, 0.94f, 58f, 0.75f, 0.84f, minDistance: 7f);
+            audio?.PlaySfx3D(ScotomaSfxId.MonsterDoorRattle, doorway, 0.62f, 32f, minDistance: 5f);
 
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
@@ -385,6 +386,7 @@ namespace Scotoma.Interaction
             Vector3 impact = face + Vector3.up * 0.20f;
             var audio = ScotomaAudioManager.Instance;
             audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, impact, 1f, 58f, 0.61f, 0.78f, minDistance: 7f);
+            audio?.PlaySfx3D(ScotomaSfxId.MonsterDoorRattle, impact, 0.72f, 32f, minDistance: 5f);
             audio?.PlaySfx3D(ScotomaSfxId.DoorSlide, impact, 0.85f, 49f, 0.62f, 0.70f, minDistance: 5f);
             const float impactOpening = 0.16f;
             preparationDoor.SetPreparationImpact(0f, impactOpening);

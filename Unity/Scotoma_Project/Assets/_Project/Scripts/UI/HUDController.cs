@@ -915,6 +915,14 @@ namespace Scotoma.UI
             {
                 case ScotomaSfxId.MonsterFootstep: return "[변이체 발소리]";
                 case ScotomaSfxId.MonsterBreath: return "[변이체 거친 호흡]";
+                case ScotomaSfxId.MonsterHideBreath:
+                case ScotomaSfxId.MonsterDoorBreath: return "[변이체의 숨소리]";
+                case ScotomaSfxId.MonsterAlertInhale: return "[변이체가 숨을 들이켬]";
+                case ScotomaSfxId.MonsterSearchScuff: return "[바닥을 긁는 발소리]";
+                case ScotomaSfxId.MonsterDoorRattle: return "[문 걸쇠가 떨리는 소리]";
+                case ScotomaSfxId.MonsterDragShort:
+                case ScotomaSfxId.MonsterDragLong: return "[신발이 바닥에 끌리는 소리]";
+                case ScotomaSfxId.MonsterCaptureShock: return "[변이체의 비명과 충격음]";
                 case ScotomaSfxId.FirstEncounterStinger: return "[날카로운 변이체 조우음]";
                 case ScotomaSfxId.PowerDownBlackout: return "[시설 전력 차단 — 정전]";
                 case ScotomaSfxId.GeneratorStartup: return "[비상 발전기 가동음]";

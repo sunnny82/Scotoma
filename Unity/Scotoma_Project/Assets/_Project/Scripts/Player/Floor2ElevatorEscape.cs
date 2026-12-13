@@ -180,8 +180,11 @@ namespace Scotoma.Player
 
             while (Time.timeAsDouble < contactAt + FallEndsAt) yield return null;
             audio?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.69f, 0.85f, 0.95f);
+            audio?.PlaySfx2D(ScotomaSfxId.MonsterDragShort, 0.68f, 1f, 1f);
+            while (Time.timeAsDouble < contactAt + SecondPullStartsAt) yield return null;
+            audio?.PlaySfx2D(ScotomaSfxId.MonsterDragLong, 0.83f, 1f, 1f);
             while (Time.timeAsDouble < contactAt + KickContactAt) yield return null;
-            audio?.PlaySfx3D(ScotomaSfxId.LandingThud, Point(0.26f, DragDistance + 0.68f, 0.38f), 0.62f, 11f, 0.93f, 1.03f);
+            audio?.PlaySfx3D(ScotomaSfxId.MonsterKickImpact, Point(0.26f, DragDistance + 0.68f, 0.38f), 0.67f, 11f);
             double closeAt = contactAt + BeginClosingAt;
             while (Time.timeAsDouble < closeAt) yield return null;
             audio?.PlaySfx3D(ScotomaSfxId.DoorSlide, doorway + Vector3.up, 0.88f, 16f);
@@ -191,6 +194,8 @@ namespace Scotoma.Player
             {
                 doorsClosedAt = (float)(Time.timeAsDouble - startedAt);
                 audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, Point(0f, 0.13f, 1.38f), 0.96f, 18f, 0.72f, 0.82f);
+                while (Time.timeAsDouble < startedAt + doorsClosedAt + 0.09f) yield return null;
+                audio?.PlaySfx3D(ScotomaSfxId.MonsterDoorBreath, Point(0.06f, 0.73f, 1.35f), 0.70f, 5f);
                 while (Time.timeAsDouble < startedAt + doorsClosedAt + ImpactHold) yield return null;
             }
 

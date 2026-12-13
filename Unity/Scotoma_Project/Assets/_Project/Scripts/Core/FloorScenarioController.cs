@@ -1471,30 +1471,53 @@ namespace Scotoma.Core
             }
 
             HUDController.Instance?.ClearMonologue();
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 1.0f, 0.84f, 0.92f);
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LandingThud, 0.95f, 0.76f, 0.84f);
+            var audio = ScotomaAudioManager.Instance;
+            audio?.SetCaptureAmbienceDucked(true);
+            audio?.PlaySfx2D(ScotomaSfxId.MonsterCaptureGrab, 0.64f);
 
-            float duration = runtimeMonster != null ? runtimeMonster.BeginCapture() : 0f;
             try
             {
+                float duration = runtimeMonster != null ? runtimeMonster.BeginCapture() : 0f;
                 const float fadeSeconds = 0.42f;
+                const float screamLeadIn = 0.31f;
+                float visibleUntil = Time.time;
+                float shockAt = Time.time;
                 if (playerCamera != null && runtimeMonster != null && duration > fadeSeconds)
                 {
                     BeginCaptureFraming(duration);
                     // 카메라 이동은 LateUpdate에서 머리 애니메이션 평가 후 처리하고,
                     // 암전이 진행되는 동안에도 얼굴 정면 구도를 유지한다.
-                    float visibleSeconds = duration - fadeSeconds;
-                    for (float elapsed = 0f; elapsed < visibleSeconds; elapsed += Time.deltaTime)
-                        yield return null;
+                    visibleUntil = Time.time + duration - fadeSeconds;
+                    if (captureFraming != null)
+                        shockAt = Mathf.Min(visibleUntil, captureFramingStartedAt + captureFraming.ApproachSeconds - screamLeadIn);
                 }
+
+                while (Time.time < shockAt) yield return null;
+                double screamEndsAt = AudioSettings.dspTime;
+                const ScotomaSfxId scream = ScotomaSfxId.MonsterCaptureShock;
+                if (audio != null && !audio.IsWorldAudioPaused && audio.SfxVolume * audio.MasterVolume > 0.001f)
+                {
+                    AudioClip screamClip = audio.GetSfxClip(scream);
+                    if (screamClip != null)
+                    {
+                        audio.PlaySfx2D(scream, 0.94f, 1f, 1f);
+                        screamEndsAt += screamClip.length + 0.05f;
+                    }
+                }
+
+                while (Time.time < visibleUntil) yield return null;
                 FloorTransitionManager ftm = FloorTransitionManager.Instance;
                 if (ftm != null)
                     yield return ftm.PlayExternalFade(0f, 1f, fadeSeconds);
                 else
                     yield return WaitUnscaledSeconds(fadeSeconds);
+
+                // Game Over pauses world audio. Keep the fade timing and let the scream finish first.
+                while (AudioSettings.dspTime < screamEndsAt) yield return null;
             }
             finally
             {
+                audio?.SetCaptureAmbienceDucked(false);
                 EndCaptureFraming();
             }
 

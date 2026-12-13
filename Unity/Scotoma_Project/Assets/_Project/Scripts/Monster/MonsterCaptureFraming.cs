@@ -29,6 +29,8 @@ namespace Scotoma.Monster
         private readonly float approachSeconds;
         private bool restored;
 
+        internal float ApproachSeconds => approachSeconds;
+
         public MonsterCaptureFraming(Camera camera, Transform monster, float duration, bool reduceMotion)
         {
             this.camera = camera;

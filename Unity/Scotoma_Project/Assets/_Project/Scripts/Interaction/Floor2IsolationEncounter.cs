@@ -44,6 +44,7 @@ namespace Scotoma.Interaction
 
         private FloorTransitionManager flow;
         private PlayerController watchingPlayer;
+        private bool heardHiddenCreature;
         private float gazeTime;
         private float visibleGazeTime;
         private Coroutine releaseRoutine;
@@ -90,6 +91,7 @@ namespace Scotoma.Interaction
 
         private void LateUpdate()
         {
+            TryPlayHiddenBreath();
             UpdatePlayerLook();
             UpdatePreparationFocus();
             UpdateRamFootwork();
@@ -127,7 +129,22 @@ namespace Scotoma.Interaction
             StopAftermath();
             preparationDoor?.RestorePreparationDoor(progress.HasBreachedFloor2PreparationRoom);
             ReleasePlayerLook();
+            heardHiddenCreature = false;
             RestoreConfiguration();
+        }
+
+        private void TryPlayHiddenBreath()
+        {
+            if (released || heardHiddenCreature || player == null || creature == null ||
+                (flow != null && flow.IsTransitioning) || !player.CanMove ||
+                (player.transform.position - hidingPosition).sqrMagnitude > 25f)
+                return;
+
+            var audio = ScotomaAudioManager.Instance;
+            if (audio == null || audio.IsWorldAudioPaused) return;
+            Vector3 mouth = creatureHead != null ? creatureHead.position : creature.position + Vector3.up * 1.3f;
+            audio.PlaySfx3D(ScotomaSfxId.MonsterHideBreath, mouth, 0.44f, 6.5f);
+            heardHiddenCreature = true;
         }
 
         private void UpdatePlayerLook()
