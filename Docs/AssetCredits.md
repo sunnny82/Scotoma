@@ -159,5 +159,21 @@
 - 위 세 종류는 congusbongus가 편집한 “Footsteps on different surfaces” 패키지(https://opengameart.org/content/footsteps-on-different-surfaces)의 배포 파일을 https://github.com/cxong/cdogs-sdl/tree/master/sounds/footsteps 에서 사용했다. 원본 클립 5개씩 선택하여 파일명과 Unity 재생 규칙을 변경했다.
 - 매트: "FootstepsCarpet.wav" by MindlessTrails (https://freesound.org/people/MindlessTrails/sounds/509534/), CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). 공개 HQ 미리보기 녹음을 개별 발걸음 5개로 분리하고 모노 변환, 페이드, 피크 레벨 조정을 적용했다.
 
+## 변이체 효과음 — Freesound CC0 1.0
+
+원본은 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)이며, 게임용 음원은 `Assets/_Project/Resources/Audio/SFX/Monster`에 보관한다. 구간 편집, 모노 변환, 페이드 및 레벨 조정을 적용했다.
+
+| 장면 | 원본 |
+|---|---|
+| A7에 숨어 있을 때 | [Masked_Breathing_Raspy_Loop — Mediasaur](https://freesound.org/people/Mediasaur/sounds/788055/) |
+| 멈춰서 탐색할 때 | [Footstep screeching on concrete and asphalt — olivierklein](https://freesound.org/people/olivierklein/sounds/712789/) |
+| 측면 시야로 플레이어를 발견할 때 | [Monster roar — colorsCrimsonTears](https://freesound.org/people/colorsCrimsonTears/sounds/537883/) |
+| A2 문 충격 뒤 걸쇠가 떨릴 때 | [Locked_Door_Handle_Rattle_multiple — jcdecha](https://freesound.org/people/jcdecha/sounds/235473/) |
+| 승강기 앞에서 발목을 두 번 끌 때 | [Shoe Sliding Across The Floor — Therealnoshoes](https://freesound.org/people/Therealnoshoes/sounds/650749/) |
+| 승강기 문이 닫힌 뒤 | [Beast Breath — NearTheAtmoshphere](https://freesound.org/people/NearTheAtmoshphere/sounds/676477/) |
+| 플레이어의 옷을 잡을 때 | [Fabric_Foley_1 — Mediasaur](https://freesound.org/people/Mediasaur/sounds/789038/) |
+| 발차기와 얼굴이 덮치는 순간의 충격음 | [body_hit — insanity54](https://freesound.org/people/insanity54/sounds/276600/) |
+| 얼굴이 덮치는 순간의 비명 | [Jumpscare Scream — Breviceps](https://freesound.org/people/Breviceps/sounds/587354/) |
+
 ## 다국어 폰트 (SIL Open Font License 1.1)
 - **Noto Sans SC** (`Assets/_Project/Resources/Fonts/ScotomaUI_CJK_Regular.ttf`): © 2014–2021 Adobe (with Reserved Font Name 'Source'), SIL OFL 1.1. 일본어(`ja`) 및 중국어 간체(`zh-Hans`) UI·TMP SDF 폴백 렌더링에 사용.

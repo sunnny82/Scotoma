@@ -42,7 +42,17 @@ namespace Scotoma.Audio
         BreakerTrip = 23,
         MonsterFootstep = 24,
         MonsterBreath = 25,
-        HeliTakeoff = 26
+        HeliTakeoff = 26,
+        MonsterHideBreath,
+        MonsterSearchScuff,
+        MonsterAlertInhale,
+        MonsterDoorRattle,
+        MonsterDragShort,
+        MonsterDragLong,
+        MonsterKickImpact,
+        MonsterDoorBreath,
+        MonsterCaptureGrab,
+        MonsterCaptureShock
     }
 
     /// <summary>
@@ -59,10 +69,11 @@ namespace Scotoma.Audio
         private const string LoopsResourcePrefix = "Audio/Loops/";
         private const string SfxResourcePrefix = "Audio/SFX/";
         private const int SynthSampleRate = 22050;
-        private const int SfxCount = 27;
+        private const int SfxCount = (int)ScotomaSfxId.MonsterCaptureShock + 1;
         private const int TwoDOneShotPoolSize = 4;
 
         private static ScotomaAudioManager instance;
+        private bool captureAmbienceDucked;
         public static ScotomaAudioManager Instance => instance;
 
         /// <summary>
@@ -718,6 +729,7 @@ namespace Scotoma.Audio
         /// </summary>
         public void ResetAudioState()
         {
+            captureAmbienceDucked = false;
             targetHeartbeatIntensity = 0.0f;
             targetTinnitusIntensity = 0.0f;
             targetTinnitusPan = 0.0f;
@@ -797,6 +809,7 @@ namespace Scotoma.Audio
         private void ApplyAmbienceVolumes()
         {
             float baseAmb = mixerParametersBound ? 1.0f : (ambienceVolume * masterVolume);
+            if (captureAmbienceDucked) baseAmb *= 0.28f;
             float indoorScale = 1.0f - currentRooftopBlend;
 
             if (blackoutAmbienceSource != null)
@@ -815,6 +828,12 @@ namespace Scotoma.Audio
             {
                 rooftopAmbienceSource.volume = Mathf.Clamp01(currentRooftopBlend * 0.62f * baseAmb);
             }
+        }
+
+        internal void SetCaptureAmbienceDucked(bool ducked)
+        {
+            captureAmbienceDucked = ducked;
+            ApplyAmbienceVolumes();
         }
 
         private void UpdateContinuousBioAudio(float dt)
@@ -900,6 +919,8 @@ namespace Scotoma.Audio
             resolvedSfxClips[(int)ScotomaSfxId.MonsterFootstep] = LoadResourceAudioClip(monsterFootstepClip, SfxResourcePrefix + "SFX_MonsterFootstep") ?? SynthesizeFootstep("Fallback_Monster_Footstep", 2);
             resolvedSfxClips[(int)ScotomaSfxId.MonsterBreath] = LoadResourceAudioClip(monsterBreathClip, SfxResourcePrefix + "SFX_MonsterBreath") ?? SynthesizeLowPulse("Fallback_Monster_Breath", 0.55f, 92.0f, 64.0f);
             resolvedSfxClips[(int)ScotomaSfxId.HeliTakeoff] = LoadResourceAudioClip(heliTakeoffClip, SfxResourcePrefix + "SFX_HeliTakeoff") ?? SynthesizePowerSweep("Fallback_Heli_Takeoff", true);
+            for (int i = (int)ScotomaSfxId.MonsterHideBreath; i < SfxCount; i++)
+                resolvedSfxClips[i] = Resources.Load<AudioClip>(SfxResourcePrefix + "Monster/SFX_" + (ScotomaSfxId)i);
         }
 
         private AudioClip CreateFallbackClip(string clipName, float[] samples)

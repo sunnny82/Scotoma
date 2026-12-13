@@ -632,9 +632,25 @@ namespace Scotoma.Monster
             if (playerTarget == null) return;
 
             currentMoveSpeed = 0.0f;
+            MonsterState previousState = currentState;
+            bool wasScanning = patrolScanActive;
             EvaluateLateralVisionAndProximity();
             UpdateAIStateMachine();
             ExecuteAIBehavior();
+            if (playingCapture) return;
+
+            var audio = ScotomaAudioManager.Instance;
+            if (currentState == MonsterState.Chasing && previousState != MonsterState.Chasing &&
+                currentVisionZone == MonsterVisionZone.SideVision && !lastCatchWasAudio)
+            {
+                audio?.PlaySfx3D(ScotomaSfxId.MonsterAlertInhale, transform.position + Vector3.up * 1.45f, 0.76f, 18f);
+                breathAudioTimer = Mathf.Max(breathAudioTimer, 0.75f);
+            }
+            else if ((currentState == MonsterState.Searching && previousState == MonsterState.Chasing && recoilStunTimer <= 0f) ||
+                     (patrolScanActive && !wasScanning))
+            {
+                audio?.PlaySfx3D(ScotomaSfxId.MonsterSearchScuff, transform.position + Vector3.up * 0.09f, 0.53f, 11f);
+            }
             SyncAnimatorParameters(currentMoveSpeed);
             UpdateMonsterSpatialAudio(currentMoveSpeed);
         }
