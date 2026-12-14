@@ -39,7 +39,7 @@ namespace Scotoma.Tests.PlayMode
                 // Test the real imported clip even if editor window focus pauses world audio.
                 source.ignoreListenerPause = true;
                 music.SetScene("Entrance_Lobby");
-                Assert.That(music.SilenceRemaining, Is.InRange(60f, 120f));
+                Assert.That(music.SilenceRemaining, Is.InRange(12f, 20f));
                 float firstWait = music.SilenceRemaining;
                 music.Tick(120f, false, true, false, 1f);
                 Assert.AreEqual(firstWait, music.SilenceRemaining);

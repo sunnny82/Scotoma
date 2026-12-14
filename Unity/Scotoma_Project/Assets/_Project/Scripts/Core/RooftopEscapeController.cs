@@ -343,7 +343,7 @@ namespace Scotoma.Core
             }
             if (pauseUi != null && !PauseAndOptionsUI.IsOpen)
             {
-                pauseUi.ShowEscapeEnding();
+                pauseUi.ShowEndingCredits();
             }
 
             isEscapeSequenceRunning = false;

@@ -22,7 +22,7 @@ namespace Scotoma.UI
     /// 원본 씬(.unity) 수정 없이 DontDestroyOnLoad로 전 층에 걸쳐 일관되게 동작합니다.
     /// </summary>
     [DefaultExecutionOrder(-180)]
-    public sealed class PauseAndOptionsUI : MonoBehaviour
+    public sealed partial class PauseAndOptionsUI : MonoBehaviour
     {
         private enum OverlayMode
         {
@@ -33,7 +33,8 @@ namespace Scotoma.UI
             VictoryEnding = 4,
             GameOver = 5,
             Credits = 6,
-            ConfirmModal = 7
+            ConfirmModal = 7,
+            EndingCredits = 8
         }
 
         private const int TotalClueCount = ClueDocumentBinder.TotalClueCount;
@@ -279,6 +280,8 @@ namespace Scotoma.UI
             if (pauseRestartLobbyLabel != null) pauseRestartLobbyLabel.text = ScotomaLocalization.Get("pause.restart_lobby", "처음부터 다시 시작 (1층 로비)");
             if (pauseReturnTitleLabel != null) pauseReturnTitleLabel.text = ScotomaLocalization.Get("pause.return_title", "타이틀 메뉴로 돌아가기");
             if (pauseQuitLabel != null) pauseQuitLabel.text = ScotomaLocalization.Get("pause.quit", "게임 종료");
+            if (victoryCreditsLabel != null) victoryCreditsLabel.text = ScotomaLocalization.Get("ending_credits.details", "상세 크레딧");
+            RefreshEndingCreditsLabels();
             if (optionsTitleText != null) optionsTitleText.text = ScotomaLocalization.Get("options.title", "환경 설정");
             if (optionsSaveLabel != null) optionsSaveLabel.text = ScotomaLocalization.Get("options.save", "저장하기");
             if (optionsResetLabel != null) optionsResetLabel.text = ScotomaLocalization.Get("options.reset", "기본값 복원");
@@ -443,6 +446,12 @@ namespace Scotoma.UI
                 return;
             }
 
+            if (mode == OverlayMode.EndingCredits)
+            {
+                UpdateEndingCredits();
+                return;
+            }
+
             if (ScotomaInput.PausePressedThisFrame())
             {
                 if (mode == OverlayMode.ConfirmModal)
@@ -477,7 +486,8 @@ namespace Scotoma.UI
 
         public void TogglePause()
         {
-            if (DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver) return;
+            if (DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen || mode == OverlayMode.VictoryEnding ||
+                mode == OverlayMode.EndingCredits || mode == OverlayMode.GameOver) return;
             if (isOpen)
             {
                 ResumeGame();
@@ -496,7 +506,7 @@ namespace Scotoma.UI
         private void OpenPauseMenuInternal(bool playClickSound)
         {
             if (!IsGameplayScene()) return;
-            if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.GameOver) return;
+            if (mode == OverlayMode.VictoryEnding || mode == OverlayMode.EndingCredits || mode == OverlayMode.GameOver) return;
 
             EnsureEventSystemExists();
 
@@ -562,6 +572,8 @@ namespace Scotoma.UI
 
         public void OpenCreditsTab()
         {
+            creditsReturnMode = mode == OverlayMode.VictoryEnding || mode == OverlayMode.EndingCredits
+                ? mode : OverlayMode.PauseMain;
             if (!isOpen)
             {
                 OpenPauseMenu();
@@ -596,6 +608,7 @@ namespace Scotoma.UI
         public void OpenStandaloneCredits(Action onClosed)
         {
             EnsureEventSystemExists();
+            creditsReturnMode = OverlayMode.PauseMain;
             standaloneFromTitle = true;
             onStandaloneClosedCallback = onClosed;
             isOpen = true;
@@ -640,7 +653,7 @@ namespace Scotoma.UI
                 return;
             }
 
-            SetOverlayMode(OverlayMode.PauseMain);
+            SetOverlayMode(mode == OverlayMode.Credits ? creditsReturnMode : OverlayMode.PauseMain);
         }
 
         public void SelectOptionsTab(ScotomaSettingsCategory tab, bool playClick = true)
@@ -736,6 +749,13 @@ namespace Scotoma.UI
 
         public void ShowEscapeEnding()
         {
+            PrepareEndingOverlay();
+            RefreshVictorySummary();
+            SetOverlayMode(OverlayMode.VictoryEnding);
+        }
+
+        private void PrepareEndingOverlay()
+        {
             EnsureEventSystemExists();
             DocumentReaderUI.Instance?.ForceCloseImmediate();
             BreakerPuzzleUI.Instance?.ForceCloseImmediate(false);
@@ -746,8 +766,6 @@ namespace Scotoma.UI
             previousTimeScale = 1.0f;
             Time.timeScale = 0.0f;
             ApplyPlayerAndCursorForMenu(true);
-            RefreshVictorySummary();
-            SetOverlayMode(OverlayMode.VictoryEnding);
         }
 
         /// <summary>
@@ -809,7 +827,7 @@ namespace Scotoma.UI
 
         private void HandleRooftopEscapeEnding()
         {
-            ShowEscapeEnding();
+            ShowEndingCredits();
         }
 
         private void SetOverlayMode(OverlayMode nextMode)
@@ -845,6 +863,7 @@ namespace Scotoma.UI
             if (gameOverPanel != null) gameOverPanel.SetActive(nextMode == OverlayMode.GameOver);
             if (creditsPanel != null) creditsPanel.SetActive(nextMode == OverlayMode.Credits);
             if (confirmModalPanel != null) confirmModalPanel.SetActive(nextMode == OverlayMode.ConfirmModal);
+            if (endingCreditsPanel != null) endingCreditsPanel.SetActive(nextMode == OverlayMode.EndingCredits);
 
             SelectDefaultFocusForMode(nextMode);
         }
@@ -875,6 +894,9 @@ namespace Scotoma.UI
                     break;
                 case OverlayMode.VictoryEnding:
                     target = victoryPrimaryButton != null ? victoryPrimaryButton.gameObject : null;
+                    break;
+                case OverlayMode.EndingCredits:
+                    target = endingCreditsSkipButton != null ? endingCreditsSkipButton.gameObject : null;
                     break;
                 case OverlayMode.GameOver:
                     target = gameOverPrimaryButton != null ? gameOverPrimaryButton.gameObject : null;
@@ -1649,6 +1671,7 @@ namespace Scotoma.UI
             gameOverPanel = BuildGameOverPanel(backdropRoot.transform, useDisplay, useBody);
             creditsPanel = BuildCreditsPanel(backdropRoot.transform, useDisplay, useBody);
             confirmModalPanel = BuildConfirmModalPanel(backdropRoot.transform, useDisplay, useBody);
+            endingCreditsPanel = BuildEndingCreditsPanel(backdropRoot.transform);
 
             backdropRoot.SetActive(false);
         }
@@ -2139,7 +2162,7 @@ namespace Scotoma.UI
             split.childForceExpandWidth = false;
             split.childForceExpandHeight = true;
 
-            // 좌측: 엔딩 대제목 + 서사 + 무테 3선택지
+            // 좌측: 엔딩 대제목, 서사 및 결과 메뉴
             GameObject leftCol = new GameObject("VictoryNarrativeColumn");
             leftCol.transform.SetParent(root.transform, false);
             VerticalLayoutGroup leftVlg = leftCol.AddComponent<VerticalLayoutGroup>();
@@ -2159,6 +2182,7 @@ namespace Scotoma.UI
 
             CreateSpacer(leftCol.transform, 18.0f);
             victoryPrimaryButton = CreateEditorialButton(leftCol.transform, "Btn_VicRestart", "처음부터 다시 도전하기 (1층 로비)", 46.0f, 19, TextAnchor.MiddleLeft, false, false, RequestRestartFromLobby, out _);
+            CreateEditorialButton(leftCol.transform, "Btn_VicCredits", "상세 크레딧", 42.0f, 17, TextAnchor.MiddleLeft, false, false, OpenCreditsTab, out victoryCreditsLabel);
             CreateEditorialButton(leftCol.transform, "Btn_VicTitle", "타이틀 메뉴로 돌아가기", 42.0f, 17, TextAnchor.MiddleLeft, false, false, RequestReturnToTitle, out _);
             CreateEditorialButton(leftCol.transform, "Btn_VicQuit", "게임 종료", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestQuitGame, out _);
 

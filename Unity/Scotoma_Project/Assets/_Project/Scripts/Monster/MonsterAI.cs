@@ -95,6 +95,22 @@ namespace Scotoma.Monster
         private float walkCyclePhase = 0.0f;
         private float currentMoveSpeed = 0.0f;
         private float patrolMovementGrace = 0.0f;
+        private Transform patrolSpine;
+        private Transform patrolHead;
+        private Quaternion animatedSpineRotation;
+        private Quaternion animatedHeadRotation;
+        private float patrolPoseWeight;
+        private float patrolPhase;
+        private bool patrolPoseApplied;
+        private const float FirstEncounterHeadTurnSeconds = 0.58f;
+        private const float FirstEncounterHeadRelaxSeconds = 0.52f;
+        private const float FirstEncounterWalkSpeed = 1.75f;
+        private float firstEncounterElapsed = -1f;
+        private float firstEncounterHeadYaw;
+        private float firstEncounterLookDirection;
+        private Vector3 firstEncounterWestExit;
+        private bool firstEncounterWalkingWest;
+        private int firstEncounterResumeWaypoint;
         private float footstepAudioTimer = 0.0f;
         private float breathAudioTimer = 1.4f;
         private PlayerController playerController;
@@ -102,6 +118,7 @@ namespace Scotoma.Monster
         private static readonly int AnimStateHash = Animator.StringToHash("State");
         private static readonly int AnimSpeedHash = Animator.StringToHash("Speed");
         private static readonly int AnimPatrolSpeedHash = Animator.StringToHash("PatrolSpeed");
+        private static readonly int PatrolStateHash = Animator.StringToHash("Base Layer.Patrol");
         private static readonly int AnimFirstEncounterHash = Animator.StringToHash("TriggerFirstEncounter");
         private static readonly int AnimSyringeHitHash = Animator.StringToHash("TriggerSyringeHit");
         private static readonly int AnimDeathHash = Animator.StringToHash("TriggerDeath");
@@ -122,6 +139,8 @@ namespace Scotoma.Monster
 
         // 런타임 물리 기반 A* 그리드 내비게이션(G1-02) 및 0-GC 차폐 폴백 버퍼
         private RuntimeFloorNavGrid navGrid;
+        private Bounds? protectedCabin;
+        private Bounds? blockedCabinApproach;
         private readonly List<Vector3> activeNavPath = new List<Vector3>(32);
         private readonly RaycastHit[] fallbackLosHits = new RaycastHit[12];
         private int activeNavNodeIndex = 0;
@@ -247,7 +266,8 @@ namespace Scotoma.Monster
             GameObject rooftopKey,
             MonsterState initialState = MonsterState.Patrolling,
             Vector3? navCenter = null,
-            RuntimeFloorNavGrid preparedGrid = null)
+            RuntimeFloorNavGrid preparedGrid = null,
+            Bounds? elevatorCabin = null)
         {
             playerTarget = targetPlayer;
             gazeDetector = detector;
@@ -260,6 +280,14 @@ namespace Scotoma.Monster
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
             navCenterOverride = navCenter;
+            protectedCabin = elevatorCabin;
+            blockedCabinApproach = null;
+            if (elevatorCabin is Bounds cabin)
+            {
+                // Keep the collision capsule and leaning animation short of the cabin doorway.
+                cabin.Expand(new Vector3(1.10f, 0f, 1.10f));
+                blockedCabinApproach = cabin;
+            }
             scriptedPursuitRemaining = 0f;
             lastKnownPlayerPosition = transform.position;
             stuckCheckAnchorPos = transform.position;
@@ -432,7 +460,13 @@ namespace Scotoma.Monster
                 monsterAnimator = GetComponentInChildren<Animator>(true);
             }
             // 화면 밖에서는 뼈 Transform 업데이트만 생략하고 Animator 상태 진행은 유지한다.
-            if (monsterAnimator != null) monsterAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (monsterAnimator != null)
+            {
+                monsterAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                patrolSpine = monsterAnimator.transform.Find("Armature/Hips/Spine");
+                if (patrolSpine != null)
+                    patrolHead = patrolSpine.Find("Chest/UpperChest/Neck/Head");
+            }
             if (spatialVoiceSource == null)
             {
                 spatialVoiceSource = GetComponent<AudioSource>();
@@ -488,7 +522,50 @@ namespace Scotoma.Monster
             float animationSpeed = Mathf.Max(0f, moveSpeed);
             monsterAnimator.SetFloat(AnimSpeedHash, animationSpeed, 0.08f, Time.deltaTime);
             // Keep the outgoing walk at walking cadence while the chase clip is blending in.
-            monsterAnimator.SetFloat(AnimPatrolSpeedHash, Mathf.Min(animationSpeed, patrolSpeed), 0.08f, Time.deltaTime);
+            float walkSpeed = currentState == MonsterState.Patrolling ? animationSpeed : Mathf.Min(animationSpeed, patrolSpeed);
+            monsterAnimator.SetFloat(AnimPatrolSpeedHash, walkSpeed, 0.08f, Time.deltaTime);
+        }
+
+        private void LateUpdate()
+        {
+            if (patrolSpine == null || !monsterAnimator.isActiveAndEnabled ||
+                monsterAnimator.runtimeAnimatorController == null || playingCapture || currentState == MonsterState.Defeated)
+                return;
+
+            AnimatorStateInfo walk = monsterAnimator.GetCurrentAnimatorStateInfo(0);
+            if (walk.fullPathHash != PatrolStateHash && monsterAnimator.IsInTransition(0))
+                walk = monsterAnimator.GetNextAnimatorStateInfo(0);
+            bool walking = walk.fullPathHash == PatrolStateHash && currentState == MonsterState.Patrolling;
+            if (walking) patrolPhase = walk.normalizedTime * Mathf.PI * 2f;
+            float target = walking && currentMoveSpeed > .10f
+                ? Mathf.Clamp01(currentMoveSpeed / Mathf.Max(.10f, patrolSpeed)) : 0f;
+            patrolPoseWeight = Mathf.MoveTowards(patrolPoseWeight, target, Time.deltaTime * 4.5f);
+            if (patrolPoseWeight <= 0f && Mathf.Abs(firstEncounterHeadYaw) < .01f) return;
+
+            // Use A7's forward lean and uneven sway above the hips, keeping the animated foot placement.
+            float stride = Mathf.Sin(patrolPhase);
+            animatedSpineRotation = patrolSpine.localRotation;
+            Quaternion rigToParent = Quaternion.Inverse(patrolSpine.parent.rotation) * monsterAnimator.transform.rotation;
+            Quaternion lean = Quaternion.Euler((8f + 3f * stride) * patrolPoseWeight, 0f, (7f * stride - 3f) * patrolPoseWeight);
+            patrolSpine.localRotation = rigToParent * lean * Quaternion.Inverse(rigToParent) * animatedSpineRotation;
+            if (patrolHead != null)
+            {
+                animatedHeadRotation = patrolHead.localRotation;
+                Quaternion tilt = Quaternion.Euler(4f, -12f + 6f * Mathf.Cos(patrolPhase), 14f - 5f * stride);
+                patrolHead.localRotation = animatedHeadRotation *
+                    Quaternion.Slerp(Quaternion.identity, tilt, patrolPoseWeight) *
+                    Quaternion.Euler(0f, firstEncounterHeadYaw, 0f);
+            }
+            patrolPoseApplied = true;
+        }
+
+        private void RestoreAnimatedPatrolPose()
+        {
+            if (!patrolPoseApplied) return;
+            // Undo our last pose before the Animator evaluates again, including when it is culled.
+            if (patrolSpine != null) patrolSpine.localRotation = animatedSpineRotation;
+            if (patrolHead != null) patrolHead.localRotation = animatedHeadRotation;
+            patrolPoseApplied = false;
         }
 
         private void UpdateMonsterSpatialAudio(float moveSpeed)
@@ -515,8 +592,8 @@ namespace Scotoma.Monster
             breathAudioTimer -= Time.deltaTime;
             if (breathAudioTimer <= 0.0f)
             {
-                breathAudioTimer = currentState == MonsterState.Chasing ? 1.85f : 3.4f;
-                float breathVol = currentState == MonsterState.Chasing ? 0.72f : 0.42f;
+                breathAudioTimer = currentState == MonsterState.Chasing ? 1.85f : 2.8f;
+                float breathVol = currentState == MonsterState.Chasing ? 0.72f : 0.60f;
                 AudioClip breathClip = ScotomaAudioManager.Instance.GetSfxClip(ScotomaSfxId.MonsterBreath);
                 if (spatialVoiceSource != null && breathClip != null && !ScotomaAudioManager.Instance.IsWorldAudioPaused)
                 {
@@ -545,7 +622,7 @@ namespace Scotoma.Monster
         public void RebuildRuntimeNavGrid()
         {
             navGrid = new RuntimeFloorNavGrid(navCenterOverride ?? initialSpawnPosition, 28.0f, 28.0f, 0.42f, 0.30f);
-            navGrid.BuildFromPhysics(transform, playerTarget);
+            navGrid.BuildFromPhysics(transform, playerTarget, blockedCabinApproach);
             SnapPatrolWaypointsToWalkableGrid();
             activeNavPath.Clear();
             activeNavNodeIndex = 0;
@@ -573,6 +650,8 @@ namespace Scotoma.Monster
 
         private void OnDisable()
         {
+            RestoreAnimatedPatrolPose();
+            patrolPoseWeight = 0f;
             ScotomaUserSettings.OnSettingsChanged -= HandleUserSettingsChanged;
         }
 
@@ -585,6 +664,8 @@ namespace Scotoma.Monster
 
         public float BeginCapture()
         {
+            RestoreAnimatedPatrolPose();
+            patrolPoseWeight = 0f;
             playingCapture = true;
             Vector3 towardPlayer = playerTarget.position - transform.position;
             towardPlayer.y = 0f;
@@ -603,9 +684,16 @@ namespace Scotoma.Monster
 
         private void Update()
         {
+            RestoreAnimatedPatrolPose();
             if (playingCapture) return;
             if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen)
             {
+                return;
+            }
+
+            if (firstEncounterElapsed >= 0f)
+            {
+                UpdateFirstEncounterWalk();
                 return;
             }
 
@@ -1061,7 +1149,9 @@ namespace Scotoma.Monster
             if (dist > 0.045f)
             {
                 Vector3 dir = diff / dist;
-                float stepDist = Mathf.Min(dist, speed * Time.deltaTime);
+                float strideCadence = currentState == MonsterState.Patrolling
+                    ? 1f + .14f * Mathf.Sin(patrolPhase) * patrolPoseWeight : 1f;
+                float stepDist = Mathf.Min(dist, speed * strideCadence * Time.deltaTime);
 
                 // 이동 직전 벽/기둥 충돌을 사전에 차단하고 접촉면 따라 슬라이딩 (순찰·추격 공통 벽 관통 방지)
                 Vector3 probeOrigin = currentPos + Vector3.up * 0.95f;
@@ -1111,6 +1201,12 @@ namespace Scotoma.Monster
                         stepDist *= alignment;
                     }
 
+                    if (blockedCabinApproach is Bounds cabin && !cabin.Contains(currentPos) &&
+                        cabin.IntersectRay(new Ray(currentPos, dir), out float entryDistance))
+                    {
+                        stepDist = Mathf.Clamp(entryDistance - 0.025f, 0f, stepDist);
+                    }
+
                     currentMoveSpeed = Time.deltaTime > 0.0001f ? (stepDist / Time.deltaTime) : 0f;
                     Vector3 nextPos = currentPos + dir * stepDist;
                     nextPos.y = initialSpawnPosition.y;
@@ -1122,22 +1218,93 @@ namespace Scotoma.Monster
         /// <summary>
         /// 3층 도착 시 복도 끝 정면 시야에서 괴물과 첫 조우하는 연출을 트리거합니다.
         /// </summary>
-        public void TriggerFirstEncounter()
+        internal void TriggerFirstEncounter(Vector3 junction, Vector3 westExit, int resumeWaypoint)
         {
             if (currentState == MonsterState.Defeated) return;
-            currentState = MonsterState.Patrolling;
-            if (monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null)
+            firstEncounterWestExit = westExit;
+            firstEncounterResumeWaypoint = resumeWaypoint;
+            firstEncounterWalkingWest = false;
+            firstEncounterHeadYaw = 0f;
+            firstEncounterLookDirection = Mathf.Sign(Vector3.Dot(transform.right, westExit - junction));
+            if (PlanFirstEncounterLeg(junction))
             {
-                monsterAnimator.SetInteger(AnimStateHash, 1);
-                monsterAnimator.SetTrigger(AnimFirstEncounterHash);
+                firstEncounterElapsed = 0f;
+                currentState = MonsterState.Idle;
+                currentMoveSpeed = 0f;
+                SyncAnimatorParameters(0f);
             }
-            if (playerController != null)
+            else
             {
-                playerController.TriggerFirstEncounterZoom();
+                FinishFirstEncounterWalk();
             }
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 0.95f, 0.98f, 1.02f);
+            playerController?.TriggerFirstEncounterZoom(0.95f, 0.22f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.MonsterBreath, transform.position + Vector3.up * 1.55f,
+                0.72f, 24f, 0.78f, 0.88f);
             FloorTransitionManager.Instance?.RecordFirstEncounterSeen();
             OnFirstEncounterTriggered?.Invoke();
+        }
+
+        private bool PlanFirstEncounterLeg(Vector3 destination)
+        {
+            activeNavNodeIndex = 0;
+            return navGrid != null && navGrid.ComputePath(transform.position, destination, activeNavPath) &&
+                (activeNavPath[activeNavPath.Count - 1] - destination).sqrMagnitude <= 0.64f;
+        }
+
+        private void UpdateFirstEncounterWalk()
+        {
+            firstEncounterElapsed += Time.deltaTime;
+            if (firstEncounterElapsed < FirstEncounterHeadTurnSeconds)
+            {
+                firstEncounterHeadYaw = Mathf.SmoothStep(0f, 32f, firstEncounterElapsed / FirstEncounterHeadTurnSeconds) *
+                    firstEncounterLookDirection;
+                return;
+            }
+
+            float walkingTime = firstEncounterElapsed - FirstEncounterHeadTurnSeconds;
+            firstEncounterHeadYaw = Mathf.SmoothStep(32f, 0f, Mathf.Clamp01(walkingTime / FirstEncounterHeadRelaxSeconds)) *
+                firstEncounterLookDirection;
+            currentState = MonsterState.Patrolling;
+            currentMoveSpeed = 0f;
+            if (walkingTime > 12f || activeNavNodeIndex >= activeNavPath.Count)
+            {
+                FinishFirstEncounterWalk();
+                return;
+            }
+
+            Vector3 currentPos = transform.position;
+            if ((activeNavPath[activeNavNodeIndex] - currentPos).sqrMagnitude <= 0.0144f)
+            {
+                activeNavNodeIndex++;
+                if (activeNavNodeIndex >= activeNavPath.Count)
+                {
+                    if (firstEncounterWalkingWest || !PlanFirstEncounterLeg(firstEncounterWestExit))
+                    {
+                        FinishFirstEncounterWalk();
+                        return;
+                    }
+                    firstEncounterWalkingWest = true;
+                }
+            }
+
+            float speed = FirstEncounterWalkSpeed * Mathf.Lerp(.48f, 1f, Mathf.Clamp01(walkingTime / .42f));
+            MoveAndRotateTowards(activeNavPath[activeNavNodeIndex], speed);
+            SyncAnimatorParameters(currentMoveSpeed);
+            UpdateMonsterSpatialAudio(currentMoveSpeed);
+        }
+
+        private void FinishFirstEncounterWalk()
+        {
+            firstEncounterElapsed = -1f;
+            firstEncounterHeadYaw = 0f;
+            currentState = MonsterState.Patrolling;
+            if (patrolWaypoints != null && firstEncounterResumeWaypoint < patrolWaypoints.Length)
+                currentWaypointIndex = firstEncounterResumeWaypoint;
+            activeNavPath.Clear();
+            activeNavNodeIndex = 0;
+            repathTimer = 0f;
+            stuckCheckAnchorPos = transform.position;
+            stuckCheckTimer = 0f;
         }
 
         /// <summary>
@@ -1316,6 +1483,7 @@ namespace Scotoma.Monster
 
             Vector3 monsterPos = transform.position;
             Vector3 playerPos = playerTarget.position;
+            if (protectedCabin?.Contains(playerPos) ?? false) return;
             monsterPos.y = 0.0f;
             playerPos.y = 0.0f;
 
@@ -1372,6 +1540,11 @@ namespace Scotoma.Monster
         /// </summary>
         public void ResetMonster(Vector3 spawnPosition, Quaternion spawnRotation)
         {
+            RestoreAnimatedPatrolPose();
+            patrolPoseWeight = 0f;
+            patrolPhase = 0f;
+            firstEncounterElapsed = -1f;
+            firstEncounterHeadYaw = 0f;
             playingCapture = false;
             scriptedPursuitRemaining = 0f;
             patrolMovementGrace = 0f;

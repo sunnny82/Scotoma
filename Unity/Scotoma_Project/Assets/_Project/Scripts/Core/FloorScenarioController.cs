@@ -67,6 +67,9 @@ namespace Scotoma.Core
 
         private bool waitingForFirstEncounter = false;
         private float firstEncounterDelayTimer = 0.0f;
+        private Vector3 firstEncounterJunction;
+        private Vector3 firstEncounterWestExit;
+        private const int FirstEncounterResumeWaypoint = 3;
         private bool isRespawning = false;
         private Coroutine delayedMonologueCoroutine;
         private Coroutine deathSequenceCoroutine;
@@ -661,6 +664,7 @@ namespace Scotoma.Core
             RunProgressState progress = ftm != null ? ftm.Progress : RunProgressState.CreateInitial();
 
             bool viaStair = ftm != null && ftm.LastArrivalViaStairwell;
+            bool playFirstEncounter = !progress.HasSeenFirstEncounter3F && !viaStair;
             Transform stairArrival = viaStair ? FindFirstMarkerTransform("Stairwell_Arrival") : null;
             arrivalSpawnPosition = stairArrival != null ? stairArrival.position : viaStair
                 ? FindMarkerPosition("Emergency_Stair_Connection_NotImplemented", new Vector3(11.5f, 0.05f, 1.5f)) + Vector3.up * 0.05f
@@ -670,6 +674,12 @@ namespace Scotoma.Core
 
             // 1차 유전자 변이 발현 (점프 불가)
             player.SetMutationStageByFloor(3, true);
+            // Keep the arrival FOV subtle even while the mutation pulse is still active.
+            if (playFirstEncounter)
+            {
+                player.ApplyUserSettings();
+                player.TriggerFirstEncounterZoom(1.35f, 0.10f);
+            }
 
             // 포탈 좌표 및 LED 배치
             Vector3 elevMarker = FindMarkerPosition("Elevator_3F_Code", new Vector3(0.0f, 1.35f, 0.12f));
@@ -718,13 +728,15 @@ namespace Scotoma.Core
             // 3층 직각 복도 교차점 기반 순찰 루프 (대각선 벽 관통 방지: 중앙복도 X=0 <-> 서측 우회로 X=-11, Z=6/19)
             float lowerZ = FindMarkerPosition("West_Bypass_Lower", new Vector3(-6.75f, 0.0f, 6.0f)).z;
             float spineX = FindMarkerPosition("West_Bypass_Spine", new Vector3(-11.0f, 0.0f, 12.5f)).x;
-            float upperZ = FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f)).z;
+            firstEncounterWestExit = FindMarkerPosition("West_Bypass_Upper", new Vector3(-6.75f, 0.0f, 19.0f));
+            float upperZ = firstEncounterWestExit.z;
             float mainX = monsterSpawnPosition.x;
+            firstEncounterJunction = new Vector3(mainX, 0f, upperZ);
 
             Transform[] waypoints3F = CreatePatrolWaypoints(new[]
             {
                 monsterSpawnPosition,
-                new Vector3(mainX, 0.0f, upperZ),
+                firstEncounterJunction,
                 new Vector3(mainX, 0.0f, lowerZ),
                 new Vector3(spineX, 0.0f, lowerZ),
                 new Vector3(spineX, 0.0f, upperZ),
@@ -733,10 +745,9 @@ namespace Scotoma.Core
 
             runtimeMonster = SpawnRuntimeMonster(monsterSpawnPosition, monsterSpawnRotation, waypoints3F, false, true, null);
 
-            bool alreadySeenEncounter = progress.HasSeenFirstEncounter3F;
-            if (!alreadySeenEncounter && !viaStair)
+            if (playFirstEncounter)
             {
-                // 첫 조우 직전 1초 동안 복도 끝 정면 사각지대에 서 있도록 대기 후 줌인·충격음과 함께 활성화
+                // 첫 조우가 시작될 때까지 괴물을 복도 끝에 세워 둔다.
                 runtimeMonster.enabled = false;
                 waitingForFirstEncounter = true;
                 firstEncounterDelayTimer = 1.05f;
@@ -1024,8 +1035,7 @@ namespace Scotoma.Core
             {
                 waitingForFirstEncounter = false;
                 runtimeMonster.enabled = true;
-                runtimeMonster.TriggerFirstEncounter();
-                PlayerViewmodelController.ActiveInstance?.PlayFirstEncounterCutscene(runtimeMonster.transform);
+                runtimeMonster.TriggerFirstEncounter(firstEncounterJunction, firstEncounterWestExit, FirstEncounterResumeWaypoint);
                 HUDController.Instance?.ShowMonologue("저건 뭐야... 눈이 양옆으로 벌어져 있어.", 4.4f);
             }
         }
@@ -1675,7 +1685,10 @@ namespace Scotoma.Core
             {
                 ai = monsterRoot.AddComponent<MonsterAI>();
             }
-            ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
+            var elevator = floorNextAreaElevator != null ? floorNextAreaElevator : FindAnyObjectByType<NextAreaElevator>();
+            Bounds? cabin = elevator != null && elevator.TryGetCabinBounds(out Bounds bounds) ? bounds : null;
+            ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj,
+                MonsterState.Patrolling, elevatorCabin: cabin);
             ai.OnPlayerCaught += HandlePlayerCaught;
             ai.OnPlayerInjured += HandlePlayerInjured;
             ai.OnMonsterDefeated += HandleMonsterDefeated;
