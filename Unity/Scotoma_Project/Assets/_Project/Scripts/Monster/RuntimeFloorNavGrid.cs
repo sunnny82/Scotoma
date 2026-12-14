@@ -36,6 +36,7 @@ namespace Scotoma.Monster
         private readonly List<int> rawCellPath = new List<int>(128);
         private readonly Collider[] overlapBuffer = new Collider[16];
         private readonly RaycastHit[] floorHitBuffer = new RaycastHit[8];
+        private readonly Dictionary<Collider, bool> ignoredColliders = new Dictionary<Collider, bool>();
 
         private int currentStamp = 0;
         private int heapCount = 0;
@@ -133,6 +134,8 @@ namespace Scotoma.Monster
                 }
             }
 
+            // A later batch may run after objects changed. Reuse decisions only within this batch.
+            ignoredColliders.Clear();
         }
 
         public bool IsWorldPositionWalkable(Vector3 worldPos)
@@ -391,10 +394,10 @@ namespace Scotoma.Monster
             int hitCount = Physics.RaycastNonAlloc(rayOrigin, Vector3.down, floorHitBuffer, 1.30f, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hitCount; i++)
             {
-                Collider c = floorHitBuffer[i].collider;
-                if (c == null || ShouldIgnoreCollider(c.transform, ignoreMonster, ignorePlayer)) continue;
-                float hitY = floorHitBuffer[i].point.y;
-                if (hitY >= floorY - 0.35f && hitY <= floorY + 0.32f)
+                RaycastHit hit = floorHitBuffer[i];
+                float hitY = hit.point.y;
+                if (hitY >= floorY - 0.35f && hitY <= floorY + 0.32f &&
+                    !IsIgnoredCollider(hit.collider, ignoreMonster, ignorePlayer))
                 {
                     return true;
                 }
@@ -408,10 +411,20 @@ namespace Scotoma.Monster
             for (int i = 0; i < count; i++)
             {
                 Collider c = overlapBuffer[i];
-                if (c == null || ShouldIgnoreCollider(c.transform, ignoreMonster, ignorePlayer)) continue;
+                if (IsIgnoredCollider(c, ignoreMonster, ignorePlayer)) continue;
                 return true;
             }
             return false;
+        }
+
+        private bool IsIgnoredCollider(Collider collider, Transform ignoreMonster, Transform ignorePlayer)
+        {
+            if (collider == null) return true;
+            if (ignoredColliders.TryGetValue(collider, out bool ignored)) return ignored;
+
+            ignored = ShouldIgnoreCollider(collider.transform, ignoreMonster, ignorePlayer);
+            ignoredColliders.Add(collider, ignored);
+            return ignored;
         }
 
         private static bool ShouldIgnoreCollider(Transform t, Transform ignoreMonster, Transform ignorePlayer)
