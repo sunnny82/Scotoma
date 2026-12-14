@@ -526,8 +526,8 @@ namespace Scotoma.Monster
             breathAudioTimer -= Time.deltaTime;
             if (breathAudioTimer <= 0.0f)
             {
-                breathAudioTimer = currentState == MonsterState.Chasing ? 1.85f : 3.4f;
-                float breathVol = currentState == MonsterState.Chasing ? 0.72f : 0.42f;
+                breathAudioTimer = currentState == MonsterState.Chasing ? 1.85f : 2.8f;
+                float breathVol = currentState == MonsterState.Chasing ? 0.72f : 0.60f;
                 AudioClip breathClip = ScotomaAudioManager.Instance.GetSfxClip(ScotomaSfxId.MonsterBreath);
                 if (spatialVoiceSource != null && breathClip != null && !ScotomaAudioManager.Instance.IsWorldAudioPaused)
                 {

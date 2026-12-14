@@ -10,6 +10,8 @@ namespace Scotoma.Audio
     {
         private const float MinSilence = 60f;
         private const float MaxSilence = 120f;
+        private const float MinOpeningSilence = 12f;
+        private const float MaxOpeningSilence = 20f;
         private const float FadeIn = 3f;
         private const float FadeOut = 5f;
         private const float PuzzleGain = 0.18f;
@@ -44,7 +46,7 @@ namespace Scotoma.Audio
         public void SetScene(string name)
         {
             sceneName = name;
-            StopAndSchedule();
+            StopAndSchedule(MinOpeningSilence, MaxOpeningSilence);
         }
 
         public void Tick(float deltaTime, bool inBasement, bool threat, bool puzzleOpen, float busGain)
@@ -115,14 +117,14 @@ namespace Scotoma.Audio
             return preferred == lastTrack ? alternate : preferred;
         }
 
-        private void StopAndSchedule()
+        private void StopAndSchedule(float minimum = MinSilence, float maximum = MaxSilence)
         {
             source.Stop();
             source.clip = null;
             source.volume = 0f;
             elapsed = 0f;
             contextGain = 1f;
-            silenceRemaining = Mathf.Lerp(MinSilence, MaxSilence, (float)random.NextDouble());
+            silenceRemaining = Mathf.Lerp(minimum, maximum, (float)random.NextDouble());
         }
 
         private static bool IsExplorationScene(string name)
