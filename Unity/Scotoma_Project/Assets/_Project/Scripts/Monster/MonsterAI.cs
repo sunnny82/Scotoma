@@ -95,6 +95,13 @@ namespace Scotoma.Monster
         private float walkCyclePhase = 0.0f;
         private float currentMoveSpeed = 0.0f;
         private float patrolMovementGrace = 0.0f;
+        private Transform patrolSpine;
+        private Transform patrolHead;
+        private Quaternion animatedSpineRotation;
+        private Quaternion animatedHeadRotation;
+        private float patrolPoseWeight;
+        private float patrolPhase;
+        private bool patrolPoseApplied;
         private float footstepAudioTimer = 0.0f;
         private float breathAudioTimer = 1.4f;
         private PlayerController playerController;
@@ -102,6 +109,7 @@ namespace Scotoma.Monster
         private static readonly int AnimStateHash = Animator.StringToHash("State");
         private static readonly int AnimSpeedHash = Animator.StringToHash("Speed");
         private static readonly int AnimPatrolSpeedHash = Animator.StringToHash("PatrolSpeed");
+        private static readonly int PatrolStateHash = Animator.StringToHash("Base Layer.Patrol");
         private static readonly int AnimFirstEncounterHash = Animator.StringToHash("TriggerFirstEncounter");
         private static readonly int AnimSyringeHitHash = Animator.StringToHash("TriggerSyringeHit");
         private static readonly int AnimDeathHash = Animator.StringToHash("TriggerDeath");
@@ -443,7 +451,13 @@ namespace Scotoma.Monster
                 monsterAnimator = GetComponentInChildren<Animator>(true);
             }
             // 화면 밖에서는 뼈 Transform 업데이트만 생략하고 Animator 상태 진행은 유지한다.
-            if (monsterAnimator != null) monsterAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (monsterAnimator != null)
+            {
+                monsterAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                patrolSpine = monsterAnimator.transform.Find("Armature/Hips/Spine");
+                if (patrolSpine != null)
+                    patrolHead = patrolSpine.Find("Chest/UpperChest/Neck/Head");
+            }
             if (spatialVoiceSource == null)
             {
                 spatialVoiceSource = GetComponent<AudioSource>();
@@ -499,7 +513,48 @@ namespace Scotoma.Monster
             float animationSpeed = Mathf.Max(0f, moveSpeed);
             monsterAnimator.SetFloat(AnimSpeedHash, animationSpeed, 0.08f, Time.deltaTime);
             // Keep the outgoing walk at walking cadence while the chase clip is blending in.
-            monsterAnimator.SetFloat(AnimPatrolSpeedHash, Mathf.Min(animationSpeed, patrolSpeed), 0.08f, Time.deltaTime);
+            float walkSpeed = currentState == MonsterState.Patrolling ? animationSpeed : Mathf.Min(animationSpeed, patrolSpeed);
+            monsterAnimator.SetFloat(AnimPatrolSpeedHash, walkSpeed, 0.08f, Time.deltaTime);
+        }
+
+        private void LateUpdate()
+        {
+            if (patrolSpine == null || !monsterAnimator.isActiveAndEnabled ||
+                monsterAnimator.runtimeAnimatorController == null || playingCapture || currentState == MonsterState.Defeated)
+                return;
+
+            AnimatorStateInfo walk = monsterAnimator.GetCurrentAnimatorStateInfo(0);
+            if (walk.fullPathHash != PatrolStateHash && monsterAnimator.IsInTransition(0))
+                walk = monsterAnimator.GetNextAnimatorStateInfo(0);
+            bool walking = walk.fullPathHash == PatrolStateHash && currentState == MonsterState.Patrolling;
+            if (walking) patrolPhase = walk.normalizedTime * Mathf.PI * 2f;
+            float target = walking && currentMoveSpeed > .10f
+                ? Mathf.Clamp01(currentMoveSpeed / Mathf.Max(.10f, patrolSpeed)) : 0f;
+            patrolPoseWeight = Mathf.MoveTowards(patrolPoseWeight, target, Time.deltaTime * 4.5f);
+            if (patrolPoseWeight <= 0f) return;
+
+            // Use A7's forward lean and uneven sway above the hips, keeping the animated foot placement.
+            float stride = Mathf.Sin(patrolPhase);
+            animatedSpineRotation = patrolSpine.localRotation;
+            Quaternion rigToParent = Quaternion.Inverse(patrolSpine.parent.rotation) * monsterAnimator.transform.rotation;
+            Quaternion lean = Quaternion.Euler((8f + 3f * stride) * patrolPoseWeight, 0f, (7f * stride - 3f) * patrolPoseWeight);
+            patrolSpine.localRotation = rigToParent * lean * Quaternion.Inverse(rigToParent) * animatedSpineRotation;
+            if (patrolHead != null)
+            {
+                animatedHeadRotation = patrolHead.localRotation;
+                Quaternion tilt = Quaternion.Euler(4f, -12f + 6f * Mathf.Cos(patrolPhase), 14f - 5f * stride);
+                patrolHead.localRotation = animatedHeadRotation * Quaternion.Slerp(Quaternion.identity, tilt, patrolPoseWeight);
+            }
+            patrolPoseApplied = true;
+        }
+
+        private void RestoreAnimatedPatrolPose()
+        {
+            if (!patrolPoseApplied) return;
+            // Undo our last pose before the Animator evaluates again, including when it is culled.
+            if (patrolSpine != null) patrolSpine.localRotation = animatedSpineRotation;
+            if (patrolHead != null) patrolHead.localRotation = animatedHeadRotation;
+            patrolPoseApplied = false;
         }
 
         private void UpdateMonsterSpatialAudio(float moveSpeed)
@@ -584,6 +639,8 @@ namespace Scotoma.Monster
 
         private void OnDisable()
         {
+            RestoreAnimatedPatrolPose();
+            patrolPoseWeight = 0f;
             ScotomaUserSettings.OnSettingsChanged -= HandleUserSettingsChanged;
         }
 
@@ -596,6 +653,8 @@ namespace Scotoma.Monster
 
         public float BeginCapture()
         {
+            RestoreAnimatedPatrolPose();
+            patrolPoseWeight = 0f;
             playingCapture = true;
             Vector3 towardPlayer = playerTarget.position - transform.position;
             towardPlayer.y = 0f;
@@ -614,6 +673,7 @@ namespace Scotoma.Monster
 
         private void Update()
         {
+            RestoreAnimatedPatrolPose();
             if (playingCapture) return;
             if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen)
             {
@@ -1072,7 +1132,9 @@ namespace Scotoma.Monster
             if (dist > 0.045f)
             {
                 Vector3 dir = diff / dist;
-                float stepDist = Mathf.Min(dist, speed * Time.deltaTime);
+                float strideCadence = currentState == MonsterState.Patrolling
+                    ? 1f + .14f * Mathf.Sin(patrolPhase) * patrolPoseWeight : 1f;
+                float stepDist = Mathf.Min(dist, speed * strideCadence * Time.deltaTime);
 
                 // 이동 직전 벽/기둥 충돌을 사전에 차단하고 접촉면 따라 슬라이딩 (순찰·추격 공통 벽 관통 방지)
                 Vector3 probeOrigin = currentPos + Vector3.up * 0.95f;
@@ -1390,6 +1452,9 @@ namespace Scotoma.Monster
         /// </summary>
         public void ResetMonster(Vector3 spawnPosition, Quaternion spawnRotation)
         {
+            RestoreAnimatedPatrolPose();
+            patrolPoseWeight = 0f;
+            patrolPhase = 0f;
             playingCapture = false;
             scriptedPursuitRemaining = 0f;
             patrolMovementGrace = 0f;
