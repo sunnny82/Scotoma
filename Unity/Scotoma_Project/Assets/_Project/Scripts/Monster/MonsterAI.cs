@@ -102,6 +102,15 @@ namespace Scotoma.Monster
         private float patrolPoseWeight;
         private float patrolPhase;
         private bool patrolPoseApplied;
+        private const float FirstEncounterHeadTurnSeconds = 0.58f;
+        private const float FirstEncounterHeadRelaxSeconds = 0.52f;
+        private const float FirstEncounterWalkSpeed = 1.75f;
+        private float firstEncounterElapsed = -1f;
+        private float firstEncounterHeadYaw;
+        private float firstEncounterLookDirection;
+        private Vector3 firstEncounterWestExit;
+        private bool firstEncounterWalkingWest;
+        private int firstEncounterResumeWaypoint;
         private float footstepAudioTimer = 0.0f;
         private float breathAudioTimer = 1.4f;
         private PlayerController playerController;
@@ -531,7 +540,7 @@ namespace Scotoma.Monster
             float target = walking && currentMoveSpeed > .10f
                 ? Mathf.Clamp01(currentMoveSpeed / Mathf.Max(.10f, patrolSpeed)) : 0f;
             patrolPoseWeight = Mathf.MoveTowards(patrolPoseWeight, target, Time.deltaTime * 4.5f);
-            if (patrolPoseWeight <= 0f) return;
+            if (patrolPoseWeight <= 0f && Mathf.Abs(firstEncounterHeadYaw) < .01f) return;
 
             // Use A7's forward lean and uneven sway above the hips, keeping the animated foot placement.
             float stride = Mathf.Sin(patrolPhase);
@@ -543,7 +552,9 @@ namespace Scotoma.Monster
             {
                 animatedHeadRotation = patrolHead.localRotation;
                 Quaternion tilt = Quaternion.Euler(4f, -12f + 6f * Mathf.Cos(patrolPhase), 14f - 5f * stride);
-                patrolHead.localRotation = animatedHeadRotation * Quaternion.Slerp(Quaternion.identity, tilt, patrolPoseWeight);
+                patrolHead.localRotation = animatedHeadRotation *
+                    Quaternion.Slerp(Quaternion.identity, tilt, patrolPoseWeight) *
+                    Quaternion.Euler(0f, firstEncounterHeadYaw, 0f);
             }
             patrolPoseApplied = true;
         }
@@ -677,6 +688,12 @@ namespace Scotoma.Monster
             if (playingCapture) return;
             if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen)
             {
+                return;
+            }
+
+            if (firstEncounterElapsed >= 0f)
+            {
+                UpdateFirstEncounterWalk();
                 return;
             }
 
@@ -1201,22 +1218,93 @@ namespace Scotoma.Monster
         /// <summary>
         /// 3층 도착 시 복도 끝 정면 시야에서 괴물과 첫 조우하는 연출을 트리거합니다.
         /// </summary>
-        public void TriggerFirstEncounter()
+        internal void TriggerFirstEncounter(Vector3 junction, Vector3 westExit, int resumeWaypoint)
         {
             if (currentState == MonsterState.Defeated) return;
-            currentState = MonsterState.Patrolling;
-            if (monsterAnimator != null && monsterAnimator.runtimeAnimatorController != null)
+            firstEncounterWestExit = westExit;
+            firstEncounterResumeWaypoint = resumeWaypoint;
+            firstEncounterWalkingWest = false;
+            firstEncounterHeadYaw = 0f;
+            firstEncounterLookDirection = Mathf.Sign(Vector3.Dot(transform.right, westExit - junction));
+            if (PlanFirstEncounterLeg(junction))
             {
-                monsterAnimator.SetInteger(AnimStateHash, 1);
-                monsterAnimator.SetTrigger(AnimFirstEncounterHash);
+                firstEncounterElapsed = 0f;
+                currentState = MonsterState.Idle;
+                currentMoveSpeed = 0f;
+                SyncAnimatorParameters(0f);
             }
-            if (playerController != null)
+            else
             {
-                playerController.TriggerFirstEncounterZoom();
+                FinishFirstEncounterWalk();
             }
-            ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.FirstEncounterStinger, 0.95f, 0.98f, 1.02f);
+            playerController?.TriggerFirstEncounterZoom(0.95f, 0.22f);
+            ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.MonsterBreath, transform.position + Vector3.up * 1.55f,
+                0.72f, 24f, 0.78f, 0.88f);
             FloorTransitionManager.Instance?.RecordFirstEncounterSeen();
             OnFirstEncounterTriggered?.Invoke();
+        }
+
+        private bool PlanFirstEncounterLeg(Vector3 destination)
+        {
+            activeNavNodeIndex = 0;
+            return navGrid != null && navGrid.ComputePath(transform.position, destination, activeNavPath) &&
+                (activeNavPath[activeNavPath.Count - 1] - destination).sqrMagnitude <= 0.64f;
+        }
+
+        private void UpdateFirstEncounterWalk()
+        {
+            firstEncounterElapsed += Time.deltaTime;
+            if (firstEncounterElapsed < FirstEncounterHeadTurnSeconds)
+            {
+                firstEncounterHeadYaw = Mathf.SmoothStep(0f, 32f, firstEncounterElapsed / FirstEncounterHeadTurnSeconds) *
+                    firstEncounterLookDirection;
+                return;
+            }
+
+            float walkingTime = firstEncounterElapsed - FirstEncounterHeadTurnSeconds;
+            firstEncounterHeadYaw = Mathf.SmoothStep(32f, 0f, Mathf.Clamp01(walkingTime / FirstEncounterHeadRelaxSeconds)) *
+                firstEncounterLookDirection;
+            currentState = MonsterState.Patrolling;
+            currentMoveSpeed = 0f;
+            if (walkingTime > 12f || activeNavNodeIndex >= activeNavPath.Count)
+            {
+                FinishFirstEncounterWalk();
+                return;
+            }
+
+            Vector3 currentPos = transform.position;
+            if ((activeNavPath[activeNavNodeIndex] - currentPos).sqrMagnitude <= 0.0144f)
+            {
+                activeNavNodeIndex++;
+                if (activeNavNodeIndex >= activeNavPath.Count)
+                {
+                    if (firstEncounterWalkingWest || !PlanFirstEncounterLeg(firstEncounterWestExit))
+                    {
+                        FinishFirstEncounterWalk();
+                        return;
+                    }
+                    firstEncounterWalkingWest = true;
+                }
+            }
+
+            float speed = FirstEncounterWalkSpeed * Mathf.Lerp(.48f, 1f, Mathf.Clamp01(walkingTime / .42f));
+            MoveAndRotateTowards(activeNavPath[activeNavNodeIndex], speed);
+            SyncAnimatorParameters(currentMoveSpeed);
+            UpdateMonsterSpatialAudio(currentMoveSpeed);
+        }
+
+        private void FinishFirstEncounterWalk()
+        {
+            firstEncounterElapsed = -1f;
+            firstEncounterHeadYaw = 0f;
+            currentState = MonsterState.Patrolling;
+            if (patrolWaypoints != null && firstEncounterResumeWaypoint < patrolWaypoints.Length)
+                currentWaypointIndex = firstEncounterResumeWaypoint;
+            activeNavPath.Clear();
+            activeNavNodeIndex = 0;
+            repathTimer = 0f;
+            stuckCheckAnchorPos = transform.position;
+            stuckCheckTimer = 0f;
         }
 
         /// <summary>
@@ -1455,6 +1543,8 @@ namespace Scotoma.Monster
             RestoreAnimatedPatrolPose();
             patrolPoseWeight = 0f;
             patrolPhase = 0f;
+            firstEncounterElapsed = -1f;
+            firstEncounterHeadYaw = 0f;
             playingCapture = false;
             scriptedPursuitRemaining = 0f;
             patrolMovementGrace = 0f;

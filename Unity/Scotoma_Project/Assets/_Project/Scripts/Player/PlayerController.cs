@@ -124,6 +124,7 @@ namespace Scotoma.Player
         private float legStiffnessTimer = 0.0f;
         private float mutationTransitionTimer = 0.0f;
         private float firstEncounterZoomTimer = 0.0f;
+        private float firstEncounterZoomStrength = 1f;
         private float postBlinkStaggerTimer = 0.0f;
         private bool isInjured = false;
         private float injuryRemainingTimer = 0.0f;
@@ -405,8 +406,11 @@ namespace Scotoma.Player
         /// <summary>
         /// 3층 도착 후 복도 끝 정면에서 괴물과 첫 조우 시 카메라 줌(FOV 축소) 및 긴장 연출을 트리거합니다.
         /// </summary>
-        public void TriggerFirstEncounterZoom(float duration = 1.6f)
+        public void TriggerFirstEncounterZoom(float duration = 1.6f, float strength = 1f)
         {
+            firstEncounterZoomStrength = firstEncounterZoomTimer > 0f
+                ? Mathf.Max(firstEncounterZoomStrength, Mathf.Clamp01(strength))
+                : Mathf.Clamp01(strength);
             firstEncounterZoomTimer = Mathf.Max(firstEncounterZoomTimer, duration);
         }
 
@@ -425,7 +429,7 @@ namespace Scotoma.Player
             injuryDurationTotal = Mathf.Max(4.0f, recoverySeconds);
             injuryRemainingTimer = injuryDurationTotal;
             injuryFlashTimer = 1.15f;
-            firstEncounterZoomTimer = Mathf.Max(firstEncounterZoomTimer, 0.55f);
+            TriggerFirstEncounterZoom(0.55f);
 
             if (characterController != null && characterController.enabled)
             {
@@ -1105,7 +1109,8 @@ namespace Scotoma.Player
                 float targetFOV = defaultFOV;
                 if (firstEncounterZoomTimer > 0.0f)
                 {
-                    targetFOV = reduceMotion ? Mathf.Lerp(defaultFOV, focusMinFOV, 0.35f) : focusMinFOV;
+                    float zoom = firstEncounterZoomStrength * (reduceMotion ? 0.35f : 1f);
+                    targetFOV = Mathf.Lerp(defaultFOV, focusMinFOV, zoom);
                 }
                 else if (currentDizzinessIntensity > 0.05f)
                 {
