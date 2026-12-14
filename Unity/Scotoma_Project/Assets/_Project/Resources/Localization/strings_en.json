@@ -1,6 +1,14 @@
 {
   "locale": "en",
   "entries": [
+    {"key": "ending_credits.title", "value": "SCOTOMA: Blind Angle"},
+    {"key": "ending_credits.created_by", "value": "Developed by"},
+    {"key": "ending_credits.assets_title", "value": "3D Models & Environments"},
+    {"key": "ending_credits.assets_lines", "value": "EC 135 · GRIP420\nEnvironment assets · Poly Haven, ambientCG\nHospital & facility assets · DNK_DEV, RetroStyle Games"},
+    {"key": "ending_credits.audio_title", "value": "Music, Sound & Fonts"},
+    {"key": "ending_credits.audio_lines", "value": "Music · Three AI-generated tracks\nSound effects · Freesound and OpenGameArt creators\nNoto Sans, IBM Plex Sans KR, Gowun Batang"},
+    {"key": "ending_credits.skip", "value": "View results  [Esc]"},
+    {"key": "ending_credits.details", "value": "Full credits"},
     {"key": "rescue.radio_prompt", "value": "Emergency Radio"},
     {"key": "rescue.radio_unavailable", "value": "The emergency channel is locked."},
     {"key": "rescue.already_sent", "value": "I already sent the distress call."},

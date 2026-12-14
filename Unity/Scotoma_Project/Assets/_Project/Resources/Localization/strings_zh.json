@@ -1,6 +1,14 @@
 {
   "locale": "zh-Hans",
   "entries": [
+    {"key": "ending_credits.title", "value": "SCOTOMA: Blind Angle"},
+    {"key": "ending_credits.created_by", "value": "制作"},
+    {"key": "ending_credits.assets_title", "value": "3D 模型与场景"},
+    {"key": "ending_credits.assets_lines", "value": "EC 135 · GRIP420\n环境模型与材质 · Poly Haven、ambientCG\n医院与设施 · DNK_DEV、RetroStyle Games"},
+    {"key": "ending_credits.audio_title", "value": "音乐、音效与字体"},
+    {"key": "ending_credits.audio_lines", "value": "背景音乐 · 3 首 AI 生成曲目\n音效 · Freesound、OpenGameArt 创作者\nNoto Sans、IBM Plex Sans KR、Gowun Batang"},
+    {"key": "ending_credits.skip", "value": "查看结果  [Esc]"},
+    {"key": "ending_credits.details", "value": "完整制作名单"},
     {"key": "rescue.radio_prompt", "value": "应急无线电"},
     {"key": "rescue.radio_unavailable", "value": "应急频道被锁住了。"},
     {"key": "rescue.already_sent", "value": "求救信号已经发出去了。"},

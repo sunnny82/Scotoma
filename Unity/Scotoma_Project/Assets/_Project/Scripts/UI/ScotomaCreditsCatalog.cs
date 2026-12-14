@@ -7,11 +7,14 @@ namespace Scotoma.UI
     /// </summary>
     public static class ScotomaCreditsCatalog
     {
+        internal const string TeamNames = "노지섭 · 김태양";
+
         public static string BuildFullCreditsText()
         {
             return
                 "SCOTOMA: Blind Angle (스코토마: 사각지대)\n" +
-                "3D 1인칭 시선 역학 심리 공포 게임\n\n" +
+                "3D 1인칭 시선 역학 심리 공포 게임\n" +
+                "제작 / Developed by " + TeamNames + "\n\n" +
                 "============================================================\n" +
                 "1. CREATIVE COMMONS ATTRIBUTION 4.0 (CC BY 4.0) — 12종\n" +
                 "   License: https://creativecommons.org/licenses/by/4.0/\n" +
@@ -100,6 +103,8 @@ namespace Scotoma.UI
                 "https://freesound.org/people/MindlessTrails/sounds/509534/\n" +
                 "https://creativecommons.org/publicdomain/zero/1.0/\n" +
                 "변경: 개별 소리 선택·분리, 파일명 및 재생 규칙 변경, 매트 모노 변환·페이드 및 레벨 보정.\n\n" +
+                "[배경음악 / Background music]\n" +
+                "AI 생성 배경음악 3곡 / AI-generated background music, Takes 01–03\n\n" +
                 "※ 전체 라이선스 원문은 게임 설치 폴더의 THIRD_PARTY_NOTICES.txt에 동봉되어 있습니다.";
         }
     }

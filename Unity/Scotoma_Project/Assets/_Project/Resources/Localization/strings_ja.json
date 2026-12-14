@@ -1,6 +1,14 @@
 {
   "locale": "ja",
   "entries": [
+    {"key": "ending_credits.title", "value": "SCOTOMA: Blind Angle"},
+    {"key": "ending_credits.created_by", "value": "制作"},
+    {"key": "ending_credits.assets_title", "value": "3Dモデル・環境"},
+    {"key": "ending_credits.assets_lines", "value": "EC 135 · GRIP420\n環境モデル・素材 · Poly Haven、ambientCG\n病院・施設 · DNK_DEV、RetroStyle Games"},
+    {"key": "ending_credits.audio_title", "value": "音楽・効果音・フォント"},
+    {"key": "ending_credits.audio_lines", "value": "音楽 · AI生成のBGM 3曲\n効果音 · Freesound、OpenGameArtの制作者\nNoto Sans、IBM Plex Sans KR、Gowun Batang"},
+    {"key": "ending_credits.skip", "value": "結果画面へ  [Esc]"},
+    {"key": "ending_credits.details", "value": "詳細クレジット"},
     {"key": "rescue.radio_prompt", "value": "非常無線機"},
     {"key": "rescue.radio_unavailable", "value": "非常用の回線がロックされている。"},
     {"key": "rescue.already_sent", "value": "救助要請はもう送った。"},

@@ -1,6 +1,14 @@
 {
   "locale": "ko",
   "entries": [
+    {"key": "ending_credits.title", "value": "스코토마: 사각지대"},
+    {"key": "ending_credits.created_by", "value": "제작"},
+    {"key": "ending_credits.assets_title", "value": "3D 모델 · 환경"},
+    {"key": "ending_credits.assets_lines", "value": "EC 135 · GRIP420\n환경 모델·재질 · Poly Haven, ambientCG\n병원·시설 · DNK_DEV, RetroStyle Games"},
+    {"key": "ending_credits.audio_title", "value": "음악 · 효과음 · 글꼴"},
+    {"key": "ending_credits.audio_lines", "value": "배경음악 · AI 생성 BGM 3곡\n효과음 · Freesound, OpenGameArt 제작자\nNoto Sans, IBM Plex Sans KR, Gowun Batang"},
+    {"key": "ending_credits.skip", "value": "결과 화면으로  [Esc]"},
+    {"key": "ending_credits.details", "value": "상세 크레딧"},
     {"key": "rescue.radio_prompt", "value": "비상 무전기"},
     {"key": "rescue.radio_unavailable", "value": "비상 호출 채널이 잠겨 있어."},
     {"key": "rescue.already_sent", "value": "구조 요청은 보냈어."},
