@@ -82,10 +82,10 @@ namespace Scotoma.Monster
         /// <summary>
         /// 현재 씬의 물리 콜라이더를 기반으로 각 셀의 바닥 지지 및 캡슐 통과 가능 여부를 1회 샘플링합니다.
         /// </summary>
-        public void BuildFromPhysics(Transform ignoreMonster, Transform ignorePlayer)
+        public void BuildFromPhysics(Transform ignoreMonster, Transform ignorePlayer, Bounds? excludedArea = null)
         {
             walkableCellCount = 0;
-            SampleRows(0, height, ignoreMonster, ignorePlayer);
+            SampleRows(0, height, ignoreMonster, ignorePlayer, excludedArea);
             isBuilt = true;
         }
 
@@ -97,13 +97,13 @@ namespace Scotoma.Monster
             for (int row = 0; row < height; row += rowsPerFrame)
             {
                 int end = Mathf.Min(row + rowsPerFrame, height);
-                SampleRows(row, end, ignoreMonster, ignorePlayer);
+                SampleRows(row, end, ignoreMonster, ignorePlayer, null);
                 if (end < height) yield return null;
             }
             isBuilt = true;
         }
 
-        private void SampleRows(int first, int end, Transform ignoreMonster, Transform ignorePlayer)
+        private void SampleRows(int first, int end, Transform ignoreMonster, Transform ignorePlayer, Bounds? excludedArea)
         {
             const float capsuleBottomOffset = 0.44f;
             const float capsuleTopOffset = 1.62f;
@@ -116,7 +116,8 @@ namespace Scotoma.Monster
                     float worldX = originX + (x + 0.5f) * cellSize;
                     int idx = z * width + x;
 
-                    bool hasFloor = HasFloorSupport(worldX, worldZ, ignoreMonster, ignorePlayer);
+                    bool hasFloor = !(excludedArea?.Contains(new Vector3(worldX, floorY, worldZ)) ?? false)
+                        && HasFloorSupport(worldX, worldZ, ignoreMonster, ignorePlayer);
                     if (!hasFloor)
                     {
                         walkable[idx] = false;

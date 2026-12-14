@@ -49,6 +49,17 @@ namespace Scotoma.Player
         internal Vector3 DoorwayFloor => (leftClosed + rightClosed) * 0.5f;
         internal float DoorOpenFraction => opening;
 
+        internal bool TryGetCabinBounds(out Bounds bounds)
+        {
+            bounds = default;
+            if (!initialized || cabinCenter == null) return false;
+
+            Vector3 center = cabinCenter.position;
+            float cabinDepth = 2f * Mathf.Abs(DoorwayFloor.z - center.z) + 0.32f;
+            bounds = new Bounds(center + Vector3.up, new Vector3(2.4f, 2.6f, cabinDepth));
+            return true;
+        }
+
         public void Configure(Transform left, Transform right, Transform button, Transform cabin, PlayerController player)
         {
             leftDoor = left;

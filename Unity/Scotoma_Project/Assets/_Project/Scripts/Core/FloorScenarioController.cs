@@ -1675,7 +1675,10 @@ namespace Scotoma.Core
             {
                 ai = monsterRoot.AddComponent<MonsterAI>();
             }
-            ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj, MonsterState.Patrolling);
+            var elevator = floorNextAreaElevator != null ? floorNextAreaElevator : FindAnyObjectByType<NextAreaElevator>();
+            Bounds? cabin = elevator != null && elevator.TryGetCabinBounds(out Bounds bounds) ? bounds : null;
+            ai.ConfigureRuntime(player.transform, gazeDetector, waypoints, allowSyringe, requireSyringe, rooftopKeyObj,
+                MonsterState.Patrolling, elevatorCabin: cabin);
             ai.OnPlayerCaught += HandlePlayerCaught;
             ai.OnPlayerInjured += HandlePlayerInjured;
             ai.OnMonsterDefeated += HandleMonsterDefeated;

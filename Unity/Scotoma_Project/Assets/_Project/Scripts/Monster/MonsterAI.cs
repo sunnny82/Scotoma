@@ -122,6 +122,8 @@ namespace Scotoma.Monster
 
         // 런타임 물리 기반 A* 그리드 내비게이션(G1-02) 및 0-GC 차폐 폴백 버퍼
         private RuntimeFloorNavGrid navGrid;
+        private Bounds? protectedCabin;
+        private Bounds? blockedCabinApproach;
         private readonly List<Vector3> activeNavPath = new List<Vector3>(32);
         private readonly RaycastHit[] fallbackLosHits = new RaycastHit[12];
         private int activeNavNodeIndex = 0;
@@ -247,7 +249,8 @@ namespace Scotoma.Monster
             GameObject rooftopKey,
             MonsterState initialState = MonsterState.Patrolling,
             Vector3? navCenter = null,
-            RuntimeFloorNavGrid preparedGrid = null)
+            RuntimeFloorNavGrid preparedGrid = null,
+            Bounds? elevatorCabin = null)
         {
             playerTarget = targetPlayer;
             gazeDetector = detector;
@@ -260,6 +263,14 @@ namespace Scotoma.Monster
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
             navCenterOverride = navCenter;
+            protectedCabin = elevatorCabin;
+            blockedCabinApproach = null;
+            if (elevatorCabin is Bounds cabin)
+            {
+                // Keep the collision capsule and leaning animation short of the cabin doorway.
+                cabin.Expand(new Vector3(1.10f, 0f, 1.10f));
+                blockedCabinApproach = cabin;
+            }
             scriptedPursuitRemaining = 0f;
             lastKnownPlayerPosition = transform.position;
             stuckCheckAnchorPos = transform.position;
@@ -545,7 +556,7 @@ namespace Scotoma.Monster
         public void RebuildRuntimeNavGrid()
         {
             navGrid = new RuntimeFloorNavGrid(navCenterOverride ?? initialSpawnPosition, 28.0f, 28.0f, 0.42f, 0.30f);
-            navGrid.BuildFromPhysics(transform, playerTarget);
+            navGrid.BuildFromPhysics(transform, playerTarget, blockedCabinApproach);
             SnapPatrolWaypointsToWalkableGrid();
             activeNavPath.Clear();
             activeNavNodeIndex = 0;
@@ -1111,6 +1122,12 @@ namespace Scotoma.Monster
                         stepDist *= alignment;
                     }
 
+                    if (blockedCabinApproach is Bounds cabin && !cabin.Contains(currentPos) &&
+                        cabin.IntersectRay(new Ray(currentPos, dir), out float entryDistance))
+                    {
+                        stepDist = Mathf.Clamp(entryDistance - 0.025f, 0f, stepDist);
+                    }
+
                     currentMoveSpeed = Time.deltaTime > 0.0001f ? (stepDist / Time.deltaTime) : 0f;
                     Vector3 nextPos = currentPos + dir * stepDist;
                     nextPos.y = initialSpawnPosition.y;
@@ -1316,6 +1333,7 @@ namespace Scotoma.Monster
 
             Vector3 monsterPos = transform.position;
             Vector3 playerPos = playerTarget.position;
+            if (protectedCabin?.Contains(playerPos) ?? false) return;
             monsterPos.y = 0.0f;
             playerPos.y = 0.0f;
 
