@@ -261,7 +261,7 @@ Monster SFX (CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/):
 Modifications: Trimmed, converted to mono PCM WAV, applied fades and loudness calibration.
 
 Background Music (AI-Generated):
-- BGM_Take_01.wav, BGM_Take_02.wav, BGM_Take_03.wav (generated via gpt-sol, calibrated to 48kHz PCM WAV).
+- BGM_Take_01.wav, BGM_Take_02.wav, BGM_Take_03.wav (generated via Stable Audio, calibrated to 48kHz PCM WAV).
 
 --------------------------------------------------------------------------------
 MIT LICENSE — MICROSOFT ROCKETBOX
