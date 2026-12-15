@@ -30,12 +30,12 @@ Steamworks 파트너 포털 **Store Page → Content Survey → AI-Generated Con
 - **Pre-Generated AI Content (사전 생성 콘텐츠)**:
   - **사용 여부**: *있음 (Yes)* — 아래 2개 영역에 사전 생성형 AI 에셋을 활용하고 수동 보정·검증을 거쳐 적용했습니다. 그 외 3D 환경·소품·폰트·효과음은 Unity Asset Store(Standard EULA), Sketchfab(CC BY 4.0), Poly Haven/AmbientCG/Freesound(CC0/CC BY), Microsoft Rocketbox(MIT), SIL OFL 1.1 폰트 및 절차적 코드 생성으로 구성되어 있습니다.
     1. **변이체 3D 캐릭터 초기 모델 (`Patient207`)**: Tripo 3D로 초기 메시 및 기본 텍스처(`Assets/_Project/Models/Patient207/tripo_convert_*.fbx`)를 생성한 뒤, URP Lit 머티리얼·금속도/매끄러움 마스크·밉맵 스트리밍·애니메이션 컨트롤러 연동·보폭/포획 프레이밍 보정을 수동 구현·검증했습니다.
-    2. **간헐적 공포 배경음악 3곡 (`BGM_Take_01~03.wav`)**: `gpt-sol` 최신 모델로 배경음악 3곡(`Assets/_Project/Resources/Audio/BGM/`)을 생성한 뒤, 48kHz 음량·페이드 보정 및 `ScotomaIntermittentMusic.cs` 간헐 재생 스케줄러를 구현·검증했습니다.
+    2. **간헐적 공포 배경음악 3곡 (`BGM_Take_01~03.wav`)**: Stable Audio로 배경음악 3곡(`Assets/_Project/Resources/Audio/BGM/`)을 생성한 뒤, 48kHz 음량·페이드 보정 및 `ScotomaIntermittentMusic.cs` 간헐 재생 스케줄러를 구현·검증했습니다.
   - **NoAI 에셋 준수**: Sketchfab `Laboratory Cabinet Storage` 등 제작자가 NoAI 태그를 명시한 외부 에셋은 생성형 AI 입력·학습에 일절 사용하지 않았습니다.
 - **Live-Generated AI Content (실시간 생성 콘텐츠)**:
   - **사용 여부**: *없음 (No)* — 런타임 중 LLM, 이미지/음성 생성 모델, 또는 `com.unity.ai.inference` 추론 엔진을 호출하지 않습니다.
 - **개발 생산성 보조 도구 (Code/QA Assistance)**:
-  - 개발·테스트 자동화·문서화 과정에서 AI 코딩 보조 도구(Antigravity)를 활용했으며, 게임 핵심 규칙 설계·씬 배치·실플레이 디버깅·자동화 테스트 통과를 직접 검증했습니다.
+  - 개발·테스트 자동화·문서화 과정에서 AI 코딩 보조 도구(Antigravity, Codex)를 활용했으며, 게임 핵심 규칙 설계·씬 배치·실플레이 디버깅·자동화 테스트 통과를 직접 검증했습니다.
 
 ---
 
