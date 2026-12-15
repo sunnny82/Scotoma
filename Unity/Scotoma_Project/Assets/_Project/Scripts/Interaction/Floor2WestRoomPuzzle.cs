@@ -116,11 +116,11 @@ namespace Scotoma.Interaction
         {
             if (!CanUseControls) return string.Empty;
             if (action == Floor2WestAction.PreparationDoor)
-                return preparationOpen ? string.Empty : L("prep_fault", "준비실 문 · 구동부 고장");
+                return preparationOpen ? string.Empty : ScotomaLocalization.Get("west_signal.prep_fault", "준비실 문 · 구동부 고장");
             if (IsResearchOpen) return string.Empty;
             return action == Floor2WestAction.DiagnosticTerminal
-                ? L("operate", "[E] A1 출입 회로 점검")
-                : L("remote_lock", "연구실 문 · A3 기록실 원격 제어");
+                ? ScotomaLocalization.Get("west_signal.operate", "[E] A1 출입 회로 점검")
+                : ScotomaLocalization.Get("west_signal.remote_lock", "연구실 문 · A3 기록실 원격 제어");
         }
 
         internal void Interact(Floor2WestAction action, Vector3 position)

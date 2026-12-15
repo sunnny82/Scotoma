@@ -93,7 +93,8 @@ namespace Scotoma.Tests.EditMode
                     if (state.name == "Patrol" || state.name == "Chase")
                     {
                         Assert.IsTrue(state.speedParameterActive);
-                        Assert.AreEqual("Speed", state.speedParameter);
+                        string expectedParam = state.name == "Patrol" ? "PatrolSpeed" : "Speed";
+                        Assert.AreEqual(expectedParam, state.speedParameter);
                     }
                     fixedLoops++;
                 }
@@ -124,7 +125,8 @@ namespace Scotoma.Tests.EditMode
 
             foreach (string sfx in System.Enum.GetNames(typeof(ScotomaSfxId)))
             {
-                AudioClip c = Resources.Load<AudioClip>("Audio/SFX/SFX_" + sfx);
+                AudioClip c = Resources.Load<AudioClip>("Audio/SFX/SFX_" + sfx) ??
+                              Resources.Load<AudioClip>("Audio/SFX/Monster/SFX_" + sfx);
                 Assert.IsNotNull(c, $"Missing SFX clip: {sfx}");
                 Assert.AreEqual(48000, c.frequency, $"SFX clip not 48kHz: {sfx}");
             }

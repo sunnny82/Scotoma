@@ -19,11 +19,13 @@ namespace Scotoma.Tests.PlayMode
             ScotomaSaveSystem.SetCustomDirectoryForTesting(saves);
             try
             {
+                FloorTransitionManager.Instance?.ResetFullRun();
                 yield return SceneManager.LoadSceneAsync("Floor2_ResearchLab", LoadSceneMode.Single);
                 for (int i = 0; i < 5; i++) yield return null;
                 Assert.IsNotNull(Object.FindAnyObjectByType<PlayerController>());
                 var gates = Object.FindObjectsByType<Floor2ProgressionGate>();
-                Assert.AreEqual(3, gates.Length);
+                Assert.AreEqual(2, gates.Length, "Floor 2 has West & East progression gates (North uses Floor2ObservationGate)");
+                Assert.IsNotNull(Object.FindAnyObjectByType<Floor2ObservationGate>());
                 var wings = new System.Collections.Generic.HashSet<Floor2ResearchWing>();
                 foreach (var gate in gates)
                 {
@@ -47,6 +49,7 @@ namespace Scotoma.Tests.PlayMode
             }
             finally
             {
+                FloorTransitionManager.Instance?.ResetFullRun();
                 Scotoma.UI.PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);
                 Time.timeScale = 1f;
                 ScotomaSaveSystem.SetCustomDirectoryForTesting(null);

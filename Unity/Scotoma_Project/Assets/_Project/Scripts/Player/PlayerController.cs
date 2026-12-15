@@ -43,7 +43,7 @@ namespace Scotoma.Player
         [SerializeField] private float maxShortSprintDuration = 2.0f;       // 4F 이후 최대 연속 달리기 허용 시간(초)
         [SerializeField] private float sprintRecoveryRate = 0.45f;          // 평상시 호흡/피로 회복 속도 (초당 비율)
         [SerializeField] private float dizzinessPenaltyDuration = 2.8f;     // 단거리 달리기 한계 도달 시 현기증/호흡곤란 지속 시간(초)
-        [SerializeField] private float dizzySlowMultiplier = 0.52f;         // 현기증/호흡곤란 중 강제 이동 속도 감속 배율
+        [SerializeField] private float dizzySlowMultiplier = 0.66f;         // 현기증/호흡곤란 중 강제 이동 속도 감속 배율 (표준/악몽 순찰 속도 하회 방지)
         [SerializeField] private float legStiffnessFeedbackDuration = 0.35f;// 점프 불가 상태에서 점프 시도 시 다리 경직 피드백 시간
 
         [Header("Mouse Look Settings")]
@@ -99,13 +99,16 @@ namespace Scotoma.Player
         private PlayerMutationStage initialMutationStage;
         private float verticalVelocity = 0.0f;
         private float lastAirborneVerticalVelocity = 0.0f;
+        private float airborneDuration = 0.0f;
         private Vector3 lastHorizontalVelocity = Vector3.zero;
+        private float actualHorizontalSpeed = 0.0f;
         private bool wasGrounded = true;
         private float currentLandingDip = 0.0f;
         private float targetLandingDip = 0.0f;
         private bool landingDipDirty = false;
         private float pitch = 0.0f;
         private float baseCameraLocalY = 1.65f;
+        private float currentCameraBaseY = 1.65f;
         private float standingControllerHeight = 1.8f;
         private Vector3 standingControllerCenter = new Vector3(0.0f, 0.9f, 0.0f);
         private float standingStepOffset = 0.3f;
@@ -250,7 +253,12 @@ namespace Scotoma.Player
             {
                 jumpHeight = 0.78f;
             }
+            if (dizzySlowMultiplier < 0.60f)
+            {
+                dizzySlowMultiplier = 0.66f;
+            }
 
+            currentCameraBaseY = baseCameraLocalY;
             wasGrounded = characterController != null && characterController.isGrounded;
             cachedActiveBlinkWait = new WaitForSeconds(activeBlinkDuration);
             cachedForcedBlinkWait = new WaitForSeconds(forcedBlinkDuration);
@@ -297,6 +305,10 @@ namespace Scotoma.Player
             ScotomaDifficultyProfile diff = ScotomaUserSettings.CurrentDifficultyProfile;
             maxShortSprintDuration = diff.ShortSprintDuration4F;
             dizzinessPenaltyDuration = diff.DizzinessPenaltyDuration4F;
+            if (isDizzyExhausted && dizzinessPenaltyDuration > 0.01f)
+            {
+                dizzinessTimer = Mathf.Clamp01(sprintFatigueNormalized) * dizzinessPenaltyDuration;
+            }
             if (playerCamera != null && currentDizzinessIntensity <= 0.05f && firstEncounterZoomTimer <= 0.0f)
             {
                 playerCamera.fieldOfView = defaultFOV;
@@ -315,6 +327,9 @@ namespace Scotoma.Player
                 // 모달 오버레이가 모두 닫힌 상태에서 커서 잠금이 풀려 있는 경우(MapWalkthroughControls 미부착 층 포함),
                 // 게임 화면 클릭 시 안전하게 1인칭 커서 캡처 및 이동 제어권을 복구합니다.
                 if (!IsForcedLookActive && Cursor.lockState != CursorLockMode.Locked &&
+                    !(FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning) &&
+                    !(FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsDeathOrRespawnActive) &&
+                    !RooftopEscapeController.IsEscapeSequenceRunning &&
                     !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
                     !DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                     !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
@@ -331,7 +346,8 @@ namespace Scotoma.Player
                 {
                     isSprinting = false;
                     UpdateMutationTimersAndRecovery(false);
-                    UpdateNoHudVisualFeedback(0.0f);
+                    currentDizzinessIntensity = Mathf.MoveTowards(currentDizzinessIntensity, 0.0f, Time.deltaTime * 2.5f);
+                    UpdateNoHudVisualFeedback(currentDizzinessIntensity);
                     return;
                 }
             }
@@ -525,13 +541,16 @@ namespace Scotoma.Player
 
             if (isGrounded)
             {
-                // 공중에서 바닥으로 착지한 순간: 낙하 속도에 비례한 무릎 쿠션 카메라 침강 및 바닥 재질별 착지음 부여
-                if (!wasGrounded && lastAirborneVerticalVelocity < -1.8f)
+                // 실제 낙하(체공 >= 0.14s 및 의미 있는 하강 속도)에서만 착지 침강·착지음 재생 (계단 하행 1프레임 오탐 차단)
+                if (!wasGrounded && airborneDuration >= 0.14f && lastAirborneVerticalVelocity < -4.2f)
                 {
-                    float impactFactor = Mathf.Clamp01((-lastAirborneVerticalVelocity - 1.8f) / 11.0f);
+                    float impactFactor = Mathf.Clamp01((-lastAirborneVerticalVelocity - 4.2f) / 10.0f);
                     targetLandingDip = landingDipAmount * Mathf.Lerp(0.38f, 1.0f, impactFactor);
                     PlayContextualLandingAudio(impactFactor);
                 }
+
+                airborneDuration = 0.0f;
+                lastAirborneVerticalVelocity = 0.0f;
 
                 if (verticalVelocity < 0.0f)
                 {
@@ -546,9 +565,9 @@ namespace Scotoma.Player
                         verticalVelocity = Mathf.Sqrt(jumpHeight * -2.0f * gravity);
                         PlayContextualJumpAudio();
                     }
-                    else
+                    else if (legStiffnessTimer <= 0.05f)
                     {
-                        // 3F 이후(Stage1_NoJump, Stage2_ShortSprintFatigue): 다리 근육 경직으로 점프 불가 피드백
+                        // 3F 이후(Stage1_NoJump, Stage2_ShortSprintFatigue): 다리 근육 경직으로 점프 불가 피드백 (연타 스팸 방지)
                         legStiffnessTimer = legStiffnessFeedbackDuration;
                         ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.LegStiffnessGrunt, 0.72f, 0.92f, 1.04f);
                     }
@@ -556,6 +575,13 @@ namespace Scotoma.Player
             }
             else
             {
+                // 계단 등에서 지면을 벗어난 첫 프레임은 접지 유지 속도(-2.5) 대신 0에서 자연 하강 시작
+                if (wasGrounded && verticalVelocity < 0.0f)
+                {
+                    verticalVelocity = 0.0f;
+                }
+                airborneDuration += Time.deltaTime;
+
                 // 상승 vs 정점 vs 하강 구간별 차등 중력 가속도 적용 (하강 시 빠르게 가속하여 무중력 이질감 제거)
                 float gravityScale = 1.0f;
                 if (verticalVelocity < -0.1f)
@@ -581,7 +607,8 @@ namespace Scotoma.Player
                                  && !isDizzyExhausted;
 
             isSprinting = wantsToSprint;
-            UpdateMutationTimersAndRecovery(isSprinting);
+            bool accumulatingSprintFatigue = isSprinting && actualHorizontalSpeed > 0.5f;
+            UpdateMutationTimersAndRecovery(accumulatingSprintFatigue);
 
             float currentSpeed = moveSpeed * MovementSpeedMultiplier;
             if (isDizzyExhausted)
@@ -593,9 +620,9 @@ namespace Scotoma.Player
             {
                 currentSpeed *= sprintSpeedMultiplier;
             }
-            else if (legStiffnessTimer > 0.0f)
+            if (legStiffnessTimer > 0.0f)
             {
-                // 점프 불가 경직 순간 미세 감속
+                // 점프 불가 경직 순간 미세 감속 (달리기 중에도 일관 적용)
                 currentSpeed *= 0.80f;
             }
 
@@ -603,7 +630,14 @@ namespace Scotoma.Player
             lastHorizontalVelocity = velocity;
             velocity.y = verticalVelocity;
 
+            Vector3 preMovePos = transform.position;
             CollisionFlags flags = characterController.Move(velocity * Time.deltaTime);
+            if (Time.deltaTime > 0.0001f)
+            {
+                Vector3 moved = transform.position - preMovePos;
+                moved.y = 0.0f;
+                actualHorizontalSpeed = moved.magnitude / Time.deltaTime;
+            }
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0.0f)
             {
                 // 천장에 머리가 닿으면 상승 속도를 즉시 제거하고 천장 충돌음 재생
@@ -880,7 +914,9 @@ namespace Scotoma.Player
                 if (injuryRemainingTimer <= 0.0f)
                 {
                     isInjured = false;
-                    HUDController.Instance?.ShowMonologue("겨우 숨이 돌아왔어...", 3.0f);
+                    HUDController.Instance?.ShowMonologue(
+                        ScotomaLocalization.Get("player.injury_recovered", "겨우 숨이 돌아왔어..."),
+                        3.0f);
                 }
             }
 
@@ -894,7 +930,7 @@ namespace Scotoma.Player
                         : 1.0f;
                     sprintFatigueNormalized = Mathf.Max(0.0f, sprintFatigueNormalized - recoveryStep);
 
-                    if (dizzinessTimer <= 0.0f && sprintFatigueNormalized <= 0.05f)
+                    if (dizzinessTimer <= 0.0f)
                     {
                         isDizzyExhausted = false;
                         sprintFatigueNormalized = 0.0f;
@@ -934,11 +970,13 @@ namespace Scotoma.Player
             bool wantsCrouch = ScotomaInput.CrouchHeld();
             if (!wantsCrouch && isNativeCrouching)
             {
-                Vector3 p = transform.position + Vector3.up * 0.05f;
+                // 경사로/계단 바닥 오검출을 막기 위해 상부 헤드룸 구간(y=0.85m~1.75m)만 검사
+                float radius = Mathf.Max(0.18f, characterController.radius - 0.02f);
+                Vector3 p = transform.position;
                 int hitCount = Physics.OverlapCapsuleNonAlloc(
-                    p + Vector3.up * 0.33f,
-                    p + Vector3.up * 1.47f,
-                    0.31f,
+                    p + Vector3.up * 0.85f,
+                    p + Vector3.up * (standingControllerHeight - radius),
+                    radius,
                     crouchClearanceBuffer,
                     ~0,
                     QueryTriggerInteraction.Ignore);
@@ -949,20 +987,24 @@ namespace Scotoma.Player
                 }
             }
 
-            if (wantsCrouch == isNativeCrouching) return;
-
-            isNativeCrouching = wantsCrouch;
-            characterController.height = wantsCrouch ? 0.85f : standingControllerHeight;
-            characterController.stepOffset = wantsCrouch ? 0.025f : standingStepOffset;
-            characterController.center = wantsCrouch
-                ? new Vector3(standingControllerCenter.x, 0.425f, standingControllerCenter.z)
-                : standingControllerCenter;
-            MovementSpeedMultiplier = wantsCrouch ? 0.38f : 1.0f;
+            if (wantsCrouch != isNativeCrouching)
+            {
+                isNativeCrouching = wantsCrouch;
+                characterController.height = wantsCrouch ? 0.85f : standingControllerHeight;
+                characterController.stepOffset = wantsCrouch ? 0.025f : standingStepOffset;
+                characterController.center = wantsCrouch
+                    ? new Vector3(standingControllerCenter.x, 0.425f, standingControllerCenter.z)
+                    : standingControllerCenter;
+                MovementSpeedMultiplier = wantsCrouch ? 0.38f : 1.0f;
+            }
 
             if (cameraTransform != null)
             {
+                float targetEyeY = isNativeCrouching ? 0.66f : baseCameraLocalY;
+                float lerpSpeed = ScotomaUserSettings.ReduceMotionSickness ? 16.0f : 11.0f;
+                currentCameraBaseY = Mathf.MoveTowards(currentCameraBaseY, targetEyeY, Time.deltaTime * lerpSpeed);
                 Vector3 camPos = cameraTransform.localPosition;
-                camPos.y = wantsCrouch ? 0.66f : baseCameraLocalY;
+                camPos.y = currentCameraBaseY - (isNativeCrouching ? 0.0f : currentLandingDip);
                 cameraTransform.localPosition = camPos;
             }
         }
@@ -1287,6 +1329,47 @@ namespace Scotoma.Player
         }
 
         /// <summary>
+        /// 체크포인트 복귀/사망 리스폰 시 웅크리기·탈진·현기증·경직·착지 침강 등 일시적 이동 상태를 기립 기준으로 완전히 초기화합니다.
+        /// </summary>
+        public void ClearTransientMovementStates()
+        {
+            isNativeCrouching = false;
+            MovementSpeedMultiplier = 1.0f;
+            if (characterController != null)
+            {
+                characterController.height = standingControllerHeight;
+                characterController.center = standingControllerCenter;
+                characterController.stepOffset = standingStepOffset;
+            }
+            currentCameraBaseY = baseCameraLocalY;
+            if (cameraTransform != null)
+            {
+                Vector3 camLocalPos = cameraTransform.localPosition;
+                camLocalPos.y = baseCameraLocalY;
+                cameraTransform.localPosition = camLocalPos;
+            }
+
+            isSprinting = false;
+            isDizzyExhausted = false;
+            sprintFatigueNormalized = 0.0f;
+            currentDizzinessIntensity = 0.0f;
+            dizzinessTimer = 0.0f;
+            legStiffnessTimer = 0.0f;
+            mutationTransitionTimer = 0.0f;
+            firstEncounterZoomTimer = 0.0f;
+            verticalVelocity = 0.0f;
+            lastAirborneVerticalVelocity = 0.0f;
+            airborneDuration = 0.0f;
+            actualHorizontalSpeed = 0.0f;
+            wasGrounded = true;
+            currentLandingDip = 0.0f;
+            targetLandingDip = 0.0f;
+            landingDipDirty = false;
+            UpdateNoHudVisualFeedback(0.0f);
+            flashlightController?.SnapAimImmediate();
+        }
+
+        /// <summary>
         /// ResetRun 또는 R키 호출 시 메모리 상에서 플레이어 위치·변이 피로도·시각 효과를 초기 상태로 복원합니다.
         /// </summary>
         public void ResetPlayer(Vector3 spawnPosition, Quaternion spawnRotation)
@@ -1322,14 +1405,7 @@ namespace Scotoma.Player
             }
 
             mutationStage = initialMutationStage;
-            isSprinting = false;
-            isDizzyExhausted = false;
-            sprintFatigueNormalized = 0.0f;
-            currentDizzinessIntensity = 0.0f;
-            dizzinessTimer = 0.0f;
-            legStiffnessTimer = 0.0f;
-            mutationTransitionTimer = 0.0f;
-            firstEncounterZoomTimer = 0.0f;
+            ClearTransientMovementStates();
             isInjured = false;
             injuryRemainingTimer = 0.0f;
             injuryFlashTimer = 0.0f;
@@ -1337,23 +1413,10 @@ namespace Scotoma.Player
             footstepTimer = 0.12f;
 
             currentEyeStrain = 0.0f;
-            verticalVelocity = 0.0f;
-            lastAirborneVerticalVelocity = 0.0f;
-            wasGrounded = true;
-            currentLandingDip = 0.0f;
-            targetLandingDip = 0.0f;
-            if (cameraTransform != null && !IsCrouchingInternal())
-            {
-                Vector3 camLocalPos = cameraTransform.localPosition;
-                camLocalPos.y = baseCameraLocalY;
-                cameraTransform.localPosition = camLocalPos;
-            }
             isBlinking = false;
             isForcedBlinking = false;
             lastBlinkDuration = 0.0f;
             postBlinkStaggerTimer = 0.0f;
-
-            UpdateNoHudVisualFeedback(0.0f);
 
             if (blinkOverlay != null)
             {

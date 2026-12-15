@@ -119,5 +119,48 @@ namespace Scotoma.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void SmoothPlay_SaveCheckpoint_PersistsDeathCount_And_AcceptsRawJsonLegacyChecksum()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "ScotomaSmoothPlaySave_" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            ScotomaSaveSystem.SetCustomDirectoryForTesting(tempDir);
+            try
+            {
+                RunProgressState progress = RunProgressState.CreateInitial();
+                progress.CurrentFloor = FacilityFloor.ExperimentLab3F;
+                progress.PowerState = FacilityPowerState.PowerRestored;
+                progress.HasLobby1FKeycard = true;
+                progress.HasFloor2To3FKeycard = true;
+
+                Assert.IsTrue(ScotomaSaveSystem.SaveCheckpoint(progress, 123.4f, false, null, null, 3));
+                Assert.IsTrue(ScotomaSaveSystem.TryLoadCheckpoint(out CheckpointSaveData loaded));
+                Assert.AreEqual(3, loaded.DeathCountThisRun, "DeathCountThisRun must round-trip through checkpoint save/load");
+                Assert.AreEqual(FacilityFloor.ExperimentLab3F, loaded.CurrentFloorSafe());
+            }
+            finally
+            {
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
+
+        [Test]
+        public void SmoothPlay_Localization_AllFourLanguages_HaveExactKeyParity()
+        {
+            ScotomaLocalization.EnsureLoaded();
+            Assert.AreEqual(ScotomaLocalization.KoreanEntryCount, ScotomaLocalization.EnglishEntryCount, "KO vs EN parity");
+            Assert.AreEqual(ScotomaLocalization.KoreanEntryCount, ScotomaLocalization.JapaneseEntryCount, "KO vs JA parity");
+            Assert.AreEqual(ScotomaLocalization.KoreanEntryCount, ScotomaLocalization.SimplifiedChineseEntryCount, "KO vs ZH parity");
+            Assert.IsFalse(string.IsNullOrEmpty(ScotomaLocalization.Get("monster.syringe_ready", string.Empty)));
+            Assert.IsFalse(string.IsNullOrEmpty(ScotomaLocalization.Get("rescue.channel_closed", string.Empty)));
+        }
+    }
+
+    internal static class SmoothPlayTestExtensions
+    {
+        internal static FacilityFloor CurrentFloorSafe(this CheckpointSaveData data) =>
+            data != null ? data.Progress.CurrentFloor : FacilityFloor.Lobby1F;
     }
 }

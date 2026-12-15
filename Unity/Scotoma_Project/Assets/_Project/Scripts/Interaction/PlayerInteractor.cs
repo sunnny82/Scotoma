@@ -31,6 +31,10 @@ namespace Scotoma.Interaction
         private bool hasForwardSurfaceHit = false;
         private float forwardSurfaceDistance = float.MaxValue;
         private readonly RaycastHit[] rayHitBuffer = new RaycastHit[16];
+        private readonly RaycastHit[] sphereHitBuffer = new RaycastHit[16];
+        private readonly RaycastHit[] losVerifyBuffer = new RaycastHit[8];
+        private const float FallbackSphereCastRadius = 0.10f;
+        private const float MaxSyringeRayRange = 3.20f;
 
         public IInteractable CurrentTarget => currentTarget;
         public bool IsHolding => isHolding;
@@ -77,7 +81,10 @@ namespace Scotoma.Interaction
 
         private void Update()
         {
-            if ((playerController != null && playerController.IsForcedLookActive) ||
+            if (Cursor.lockState != CursorLockMode.Locked ||
+                (playerController != null && (!playerController.CanMove || playerController.IsForcedLookActive)) ||
+                (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning) ||
+                (FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsDeathOrRespawnActive) ||
                 DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame ||
                 PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame ||
                 BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame ||
@@ -109,73 +116,73 @@ namespace Scotoma.Interaction
 
             Transform camTransform = playerCamera.transform;
             Vector3 origin = camTransform.position + camTransform.forward * 0.10f;
-            float probeDistance = Mathf.Max(interactRange, proximityProbeRange);
+            float probeDistance = Mathf.Max(Mathf.Max(interactRange, proximityProbeRange), MaxSyringeRayRange);
             float maxRayDist = Mathf.Max(0.1f, probeDistance - 0.10f);
 
             int hitCount = Physics.RaycastNonAlloc(origin, camTransform.forward, rayHitBuffer, maxRayDist, interactLayerMask, QueryTriggerInteraction.Collide);
-            if (hitCount <= 0)
-            {
-                hasForwardSurfaceHit = false;
-                forwardSurfaceDistance = float.MaxValue;
-                lastHitCollider = null;
-                lastHitInteractable = null;
-                ClearTarget();
-                return;
-            }
-
-            // 거리순 삽입 정렬(GC 0바이트)로 가장 가까운 비-자기 콜라이더와 벽 차폐를 정확히 판정
-            for (int i = 1; i < hitCount; i++)
-            {
-                RaycastHit key = rayHitBuffer[i];
-                int j = i - 1;
-                while (j >= 0 && rayHitBuffer[j].distance > key.distance)
-                {
-                    rayHitBuffer[j + 1] = rayHitBuffer[j];
-                    j--;
-                }
-                rayHitBuffer[j + 1] = key;
-            }
-
             hasForwardSurfaceHit = false;
             forwardSurfaceDistance = float.MaxValue;
 
             Collider chosenCollider = null;
             IInteractable chosenInteractable = null;
 
-            for (int i = 0; i < hitCount; i++)
+            if (hitCount > 0)
             {
-                Collider col = rayHitBuffer[i].collider;
-                if (col == null) continue;
-                bool isSelf = col.transform == playerRoot || col.transform.IsChildOf(playerRoot);
-                if (isSelf) continue;
-
-                float hitDistFromEye = rayHitBuffer[i].distance + 0.10f;
-
-                if (!col.isTrigger && !hasForwardSurfaceHit)
+                // 거리순 삽입 정렬(GC 0바이트)로 가장 가까운 비-자기 콜라이더와 벽 차폐를 정확히 판정
+                for (int i = 1; i < hitCount; i++)
                 {
-                    hasForwardSurfaceHit = true;
-                    forwardSurfaceDistance = hitDistFromEye;
+                    RaycastHit key = rayHitBuffer[i];
+                    int j = i - 1;
+                    while (j >= 0 && rayHitBuffer[j].distance > key.distance)
+                    {
+                        rayHitBuffer[j + 1] = rayHitBuffer[j];
+                        j--;
+                    }
+                    rayHitBuffer[j + 1] = key;
                 }
 
-                if (hitDistFromEye <= interactRange)
+                for (int i = 0; i < hitCount; i++)
                 {
+                    Collider col = rayHitBuffer[i].collider;
+                    if (col == null) continue;
+                    bool isSelf = col.transform == playerRoot || col.transform.IsChildOf(playerRoot);
+                    if (isSelf) continue;
+
+                    float hitDistFromEye = rayHitBuffer[i].distance + 0.10f;
+
+                    if (!col.isTrigger && !hasForwardSurfaceHit)
+                    {
+                        hasForwardSurfaceHit = true;
+                        forwardSurfaceDistance = hitDistFromEye;
+                    }
+
                     IInteractable candidate = ReferenceEquals(col, lastHitCollider)
                         ? lastHitInteractable
                         : col.GetComponentInParent<IInteractable>();
 
                     if (candidate != null)
                     {
-                        chosenCollider = col;
-                        chosenInteractable = candidate;
+                        float allowedRange = ResolveAllowedInteractRange(candidate);
+                        if (hitDistFromEye <= allowedRange)
+                        {
+                            chosenCollider = col;
+                            chosenInteractable = candidate;
+                            break;
+                        }
+                    }
+
+                    // 불투명 물리 벽·가구를 만나면 그 뒤쪽 상호작용 물체는 차폐로 차단
+                    if (!col.isTrigger)
+                    {
                         break;
                     }
                 }
+            }
 
-                // 불투명 물리 벽·가구를 만나면 그 뒤쪽 상호작용 물체는 차폐로 차단
-                if (!col.isTrigger)
-                {
-                    break;
-                }
+            // 중심 핀홀 Ray가 소형 픽업(키카드/열쇠/주사기)을 스친 경우 0-GC 보조 SphereCast + 벽 차폐 검증
+            if (chosenInteractable == null)
+            {
+                TryFindAssistInteractable(camTransform.position, camTransform.forward, out chosenCollider, out chosenInteractable);
             }
 
             lastHitCollider = chosenCollider;
@@ -192,6 +199,85 @@ namespace Scotoma.Interaction
             }
 
             ClearTarget();
+        }
+
+        private float ResolveAllowedInteractRange(IInteractable candidate)
+        {
+            if (candidate is Scotoma.Monster.MonsterAI monster)
+            {
+                return Mathf.Max(interactRange, monster.EffectiveSyringeInjectRange + 0.10f);
+            }
+            return interactRange;
+        }
+
+        private void TryFindAssistInteractable(Vector3 eyePos, Vector3 forward, out Collider foundCollider, out IInteractable foundInteractable)
+        {
+            foundCollider = null;
+            foundInteractable = null;
+
+            float assistMaxDist = Mathf.Max(0.1f, Mathf.Min(interactRange, hasForwardSurfaceHit ? forwardSurfaceDistance + 0.18f : interactRange));
+            int count = Physics.SphereCastNonAlloc(
+                eyePos + forward * 0.12f,
+                FallbackSphereCastRadius,
+                forward,
+                sphereHitBuffer,
+                assistMaxDist,
+                interactLayerMask,
+                QueryTriggerInteraction.Collide);
+            if (count <= 0) return;
+
+            for (int i = 1; i < count; i++)
+            {
+                RaycastHit key = sphereHitBuffer[i];
+                int j = i - 1;
+                while (j >= 0 && sphereHitBuffer[j].distance > key.distance)
+                {
+                    sphereHitBuffer[j + 1] = sphereHitBuffer[j];
+                    j--;
+                }
+                sphereHitBuffer[j + 1] = key;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = sphereHitBuffer[i].collider;
+                if (col == null) continue;
+                if (col.transform == playerRoot || col.transform.IsChildOf(playerRoot)) continue;
+
+                IInteractable candidate = col.GetComponentInParent<IInteractable>();
+                if (candidate == null) continue;
+
+                float hitDistFromEye = sphereHitBuffer[i].distance + 0.12f;
+                if (hitDistFromEye > ResolveAllowedInteractRange(candidate)) continue;
+
+                Vector3 targetPoint = col.bounds.center;
+                if (!IsOccludedBetween(eyePos, targetPoint, col.transform))
+                {
+                    foundCollider = col;
+                    foundInteractable = candidate;
+                    return;
+                }
+            }
+        }
+
+        private bool IsOccludedBetween(Vector3 origin, Vector3 targetPoint, Transform targetTransform)
+        {
+            Vector3 vec = targetPoint - origin;
+            float dist = vec.magnitude;
+            if (dist <= 0.22f) return false;
+
+            Vector3 dir = vec / dist;
+            int hits = Physics.RaycastNonAlloc(origin + dir * 0.10f, dir, losVerifyBuffer, dist - 0.14f, interactLayerMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+            {
+                Transform ht = losVerifyBuffer[i].transform;
+                if (ht == null) continue;
+                if (ht == playerRoot || ht.IsChildOf(playerRoot)) continue;
+                if (ht == targetTransform || ht.IsChildOf(targetTransform) || targetTransform.IsChildOf(ht)) continue;
+                if (ht.GetComponentInParent<IInteractable>() != null) continue;
+                return true;
+            }
+            return false;
         }
 
         private void ProcessHoldInput()

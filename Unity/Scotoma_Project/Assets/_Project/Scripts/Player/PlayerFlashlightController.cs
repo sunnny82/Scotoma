@@ -27,6 +27,7 @@ namespace Scotoma.Player
         [SerializeField] private float aimFollowSpeed = 16.0f;
 
         private PlayerController player;
+        private BasementMapTraversal basementTraversal;
         private Camera playerCamera;
         private Transform rigTransform;
         private Light mainSpotLight;
@@ -37,6 +38,7 @@ namespace Scotoma.Player
         private float flutterSeed = 0.0f;
         private Quaternion smoothedRigWorldRot = Quaternion.identity;
         private bool rigInitialized = false;
+        private bool subscribedToLobbyPower = false;
 
         public bool IsOn => isFlashlightOn;
         public float CurrentSpotIntensity => mainSpotLight != null && mainSpotLight.enabled ? mainSpotLight.intensity : 0.0f;
@@ -45,6 +47,7 @@ namespace Scotoma.Player
         {
             activeInstance = this;
             player = GetComponent<PlayerController>();
+            basementTraversal = GetComponent<BasementMapTraversal>();
             playerCamera = GetComponentInChildren<Camera>();
             if (playerCamera == null)
             {
@@ -58,17 +61,36 @@ namespace Scotoma.Player
         private void OnEnable()
         {
             activeInstance = this;
-            if (LobbyPowerAndPuzzleController.Instance != null)
-            {
-                LobbyPowerAndPuzzleController.Instance.OnPowerStateChanged += HandlePowerStateChanged;
-            }
+            EnsureSubscribedToLobbyPower();
         }
 
         private void OnDisable()
         {
-            if (LobbyPowerAndPuzzleController.Instance != null)
+            if (subscribedToLobbyPower && LobbyPowerAndPuzzleController.Instance != null)
             {
                 LobbyPowerAndPuzzleController.Instance.OnPowerStateChanged -= HandlePowerStateChanged;
+            }
+            subscribedToLobbyPower = false;
+        }
+
+        private void EnsureSubscribedToLobbyPower()
+        {
+            if (subscribedToLobbyPower) return;
+            LobbyPowerAndPuzzleController lobby = LobbyPowerAndPuzzleController.Instance;
+            if (lobby == null) return;
+            lobby.OnPowerStateChanged -= HandlePowerStateChanged;
+            lobby.OnPowerStateChanged += HandlePowerStateChanged;
+            subscribedToLobbyPower = true;
+        }
+
+        public void SnapAimImmediate()
+        {
+            if (playerCamera == null) return;
+            smoothedRigWorldRot = playerCamera.transform.rotation;
+            rigInitialized = true;
+            if (rigTransform != null)
+            {
+                rigTransform.rotation = smoothedRigWorldRot;
             }
         }
 
@@ -92,11 +114,9 @@ namespace Scotoma.Player
                 }
             }
 
-            if (LobbyPowerAndPuzzleController.Instance != null)
+            if (!subscribedToLobbyPower)
             {
-                // 부트스트랩 순서 차이로 OnEnable에서 놓친 경우 안전 재구독
-                LobbyPowerAndPuzzleController.Instance.OnPowerStateChanged -= HandlePowerStateChanged;
-                LobbyPowerAndPuzzleController.Instance.OnPowerStateChanged += HandlePowerStateChanged;
+                EnsureSubscribedToLobbyPower();
             }
 
             HandleToggleInput();
@@ -105,11 +125,14 @@ namespace Scotoma.Player
 
         private void HandleToggleInput()
         {
-            if (player == null || !player.CanMove) return;
+            if (player == null) return;
+            bool climbingLadder = basementTraversal != null && basementTraversal.IsClimbingLadder;
+            if ((!player.CanMove && !climbingLadder) || player.IsForcedLookActive) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
+            if (InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
             if (ScotomaInput.FlashlightPressedThisFrame())

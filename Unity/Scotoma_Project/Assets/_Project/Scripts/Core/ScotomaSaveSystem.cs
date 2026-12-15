@@ -18,6 +18,7 @@ namespace Scotoma.Core
         public string Checksum = string.Empty;
         public RunProgressState Progress = RunProgressState.CreateInitial();
         public float RunElapsedSeconds = 0.0f;
+        public int DeathCountThisRun = 0;
         public bool LastArrivalViaStairwell = false;
         public List<ClueDocumentData> CollectedClues = new List<ClueDocumentData>();
         public List<ClueFragmentData> CollectedFragments = new List<ClueFragmentData>();
@@ -175,7 +176,8 @@ namespace Scotoma.Core
             float runElapsedSeconds,
             bool lastArrivalViaStairwell,
             IReadOnlyList<ClueDocumentData> collectedClues,
-            IReadOnlyList<ClueFragmentData> collectedFragments = null)
+            IReadOnlyList<ClueFragmentData> collectedFragments = null,
+            int deathCountThisRun = 0)
         {
             EnsureLegacySaveMigrated();
             try
@@ -187,6 +189,7 @@ namespace Scotoma.Core
                     SavedUtcIso = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                     Progress = progress,
                     RunElapsedSeconds = SanitizeFloat(runElapsedSeconds, 0.0f, 360000.0f, 0.0f),
+                    DeathCountThisRun = Mathf.Max(0, deathCountThisRun),
                     LastArrivalViaStairwell = lastArrivalViaStairwell,
                     CollectedClues = CopyClueList(collectedClues),
                     CollectedFragments = collectedFragments != null ? new List<ClueFragmentData>(collectedFragments) : new List<ClueFragmentData>()
@@ -461,6 +464,13 @@ namespace Scotoma.Core
 
                 string expectedChecksum = ComputeCheckpointChecksum(parsed);
                 bool checksumMatches = string.Equals(parsed.Checksum, expectedChecksum, StringComparison.Ordinal);
+                if (!checksumMatches)
+                {
+                    // 스키마 확장 전 저장된 정상 v1/v2 파일도 원본 JSON 기준 SHA-256으로 무결성을 검증해 호환성 유지
+                    string rawChecksum = ComputeRawJsonChecksum(json, parsed.Checksum);
+                    checksumMatches = !string.IsNullOrEmpty(rawChecksum) &&
+                                      string.Equals(parsed.Checksum, rawChecksum, StringComparison.Ordinal);
+                }
                 if (!checksumMatches && parsed.SchemaVersion == 1 && !json.Contains("\"SlotIndex\""))
                 {
                     checksumMatches = string.Equals(parsed.Checksum, ComputeCheckpointChecksum(parsed, !json.Contains("\"BasementKeySpawnSlot\""), true), StringComparison.Ordinal);
@@ -624,6 +634,53 @@ namespace Scotoma.Core
                 payload = payload.Replace(",\"CollectedFragments\":[]", string.Empty);
             }
             return ComputeSha256Hex(payload);
+        }
+
+        private static string ComputeRawJsonChecksum(string rawJson, string savedChecksum)
+        {
+            if (string.IsNullOrEmpty(rawJson) || string.IsNullOrEmpty(savedChecksum)) return string.Empty;
+
+            StringBuilder sb = new StringBuilder(rawJson.Length);
+            bool inString = false;
+            bool escaped = false;
+            for (int i = 0; i < rawJson.Length; i++)
+            {
+                char c = rawJson[i];
+                if (inString)
+                {
+                    sb.Append(c);
+                    if (escaped)
+                    {
+                        escaped = false;
+                    }
+                    else if (c == '\\')
+                    {
+                        escaped = true;
+                    }
+                    else if (c == '"')
+                    {
+                        inString = false;
+                    }
+                }
+                else
+                {
+                    if (c == '"')
+                    {
+                        inString = true;
+                        sb.Append(c);
+                    }
+                    else if (!char.IsWhiteSpace(c))
+                    {
+                        sb.Append(c);
+                    }
+                }
+            }
+
+            string compact = sb.ToString();
+            string token = "\"Checksum\":\"" + savedChecksum + "\"";
+            if (!compact.Contains(token)) return string.Empty;
+            string stripped = compact.Replace(token, "\"Checksum\":\"\"");
+            return ComputeSha256Hex(stripped);
         }
 
         private static string ComputeArchiveChecksum(GlobalClueArchiveData data)

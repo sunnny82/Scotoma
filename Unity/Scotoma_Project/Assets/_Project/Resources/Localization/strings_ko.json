@@ -168,6 +168,15 @@
     {"key": "a7_isolation.access_sealed", "value": "A7 격리 중 · 이송 완료 대기"},
     {"key": "a7_isolation.access_scan", "value": "[E] 관찰실 키카드 찍기"},
     {"key": "a7_isolation.access_card_required", "value": "관찰실 키카드 필요"},
-    {"key": "a7_isolation.cctv_signal_lost", "value": "신호 끊김"}
+    {"key": "a7_isolation.cctv_signal_lost", "value": "신호 끊김"},
+    {"key": "monster.syringe_ready", "value": "[E] 괴사 약물 주사"},
+    {"key": "monster.syringe_hint", "value": "정면 사각지대에서 [E] 괴사 약물 주사"},
+    {"key": "player.injury_recovered", "value": "겨우 숨이 돌아왔어..."},
+    {"key": "gameover.caught_audio", "value": "달리는 발소리가 변이체에게 들켰습니다.\n가까울 때는 걷거나 몸을 낮춰 이동하세요."},
+    {"key": "gameover.caught_proximity", "value": "변이체와 너무 가까이 부딪혀 발각되었습니다.\n거리를 두고 움직이세요."},
+    {"key": "gameover.caught_vision", "value": "변이체의 시야에 노출되었습니다.\n엄폐물과 사각지대를 활용해 피하세요."},
+    {"key": "rescue.channel_closed", "value": "회선이 끊겨 있어... 아직 외부 비상 신호가 열리지 않았어."},
+    {"key": "rescue.morse_key_button", "value": "송신 키 길게/짧게 누르기"},
+    {"key": "west_signal.order_hint", "value": "번호 순서대로 중계기를 거쳐야 함"}
   ]
 }

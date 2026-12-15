@@ -124,6 +124,7 @@ namespace Scotoma.Core
         [SerializeField] private float fadeDuration = 0.45f;
 
         private bool isTransitioning = false;
+        private bool isMainMenuScene = false;
         private bool lastArrivalViaStairwell = false;
         private float runElapsedSeconds = 0.0f;
         private int deathCountThisRun = 0;
@@ -178,6 +179,7 @@ namespace Scotoma.Core
 
             instance = this;
             DontDestroyOnLoad(gameObject);
+            isMainMenuScene = SceneManager.GetActiveScene().name == "Main";
             progress = RunProgressState.CreateInitial();
             BuildRuntimeFadeOverlay();
         }
@@ -194,8 +196,7 @@ namespace Scotoma.Core
 
         private void Update()
         {
-            if (isTransitioning || progress.HasEscapedRooftop) return;
-            if (SceneManager.GetActiveScene().name == "Main") return;
+            if (isTransitioning || progress.HasEscapedRooftop || isMainMenuScene) return;
             runElapsedSeconds += Time.deltaTime;
         }
 
@@ -245,6 +246,7 @@ namespace Scotoma.Core
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            isMainMenuScene = scene.name == "Main";
             PromoteHighestMutationStage(progress.CurrentFloor);
             HUDController.EnsureRuntimeReticleForActiveScene();
             LobbyPowerAndPuzzleController.EnsureForActiveScene();
@@ -291,9 +293,12 @@ namespace Scotoma.Core
         /// 게임오버 시 현재 층의 마지막 체크포인트로 아이템과 미완성 단서 조각을 롤백합니다.
         /// 완성한 단서 문서와 이전 층 진행 상태는 그대로 유지됩니다.
         /// </summary>
-        public void RollbackCurrentFloorItemsAndIncompleteFragments()
+        public void RollbackCurrentFloorItemsAndIncompleteFragments(bool countAsDeath = true)
         {
-            deathCountThisRun++;
+            if (countAsDeath)
+            {
+                deathCountThisRun++;
+            }
             if (hasFloorEntrySnapshot)
             {
                 bool keepSeenEncounter = progress.HasSeenFirstEncounter3F;
@@ -361,15 +366,11 @@ namespace Scotoma.Core
         public void SaveCurrentCheckpoint()
         {
             if (progress.HasEscapedRooftop) return;
-            if (SceneManager.GetActiveScene().name == "Main") return;
+            if (isMainMenuScene || SceneManager.GetActiveScene().name == "Main") return;
 
             var clues = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.CollectedClues : null;
             var frags = DocumentReaderUI.Instance != null ? DocumentReaderUI.Instance.CollectedFragments : null;
-            ScotomaSaveSystem.SaveCheckpoint(progress, runElapsedSeconds, lastArrivalViaStairwell, clues, frags);
-            if (clues != null && clues.Count > 0)
-            {
-                ScotomaSaveSystem.SaveGlobalClueArchive(clues);
-            }
+            ScotomaSaveSystem.SaveCheckpoint(progress, runElapsedSeconds, lastArrivalViaStairwell, clues, frags, deathCountThisRun);
         }
 
         /// <summary>
@@ -411,6 +412,7 @@ namespace Scotoma.Core
             if (!progress.HasFloor2To3FKeycard) progress.HasReachedFloor2PursuitCheckpoint = false;
             PromoteHighestMutationStage(progress.CurrentFloor);
             runElapsedSeconds = saveData.RunElapsedSeconds;
+            deathCountThisRun = Mathf.Max(0, saveData.DeathCountThisRun);
             lastArrivalViaStairwell = saveData.LastArrivalViaStairwell;
 
             DocumentReaderUI.EnsureInstance()?.RestoreReadHistory(saveData.CollectedClues, saveData.CollectedFragments);
@@ -481,13 +483,16 @@ namespace Scotoma.Core
         /// 인게임 일시정지 또는 엔딩 화면에서 메인 타이틀(Main 씬)로 깔끔하게 복귀합니다.
         /// 복귀 전 현재 진행도와 전역 단서 아카이브를 보존하여 타이틀에서 '이어하기' 및 '격리 기록' 열람이 가능합니다.
         /// </summary>
-        public void ReturnToTitleMenu()
+        public void ReturnToTitleMenu(bool saveCheckpoint = true)
         {
             if (activeTransitionCoroutine != null)
             {
                 StopCoroutine(activeTransitionCoroutine);
             }
-            SaveCurrentCheckpoint();
+            if (saveCheckpoint)
+            {
+                SaveCurrentCheckpoint();
+            }
             if (DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.CollectedClues.Count > 0)
             {
                 ScotomaSaveSystem.SaveGlobalClueArchive(DocumentReaderUI.Instance.CollectedClues);

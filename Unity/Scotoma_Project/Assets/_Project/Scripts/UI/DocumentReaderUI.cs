@@ -277,6 +277,10 @@ namespace Scotoma.UI
             if (collectedFragmentIds.Add(fragment.FragmentId))
             {
                 collectedFragments.Add(fragment);
+                if (SceneManager.GetActiveScene().name != "Main")
+                {
+                    FloorTransitionManager.Instance?.SaveCurrentCheckpoint();
+                }
             }
 
             int gathered = GetCollectedFragmentCountForDocument(fragment.ParentDocumentId);

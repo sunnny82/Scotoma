@@ -129,12 +129,29 @@ namespace Scotoma.Tests.PlayMode
             ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
             ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ExperimentLab3F);
 
+            // 1. 2F SOS 송신 전 3F 조기 진입: 통제실 단말이 배치되되 잠김 상태로 안내해야 함
+            yield return LoadSceneAndWait("Floor3_ExperimentLab", 5);
+            GameObject earlyTerminalObj = GameObject.Find("Runtime_3F_ColdStorage_Terminal");
+            Assert.IsNotNull(earlyTerminalObj, "Control terminal must spawn even before 2F SOS so player gets feedback");
+            IInteractable earlyTerminal = earlyTerminalObj.GetComponent<IInteractable>();
+            Assert.IsNotNull(earlyTerminal);
+            Assert.IsFalse(earlyTerminal.CanInteract(), "Terminal must be locked before 2F SOS radio transmission");
+
+            // 2. 2F SOS 송신 완료 후 3F 진입: 단말 활성화 및 NC-7 주사기 해제 정상 동작
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ResearchLab2F);
+            var radioMethod = typeof(FloorTransitionManager).GetMethod(
+                "TryRecordHelicopterRescueRequest",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(radioMethod);
+            Assert.IsTrue((bool)radioMethod.Invoke(ftm, null));
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ExperimentLab3F);
+
             yield return LoadSceneAndWait("Floor3_ExperimentLab", 5);
 
             FloorScenarioController ctrl = FloorScenarioController.Instance;
             Assert.IsNotNull(ctrl);
             NecrosisSyringePickup syringe = ctrl.ActiveSyringePickup;
-            Assert.IsNotNull(syringe, "NC-7 syringe must spawn in 3F during 2nd blackout");
+            Assert.IsNotNull(syringe, "NC-7 syringe must spawn in 3F during 2nd blackout after 2F SOS");
             Assert.IsTrue(syringe.IsLockedInColdStorage, "Syringe must start locked in cold storage until Control Room terminal is used");
             Assert.IsFalse(syringe.CanInteract());
 
@@ -244,6 +261,115 @@ namespace Scotoma.Tests.PlayMode
             {
                 FloorTransitionManager.Instance?.ResetFullRun();
                 ScotomaUserSettings.RestoreSnapshot(snap, false);
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SmoothPlay_B1StairCollapseReload_SpawnsInsideBasement_And_LobbyRestartPreservesRun()
+        {
+            string tempSave = System.IO.Path.Combine(Application.temporaryCachePath,
+                "SmoothPlayB1Test_" + System.Guid.NewGuid().ToString("N"));
+            ScotomaSaveSystem.SetCustomDirectoryForTesting(tempSave);
+            try
+            {
+                FloorTransitionManager.Instance?.ResetFullRun();
+                yield return LoadSceneAndWait("Entrance_Lobby", 3);
+
+                FloorTransitionManager ftm = FloorTransitionManager.Instance;
+                Assert.IsNotNull(ftm);
+                ftm.RecordBasementDoorUnlocked();
+                ftm.RecordBasementStairCollapsed();
+
+                // 계단 붕괴 직후 1F 씬 재로드 시 로비 갇힘(Softlock) 없이 B1 전기실 내부에 스폰되어야 함
+                yield return LoadSceneAndWait("Entrance_Lobby", 5);
+                PlayerController player = Object.FindAnyObjectByType<PlayerController>();
+                Assert.IsNotNull(player);
+                Assert.Less(player.transform.position.y, -2.0f, "Player must spawn in B1 after stair collapse reload");
+                Assert.Less(player.transform.position.x, -14.5f, "Player must spawn past collapsed stair blocker");
+
+                // 2차 정전 복귀 상태에서 1F Pause 체크포인트 재시작이 전체 런을 초기화하지 않아야 함
+                ftm.RecordPowerState(FacilityPowerState.PowerRestored);
+                ftm.RecordKeycardCollected(KeycardRole.Floor4_MainEntrancePass);
+                ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+                ftm.CaptureFloorEntrySnapshot();
+                LobbyPowerAndPuzzleController.Instance.RestartCurrentFloorFromSnapshot();
+                yield return null;
+                Assert.IsTrue(ftm.Progress.HasMainEntrancePass, "Lobby snapshot restart must preserve prior floor progress");
+                Assert.AreEqual(FacilityPowerState.SecondBlackout_Emergency, ftm.Progress.PowerState);
+                Assert.AreEqual(0, ftm.DeathCountThisRun, "Manual floor restart must not increment death count");
+            }
+            finally
+            {
+                FloorTransitionManager.Instance?.ResetFullRun();
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SmoothPlay_Floor4RestartAfterDefeat_RevivesMonster_And_ElevatorEarlyDepartWorks()
+        {
+            string tempSave = System.IO.Path.Combine(Application.temporaryCachePath,
+                "SmoothPlayF4Test_" + System.Guid.NewGuid().ToString("N"));
+            ScotomaSaveSystem.SetCustomDirectoryForTesting(tempSave);
+            try
+            {
+                FloorTransitionManager.Instance?.ResetFullRun();
+                yield return LoadSceneAndWait("Entrance_Lobby", 2);
+
+                FloorTransitionManager ftm = FloorTransitionManager.Instance;
+                Assert.IsNotNull(ftm);
+                ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.PatientWard4F);
+                ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+                ftm.RecordNecrosisSyringeCollected();
+
+                yield return LoadSceneAndWait("Floor4_PatientWard", 6);
+                FloorScenarioController ctrl = FloorScenarioController.Instance;
+                Assert.IsNotNull(ctrl);
+                MonsterAI monster = ctrl.ActiveMonster;
+                Assert.IsNotNull(monster);
+
+                // 4F 괴물 처치 후 현재 층 체크포인트 재시작 시 괴물이 정상 부활해야 함
+                ftm.RecordMonsterDefeated();
+                var stateField = typeof(MonsterAI).GetField("currentState",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                stateField?.SetValue(monster, MonsterState.Defeated);
+                Assert.IsTrue(monster.IsDefeated);
+
+                ctrl.RestartCurrentFloorCheckpoint();
+                yield return null;
+                Assert.IsFalse(monster.IsDefeated, "Restarting 4F checkpoint after defeat must revive monster when rolled back");
+                Assert.IsFalse(ftm.Progress.IsMonsterDefeated);
+
+                // 엘리베이터 문이 60% 열린 상태에서 TryRequestDeparture(true) 허용 검증
+                NextAreaElevator elev = Object.FindAnyObjectByType<NextAreaElevator>();
+                Assert.IsNotNull(elev);
+                PlayerController player = Object.FindAnyObjectByType<PlayerController>();
+                Assert.IsNotNull(player);
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                player.transform.position = elev.CabinCenter.position;
+                if (cc != null) cc.enabled = true;
+                Physics.SyncTransforms();
+
+                var openingField = typeof(NextAreaElevator).GetField("opening",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var targetOpenField = typeof(NextAreaElevator).GetField("targetOpen",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                openingField?.SetValue(elev, 0.65f);
+                targetOpenField?.SetValue(elev, true);
+                Assert.IsFalse(elev.IsOpen);
+                Assert.IsTrue(elev.IsOpeningOrOpen);
+                ftm.RecordPowerState(FacilityPowerState.PowerRestored);
+                ftm.RecordKeycardCollected(KeycardRole.Floor4_MainEntrancePass);
+                bool departed = false;
+                elev.OnElevatorDeparted += () => departed = true;
+                Assert.IsTrue(elev.TryRequestDeparture(true), "Early departure at >=55% door opening must succeed");
+                Assert.IsTrue(departed);
+            }
+            finally
+            {
+                FloorTransitionManager.Instance?.ResetFullRun();
                 ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
             }
         }

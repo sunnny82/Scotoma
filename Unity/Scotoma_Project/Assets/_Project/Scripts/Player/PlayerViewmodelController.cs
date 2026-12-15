@@ -215,7 +215,7 @@ namespace Scotoma.Player
             float elapsed = 0.0f;
             while (elapsed < duration)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.deltaTime;
                 yield return null;
             }
 
@@ -237,26 +237,44 @@ namespace Scotoma.Player
 
             const float totalDuration = 0.85f;
             float elapsed = 0.0f;
-            Quaternion startYaw = playerController != null ? playerController.transform.rotation : Quaternion.identity;
-
-            while (elapsed < totalDuration)
+            bool acquiredForcedLook = false;
+            if (playerController != null && !playerController.IsForcedLookActive)
             {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / totalDuration);
+                playerController.BeginForcedLook();
+                acquiredForcedLook = true;
+            }
 
-                if (monsterTransform != null && playerController != null && t < 0.55f)
+            try
+            {
+                while (elapsed < totalDuration)
                 {
-                    Vector3 toMonster = monsterTransform.position - playerController.transform.position;
-                    toMonster.y = 0.0f;
-                    if (toMonster.sqrMagnitude > 0.01f)
-                    {
-                        Quaternion lookYaw = Quaternion.LookRotation(toMonster.normalized, Vector3.up);
-                        float alignRate = reducedMotion ? 0.35f : 0.72f;
-                        playerController.transform.rotation = Quaternion.Slerp(startYaw, lookYaw, Mathf.Clamp01(t * 3.0f) * alignRate);
-                    }
-                }
+                    elapsed += Time.deltaTime;
+                    float t = Mathf.Clamp01(elapsed / totalDuration);
 
-                yield return null;
+                    if (monsterTransform != null && playerController != null && t < 0.55f)
+                    {
+                        Vector3 toMonster = monsterTransform.position - playerController.transform.position;
+                        toMonster.y = 0.0f;
+                        if (toMonster.sqrMagnitude > 0.01f)
+                        {
+                            Quaternion lookYaw = Quaternion.LookRotation(toMonster.normalized, Vector3.up);
+                            float alignRate = reducedMotion ? 4.5f : 9.0f;
+                            playerController.transform.rotation = Quaternion.Slerp(
+                                playerController.transform.rotation,
+                                lookYaw,
+                                Time.deltaTime * alignRate);
+                        }
+                    }
+
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (acquiredForcedLook && playerController != null)
+                {
+                    playerController.EndForcedLook();
+                }
             }
 
             isCutscenePlaying = false;
@@ -273,7 +291,7 @@ namespace Scotoma.Player
 
             while (elapsed < duration && monsterTransform != null && playerController != null)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.deltaTime;
                 Vector3 toMonster = monsterTransform.position - playerController.transform.position;
                 toMonster.y = 0.0f;
                 if (toMonster.sqrMagnitude > 0.25f)
@@ -283,7 +301,7 @@ namespace Scotoma.Player
                     playerController.transform.rotation = Quaternion.Slerp(
                         playerController.transform.rotation,
                         targetYaw,
-                        Time.unscaledDeltaTime * speed);
+                        Time.deltaTime * speed);
                 }
                 yield return null;
             }

@@ -137,7 +137,7 @@ namespace Scotoma.Monster
         private float sprintHearingRange = 0.0f;
         private float baseMaxSideVisionRange = 11.0f;
         private float baseDetectionReactionDelay = 0.24f;
-        private const string SyringeReadyPrompt = "[E] 괴사 약물 주사";
+        private string cachedSyringeReadyPrompt = "[E] 괴사 약물 주사";
         private string cachedSyringeAngleHintPrompt = "정면 사각지대에서 [E] 괴사 약물 주사";
 
         // 런타임 물리 기반 A* 그리드 내비게이션(G1-02) 및 0-GC 차폐 폴백 버퍼
@@ -227,7 +227,7 @@ namespace Scotoma.Monster
             {
                 return string.Empty;
             }
-            return CanInteract() ? SyringeReadyPrompt : cachedSyringeAngleHintPrompt;
+            return CanInteract() ? cachedSyringeReadyPrompt : cachedSyringeAngleHintPrompt;
         }
 
         public bool CanInteract()
@@ -407,7 +407,7 @@ namespace Scotoma.Monster
             reactsToSound = profile.ReactsToSprintAudio;
             sprintHearingRange = profile.SprintHearingRange;
             syringeHoldDuration = 0.0f;
-            cachedSyringeAngleHintPrompt = "정면 사각지대에서 [E] 괴사 약물 주사";
+            RefreshLocalizedMonsterPrompts();
 
             if (gazeDetector != null)
             {
@@ -425,6 +425,17 @@ namespace Scotoma.Monster
         private void HandleUserSettingsChanged()
         {
             ApplyDifficultyProfile(ScotomaUserSettings.CurrentDifficultyProfile);
+        }
+
+        private void HandleLanguageChanged(ScotomaLanguage _)
+        {
+            RefreshLocalizedMonsterPrompts();
+        }
+
+        private void RefreshLocalizedMonsterPrompts()
+        {
+            cachedSyringeReadyPrompt = ScotomaLocalization.Get("monster.syringe_ready", "[E] 괴사 약물 주사");
+            cachedSyringeAngleHintPrompt = ScotomaLocalization.Get("monster.syringe_hint", "정면 사각지대에서 [E] 괴사 약물 주사");
         }
 
         private void Awake()
@@ -655,6 +666,8 @@ namespace Scotoma.Monster
         private void OnEnable()
         {
             ScotomaUserSettings.OnSettingsChanged += HandleUserSettingsChanged;
+            ScotomaLocalization.OnLanguageChanged += HandleLanguageChanged;
+            RefreshLocalizedMonsterPrompts();
         }
 
         private void OnDisable()
@@ -662,6 +675,7 @@ namespace Scotoma.Monster
             RestoreAnimatedPatrolPose();
             patrolPoseWeight = 0f;
             ScotomaUserSettings.OnSettingsChanged -= HandleUserSettingsChanged;
+            ScotomaLocalization.OnLanguageChanged -= HandleLanguageChanged;
         }
 
         public void ApplyEscalation(int keycardCount)
@@ -695,7 +709,8 @@ namespace Scotoma.Monster
         {
             RestoreAnimatedPatrolPose();
             if (playingCapture) return;
-            if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen)
+            if (PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || BreakerPuzzleUI.IsOpen ||
+                InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame)
             {
                 return;
             }
@@ -769,7 +784,12 @@ namespace Scotoma.Monster
 
             if (gazeDetector != null && gazeDetector.MonsterTarget == transform)
             {
+                bool syringeGrace = canBeInjectedWithSyringe &&
+                                    (!requirePlayerHasSyringeFlag || playerHasNecrosisSyringe) &&
+                                    currentVisionZone == MonsterVisionZone.FrontBlindSpot &&
+                                    currentState != MonsterState.Chasing;
                 gazeDetector.SetDynamicSideVisionRange(maxSideVisionRange);
+                gazeDetector.SetDynamicProximityRadius(syringeGrace ? syringeFrontBlindProximityRadius : proximityContactRadius);
                 gazeDetector.EnsureEvaluatedThisFrame();
                 currentDistanceToPlayer = gazeDetector.DistanceToMonster;
                 currentAngleToPlayer = gazeDetector.MonsterToPlayerAngle;
@@ -1511,6 +1531,20 @@ namespace Scotoma.Monster
                             }
                             consecutiveStuckCount = 0;
                         }
+                        else if (currentState == MonsterState.Chasing && consecutiveStuckCount >= 2)
+                        {
+                            // 추격 중 문틀·코너에 끼인 경우 가장 가까운 보행 가능 셀로 미세 이탈 후 즉시 재탐색
+                            if (navGrid.TrySnapToNearestWalkable(currentPos, out Vector3 snapped, 6))
+                            {
+                                Vector3 escapePos = new Vector3(snapped.x, currentPos.y, snapped.z);
+                                if (!(blockedCabinApproach is Bounds blockedCabin && ContainsXZ(blockedCabin, escapePos)))
+                                {
+                                    transform.position = Vector3.MoveTowards(currentPos, escapePos, 0.35f);
+                                    currentPos = transform.position;
+                                }
+                            }
+                            consecutiveStuckCount = 0;
+                        }
                     }
                     else
                     {
@@ -1635,10 +1669,10 @@ namespace Scotoma.Monster
                 {
                     PauseAndOptionsUI.EnsureInstance()?.ShowGameOver(
                         lastCatchWasAudio
-                            ? "달리는 발소리가 변이체에게 들켰습니다.\n가까울 때는 걷거나 몸을 낮춰 이동하세요."
+                            ? ScotomaLocalization.Get("gameover.caught_audio", "달리는 발소리가 변이체에게 들켰습니다.\n가까울 때는 걷거나 몸을 낮춰 이동하세요.")
                             : lastCatchWasProximity
-                                ? "변이체와 너무 가까이 부딪혀 발각되었습니다.\n거리를 두고 움직이세요."
-                                : "변이체의 시야에 노출되었습니다.\n엄폐물과 사각지대를 활용해 피하세요.",
+                                ? ScotomaLocalization.Get("gameover.caught_proximity", "변이체와 너무 가까이 부딪혀 발각되었습니다.\n거리를 두고 움직이세요.")
+                                : ScotomaLocalization.Get("gameover.caught_vision", "변이체의 시야에 노출되었습니다.\n엄폐물과 사각지대를 활용해 피하세요."),
                         null);
                 }
             }

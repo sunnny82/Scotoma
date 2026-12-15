@@ -431,8 +431,15 @@ namespace Scotoma.Tests.PlayMode
             Assert.IsFalse(InventoryUI.IsOpen);
             Assert.Greater(Time.timeScale, 0.5f);
 
-            // 4. 2nd Blackout on 3F spawns NecrosisSyringePickup & 4F removes backup syringe
+            // 4. 2nd Blackout on 3F spawns NecrosisSyringePickup (after 2F SOS radio) & 4F removes backup syringe
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ResearchLab2F);
             ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+            var radioMethod = typeof(FloorTransitionManager).GetMethod(
+                "TryRecordHelicopterRescueRequest",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(radioMethod);
+            Assert.IsTrue((bool)radioMethod.Invoke(ftm, null));
+            ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ExperimentLab3F);
             yield return LoadSceneAndWaitFrames("Floor3_ExperimentLab", 4);
             Assert.IsNotNull(Object.FindAnyObjectByType<Scotoma.Interaction.NecrosisSyringePickup>(), "2nd blackout 3F must spawn NecrosisSyringePickup");
             Assert.IsTrue(ftm.CanTravelByEmergencyStairwell(FacilityFloor.PatientWard4F));

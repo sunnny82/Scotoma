@@ -191,6 +191,7 @@ namespace Scotoma.UI
             }
 
             if (FloorTransitionManager.Instance != null && FloorTransitionManager.Instance.IsTransitioning) return;
+            if (FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsDeathOrRespawnActive) return;
             if (RooftopEscapeController.IsEscapeSequenceRunning) return;
 
             if (isOpen)
@@ -209,6 +210,13 @@ namespace Scotoma.UI
 
             if (ScotomaInput.InventoryPressedThisFrame() && IsGameplayScene())
             {
+                PlayerController player = FindAnyObjectByType<PlayerController>();
+                if (player != null)
+                {
+                    if (player.IsForcedLookActive) return;
+                    BasementMapTraversal traversal = player.GetComponent<BasementMapTraversal>();
+                    if (traversal != null && traversal.IsBusy) return;
+                }
                 OpenInventory(InventoryTab.Items);
             }
         }
