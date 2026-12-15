@@ -269,6 +269,7 @@ namespace Scotoma.UI
                     t.font = t.fontSize >= 24 ? titleFont : bodyFont;
                 }
             }
+            RefreshCreditsTypographyAndLabels();
         }
 
         private void ApplyLocalizedLabels()
@@ -281,8 +282,8 @@ namespace Scotoma.UI
             if (pauseRestartLobbyLabel != null) pauseRestartLobbyLabel.text = ScotomaLocalization.Get("pause.restart_lobby", "처음부터 다시 시작 (1층 로비)");
             if (pauseReturnTitleLabel != null) pauseReturnTitleLabel.text = ScotomaLocalization.Get("pause.return_title", "타이틀 메뉴로 돌아가기");
             if (pauseQuitLabel != null) pauseQuitLabel.text = ScotomaLocalization.Get("pause.quit", "게임 종료");
-            if (victoryCreditsLabel != null) victoryCreditsLabel.text = ScotomaLocalization.Get("ending_credits.details", "상세 크레딧");
-            RefreshEndingCreditsLabels();
+            if (victoryCreditsLabel != null) victoryCreditsLabel.text = ScotomaLocalization.Get("ending_credits.details", "상세 크레딧 · 라이선스");
+            RefreshCreditsTypographyAndLabels();
             if (optionsTitleText != null) optionsTitleText.text = ScotomaLocalization.Get("options.title", "환경 설정");
             if (optionsSaveLabel != null) optionsSaveLabel.text = ScotomaLocalization.Get("options.save", "저장하기");
             if (optionsResetLabel != null) optionsResetLabel.text = ScotomaLocalization.Get("options.reset", "기본값 복원");
@@ -592,6 +593,7 @@ namespace Scotoma.UI
                 OpenPauseMenu();
             }
 
+            RefreshCreditsTypographyAndLabels();
             SetOverlayMode(OverlayMode.Credits);
             if (creditsScrollRect != null) creditsScrollRect.verticalNormalizedPosition = 1.0f;
             PlayUiClick(1.04f);
@@ -625,6 +627,7 @@ namespace Scotoma.UI
             standaloneFromTitle = true;
             onStandaloneClosedCallback = onClosed;
             isOpen = true;
+            RefreshCreditsTypographyAndLabels();
             SetOverlayMode(OverlayMode.Credits);
             if (creditsScrollRect != null) creditsScrollRect.verticalNormalizedPosition = 1.0f;
             PlayUiClick(1.04f);
@@ -2015,36 +2018,6 @@ namespace Scotoma.UI
             optionsTabPanels[tabIndex] = panel;
             panel.SetActive(tabIndex == 0);
             return panel.transform;
-        }
-
-        private GameObject BuildCreditsPanel(Transform parent, Font useDisplay, Font useBody)
-        {
-            GameObject sheet = CreateDarkroomSheet(parent, "CreditsCard", 860.0f, 740.0f, ScotomaUiTheme.HairlineRuleStrong, 46, 46, 36, 28);
-            CreateLabel(sheet.transform, "CredTitle", "크레딧 및 오픈소스 · 에셋 라이선스 고지", useDisplay, 30, FontStyle.Bold, ScotomaUiTheme.BoneIvory, TextAnchor.MiddleLeft, 44.0f);
-            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRuleStrong);
-
-            Transform scrollContent = CreateScrollableContainer(sheet.transform, "CreditsScroll", 530.0f, out creditsScrollRect);
-            GameObject txtObj = new GameObject("CreditsFullText");
-            txtObj.transform.SetParent(scrollContent, false);
-            Text credText = txtObj.AddComponent<Text>();
-            credText.font = useBody;
-            credText.fontSize = 15;
-            credText.color = ScotomaUiTheme.BoneIvory;
-            credText.alignment = TextAnchor.UpperLeft;
-            credText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            credText.verticalOverflow = VerticalWrapMode.Overflow;
-            credText.lineSpacing = 1.38f;
-            credText.raycastTarget = false;
-            credText.text = ScotomaCreditsCatalog.BuildFullCreditsText();
-
-            ContentSizeFitter textFitter = txtObj.AddComponent<ContentSizeFitter>();
-            textFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            CreateDivider(sheet.transform, ScotomaUiTheme.HairlineRule);
-            creditsBackButton = CreateEditorialButton(sheet.transform, "Btn_BackFromCredits", "돌아가기  [ESC]", 44.0f, 17, TextAnchor.MiddleLeft, false, false, CloseSubPanel, out _);
-
-            return sheet;
         }
 
         private GameObject BuildConfirmModalPanel(Transform parent, Font useDisplay, Font useBody)
