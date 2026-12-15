@@ -72,7 +72,7 @@ Unity/Scotoma_Project/
 - **변수 및 접근 제한자**: 인스펙터 노출 변수는 `[SerializeField] private`를 사용하며 `public` 필드 노출은 지양합니다.
 - **가비지 컬렉션(GC) 최소화**: `Update()` / `FixedUpdate()` 루프 내 `new`, 문자열 연결(`+`), LINQ 쿼리 호출을 금지합니다.
 - **셰이더 웜업 불변 규칙**: 런타임 스크립트에서 `Shader.Find(...)` 호출을 금지하며, 반드시 `ScotomaShaderRegistry` 직렬화 레지스트리 및 템플릿 머티리얼을 사용합니다.
-- **외부 에셋 무결성**: `.gitignore` 제외 외부 라이선스 에셋 5종은 `Tools/external_assets_manifest.json`으로 SHA-256 검증되므로 임의 수정하지 않습니다.
+- **외부 에셋 무결성**: `.gitignore` 제외 외부 라이선스 에셋 6종은 `Tools/external_assets_manifest.json`으로 SHA-256 검증되므로 임의 수정하지 않습니다.
 - **Gizmos 디버깅 지원**: 괴물 정면 맹점/측면 시야/A* 경로 및 상호작용 범위는 `OnDrawGizmosSelected()`로 Scene 뷰에서 확인할 수 있도록 유지합니다.
 
 ---
