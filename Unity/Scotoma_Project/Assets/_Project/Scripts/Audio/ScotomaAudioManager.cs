@@ -138,6 +138,7 @@ namespace Scotoma.Audio
         private AudioSource rooftopAmbienceSource;
         private AudioSource heartbeatSource;
         private AudioSource tinnitusSource;
+        private AudioSource intermittentMusicSource;
         private ScotomaIntermittentMusic intermittentMusic;
         private PlayerController musicLobbyPlayer;
         private float nextMusicPlayerLookup;
@@ -395,7 +396,17 @@ namespace Scotoma.Audio
         private void Update()
         {
             // 일시정지·문서 열람·창 포커스 이탈 시 AudioListener.pause를 연동해 고주파 이명음과 앰비언스를 정지(G2-09)
+            // 단, 인게임 단서 열람 중에는 이미 재생 중인 배경 음악(Audio_BGM_Intermittent)만 끊기지 않고 유지한다.
+            bool keepBgmDuringDocumentRead = DocumentReaderUI.IsReading && !PauseAndOptionsUI.IsOpen && !InventoryUI.IsOpen && Application.isFocused;
             bool shouldPauseWorldAudio = PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading || InventoryUI.IsOpen || !Application.isFocused;
+            if (intermittentMusicSource != null)
+            {
+                bool allowBgmThroughPause = keepBgmDuringDocumentRead && intermittentMusic != null && intermittentMusic.IsPlaying;
+                if (intermittentMusicSource.ignoreListenerPause != allowBgmThroughPause)
+                {
+                    intermittentMusicSource.ignoreListenerPause = allowBgmThroughPause;
+                }
+            }
             if (shouldPauseWorldAudio != isWorldAudioPaused)
             {
                 isWorldAudioPaused = shouldPauseWorldAudio;
@@ -403,6 +414,10 @@ namespace Scotoma.Audio
             }
             if (isWorldAudioPaused)
             {
+                if (keepBgmDuringDocumentRead)
+                {
+                    UpdateIntermittentMusic(Time.unscaledDeltaTime, true);
+                }
                 return;
             }
 
@@ -449,11 +464,11 @@ namespace Scotoma.Audio
             nextMusicPlayerLookup = 0f;
         }
 
-        private void UpdateIntermittentMusic(float dt)
+        private void UpdateIntermittentMusic(float dt, bool readingDocument = false)
         {
             if (intermittentMusic == null) return;
             bool inBasement = false;
-            if (intermittentMusic.InLobby)
+            if (!readingDocument && intermittentMusic.InLobby)
             {
                 // Lobby and B1 share one scene. Cache the player rather than searching per frame.
                 if (musicLobbyPlayer == null && Time.unscaledTime >= nextMusicPlayerLookup)
@@ -470,10 +485,11 @@ namespace Scotoma.Audio
 
             FloorScenarioController scenario = FloorScenarioController.Instance;
             MonsterAI monster = scenario != null ? scenario.ActiveMonster : null;
-            bool threat = scenario != null && scenario.IsCaptureFramingActive ||
-                monster != null && monster.isActiveAndEnabled && monster.CurrentState == MonsterState.Chasing;
+            bool threat = !readingDocument && (
+                (scenario != null && scenario.IsCaptureFramingActive) ||
+                (monster != null && monster.isActiveAndEnabled && monster.CurrentState == MonsterState.Chasing));
             float gain = mixerParametersBound ? 1f : ambienceVolume * masterVolume;
-            intermittentMusic.Tick(dt, inBasement, threat, BreakerPuzzleUI.IsOpen, gain);
+            intermittentMusic.Tick(dt, inBasement, threat, !readingDocument && BreakerPuzzleUI.IsOpen, gain, readingDocument);
         }
 
         private void LoadSavedVolumes()
@@ -510,8 +526,8 @@ namespace Scotoma.Audio
             rooftopAmbienceSource = CreateLoopOr2DSource("Audio_Ambience_Rooftop", true, 0.0f, ambienceMixerGroup);
             heartbeatSource = CreateLoopOr2DSource("Audio_Bio_Heartbeat", true, 0.0f, bioMixerGroup);
             tinnitusSource = CreateLoopOr2DSource("Audio_Bio_Tinnitus", true, 0.0f, bioMixerGroup);
-            intermittentMusic = new ScotomaIntermittentMusic(
-                CreateLoopOr2DSource("Audio_BGM_Intermittent", false, 0.0f, ambienceMixerGroup));
+            intermittentMusicSource = CreateLoopOr2DSource("Audio_BGM_Intermittent", false, 0.0f, ambienceMixerGroup);
+            intermittentMusic = new ScotomaIntermittentMusic(intermittentMusicSource);
 
             spatialSourcePool = new ObjectPool<AudioSource>(
                 CreatePooledSpatialSource,

@@ -11,7 +11,22 @@ namespace Scotoma.Interaction
     public sealed partial class Floor2IsolationEncounter
     {
         internal const float PursuitDuration = 7f;
+        internal const float PursuitRampUpSeconds = 0.65f;
         private const float RamStepLength = 0.48f;
+        private const float Floor2RoamSafeZoneMaxZ = 8.0f;
+
+        public static float ResolvePursuitSpeedLimit()
+        {
+            switch (ScotomaUserSettings.Difficulty)
+            {
+                case ScotomaDifficultyLevel.Explorer:
+                    return 3.35f;
+                case ScotomaDifficultyLevel.Nightmare:
+                    return 4.10f;
+                default:
+                    return 3.75f;
+            }
+        }
 
         [SerializeField] private Transform southPanels;
         [SerializeField] private BoxCollider southBlocker;
@@ -39,6 +54,7 @@ namespace Scotoma.Interaction
         private FloorScenarioController floorScenario;
         private RuntimeFloorNavGrid preparationNavGrid;
         private Vector3 preparationNavCenter;
+        private Transform[] runtimeFloor2PatrolWaypoints;
         private TwoBoneLimb ramLeftLeg, ramRightLeg;
         private Transform ramShoulder;
         private Vector3 ramStart, ramForward, ramExit, ramLeftFoot, ramRightFoot;
@@ -118,9 +134,21 @@ namespace Scotoma.Interaction
             }
 
             bool breached = flow.Progress.HasBreachedFloor2PreparationRoom;
+            bool isSecondBlackout = flow.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
+            if (breached && isSecondBlackout)
+            {
+                // 2차 정전 비상계단 진입 시: 비상계단/보안실에서 떨어진 2층 북·동측 복도에서 배회 시작 (자동 추격 금지)
+                Transform patrolStart = (waypoints != null && waypoints.Length > 0 && waypoints[waypoints.Length - 1] != null)
+                    ? waypoints[waypoints.Length - 1]
+                    : preparationRetreatPosition;
+                creature.SetPositionAndRotation(patrolStart.position, patrolStart.rotation);
+                aftermathRoutine = StartCoroutine(ResumePreparationPursuer(startPursuit: false));
+                return;
+            }
+
             Transform next = breached ? preparationRetreatPosition : preparationStrikePosition;
             creature.SetPositionAndRotation(next.position, next.rotation);
-            aftermathRoutine = StartCoroutine(breached ? ResumePreparationPursuer() : RunPreparationAmbush(false));
+            aftermathRoutine = StartCoroutine(breached ? ResumePreparationPursuer(startPursuit: true) : RunPreparationAmbush(false));
         }
 
         private void StopAftermath()
@@ -197,12 +225,53 @@ namespace Scotoma.Interaction
             preparationFocusCamera = null;
         }
 
-        private IEnumerator ResumePreparationPursuer()
+        private IEnumerator ResumePreparationPursuer(bool startPursuit = true)
         {
             yield return null;
             if (player != null) yield return PreparePursuitNavigation(creature.position.y);
-            StartPreparationPursuit();
+            StartPreparationPursuit(keepRunningPose: false, startPursuit: startPursuit);
             aftermathRoutine = null;
+        }
+
+        private static bool TryGetFloor2ElevatorBounds(out Bounds cabin, out Bounds approach)
+        {
+            cabin = default;
+            approach = default;
+            NextAreaElevator elevator = FindAnyObjectByType<NextAreaElevator>();
+            if (elevator == null || !elevator.TryGetCabinBounds(out cabin)) return false;
+            approach = cabin;
+            approach.Expand(new Vector3(1.10f, 0.0f, 1.10f));
+            return true;
+        }
+
+        private Transform[] EnsureFloor2PatrolWaypoints(float floorY)
+        {
+            if (runtimeFloor2PatrolWaypoints != null && runtimeFloor2PatrolWaypoints.Length > 0 && runtimeFloor2PatrolWaypoints[0] != null)
+            {
+                return runtimeFloor2PatrolWaypoints;
+            }
+
+            Vector3[] coords =
+            {
+                new Vector3(-3.10f, floorY, 12.00f),
+                new Vector3(3.10f, floorY, 12.00f),
+                new Vector3(3.10f, floorY, 18.20f),
+                new Vector3(-3.10f, floorY, 18.20f),
+                new Vector3(-16.48f, floorY, 20.35f),
+                new Vector3(-2.39f, floorY, 37.55f),
+                new Vector3(7.76f, floorY, 37.55f),
+                new Vector3(11.16f, floorY, 33.55f)
+            };
+
+            runtimeFloor2PatrolWaypoints = new Transform[coords.Length];
+            for (int i = 0; i < coords.Length; i++)
+            {
+                GameObject wp = new GameObject("Runtime_2F_PatrolWP_" + i);
+                wp.transform.SetParent(transform, false);
+                wp.transform.position = coords[i];
+                runtimeFloor2PatrolWaypoints[i] = wp.transform;
+            }
+            return runtimeFloor2PatrolWaypoints;
         }
 
         private IEnumerator PreparePursuitNavigation(float floorY)
@@ -214,11 +283,12 @@ namespace Scotoma.Interaction
                 preparationNavGrid = new RuntimeFloorNavGrid(center);
             }
 
+            Bounds? excludedApproach = TryGetFloor2ElevatorBounds(out _, out Bounds approach) ? approach : (Bounds?)null;
             Physics.SyncTransforms();
-            return preparationNavGrid.BuildFromPhysicsOverFrames(creature, player.transform);
+            return preparationNavGrid.BuildFromPhysicsOverFrames(creature, player.transform, excludedApproach);
         }
 
-        private void StartPreparationPursuit(bool keepRunningPose = false)
+        private void StartPreparationPursuit(bool keepRunningPose = false, bool startPursuit = true)
         {
             if (player == null) return;
             if (!keepRunningPose) ResetPose();
@@ -226,12 +296,29 @@ namespace Scotoma.Interaction
             if (preparationPursuer == null) preparationPursuer = creature.gameObject.AddComponent<MonsterAI>();
             else if (!keepRunningPose) preparationPursuer.ResetMonster(creature.position, creature.rotation);
             Physics.SyncTransforms();
-            preparationPursuer.ConfigureRuntime(player.transform, player.GazeDetector, null, false, false, null,
-                navCenter: preparationNavCenter, preparedGrid: preparationNavGrid);
+
+            Bounds? elevatorCabin = TryGetFloor2ElevatorBounds(out Bounds cabin, out _) ? cabin : (Bounds?)null;
+            Transform[] patrolPoints = EnsureFloor2PatrolWaypoints(creature.position.y);
+            preparationPursuer.ConfigureRuntime(
+                player.transform,
+                player.GazeDetector,
+                patrolPoints,
+                false,
+                false,
+                null,
+                MonsterState.Patrolling,
+                navCenter: preparationNavCenter,
+                preparedGrid: preparationNavGrid,
+                elevatorCabin: elevatorCabin);
+            preparationPursuer.ConfigureDynamicRoam(true, Floor2RoamSafeZoneMaxZ);
+
             floorScenario = FindAnyObjectByType<FloorScenarioController>();
             if (floorScenario != null) floorScenario.BindFloor2EncounterMonster(preparationPursuer);
             preparationPursuer.enabled = true;
-            preparationPursuer.BeginScriptedPursuit(PursuitDuration);
+            if (startPursuit)
+            {
+                preparationPursuer.BeginScriptedPursuit(PursuitDuration, ResolvePursuitSpeedLimit(), PursuitRampUpSeconds);
+            }
         }
 
         private IEnumerator RunPreparationAmbush(bool waitForCover)

@@ -32,6 +32,7 @@ namespace Scotoma.Player
         [SerializeField] private float baseClimbUpSpeed = 1.48f;
         [SerializeField] private float baseClimbDownSpeed = 1.78f;
         [SerializeField] private float fastClimbMultiplier = 1.32f;
+        [SerializeField, Range(0.25f, 2.0f)] private float ladderClimbSpeedScale = 0.65f;
         [SerializeField] private float maxLadderYawOffset = 78.0f;
 
         private PlayerController player;
@@ -420,7 +421,8 @@ namespace Scotoma.Player
 
             if (isMoving)
             {
-                float baseSpeed = verticalInput > 0.0f ? baseClimbUpSpeed : baseClimbDownSpeed;
+                float speedScale = Mathf.Clamp(ladderClimbSpeedScale, 0.25f, 2.0f);
+                float baseSpeed = (verticalInput > 0.0f ? baseClimbUpSpeed : baseClimbDownSpeed) * speedScale;
                 float urgentMult = isUrgent ? fastClimbMultiplier : 1.0f;
 
                 // 인간적인 한 칸 끌어당김 리듬: 손발로 몸을 당길 때 가속하고 다음 칸을 잡는 찰나에 미세 감속

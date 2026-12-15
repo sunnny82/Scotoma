@@ -41,6 +41,7 @@ namespace Scotoma.Audio
         }
 
         public bool InLobby => sceneName == "Entrance_Lobby";
+        public bool IsPlaying => source != null && source.clip != null;
         public float SilenceRemaining => silenceRemaining;
 
         public void SetScene(string name)
@@ -49,16 +50,18 @@ namespace Scotoma.Audio
             StopAndSchedule(MinOpeningSilence, MaxOpeningSilence);
         }
 
-        public void Tick(float deltaTime, bool inBasement, bool threat, bool puzzleOpen, float busGain)
+        public void Tick(float deltaTime, bool inBasement, bool threat, bool puzzleOpen, float busGain, bool documentReading = false)
         {
             if (!IsExplorationScene(sceneName)) return;
             if (source.clip != null)
             {
                 elapsed += deltaTime;
-                contextGain = Mathf.MoveTowards(contextGain, threat ? 0f : puzzleOpen ? PuzzleGain : 1f,
-                    deltaTime * (threat ? 2.5f : 0.8f));
+                bool activeThreat = !documentReading && threat;
+                bool activePuzzle = !documentReading && puzzleOpen;
+                contextGain = Mathf.MoveTowards(contextGain, activeThreat ? 0f : activePuzzle ? PuzzleGain : 1f,
+                    deltaTime * (activeThreat ? 2.5f : 0.8f));
                 if (elapsed >= source.clip.length || (elapsed > 1f && !source.isPlaying) ||
-                    (threat && contextGain <= 0.001f))
+                    (activeThreat && contextGain <= 0.001f))
                 {
                     StopAndSchedule();
                     return;
@@ -71,7 +74,7 @@ namespace Scotoma.Audio
             }
 
             // Only time spent freely exploring counts toward the next cue.
-            if (threat || puzzleOpen) return;
+            if (threat || puzzleOpen || documentReading) return;
             silenceRemaining -= deltaTime;
             if (silenceRemaining > 0f) return;
 
