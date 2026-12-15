@@ -189,5 +189,63 @@ namespace Scotoma.Tests.PlayMode
             Assert.IsTrue(hasEast, "4F monster patrol must reach East ward wing");
             Assert.IsTrue(hasNorth, "4F monster patrol must reach North corridor");
         }
+
+        [UnityTest]
+        public IEnumerator Floor2SecondBlackout_MonsterRoamsInsteadOfAutoChasing_AndCannotEnterElevator()
+        {
+            ScotomaSettingsSnapshot snap = ScotomaUserSettings.CaptureSnapshot();
+            string tempSave = System.IO.Path.Combine(Application.temporaryCachePath,
+                "Floor2BlackoutRoamTest_" + System.Guid.NewGuid().ToString("N"));
+            ScotomaSaveSystem.SetCustomDirectoryForTesting(tempSave);
+            try
+            {
+                FloorTransitionManager.Instance?.ResetFullRun();
+                yield return LoadSceneAndWait("Entrance_Lobby", 2);
+
+                FloorTransitionManager ftm = FloorTransitionManager.Instance;
+                Assert.IsNotNull(ftm);
+                ftm.SyncCurrentFloorFromDirectSceneLaunch(FacilityFloor.ResearchLab2F);
+                ftm.RecordKeycardCollected(KeycardRole.Floor2_ToElevator3F);
+                ftm.RecordFloor2IsolationSubjectReleased();
+                var breachMethod = typeof(FloorTransitionManager).GetMethod(
+                    "RecordFloor2PreparationRoomBreached",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(breachMethod);
+                breachMethod.Invoke(ftm, null);
+                ftm.RecordPowerState(FacilityPowerState.SecondBlackout_Emergency);
+
+                yield return LoadSceneAndWait("Floor2_ResearchLab", 30);
+
+                FloorScenarioController ctrl = FloorScenarioController.Instance;
+                Assert.IsNotNull(ctrl);
+                MonsterAI monster = ctrl.ActiveMonster;
+                Assert.IsNotNull(monster, "2F monster must bind during 2nd blackout after prep breach");
+                Assert.IsTrue(monster.isActiveAndEnabled);
+                Assert.AreEqual(MonsterState.Patrolling, monster.CurrentState,
+                    "2F monster must roam (Patrolling) instead of auto-chasing on 2nd blackout arrival");
+                Assert.IsTrue(monster.IsDynamicRoamEnabled, "2F monster must enable dynamic roaming");
+                Assert.GreaterOrEqual(monster.PatrolWaypointCount, 6, "2F monster must have interior patrol waypoints");
+
+                NextAreaElevator elevator = Object.FindAnyObjectByType<NextAreaElevator>();
+                Assert.IsNotNull(elevator);
+                Assert.IsNotNull(elevator.CabinCenter);
+                Assert.IsFalse(monster.NavGrid.IsWorldPositionWalkable(elevator.CabinCenter.position),
+                    "Elevator cabin interior must be excluded from 2F monster NavGrid");
+
+                // Verify pursuit speed limits stay below player sprint (4.65 m/s) across all difficulties
+                ScotomaUserSettings.Difficulty = ScotomaDifficultyLevel.Explorer;
+                Assert.Less(Floor2IsolationEncounter.ResolvePursuitSpeedLimit(), 4.65f);
+                ScotomaUserSettings.Difficulty = ScotomaDifficultyLevel.Standard;
+                Assert.Less(Floor2IsolationEncounter.ResolvePursuitSpeedLimit(), 4.65f);
+                ScotomaUserSettings.Difficulty = ScotomaDifficultyLevel.Nightmare;
+                Assert.Less(Floor2IsolationEncounter.ResolvePursuitSpeedLimit(), 4.65f);
+            }
+            finally
+            {
+                FloorTransitionManager.Instance?.ResetFullRun();
+                ScotomaUserSettings.RestoreSnapshot(snap, false);
+                ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
+            }
+        }
     }
 }

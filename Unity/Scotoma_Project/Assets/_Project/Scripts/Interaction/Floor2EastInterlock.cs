@@ -185,7 +185,7 @@ namespace Scotoma.Interaction
             {
                 flow.RecordFloor2ObservationInterlockAuthorized();
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, position, 0.7f, 12f);
-                HUDController.Instance?.ShowMonologue(L("east_interlock.granted", "북쪽 출입이 승인됐어. 부품실을 지나 복도로 돌아가자."), 4f);
+                HUDController.Instance?.ShowMonologue(L("east_interlock.granted", "저쪽 셔터가 열렸어. 통로가 이어졌나 봐."), 4f);
                 return;
             }
 

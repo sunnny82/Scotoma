@@ -86,6 +86,9 @@ namespace Scotoma.Monster
         private Vector3 initialSpawnPosition;
         private Vector3? navCenterOverride;
         private float scriptedPursuitRemaining;
+        private float scriptedPursuitSpeedLimit = -1.0f;
+        private float scriptedPursuitRampTimer = 0.0f;
+        private float scriptedPursuitRampDuration = 0.0f;
         private Quaternion initialSpawnRotation;
         private Vector3 lastKnownPlayerPosition;
         private int currentWaypointIndex = 0;
@@ -289,6 +292,9 @@ namespace Scotoma.Monster
                 blockedCabinApproach = cabin;
             }
             scriptedPursuitRemaining = 0f;
+            scriptedPursuitSpeedLimit = -1.0f;
+            scriptedPursuitRampTimer = 0.0f;
+            scriptedPursuitRampDuration = 0.0f;
             lastKnownPlayerPosition = transform.position;
             stuckCheckAnchorPos = transform.position;
             stuckCheckTimer = 0.0f;
@@ -320,10 +326,13 @@ namespace Scotoma.Monster
             }
         }
 
-        internal void BeginScriptedPursuit(float duration)
+        internal void BeginScriptedPursuit(float duration, float speedLimit = -1.0f, float rampUpSeconds = 0.0f)
         {
             if (playerTarget == null || currentState == MonsterState.Defeated) return;
             scriptedPursuitRemaining = duration;
+            scriptedPursuitSpeedLimit = speedLimit;
+            scriptedPursuitRampDuration = Mathf.Max(0.0f, rampUpSeconds);
+            scriptedPursuitRampTimer = scriptedPursuitRampDuration;
             lastKnownPlayerPosition = playerTarget.position;
             currentState = MonsterState.Chasing;
             chaseMemoryTimer = chaseMemoryDuration;
@@ -850,6 +859,13 @@ namespace Scotoma.Monster
             if (scriptedPursuitRemaining > 0f)
             {
                 scriptedPursuitRemaining -= Time.deltaTime;
+                if (scriptedPursuitRemaining <= 0f)
+                {
+                    scriptedPursuitRemaining = 0f;
+                    scriptedPursuitSpeedLimit = -1.0f;
+                    scriptedPursuitRampTimer = 0.0f;
+                    scriptedPursuitRampDuration = 0.0f;
+                }
                 lastKnownPlayerPosition = playerTarget.position;
                 chaseMemoryTimer = chaseMemoryDuration;
                 currentState = MonsterState.Chasing;
@@ -1127,7 +1143,22 @@ namespace Scotoma.Monster
             Vector3 navTarget = GetNavigationTarget(transform.position, lastKnownPlayerPosition);
             navTarget.y = transform.position.y;
 
-            MoveAndRotateTowards(navTarget, chaseSpeed);
+            float effectiveChaseSpeed = chaseSpeed;
+            if (scriptedPursuitRemaining > 0f)
+            {
+                if (scriptedPursuitSpeedLimit > 0.1f)
+                {
+                    effectiveChaseSpeed = Mathf.Min(effectiveChaseSpeed, scriptedPursuitSpeedLimit);
+                }
+                if (scriptedPursuitRampDuration > 0.01f && scriptedPursuitRampTimer > 0.0f)
+                {
+                    scriptedPursuitRampTimer = Mathf.Max(0.0f, scriptedPursuitRampTimer - Time.deltaTime);
+                    float rampT = 1.0f - (scriptedPursuitRampTimer / scriptedPursuitRampDuration);
+                    effectiveChaseSpeed *= Mathf.Lerp(0.65f, 1.0f, Mathf.SmoothStep(0.0f, 1.0f, rampT));
+                }
+            }
+
+            MoveAndRotateTowards(navTarget, effectiveChaseSpeed);
         }
 
         private void ExecuteSearch()
@@ -1201,18 +1232,88 @@ namespace Scotoma.Monster
                         stepDist *= alignment;
                     }
 
-                    if (blockedCabinApproach is Bounds cabin && !cabin.Contains(currentPos) &&
-                        cabin.IntersectRay(new Ray(currentPos, dir), out float entryDistance))
+                    Vector3 nextPos = currentPos + dir * stepDist;
+                    if (blockedCabinApproach is Bounds cabin)
                     {
-                        stepDist = Mathf.Clamp(entryDistance - 0.025f, 0f, stepDist);
+                        nextPos = ClampPositionOutsideCabinXZ(currentPos, nextPos, cabin);
+                        stepDist = Vector2.Distance(new Vector2(currentPos.x, currentPos.z), new Vector2(nextPos.x, nextPos.z));
                     }
 
                     currentMoveSpeed = Time.deltaTime > 0.0001f ? (stepDist / Time.deltaTime) : 0f;
-                    Vector3 nextPos = currentPos + dir * stepDist;
                     nextPos.y = initialSpawnPosition.y;
                     transform.position = nextPos;
                 }
             }
+        }
+
+        private static bool ContainsXZ(Bounds bounds, Vector3 point)
+        {
+            return point.x >= bounds.min.x && point.x <= bounds.max.x &&
+                   point.z >= bounds.min.z && point.z <= bounds.max.z;
+        }
+
+        private static Vector3 ClampPositionOutsideCabinXZ(Vector3 currentPos, Vector3 candidatePos, Bounds cabin)
+        {
+            const float margin = 0.03f;
+            bool currentInside = ContainsXZ(cabin, currentPos);
+            bool candidateInside = ContainsXZ(cabin, candidatePos);
+
+            if (!currentInside && !candidateInside)
+            {
+                Vector3 delta = candidatePos - currentPos;
+                delta.y = 0.0f;
+                float dist = delta.magnitude;
+                if (dist > 0.0001f)
+                {
+                    Vector3 rayOrigin = new Vector3(currentPos.x, cabin.center.y, currentPos.z);
+                    if (cabin.IntersectRay(new Ray(rayOrigin, delta / dist), out float entryDistance) && entryDistance <= dist)
+                    {
+                        float safeDist = Mathf.Max(0.0f, entryDistance - margin);
+                        return currentPos + (delta / dist) * safeDist;
+                    }
+                }
+                return candidatePos;
+            }
+
+            // 경계 내부 진입 시도 또는 이미 경계에 걸친 경우 가장 가까운 외부 면으로 강제 제한
+            Vector3 refPoint = candidateInside ? candidatePos : currentPos;
+            float distLeft = Mathf.Abs(refPoint.x - cabin.min.x);
+            float distRight = Mathf.Abs(cabin.max.x - refPoint.x);
+            float distBack = Mathf.Abs(refPoint.z - cabin.min.z);
+            float distFront = Mathf.Abs(cabin.max.z - refPoint.z);
+
+            float minDist = distLeft;
+            Vector3 clamped = new Vector3(cabin.min.x - margin, refPoint.y, refPoint.z);
+            if (distRight < minDist)
+            {
+                minDist = distRight;
+                clamped = new Vector3(cabin.max.x + margin, refPoint.y, refPoint.z);
+            }
+            if (distBack < minDist)
+            {
+                minDist = distBack;
+                clamped = new Vector3(refPoint.x, refPoint.y, cabin.min.z - margin);
+            }
+            if (distFront < minDist)
+            {
+                clamped = new Vector3(refPoint.x, refPoint.y, cabin.max.z + margin);
+            }
+
+            if (!currentInside)
+            {
+                Vector3 rayOrigin = new Vector3(currentPos.x, cabin.center.y, currentPos.z);
+                Vector3 delta = candidatePos - currentPos;
+                delta.y = 0.0f;
+                float dist = delta.magnitude;
+                if (dist > 0.0001f && cabin.IntersectRay(new Ray(rayOrigin, delta / dist), out float entryDistance))
+                {
+                    float safeDist = Mathf.Clamp(entryDistance - margin, 0.0f, dist);
+                    return currentPos + (delta / dist) * safeDist;
+                }
+                return currentPos;
+            }
+
+            return clamped;
         }
 
         /// <summary>
@@ -1378,6 +1479,11 @@ namespace Scotoma.Monster
 
         private Vector3 GetNavigationTarget(Vector3 currentPos, Vector3 desiredGoal)
         {
+            if (blockedCabinApproach is Bounds blockedGoalCabin && ContainsXZ(blockedGoalCabin, desiredGoal))
+            {
+                desiredGoal = ClampPositionOutsideCabinXZ(currentPos, desiredGoal, blockedGoalCabin);
+            }
+
             // 1. 런타임 물리 샘플링 A* 내비게이션 그리드 경로 탐색 (U자형 장애물·문틀·코너 우회)
             if (navGrid != null && navGrid.IsBuilt && navGrid.WalkableCellCount > 0)
             {
@@ -1483,7 +1589,7 @@ namespace Scotoma.Monster
 
             Vector3 monsterPos = transform.position;
             Vector3 playerPos = playerTarget.position;
-            if (protectedCabin?.Contains(playerPos) ?? false) return;
+            if (protectedCabin is Bounds safeCabin && ContainsXZ(safeCabin, playerPos)) return;
             monsterPos.y = 0.0f;
             playerPos.y = 0.0f;
 
@@ -1503,6 +1609,9 @@ namespace Scotoma.Monster
                     catchCooldownTimer = grace;
                     recoilStunTimer = grace;
                     scriptedPursuitRemaining = 0f;
+                    scriptedPursuitSpeedLimit = -1.0f;
+                    scriptedPursuitRampTimer = 0.0f;
+                    scriptedPursuitRampDuration = 0.0f;
                     chaseMemoryTimer = 0.0f;
                     currentState = MonsterState.Searching;
                     searchTimer = searchDuration;
@@ -1547,6 +1656,9 @@ namespace Scotoma.Monster
             firstEncounterHeadYaw = 0f;
             playingCapture = false;
             scriptedPursuitRemaining = 0f;
+            scriptedPursuitSpeedLimit = -1.0f;
+            scriptedPursuitRampTimer = 0.0f;
+            scriptedPursuitRampDuration = 0.0f;
             patrolMovementGrace = 0f;
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;

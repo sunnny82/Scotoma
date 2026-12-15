@@ -31,6 +31,7 @@ namespace Scotoma.UI
         private GameObject previousSelection;
         private Button runtimeContinueButton;
         private Button runtimeCreditsButton;
+        private GameObject runtimeCreditsSeparator;
         private Button runtimeConfirmButton;
         private System.Action pendingDialogConfirmAction;
         private ScrollRect runtimeDialogScrollRect;
@@ -84,6 +85,7 @@ namespace Scotoma.UI
                 Text creditTxt = runtimeCreditsButton.GetComponentInChildren<Text>(true);
                 if (creditTxt != null && bodyFont != null) creditTxt.font = bodyFont;
                 SetButtonLabelText(runtimeCreditsButton.gameObject, ScotomaLocalization.Get("title.credits", "크레딧"));
+                PositionCreditsNextToControls();
             }
         }
 
@@ -342,6 +344,7 @@ namespace Scotoma.UI
         {
             if (navigation != null) navigation.SetActive(visible);
             if (runtimeCreditsButton != null) runtimeCreditsButton.gameObject.SetActive(visible);
+            if (runtimeCreditsSeparator != null) runtimeCreditsSeparator.SetActive(visible);
         }
 
         private void EnsureScrollableDialogBody()
@@ -442,7 +445,7 @@ namespace Scotoma.UI
         }
 
         /// <summary>
-        /// 크레딧 버튼을 메인 탭에서 분리해 화면 최하단 좌측 끝쪽에 독립 배치합니다.
+        /// 크레딧 버튼을 메인 탭에서 분리해 하단 Controls('이동', '선택') 텍스트와 동일 선상 우측에 배치합니다.
         /// </summary>
         private void SetupCreditsButton()
         {
@@ -452,11 +455,24 @@ namespace Scotoma.UI
             RectTransform titleRoot = navParent.parent as RectTransform;
             if (titleRoot == null) return;
 
+            Transform dialogTf = dialog != null ? dialog.transform : null;
+
+            GameObject sepObj = new GameObject("FooterCreditsSeparator", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            sepObj.transform.SetParent(titleRoot, false);
+            if (dialogTf != null && dialogTf.parent == titleRoot)
+            {
+                sepObj.transform.SetSiblingIndex(dialogTf.GetSiblingIndex());
+            }
+            Image sepImg = sepObj.GetComponent<Image>();
+            sepImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
+            sepImg.color = ScotomaUiTheme.HairlineRuleStrong;
+            sepImg.raycastTarget = false;
+            runtimeCreditsSeparator = sepObj;
+
             GameObject btnObj = new GameObject("Btn_Credits_Runtime", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             btnObj.transform.SetParent(titleRoot, false);
 
-            // 최하단 좌측 끝 배치 (Blackout 아래로 깔리지 않도록 Dialog 바로 앞에 위치)
-            Transform dialogTf = dialog != null ? dialog.transform : null;
+            // Blackout 및 Dialog 아래로 깔리지 않도록 Dialog 바로 앞에 위치
             if (dialogTf != null && dialogTf.parent == titleRoot)
             {
                 btnObj.transform.SetSiblingIndex(dialogTf.GetSiblingIndex());
@@ -466,8 +482,8 @@ namespace Scotoma.UI
             rt.anchorMin = new Vector2(0.0f, 0.0f);
             rt.anchorMax = new Vector2(0.0f, 0.0f);
             rt.pivot = new Vector2(0.0f, 0.0f);
-            rt.anchoredPosition = new Vector2(20.0f, 12.0f);
-            rt.sizeDelta = new Vector2(116.0f, 28.0f);
+            rt.anchoredPosition = new Vector2(360.0f, 39.0f);
+            rt.sizeDelta = new Vector2(96.0f, 32.0f);
 
             Image bg = btnObj.GetComponent<Image>();
             bg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
@@ -480,7 +496,7 @@ namespace Scotoma.UI
             baseRt.anchorMin = new Vector2(0.0f, 0.0f);
             baseRt.anchorMax = new Vector2(1.0f, 0.0f);
             baseRt.pivot = new Vector2(0.5f, 0.0f);
-            baseRt.anchoredPosition = Vector2.zero;
+            baseRt.anchoredPosition = new Vector2(0.0f, 3.0f);
             baseRt.sizeDelta = new Vector2(0.0f, 1.0f);
             Image baseImg = baselineObj.GetComponent<Image>();
             baseImg.sprite = ScotomaUiTheme.GetWhitePixelSprite();
@@ -497,7 +513,7 @@ namespace Scotoma.UI
 
             Text label = labelObj.GetComponent<Text>();
             label.font = ScotomaUiTheme.GetTerminalFont(false);
-            label.fontSize = 15;
+            label.fontSize = 18;
             label.fontStyle = FontStyle.Normal;
             label.alignment = TextAnchor.MiddleLeft;
             label.color = ScotomaUiTheme.AshInk;
@@ -521,11 +537,65 @@ namespace Scotoma.UI
                 ScotomaUiTheme.PaleTungstenWash,
                 0.0f);
 
-            // 기존 좌하단 Controls 안내가 최하단 좌측 크레딧 버튼과 겹치지 않도록 우측으로 안전 여백 보정
+            PositionCreditsNextToControls();
+        }
+
+        /// <summary>
+        /// 크레딧 버튼을 하단 Controls('이동', '선택') 텍스트와 정확히 동일 선상에 두고 '선택' 우측에 밀착 배치합니다.
+        /// </summary>
+        private void PositionCreditsNextToControls()
+        {
+            if (runtimeCreditsButton == null || firstButton == null || firstButton.transform.parent == null) return;
+            RectTransform titleRoot = firstButton.transform.parent.parent as RectTransform;
+            if (titleRoot == null) return;
+
+            RectTransform creditsRt = runtimeCreditsButton.GetComponent<RectTransform>();
             RectTransform controlsRt = titleRoot.Find("Controls") as RectTransform;
-            if (controlsRt != null && controlsRt.anchoredPosition.x < 156.0f && controlsRt.anchoredPosition.y < 48.0f)
+            Text controlsText = controlsRt != null ? controlsRt.GetComponent<Text>() : null;
+            Text creditsLabel = FindPrimaryLabel(runtimeCreditsButton.gameObject);
+
+            float creditsWidth = 88.0f;
+            if (creditsLabel != null)
             {
-                controlsRt.anchoredPosition = new Vector2(156.0f, controlsRt.anchoredPosition.y);
+                creditsWidth = Mathf.Max(72.0f, Mathf.Ceil(creditsLabel.preferredWidth) + 16.0f);
+            }
+
+            if (controlsRt != null)
+            {
+                float controlsWidth = controlsRt.sizeDelta.x;
+                if (controlsText != null)
+                {
+                    controlsWidth = Mathf.Max(120.0f, Mathf.Ceil(controlsText.preferredWidth) + 8.0f);
+                    controlsRt.sizeDelta = new Vector2(controlsWidth, controlsRt.sizeDelta.y);
+                }
+
+                float rowY = controlsRt.anchoredPosition.y;
+                float rowHeight = Mathf.Max(28.0f, controlsRt.sizeDelta.y);
+                float separatorX = controlsRt.anchoredPosition.x + controlsWidth + 12.0f;
+                float creditsX = separatorX + 14.0f;
+
+                if (runtimeCreditsSeparator != null)
+                {
+                    RectTransform sepRt = runtimeCreditsSeparator.GetComponent<RectTransform>();
+                    sepRt.anchorMin = controlsRt.anchorMin;
+                    sepRt.anchorMax = controlsRt.anchorMax;
+                    sepRt.pivot = controlsRt.pivot;
+                    sepRt.sizeDelta = new Vector2(1.0f, 14.0f);
+                    sepRt.anchoredPosition = new Vector2(separatorX, rowY + (rowHeight - 14.0f) * 0.5f);
+                }
+
+                creditsRt.anchorMin = controlsRt.anchorMin;
+                creditsRt.anchorMax = controlsRt.anchorMax;
+                creditsRt.pivot = controlsRt.pivot;
+                creditsRt.sizeDelta = new Vector2(creditsWidth, rowHeight);
+                creditsRt.anchoredPosition = new Vector2(creditsX, rowY);
+
+                RectTransform footerRuleRt = titleRoot.Find("FooterRule") as RectTransform;
+                if (footerRuleRt != null)
+                {
+                    float requiredWidth = Mathf.Max(360.0f, (creditsX + creditsWidth) - footerRuleRt.anchoredPosition.x);
+                    footerRuleRt.sizeDelta = new Vector2(requiredWidth, footerRuleRt.sizeDelta.y);
+                }
             }
         }
 
@@ -638,6 +708,7 @@ namespace Scotoma.UI
                 }
             }
 
+            PositionCreditsNextToControls();
             ConfigureExplicitNavigationChain(parent, runtimeCreditsButton);
         }
 

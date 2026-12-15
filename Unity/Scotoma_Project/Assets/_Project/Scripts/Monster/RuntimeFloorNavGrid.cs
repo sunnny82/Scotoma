@@ -89,7 +89,7 @@ namespace Scotoma.Monster
             isBuilt = true;
         }
 
-        internal IEnumerator BuildFromPhysicsOverFrames(Transform ignoreMonster, Transform ignorePlayer)
+        internal IEnumerator BuildFromPhysicsOverFrames(Transform ignoreMonster, Transform ignorePlayer, Bounds? excludedArea = null)
         {
             const int rowsPerFrame = 12;
             walkableCellCount = 0;
@@ -97,7 +97,7 @@ namespace Scotoma.Monster
             for (int row = 0; row < height; row += rowsPerFrame)
             {
                 int end = Mathf.Min(row + rowsPerFrame, height);
-                SampleRows(row, end, ignoreMonster, ignorePlayer, null);
+                SampleRows(row, end, ignoreMonster, ignorePlayer, excludedArea);
                 if (end < height) yield return null;
             }
             isBuilt = true;
@@ -116,8 +116,10 @@ namespace Scotoma.Monster
                     float worldX = originX + (x + 0.5f) * cellSize;
                     int idx = z * width + x;
 
-                    bool hasFloor = !(excludedArea?.Contains(new Vector3(worldX, floorY, worldZ)) ?? false)
-                        && HasFloorSupport(worldX, worldZ, ignoreMonster, ignorePlayer);
+                    bool excluded = excludedArea is Bounds excl &&
+                        worldX >= excl.min.x && worldX <= excl.max.x &&
+                        worldZ >= excl.min.z && worldZ <= excl.max.z;
+                    bool hasFloor = !excluded && HasFloorSupport(worldX, worldZ, ignoreMonster, ignorePlayer);
                     if (!hasFloor)
                     {
                         walkable[idx] = false;

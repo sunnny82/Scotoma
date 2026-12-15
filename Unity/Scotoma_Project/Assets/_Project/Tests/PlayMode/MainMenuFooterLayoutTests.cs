@@ -90,10 +90,13 @@ namespace Scotoma.Tests.PlayMode
                         previousBottom = bounds.min.y;
                     }
 
-                    // 좌하단 크레딧 버튼이 Controls 텍스트와 겹치지 않는지 검증
+                    // 크레딧 버튼이 Controls('이동', '선택') 텍스트와 동일 선상이며 우측에 겹침 없이 배치되는지 검증
                     Bounds creditsBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(root, creditsTf);
                     Bounds controlsBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(root, root.Find("Controls"));
-                    Assert.Less(creditsBounds.max.x, controlsBounds.min.x + 1.0f, "좌하단 크레딧 버튼이 Controls 안내와 겹치면 안 됩니다.");
+                    Assert.GreaterOrEqual(creditsBounds.min.x, controlsBounds.max.x + 6.0f,
+                        "크레딧 버튼은 Controls('이동', '선택') 텍스트 우측에 겹침 없이 배치되어야 합니다.");
+                    Assert.LessOrEqual(Mathf.Abs(creditsBounds.center.y - controlsBounds.center.y), 1.5f,
+                        "크레딧 버튼은 Controls('이동', '선택') 텍스트와 동일 수평 선상에 배치되어야 합니다.");
                 }
             }
             finally

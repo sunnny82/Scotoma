@@ -125,11 +125,11 @@ namespace Scotoma.Interaction
             if (requiresRooftopKey)
             {
                 ftm?.RecordCheckedLockedRooftopDoor();
-                HUDController.Instance?.ShowMonologue("자물쇠가 걸려 있어... 열쇠가 필요해.", 3.6f);
+                HUDController.Instance?.ShowMonologue("두꺼운 자물쇠가 걸려 있어... 바깥 바람 소리만 새어 들어와.", 3.8f);
             }
             else
             {
-                HUDController.Instance?.ShowMonologue("방화문이 잠겨 있어.", 3.2f);
+                HUDController.Instance?.ShowMonologue("방화문이 꿈쩍도 안 해.", 3.2f);
             }
         }
 

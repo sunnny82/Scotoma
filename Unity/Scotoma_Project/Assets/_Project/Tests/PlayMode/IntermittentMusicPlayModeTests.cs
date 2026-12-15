@@ -58,9 +58,18 @@ namespace Scotoma.Tests.PlayMode
                 Assert.Less(source.volume, 0.25f);
                 music.Tick(1.1f, false, false, false, 1f);
                 Assert.Greater(source.volume, 0.9f);
+                // 단서 열람 중에는 이미 재생 중인 BGM이 끊기지 않고 유지된다.
+                music.Tick(1.0f, false, true, false, 1f, documentReading: true);
+                Assert.IsNotNull(source.clip, "Playing BGM must stay active while reading a clue document");
+                Assert.Greater(source.volume, 0.9f);
                 music.Tick(0.5f, false, true, false, 1f);
                 Assert.IsNull(source.clip);
                 Assert.That(music.SilenceRemaining, Is.InRange(60f, 120f));
+                // 무음 구간에서 단서를 열람해도 새 BGM이 시작되지 않아야 한다.
+                float waitBeforeDoc = music.SilenceRemaining;
+                music.Tick(120f, false, false, false, 1f, documentReading: true);
+                Assert.AreEqual(waitBeforeDoc, music.SilenceRemaining);
+                Assert.IsNull(source.clip, "Reading a clue document during silence must not start a new BGM cue");
 
                 music.Tick(120f, false, false, false, 1f);
                 Assert.AreEqual("BGM_Take_02", source.clip.name, "Never play the same take twice in a row");

@@ -52,11 +52,16 @@ namespace Scotoma.Player
         internal bool TryGetCabinBounds(out Bounds bounds)
         {
             bounds = default;
-            if (!initialized || cabinCenter == null) return false;
+            if (cabinCenter == null) return false;
+            if (!initialized && (leftDoor == null || rightDoor == null)) return false;
 
             Vector3 center = cabinCenter.position;
-            float cabinDepth = 2f * Mathf.Abs(DoorwayFloor.z - center.z) + 0.32f;
-            bounds = new Bounds(center + Vector3.up, new Vector3(2.4f, 2.6f, cabinDepth));
+            Vector3 doorway = initialized ? DoorwayFloor : (leftDoor.position + rightDoor.position) * 0.5f;
+            float dx = Mathf.Abs(doorway.x - center.x);
+            float dz = Mathf.Abs(doorway.z - center.z);
+            float sizeX = dx >= dz ? Mathf.Max(2.5f, 2f * dx + 0.40f) : 2.5f;
+            float sizeZ = dz > dx ? Mathf.Max(2.5f, 2f * dz + 0.40f) : 2.5f;
+            bounds = new Bounds(center + Vector3.up, new Vector3(sizeX, 2.8f, sizeZ));
             return true;
         }
 

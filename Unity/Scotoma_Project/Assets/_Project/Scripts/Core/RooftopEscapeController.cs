@@ -88,7 +88,7 @@ namespace Scotoma.Core
         {
             FloorTransitionManager.Instance?.RecordCheckedLockedRooftopDoor();
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalDenied, 0.85f);
-            HUDController.Instance?.ShowMonologue("잠겨 있어. 열쇠가 없으면 못 타.", 3.6f);
+            HUDController.Instance?.ShowMonologue("문이 안 열려... 여기까지 왔는데.", 3.6f);
         }
 
         public void ResetInteractable()
@@ -227,7 +227,7 @@ namespace Scotoma.Core
             }
 
             HUDController.Instance?.ShowMonologue(
-                "바깥 바람이야... 저기 헬기가 있어!",
+                "차가운 밤바람... 살아있어. 로터 소리가 들려!",
                 4.2f);
         }
 
@@ -271,7 +271,7 @@ namespace Scotoma.Core
         {
             isEscapeSequenceRunning = true;
             HUDController.Instance?.ClearMonologue();
-            HUDController.Instance?.ShowMonologue("드디어... 빠져나간다.", 3.6f);
+            HUDController.Instance?.ShowMonologue("이제... 끝났어.", 3.6f);
 
             if (player != null)
             {

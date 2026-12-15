@@ -120,7 +120,7 @@ namespace Scotoma.Core
         private bool gateLedLastSuccess = false;
         private bool elevatorLedLastSuccess = false;
 
-        private const string LobbyEntryMonologueLine = "전기가 나갔어... 정문 셔터도 내려와 있군.";
+        private const string LobbyEntryMonologueLine = "불이 다 꺼졌어... 정문 셔터까지 내려와 있네.";
         private float entryMonologueDelayTimer = -1.0f;
         private bool hasShownEntryMonologue = false;
         private readonly List<Vector3> cachedGeneratorAimCenters = new List<Vector3>(6);
@@ -292,7 +292,7 @@ namespace Scotoma.Core
 
                 hasShownEntryMonologue = true;
                 entryMonologueDelayTimer = -1.0f;
-                HUDController.Instance?.ShowMonologue("1층 로비야...", 3.4f);
+                HUDController.Instance?.ShowMonologue("다시 1층 로비야... 공기가 더 차가워졌어.", 3.4f);
             }
             // 4층에서 정문 출입증을 챙겨 엘리베이터로 1층 로비에 복귀한 경우: 우측 엘리베이터 앞에 배치하고 복귀 독백 출력
             else if (saved.HasMainEntrancePass && player != null)
@@ -309,8 +309,8 @@ namespace Scotoma.Core
                 hasShownEntryMonologue = true;
                 entryMonologueDelayTimer = -1.0f;
                 string returnLine = isEmergencyStairwellUnlocked
-                    ? "비상계단 쪽 잠금이 풀린 소리가 났어."
-                    : "드디어 로비야...";
+                    ? "저쪽 방화문에서 잠금이 풀리는 소리가 났어."
+                    : "겨우 1층까지 내려왔어...";
                 HUDController.Instance?.ShowMonologue(returnLine, 3.8f);
             }
             else if (saved.CurrentFloor == FacilityFloor.Lobby1F && saved.PowerState == FacilityPowerState.InitialBlackout)
@@ -884,7 +884,7 @@ namespace Scotoma.Core
             stairCollapseEffect?.Collapse(animate);
             if (!animate) return;
 
-            HUDController.Instance?.ShowMonologue("계단이... 무너졌어! 돌아갈 길이 막혔군.", 4.4f, true);
+            HUDController.Instance?.ShowMonologue("계단이 주저앉았어...! 방금 내려온 길이 끊겼잖아.", 4.4f, true);
             FloorTransitionManager.Instance?.RecordBasementStairCollapsed();
             OnBasementStairCollapsed?.Invoke();
         }
@@ -947,12 +947,12 @@ namespace Scotoma.Core
                     else if (currentPowerState == FacilityPowerState.SecondBlackout_Emergency)
                     {
                         ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, mainEntranceCenter, 0.85f, 16.0f, 0.94f, 1.00f);
-                        HUDController.Instance?.ShowMonologue("완전히 봉쇄됐어... 이쪽으로는 못 나가.", 4.0f);
+                        HUDController.Instance?.ShowMonologue("완전히 봉쇄됐어... 셔터가 꿈쩍도 안 해.", 4.0f);
                     }
                     else
                     {
                         ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, mainEntranceCenter, 0.85f, 16.0f, 0.94f, 1.00f);
-                        HUDController.Instance?.ShowMonologue("정문 셔터가 굳게 닫혀 있어. 일반 카드로는 안 열리겠군.", 4.2f);
+                        HUDController.Instance?.ShowMonologue("두꺼운 철제 셔터가 굳게 내려와 있어.", 4.0f);
                     }
                     break;
             }
@@ -965,7 +965,7 @@ namespace Scotoma.Core
         {
             breakerGuidePulseTimer = 2.4f;
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, generatorRoomCenter, 0.78f, 18.0f, 0.94f, 1.02f);
-            HUDController.Instance?.ShowMonologue("전원이 안 들어와. 배전반 쪽이 먼저 끊긴 모양이야.", 3.8f);
+            HUDController.Instance?.ShowMonologue("발전기가 미동도 안 해. 전류가 아예 안 흐르는 것 같아.", 3.8f);
         }
 
         /// <summary>
@@ -1014,7 +1014,7 @@ namespace Scotoma.Core
             {
                 player.TriggerFirstEncounterZoom(0.28f);
             }
-            HUDController.Instance?.ShowMonologue("과부하로 떨어졌어... 정격 용량을 넘긴 것 같아.", 4.0f);
+            HUDController.Instance?.ShowMonologue("불꽃이 튀면서 떨어졌어... 부하를 못 버티는 모양이야.", 4.0f);
         }
 
         private void HandleBreakerPuzzleSolved()
@@ -1023,7 +1023,7 @@ namespace Scotoma.Core
 
             RestoreBasementPower();
             powerRestoreFlickerTimer = 1.15f;
-            HUDController.Instance?.ShowMonologue("불이 들어왔어... 이제 위로 빠져나갈 길을 찾아야 해.", 4.2f);
+            HUDController.Instance?.ShowMonologue("전기가 돌아왔어. 형광등 소리가 귀에 거슬릴 정도네.", 4.0f);
         }
 
         /// <summary>
@@ -1069,7 +1069,7 @@ namespace Scotoma.Core
                 gateLedLastSuccess = false;
                 gateLedPulseTimer = 1.2f;
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
-                HUDController.Instance?.ShowMonologue("전기가 들어오니까 게이트가 잠겼어. 카드가 필요해.", 4.0f);
+                HUDController.Instance?.ShowMonologue("전원이 들어오자마자 차단바가 내려왔어.", 3.8f);
                 return false;
             }
 
@@ -1080,7 +1080,7 @@ namespace Scotoma.Core
             FloorTransitionManager.Instance?.RecordStaffGateUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, staffGateCenter, 0.85f, 14.0f, 0.98f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, staffGateCenter, 0.72f, 16.0f, 0.96f, 1.04f);
-            HUDController.Instance?.ShowMonologue("게이트가 열렸어.", 3.2f);
+            HUDController.Instance?.ShowMonologue("차단바가 풀렸어.", 3.0f);
             OnStaffGateUnlocked?.Invoke();
             return true;
         }
@@ -1183,8 +1183,8 @@ namespace Scotoma.Core
             {
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, basementDoorCenter, 0.85f, 14.0f, 0.92f, 1.00f);
                 HUDController.Instance?.ShowMonologue(
-                    "자물쇠가 채워져 있어. 근처에 열쇠를 둔 데가 없을까.",
-                    4.2f);
+                    "굵은 자물쇠가 걸려 있어. 꼼짝도 안 하네.",
+                    3.8f);
                 return false;
             }
 
@@ -1194,7 +1194,7 @@ namespace Scotoma.Core
             FloorTransitionManager.Instance?.RecordBasementDoorUnlocked();
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalGranted, basementDoorCenter, 0.85f, 16.0f, 0.96f, 1.02f);
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, basementDoorCenter, 0.82f, 18.0f, 0.88f, 0.96f);
-            HUDController.Instance?.ShowMonologue("열렸어... 내려가 보자.", 3.6f);
+            HUDController.Instance?.ShowMonologue("녹슨 경첩 소리가... 꽤 깊어 보이는데.", 3.6f);
             return true;
         }
 
@@ -1436,7 +1436,7 @@ namespace Scotoma.Core
                     ? "승강기가 완전히 먹통이야..."
                     : currentPowerState != FacilityPowerState.PowerRestored
                         ? "전기가 끊겨 반응이 없어."
-                        : "인증이 거부됐어. 보안 카드가 필요해.";
+                        : "빨간 불만 깜빡여. 접근이 막혀 있네.";
                 HUDController.Instance?.ShowMonologue(denyLine, 3.8f);
             }
         }
@@ -1508,9 +1508,9 @@ namespace Scotoma.Core
 
             ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.PowerDownBlackout, 0.95f, 0.97f, 1.03f);
             ScotomaAudioManager.Instance?.SetFacilityPowerAudioState(false, true);
-            HUDController.Instance?.ShowMonologue("생체 스캐너가... 나한테 반응했어?!", 4.0f, true);
+            HUDController.Instance?.ShowMonologue("생체 스캐너가... 내 몸에 반응했다고?!", 4.0f, true);
             HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.blackout",
-                "또 정전이야. 비상계단이 열렸어. 2층 보안실 무전기로 구조 헬기를 불러야 해."), 5.2f);
+                "또 꺼졌어... 저쪽 방화문 잠금이 풀리는 소리가 났는데."), 4.6f);
 
             OnEmergencyEvacuationProtocolActivated?.Invoke();
         }
@@ -1531,11 +1531,11 @@ namespace Scotoma.Core
             {
                 case KeycardRole.Lobby1F_BasementDoorKey:
                     hasBasementDoorKey = true;
-                    HUDController.Instance?.ShowMonologue("묵직한 열쇠야. 어딘가 잠긴 철문에 맞겠지.", 3.8f);
+                    HUDController.Instance?.ShowMonologue("차갑고 묵직한 열쇠야. 기름때가 잔뜩 묻어 있어.", 3.8f);
                     break;
                 case KeycardRole.Lobby1F_GateAndElevator2F:
                     hasLobby1FKeycard = true;
-                    HUDController.Instance?.ShowMonologue("보안 키카드야. 출입구 어딘가에 쓸 수 있겠지.", 3.8f);
+                    HUDController.Instance?.ShowMonologue("1층 보안 카드네. 급하게 두고 간 모양이야.", 3.8f);
                     break;
                 case KeycardRole.Floor2_ToElevator3F:
                     hasFloor2To3FKeycard = true;

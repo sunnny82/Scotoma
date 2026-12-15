@@ -175,9 +175,7 @@ namespace Scotoma.UI
             if (!sent) return;
 
             HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.call_sent",
-                "구조 요청을 보냈어. 옥상에 가려면 4층에 있는 놈부터 쓰러뜨려야 해."), 4.3f);
-            HUDController.Instance?.ShowMonologue(ScotomaLocalization.Get("rescue.head_to_third",
-                "3층에 NC-7 주사기가 있었지. 비상계단으로 올라가자."), 4.1f);
+                "치직거리는 잡음 너머로 응답이 왔어... 제발 닿았기를."), 4.2f);
         }
 
         private void BuildRescueMorse()

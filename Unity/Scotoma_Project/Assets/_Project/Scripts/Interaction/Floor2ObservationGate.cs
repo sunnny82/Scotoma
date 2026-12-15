@@ -84,7 +84,7 @@ namespace Scotoma.Interaction
                 position.z < approach.center.z || position.z > approach.max.z + 4f)
                 return;
 
-            HUDController.Instance.ShowMonologue(ExitCardHint, 3f);
+            HUDController.Instance.ShowMonologue(L("blocked_passage", "통로가 막혀 있어... 관찰실 안쪽에 놓친 게 있나."), 3.4f);
             showedExitCardHint = true;
         }
 
@@ -173,6 +173,6 @@ namespace Scotoma.Interaction
         }
 
         internal static string L(string key, string fallback) => ScotomaLocalization.Get("observation_gate." + key, fallback);
-        internal static string ExitCardHint => L("exit_card_required", "3층행 키카드 필요 · A9 관찰실 CRT 옆");
+        internal static string ExitCardHint => L("exit_card_required", "상층 보안 카드 미확인");
     }
 }
