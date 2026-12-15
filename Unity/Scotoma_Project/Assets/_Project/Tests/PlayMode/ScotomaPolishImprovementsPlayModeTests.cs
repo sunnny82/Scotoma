@@ -373,5 +373,57 @@ namespace Scotoma.Tests.PlayMode
                 ScotomaSaveSystem.SetCustomDirectoryForTesting(null);
             }
         }
+
+        [UnityTest]
+        public IEnumerator CreditsAndEndingCredits_UseSerifTmpTypography_AndCleanLayout()
+        {
+            yield return LoadSceneAndWait("Main", 4);
+
+            Font serifBold = ScotomaUiTheme.GetDocumentFont(true);
+            Font serifRegular = ScotomaUiTheme.GetDocumentFont(false);
+            Assert.IsNotNull(serifBold, "Serif Bold font must resolve from Gowun Batang");
+            Assert.IsNotNull(serifRegular, "Serif Regular font must resolve from Gowun Batang");
+
+            PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
+            Assert.IsNotNull(overlay);
+
+            overlay.OpenStandaloneCredits(null);
+            yield return null;
+            Assert.IsTrue(overlay.IsCreditsOpen);
+            GameObject credTitleObj = GameObject.Find("CredTitle");
+            Assert.IsNotNull(credTitleObj);
+            var credTitle = credTitleObj.GetComponent<UnityEngine.UI.Text>();
+            Assert.IsNotNull(credTitle);
+            Assert.AreEqual(serifBold, credTitle.font, "Main credits header must use Gowun Batang serif font");
+            Assert.IsNotNull(GameObject.Find("CreditsHeroTeam"));
+            Assert.IsNotNull(GameObject.Find("CreditsFooterNotice"));
+            overlay.ForceCloseImmediate(false);
+            yield return null;
+
+            var showEndingMethod = typeof(PauseAndOptionsUI).GetMethod(
+                "ShowEndingCredits",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(showEndingMethod);
+            showEndingMethod.Invoke(overlay, null);
+            yield return null;
+
+            GameObject endTitleObj = GameObject.Find("CreditTitle");
+            Assert.IsNotNull(endTitleObj);
+            var endTitle = endTitleObj.GetComponent<UnityEngine.UI.Text>();
+            Assert.IsNotNull(endTitle);
+            Assert.AreEqual(serifBold, endTitle.font, "Ending credits title must use Gowun Batang serif font");
+            Assert.AreEqual(TextAnchor.MiddleCenter, endTitle.alignment);
+            Assert.IsNotNull(GameObject.Find("CreditThanks"));
+            Assert.IsNotNull(GameObject.Find("CreditClosingStamp"));
+            GameObject endDetailsBtn = GameObject.Find("EndingCreditsDetails");
+            GameObject endRoll = GameObject.Find("EndingCreditsRoll");
+            Assert.IsNotNull(endDetailsBtn);
+            Assert.IsNotNull(endRoll);
+            Assert.IsFalse(endDetailsBtn.transform.IsChildOf(endRoll.transform),
+                "Details button must be pinned in bottom bar, not embedded inside the scrolling roll");
+
+            overlay.ForceCloseImmediate(false);
+            Time.timeScale = 1f;
+        }
     }
 }

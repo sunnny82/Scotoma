@@ -155,6 +155,22 @@ namespace Scotoma.Tests.EditMode
             Assert.AreEqual(ScotomaLocalization.KoreanEntryCount, ScotomaLocalization.SimplifiedChineseEntryCount, "KO vs ZH parity");
             Assert.IsFalse(string.IsNullOrEmpty(ScotomaLocalization.Get("monster.syringe_ready", string.Empty)));
             Assert.IsFalse(string.IsNullOrEmpty(ScotomaLocalization.Get("rescue.channel_closed", string.Empty)));
+            Assert.IsFalse(string.IsNullOrEmpty(ScotomaLocalization.Get("credits.title", string.Empty)));
+            Assert.IsFalse(string.IsNullOrEmpty(ScotomaLocalization.Get("ending_credits.thanks", string.Empty)));
+        }
+
+        [Test]
+        public void CreditsCatalog_StructuredSections_KeepAllLegalNoticesWithoutAsciiBars()
+        {
+            var sections = Scotoma.UI.ScotomaCreditsCatalog.Sections;
+            Assert.AreEqual(4, sections.Length, "Credits catalog must have 4 structured sections");
+            Assert.AreEqual(12, sections[0].Entries.Length, "CC BY 4.0 section must preserve all 12 3D assets");
+            string full = Scotoma.UI.ScotomaCreditsCatalog.BuildFullCreditsText();
+            Assert.IsFalse(full.Contains("========"), "Credits text must not contain ASCII banner lines");
+            StringAssert.Contains("김태양 · 노지섭", full);
+            StringAssert.Contains("SIL OPEN FONT LICENSE Version 1.1", full);
+            StringAssert.Contains("EC 135", full);
+            StringAssert.Contains("congusbongus", full);
         }
     }
 
