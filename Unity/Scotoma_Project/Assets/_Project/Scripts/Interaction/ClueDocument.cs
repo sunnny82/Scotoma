@@ -142,11 +142,12 @@ namespace Scotoma.Interaction
                 return;
             }
 
-            hasBeenRead = false;
+            bool alreadyRead = DocumentReaderUI.Instance != null && DocumentReaderUI.Instance.HasReadDocument(data.DocumentId);
+            hasBeenRead = alreadyRead;
             if (unreadGlintLight != null)
             {
-                unreadGlintLight.enabled = true;
-                unreadGlintLight.intensity = 0.45f;
+                unreadGlintLight.enabled = !alreadyRead;
+                unreadGlintLight.intensity = alreadyRead ? 0.0f : 0.45f;
             }
         }
     }

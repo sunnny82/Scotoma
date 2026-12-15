@@ -95,6 +95,8 @@ namespace Scotoma.UI
         private bool signalMode;
         private bool signalRunning;
         private int signalStage;
+        private int savedSignalStage;
+        private Vector3 savedSignalWorldPosition;
         private int signalDirection;
         private int signalQueued;
         private int signalRelayCount;
@@ -112,7 +114,9 @@ namespace Scotoma.UI
 
             signalWorldPosition = position;
             signalAccepted = accepted;
-            signalStage = 0;
+            bool sameTerminal = (savedSignalWorldPosition - position).sqrMagnitude < 0.25f;
+            signalStage = sameTerminal ? Mathf.Clamp(savedSignalStage, 0, StageStepSeconds.Length - 1) : 0;
+            savedSignalWorldPosition = position;
             signalTitle.text = Floor2WestRoomPuzzle.L("title", "A3 기록실 · A1 출입 회로");
             signalInstructions.text = Floor2WestRoomPuzzle.L("instructions", "벽을 피해 번호 순서대로 중계기를 지나 출구에 도달하세요.");
             signalControls.text = Floor2WestRoomPuzzle.L("controls", "WASD / 방향키 / 스틱   방향 전환      Esc / B   나가기");
@@ -136,8 +140,9 @@ namespace Scotoma.UI
         {
             if (!isOpen || Time.frameCount <= openedFrame ||
                 PauseAndOptionsUI.IsOpen || DocumentReaderUI.IsReading) return;
-            if (ScotomaInput.UiCancelPressedThisFrame() || ScotomaInput.SecondaryCancelPressedThisFrame())
+            if (ScotomaInput.UiCancelPressedThisFrame())
             {
+                savedSignalStage = signalStage;
                 CloseResearchSignal(true);
                 return;
             }
@@ -275,6 +280,20 @@ namespace Scotoma.UI
                 ++signalRelaysPassed;
                 RefreshSignalStatus();
             }
+            else
+            {
+                // 상위 번호 중계기를 앞선 번호보다 먼저 통과한 경우 즉시 경고 피드백
+                for (int i = signalRelaysPassed + 1; i < signalRelayCount; ++i)
+                {
+                    if (signalCell == signalRelays[i])
+                    {
+                        signalStatus.text = Floor2WestRoomPuzzle.L("order_hint", "번호 순서대로 중계기를 거쳐야 함");
+                        signalStatus.color = ScotomaUiTheme.ClinicalOchre;
+                        ScotomaAudioManager.Instance?.PlaySfx2D(ScotomaSfxId.TerminalDenied, 0.35f, 0.94f, 1.02f);
+                        break;
+                    }
+                }
+            }
 
             if (signalCell == signalDestination)
             {
@@ -302,6 +321,7 @@ namespace Scotoma.UI
                 return;
             }
 
+            savedSignalStage = 0;
             Action accepted = signalAccepted;
             CloseResearchSignal(true);
             accepted?.Invoke();

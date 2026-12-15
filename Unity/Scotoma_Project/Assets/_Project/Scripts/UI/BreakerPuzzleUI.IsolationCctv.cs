@@ -109,6 +109,11 @@ namespace Scotoma.UI
         {
             cctvFeed = feed;
             cctvFeedLabel.text = feed == 0 ? cctvBedButton.text : cctvEastButton.text;
+            if (cctvFirst != null && cctvFirst.TryGetComponent<ScotomaUiInteractiveRow>(out var bedRow))
+                bedRow.SetActiveState(feed == 0);
+            if (cctvEastButton != null && cctvEastButton.transform.parent != null &&
+                cctvEastButton.transform.parent.TryGetComponent<ScotomaUiInteractiveRow>(out var eastRow))
+                eastRow.SetActiveState(feed == 1);
             int mark = cctvMarks[feed];
             cctvTime = mark >= 0 ? Floor2IsolationEncounter.MarkerTime(feed, mark) : 0f;
             cctvPlaying = mark < 0;

@@ -65,6 +65,8 @@ namespace Scotoma.Player
         private Vector3 initialHatchPosition;
         private Quaternion initialHatchRotation;
         private Collider[] hatchColliders;
+        private Renderer[] hatchRenderers;
+        private readonly RaycastHit[] aimOcclusionHits = new RaycastHit[8];
         private Material cachedHatchMaterial;
         private Vector3 deployedLadderPosition;
         private Vector3 deployedLadderScale;
@@ -117,10 +119,10 @@ namespace Scotoma.Player
                 initialHatchPosition = hiddenReturnHatch.position;
                 initialHatchRotation = hiddenReturnHatch.rotation;
                 hatchColliders = hiddenReturnHatch.GetComponentsInChildren<Collider>(true);
-                Renderer hatchRend = hiddenReturnHatch.GetComponentInChildren<Renderer>(true);
-                if (hatchRend != null)
+                hatchRenderers = hiddenReturnHatch.GetComponentsInChildren<Renderer>(false);
+                if (hatchRenderers != null && hatchRenderers.Length > 0 && hatchRenderers[0] != null)
                 {
-                    cachedHatchMaterial = hatchRend.sharedMaterial;
+                    cachedHatchMaterial = hatchRenderers[0].sharedMaterial;
                 }
             }
 
@@ -137,6 +139,7 @@ namespace Scotoma.Player
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
+            if (InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame) return;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (ScotomaInput.DebugResetPressedThisFrame())
             {
@@ -170,8 +173,9 @@ namespace Scotoma.Player
 
             if (!value && crouched)
             {
-                Vector3 p = transform.position + Vector3.up * 0.05f;
-                int count = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.33f, p + Vector3.up * 1.47f, 0.31f, clearance, ~0, QueryTriggerInteraction.Ignore);
+                float radius = Mathf.Max(0.18f, controller.radius - 0.02f);
+                Vector3 p = transform.position;
+                int count = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.85f, p + Vector3.up * (standingHeight - radius), radius, clearance, ~0, QueryTriggerInteraction.Ignore);
                 if (count == clearance.Length) return false;
                 for (int i = 0; i < count; i++)
                 {
@@ -218,7 +222,7 @@ namespace Scotoma.Player
             float upperDist = (transform.position - cabinLadderTop.position).sqrMagnitude;
             bool fromBottom = lowerDist <= upperDist;
             if (!TryGetLadderAimPoint(transform.position, eye != null ? eye.position.y : transform.position.y, fromBottom, out Vector3 target)) return false;
-            if (eye != null && Vector3.Dot(eye.forward, (target - eye.position).normalized) < 0.60f) return false;
+            if (eye != null && !IsAimingWithinConeAndClear(eye.position, eye.forward, target, 2.0f, fromBottom ? 0.36f : 0.38f, 0.90f, null)) return false;
 
             StartTrackedTraversal(MountLadderRoutine(fromBottom));
             return true;
@@ -240,14 +244,45 @@ namespace Scotoma.Player
             Vector2 flatDelta = new Vector2(transform.position.x - hatchCenter.x, transform.position.z - hatchCenter.z);
             if (flatDelta.sqrMagnitude > 1.75f * 1.75f) return false;
 
-            if (eye != null)
+            if (eye != null && !IsAimingWithinConeAndClear(eye.position, eye.forward, hatchCenter, 2.0f, 0.44f, 0.88f, hiddenReturnHatch))
             {
-                Vector3 toHatch = (hatchCenter - eye.position).normalized;
-                if (Vector3.Dot(eye.forward, toHatch) < 0.65f) return false;
+                return false;
             }
 
             PlayerViewmodelController.ActiveInstance?.PlayVentBreakAnimation();
             StartTrackedTraversal(BreakVentHatchRoutine());
+            return true;
+        }
+
+        private bool IsAimingWithinConeAndClear(Vector3 camPos, Vector3 camFwd, Vector3 targetPos, float maxDist, float hitRadius, float minDot, Transform ignoreRoot)
+        {
+            Vector3 toTarget = targetPos - camPos;
+            float distSqr = toTarget.sqrMagnitude;
+            if (distSqr > maxDist * maxDist || distSqr < 0.0025f) return false;
+
+            float alongRay = Vector3.Dot(camFwd, toTarget);
+            if (alongRay <= 0.05f || alongRay > maxDist) return false;
+
+            float dist = Mathf.Sqrt(distSqr);
+            if (alongRay < dist * minDot) return false;
+
+            float perpDistSqr = distSqr - alongRay * alongRay;
+            if (perpDistSqr > hitRadius * hitRadius) return false;
+
+            if (dist > 0.30f)
+            {
+                Vector3 rayDir = toTarget / dist;
+                int hits = Physics.RaycastNonAlloc(camPos + rayDir * 0.12f, rayDir, aimOcclusionHits, dist - 0.24f, ~0, QueryTriggerInteraction.Ignore);
+                Transform selfRoot = transform.root;
+                for (int i = 0; i < hits; i++)
+                {
+                    Transform ht = aimOcclusionHits[i].transform;
+                    if (ht == null) continue;
+                    if (ht == selfRoot || ht.IsChildOf(selfRoot)) continue;
+                    if (ignoreRoot != null && (ht == ignoreRoot || ht.IsChildOf(ignoreRoot))) continue;
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -281,15 +316,30 @@ namespace Scotoma.Player
                 return new Vector3(-7.6f, 5.04f, 6.95f);
             }
 
-            Renderer[] rends = hiddenReturnHatch.GetComponentsInChildren<Renderer>(false);
-            if (rends != null && rends.Length > 0)
+            if (hatchRenderers == null)
             {
-                Bounds combined = rends[0].bounds;
-                for (int i = 1; i < rends.Length; i++)
+                hatchRenderers = hiddenReturnHatch.GetComponentsInChildren<Renderer>(false);
+            }
+
+            if (hatchRenderers != null && hatchRenderers.Length > 0)
+            {
+                bool initializedBounds = false;
+                Bounds combined = default;
+                for (int i = 0; i < hatchRenderers.Length; i++)
                 {
-                    if (rends[i] != null) combined.Encapsulate(rends[i].bounds);
+                    Renderer r = hatchRenderers[i];
+                    if (r == null || !r.gameObject.activeInHierarchy) continue;
+                    if (!initializedBounds)
+                    {
+                        combined = r.bounds;
+                        initializedBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(r.bounds);
+                    }
                 }
-                return combined.center;
+                if (initializedBounds) return combined.center;
             }
 
             if (hiddenReturnHatch.childCount > 0)
@@ -377,24 +427,25 @@ namespace Scotoma.Player
             float dt = Time.deltaTime;
             float sens = player != null ? player.MouseSensitivity : 2.0f;
 
-            // 1. 사다리 위 자유 시점 둘러보기 (좌우 ±78°, 상하 -78°~+82°, 마우스 + 게임패드 통합)
+            // 1. 사다리 위 자유 시점 둘러보기 (좌우 ±78°, 상하 -78°~+82°, InvertY 반영)
             Vector2 lookDelta = ScotomaInput.ReadLookDelta(sens);
             float mouseX = lookDelta.x;
             float mouseY = lookDelta.y;
             ladderYawOffset = Mathf.Clamp(ladderYawOffset + mouseX, -maxLadderYawOffset, maxLadderYawOffset);
-            ladderPitch = Mathf.Clamp(ladderPitch - mouseY, -78.0f, 82.0f);
+            float pitchDelta = ScotomaUserSettings.InvertY ? mouseY : -mouseY;
+            ladderPitch = Mathf.Clamp(ladderPitch + pitchDelta, -78.0f, 82.0f);
 
             // 2. 중도 하차 입력 (E 또는 Space / 게임패드 대응)
             if (ScotomaInput.InteractPressedThisFrame())
             {
                 if (climbY <= ladderMinY + 1.15f)
                 {
-                    StartCoroutine(DismountBottomRoutine());
+                    StartTrackedTraversal(DismountBottomRoutine());
                     return;
                 }
                 if (climbY >= ladderMaxY - 0.75f)
                 {
-                    StartCoroutine(DismountTopToDuctRoutine());
+                    StartTrackedTraversal(DismountTopToDuctRoutine());
                     return;
                 }
                 DismountMidLadderDrop();
@@ -405,7 +456,11 @@ namespace Scotoma.Player
             {
                 if (climbY <= ladderMinY + 0.90f)
                 {
-                    StartCoroutine(DismountBottomRoutine());
+                    StartTrackedTraversal(DismountBottomRoutine());
+                }
+                else if (climbY >= ladderMaxY - 0.75f)
+                {
+                    StartTrackedTraversal(DismountTopToDuctRoutine());
                 }
                 else
                 {
@@ -458,32 +513,33 @@ namespace Scotoma.Player
             // 4. 사다리 최상단/최하단 도달 시 자연스러운 자동 승하차 전환
             if (climbY >= ladderMaxY - 0.04f && verticalInput > 0.05f)
             {
-                StartCoroutine(DismountTopToDuctRoutine());
+                StartTrackedTraversal(DismountTopToDuctRoutine());
                 return;
             }
 
             if (climbY <= ladderMinY + 0.04f && verticalInput < -0.05f)
             {
-                StartCoroutine(DismountBottomRoutine());
+                StartTrackedTraversal(DismountBottomRoutine());
                 return;
             }
 
-            // 5. 1인칭 사다리 타기 신체 모션 & 카메라 무브먼트 적용 (GC 할당 0)
+            // 5. 1인칭 사다리 타기 신체 모션 & 카메라 무브먼트 적용 (GC 할당 0, 멀미 완화 반영)
             transform.position = new Vector3(ladderAxisX, climbY, ladderAxisZ);
             transform.rotation = Quaternion.Euler(0.0f, ladderFacingYaw, 0.0f);
 
             if (eye != null)
             {
+                float motionScale = ScotomaUserSettings.ReduceMotionSickness ? 0.15f : 1.0f;
                 float swayWave = Mathf.Sin(climbPhase * Mathf.PI);
                 float heaveWave = Mathf.Sin(climbPhase * Mathf.PI * 2.0f);
                 float breathWave = Mathf.Sin(Time.time * 2.2f);
 
-                float offsetX = swayWave * 0.036f * climbMotionWeight;
-                float offsetY = (heaveWave * 0.022f - rungImpulse * 0.012f) * climbMotionWeight + breathWave * 0.005f;
-                float offsetZ = (0.024f * Mathf.Abs(swayWave) - 0.008f) * climbMotionWeight;
+                float offsetX = swayWave * 0.036f * climbMotionWeight * motionScale;
+                float offsetY = ((heaveWave * 0.022f - rungImpulse * 0.012f) * climbMotionWeight + breathWave * 0.005f) * motionScale;
+                float offsetZ = (0.024f * Mathf.Abs(swayWave) - 0.008f) * climbMotionWeight * motionScale;
 
-                float bobRoll = -swayWave * 2.4f * climbMotionWeight;
-                float bobPitch = (heaveWave * 1.35f + rungImpulse * 0.95f) * climbMotionWeight + breathWave * 0.25f;
+                float bobRoll = -swayWave * 2.4f * climbMotionWeight * motionScale;
+                float bobPitch = ((heaveWave * 1.35f + rungImpulse * 0.95f) * climbMotionWeight + breathWave * 0.25f) * motionScale;
 
                 float baseEyeY = ComputeLadderEyeHeight(climbY);
                 eye.localPosition = new Vector3(eyePosition.x + offsetX, baseEyeY + offsetY, eyePosition.z + offsetZ);
@@ -522,10 +578,11 @@ namespace Scotoma.Player
 
                 if (eye != null)
                 {
-                    float curEyeY = Mathf.Lerp(startEyeY, 0.66f, t) - arc * 0.04f;
+                    float motionScale = ScotomaUserSettings.ReduceMotionSickness ? 0.15f : 1.0f;
+                    float curEyeY = Mathf.Lerp(startEyeY, 0.66f, t) - arc * 0.04f * motionScale;
                     float curYawOff = Mathf.Lerp(startYawOffset, 0.0f, t);
-                    float heavePitch = arc * 6.5f;
-                    float heaveRoll = arc * -3.0f;
+                    float heavePitch = arc * 6.5f * motionScale;
+                    float heaveRoll = arc * -3.0f * motionScale;
                     eye.localPosition = new Vector3(eyePosition.x, curEyeY, eyePosition.z);
                     eye.localRotation = Quaternion.Euler(Mathf.Clamp(ladderPitch + heavePitch, -82.0f, 82.0f), curYawOff, heaveRoll);
                 }
@@ -586,13 +643,13 @@ namespace Scotoma.Player
 
             transform.position = targetPos;
             transform.rotation = targetBodyRot;
-            SetCrouched(false);
+            bool stoodUp = SetCrouched(false);
             controller.enabled = true;
             Physics.SyncTransforms();
 
             if (eye != null)
             {
-                eye.localPosition = eyePosition;
+                eye.localPosition = stoodUp ? eyePosition : new Vector3(eyePosition.x, 0.66f, eyePosition.z);
                 eye.localRotation = Quaternion.Euler(ladderPitch, 0.0f, 0.0f);
             }
 
@@ -610,17 +667,18 @@ namespace Scotoma.Player
             float finalYaw = ladderFacingYaw + ladderYawOffset;
             transform.position = new Vector3(ladderAxisX, climbY, ladderAxisZ) - cabinLadderBottom.forward * 0.24f;
             transform.rotation = Quaternion.Euler(0.0f, finalYaw, 0.0f);
-            SetCrouched(false);
+            bool stoodUp = SetCrouched(false);
             controller.enabled = true;
             Physics.SyncTransforms();
 
             if (eye != null)
             {
-                eye.localPosition = eyePosition;
+                eye.localPosition = stoodUp ? eyePosition : new Vector3(eyePosition.x, 0.66f, eyePosition.z);
                 eye.localRotation = Quaternion.Euler(ladderPitch, 0.0f, 0.0f);
             }
 
             player.SetLookPitch(ladderPitch);
+            player.ResetVerticalVelocity();
             player.CanMove = Cursor.lockState == CursorLockMode.Locked;
         }
 
@@ -695,8 +753,9 @@ namespace Scotoma.Player
 
                 if (eye != null)
                 {
-                    eye.localPosition = new Vector3(eyePosition.x, baseEyeY + eyeYOffset, eyePosition.z);
-                    eye.localRotation = Quaternion.Euler(Mathf.Clamp(basePitch + pitchOffset, -82.0f, 82.0f), 0.0f, rollOffset);
+                    float motionScale = ScotomaUserSettings.ReduceMotionSickness ? 0.15f : 1.0f;
+                    eye.localPosition = new Vector3(eyePosition.x, baseEyeY + eyeYOffset * motionScale, eyePosition.z);
+                    eye.localRotation = Quaternion.Euler(Mathf.Clamp(basePitch + pitchOffset * motionScale, -82.0f, 82.0f), 0.0f, rollOffset * motionScale);
                 }
 
                 yield return null;
@@ -752,8 +811,9 @@ namespace Scotoma.Player
 
                 if (eye != null)
                 {
-                    eye.localPosition = new Vector3(eyePosition.x, baseEyeY + eyeYOffset, eyePosition.z);
-                    eye.localRotation = Quaternion.Euler(Mathf.Clamp(basePitch + pitchOffset, -82.0f, 82.0f), 0.0f, rollOffset);
+                    float motionScale = ScotomaUserSettings.ReduceMotionSickness ? 0.15f : 1.0f;
+                    eye.localPosition = new Vector3(eyePosition.x, baseEyeY + eyeYOffset * motionScale, eyePosition.z);
+                    eye.localRotation = Quaternion.Euler(Mathf.Clamp(basePitch + pitchOffset * motionScale, -82.0f, 82.0f), 0.0f, rollOffset * motionScale);
                 }
 
                 yield return null;

@@ -26,6 +26,7 @@ namespace Scotoma.Tests.PlayMode
             ScotomaSaveSystem.SetCustomDirectoryForTesting(save);
             try
             {
+                FloorTransitionManager.Instance?.ResetFullRun();
                 yield return SceneManager.LoadSceneAsync("Floor2_ResearchLab", LoadSceneMode.Single);
                 for (int i = 0; i < 5; i++) yield return null;
                 var terminal = Object.FindAnyObjectByType<Floor2PatternTerminal>();
@@ -36,10 +37,11 @@ namespace Scotoma.Tests.PlayMode
                 var gates = Object.FindObjectsByType<Floor2ProgressionGate>();
                 var west = gates.Single(g => g.Wing == Floor2ResearchWing.WestResearch);
                 var east = gates.Single(g => g.Wing == Floor2ResearchWing.EastUtilities);
-                var north = gates.Single(g => g.Wing == Floor2ResearchWing.NorthObservation);
+                var observationGate = Object.FindAnyObjectByType<Floor2ObservationGate>();
+                Assert.IsNotNull(observationGate);
                 Assert.IsFalse(west.IsLocked);
                 Assert.IsTrue(east.IsLocked);
-                Assert.IsTrue(north.IsLocked);
+                Assert.IsFalse(observationGate.CanInteract());
                 Assert.IsTrue(terminal.CanInteract());
 
                 terminal.OnInteractComplete();
@@ -54,8 +56,9 @@ namespace Scotoma.Tests.PlayMode
                 Assert.AreEqual(arrows.text.Length, arrows.textInfo.characterCount);
                 for (int i = 0; i < arrows.textInfo.characterCount; i++)
                     Assert.AreEqual(arrows.text[i], arrows.textInfo.characterInfo[i].character, "The hint must render every arrow.");
-                Assert.IsNotNull(GameObject.Find("PatternReference_9"));
-                Assert.IsNotNull(GameObject.Find("PatternReference_11"));
+                Assert.IsNotNull(GameObject.Find("PatternHint_Enclosure"));
+                Assert.IsTrue(GameObject.Find("KeypadClear").GetComponentInChildren<TMP_Text>(true).text.Contains("*"));
+                Assert.IsTrue(GameObject.Find("KeypadBack").GetComponentInChildren<TMP_Text>(true).text.Contains("#"));
 
                 foreach (char digit in Floor2PatternPassword.Seed) Click("KeypadDigit_" + digit);
                 Click("KeypadSubmit");
@@ -65,7 +68,7 @@ namespace Scotoma.Tests.PlayMode
                 Click("KeypadSubmit");
                 Assert.IsFalse(puzzle.IsResearchKeypadOpen);
                 Assert.IsFalse(east.IsLocked);
-                Assert.IsTrue(north.IsLocked);
+                Assert.IsFalse(observationGate.CanInteract());
                 Assert.IsFalse(west.IsLocked);
                 Assert.IsTrue(player.CanMove);
                 Assert.IsTrue(FloorTransitionManager.Instance.Progress.HasUnlockedFloor2EastUtilitiesGate);

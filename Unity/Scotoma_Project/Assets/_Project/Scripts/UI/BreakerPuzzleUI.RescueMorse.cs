@@ -16,6 +16,7 @@ namespace Scotoma.UI
 
         private bool morseMode;
         private bool morseWaitForRelease;
+        private bool morsePointerHeld;
         private float morsePressedAt;
         private float morseSuccessUntil;
         private int morseIndex;
@@ -41,6 +42,7 @@ namespace Scotoma.UI
             morseIndex = 0;
             morsePressedAt = -1f;
             morseSuccessUntil = 0f;
+            morsePointerHeld = false;
             morseWaitForRelease = ScotomaInput.IsRescueRadioKeyHeld();
             morseHoldBar.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 0f);
             SetMorseReadyStatus();
@@ -49,8 +51,8 @@ namespace Scotoma.UI
             cachedPlayer = FindAnyObjectByType<PlayerController>();
             restorePlayerMoveOnClose = cachedPlayer != null && cachedPlayer.CanMove;
             if (cachedPlayer != null) cachedPlayer.CanMove = false;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             EventSystem.current?.SetSelectedGameObject(null);
             morseMode = true;
             isOpen = true;
@@ -71,7 +73,7 @@ namespace Scotoma.UI
             }
             if (morseSuccessUntil > 0f) return;
 
-            bool held = ScotomaInput.IsRescueRadioKeyHeld();
+            bool held = ScotomaInput.IsRescueRadioKeyHeld() || morsePointerHeld;
             if (!Application.isFocused || PauseAndOptionsUI.IsOpen || ScotomaInput.IsRebinding)
             {
                 morseWaitForRelease = true;
@@ -166,6 +168,7 @@ namespace Scotoma.UI
         {
             bool sent = morseSuccessUntil > 0f;
             morseMode = false;
+            morsePointerHeld = false;
             isOpen = false;
             lastClosedFrame = Time.frameCount;
             morseTone.Stop();
@@ -211,10 +214,26 @@ namespace Scotoma.UI
             morseHoldBar = KeypadMark(panel, "HoldDuration", new Vector2(-180, -20), new Vector2(0, 4), ScotomaUiTheme.ClinicalOchre);
             morseHoldBar.rectTransform.pivot = new Vector2(0, 0.5f);
             KeypadMark(panel, "DashThreshold", new Vector2(0, -20), new Vector2(1, 12), ScotomaUiTheme.PaleTungsten);
+            RectTransform keyBtnRt = KeypadRect(panel, "MorseKeyButton", new Vector2(0, -92), new Vector2(216, 36));
+            Image keyBtnImg = keyBtnRt.gameObject.AddComponent<Image>();
+            keyBtnImg.color = ScotomaUiTheme.DarkroomSurface;
+            EventTrigger keyTrigger = keyBtnRt.gameObject.AddComponent<EventTrigger>();
+            var downEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            downEntry.callback.AddListener(_ => { morsePointerHeld = true; });
+            var upEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            upEntry.callback.AddListener(_ => { morsePointerHeld = false; });
+            var exitEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exitEntry.callback.AddListener(_ => { morsePointerHeld = false; });
+            keyTrigger.triggers.Add(downEntry);
+            keyTrigger.triggers.Add(upEntry);
+            keyTrigger.triggers.Add(exitEntry);
+            KeypadText(keyBtnRt, "Label", ScotomaLocalization.Get("rescue.morse_key_button", "송신 키 길게/짧게 누르기"), 15, ScotomaUiTheme.BoneIvory,
+                Vector2.zero, new Vector2(204, 30));
+
             morseStatus = KeypadText(panel, "Status", "", 21, ScotomaUiTheme.BoneIvory,
-                new Vector2(0, -58), new Vector2(480, 32));
-            morseInstructions = KeypadText(panel, "Instructions", "", 16, ScotomaUiTheme.BoneIvory,
-                new Vector2(0, -125), new Vector2(500, 32));
+                new Vector2(0, -54), new Vector2(480, 32));
+            morseInstructions = KeypadText(panel, "Instructions", "", 15, ScotomaUiTheme.BoneIvory,
+                new Vector2(0, -138), new Vector2(500, 32));
 
             morseTone = backdrop.gameObject.AddComponent<AudioSource>();
             morseTone.playOnAwake = false;

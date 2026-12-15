@@ -46,7 +46,14 @@ namespace Scotoma.Interaction
                 !manager.Progress.HasHelicopterRescueRequest;
         }
 
-        public string GetInteractPrompt() => ScotomaLocalization.Get("rescue.radio_prompt", "비상 무전기");
+        public string GetInteractPrompt()
+        {
+            if (CanInteract())
+            {
+                return "[E] " + ScotomaLocalization.Get("rescue.radio_prompt", "비상 무전기");
+            }
+            return ScotomaLocalization.Get("rescue.radio_prompt", "비상 무전기");
+        }
 
         public void OnInteractComplete()
         {

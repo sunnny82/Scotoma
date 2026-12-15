@@ -29,7 +29,12 @@ namespace Scotoma.Interaction
         private Vector3 leftClosed;
         private Vector3 rightClosed;
         private DoorState state;
+        private Coroutine openThenJamCoroutine;
         private bool showedExitCardHint;
+        private string cachedScanPrompt;
+        private string cachedCardRequiredPrompt;
+        private string cachedJammedPrompt;
+        private string cachedReaderPendingPrompt;
 
         public float HoldDuration => 0f;
 
@@ -42,6 +47,8 @@ namespace Scotoma.Interaction
             statusIndicator.sharedMaterial = lockedMaterial;
             player = FindAnyObjectByType<PlayerController>();
             flow = FloorTransitionManager.Instance;
+            RefreshLocalizedPrompts();
+            ScotomaLocalization.OnLanguageChanged += HandleLanguageChanged;
             if (flow == null) return;
             flow.OnProgressChanged += SynchronizeProgress;
             SynchronizeProgress(flow.Progress);
@@ -49,11 +56,34 @@ namespace Scotoma.Interaction
 
         private void OnDestroy()
         {
+            ScotomaLocalization.OnLanguageChanged -= HandleLanguageChanged;
             if (flow != null) flow.OnProgressChanged -= SynchronizeProgress;
+        }
+
+        private void HandleLanguageChanged(ScotomaLanguage _)
+        {
+            RefreshLocalizedPrompts();
+        }
+
+        private void RefreshLocalizedPrompts()
+        {
+            cachedScanPrompt = L("scan", "[E] 관찰실 키카드 찍기");
+            cachedCardRequiredPrompt = L("card_required", "관찰실 키카드 필요");
+            cachedJammedPrompt = L("jammed", "문 구동부 고장");
+            cachedReaderPendingPrompt = Floor2EastInterlock.L("east_interlock.reader_pending", "북쪽 출입 권한 없음 · A4 발전실에서 승인 필요");
         }
 
         private void SynchronizeProgress(RunProgressState progress)
         {
+            bool shouldResetDoorToLocked = state != DoorState.Locked &&
+                !progress.HasFloor2To3FKeycard &&
+                !progress.HasReleasedFloor2IsolationSubject &&
+                (!progress.HasFloor2ObservationKeycard || !Floor2EastInterlock.IsAuthorized(progress));
+            if (shouldResetDoorToLocked)
+            {
+                ResetGateToLockedState();
+            }
+
             if (progress.HasFloor2ObservationKeycard)
             {
                 accessCard.gameObject.SetActive(false);
@@ -63,6 +93,20 @@ namespace Scotoma.Interaction
                 accessCard.ResetInteractable();
             }
             UpdateRackBarrier(progress.HasFloor2To3FKeycard);
+        }
+
+        private void ResetGateToLockedState()
+        {
+            if (openThenJamCoroutine != null)
+            {
+                StopCoroutine(openThenJamCoroutine);
+                openThenJamCoroutine = null;
+            }
+            state = DoorState.Locked;
+            showedExitCardHint = false;
+            if (blockingCollider != null) blockingCollider.enabled = true;
+            if (leftPanel != null && rightPanel != null) MovePanels(0f);
+            if (statusIndicator != null && lockedMaterial != null) statusIndicator.sharedMaterial = lockedMaterial;
         }
 
         private void UpdateRackBarrier(bool hasExitCard)
@@ -100,18 +144,17 @@ namespace Scotoma.Interaction
             if (!CanUseReader()) return string.Empty;
             return state switch
             {
-                DoorState.Locked when !Floor2EastInterlock.IsAuthorized(flow.Progress) =>
-                    Floor2EastInterlock.L("east_interlock.reader_pending", "북쪽 출입 권한 없음 · A4 발전실에서 승인 필요"),
-                DoorState.Locked when flow.Progress.HasFloor2ObservationKeycard => L("scan", "[E] 관찰실 키카드 찍기"),
-                DoorState.Locked => L("card_required", "관찰실 키카드 필요"),
-                DoorState.Jammed => L("jammed", "문 구동부 고장"),
+                DoorState.Locked when !Floor2EastInterlock.IsAuthorized(flow.Progress) => cachedReaderPendingPrompt,
+                DoorState.Locked when flow.Progress.HasFloor2ObservationKeycard => cachedScanPrompt,
+                DoorState.Locked => cachedCardRequiredPrompt,
+                DoorState.Jammed => cachedJammedPrompt,
                 _ => string.Empty
             };
         }
 
         public void OnInteractComplete()
         {
-            if (CanInteract()) StartCoroutine(OpenThenJam());
+            if (CanInteract()) openThenJamCoroutine = StartCoroutine(OpenThenJam());
         }
 
         public void OnLockedInteractAttempt()
@@ -120,7 +163,11 @@ namespace Scotoma.Interaction
                 ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, transform.position, 0.55f, 8f);
         }
 
-        public void ResetInteractable() { }
+        public void ResetInteractable()
+        {
+            ResetGateToLockedState();
+            UpdateRackBarrier(flow != null && flow.Progress.HasFloor2To3FKeycard);
+        }
 
         private IEnumerator OpenThenJam()
         {
@@ -144,6 +191,7 @@ namespace Scotoma.Interaction
             yield return Slide(PanelTravel, StuckGapPerPanel, 0.23f);
             audio?.PlaySfx3D(ScotomaSfxId.BumpMetal, doorway, 0.9f, 13f);
             state = DoorState.Jammed;
+            openThenJamCoroutine = null;
             UpdateRackBarrier(flow != null && flow.Progress.HasFloor2To3FKeycard);
             HUDController.Instance?.ShowMonologue(L("fault_line", "문이 걸렸어. 이쪽에서는 열리지 않아."), 3f);
         }

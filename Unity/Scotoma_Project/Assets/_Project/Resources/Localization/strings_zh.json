@@ -168,6 +168,15 @@
     {"key": "a7_isolation.access_sealed", "value": "A7封锁中 · 等待转移完成"},
     {"key": "a7_isolation.access_scan", "value": "[E] 刷观察室门禁卡"},
     {"key": "a7_isolation.access_card_required", "value": "需要观察室门禁卡"},
-    {"key": "a7_isolation.cctv_signal_lost", "value": "信号中断"}
+    {"key": "a7_isolation.cctv_signal_lost", "value": "信号中断"},
+    {"key": "monster.syringe_ready", "value": "[E] 注射坏死药剂"},
+    {"key": "monster.syringe_hint", "value": "从正面盲区靠近 [E] 注射坏死药剂"},
+    {"key": "player.injury_recovered", "value": "呼吸终于缓过来了……"},
+    {"key": "gameover.caught_audio", "value": "奔跑的脚步声惊动了变异体。\n靠近时请慢走或蹲下移动。"},
+    {"key": "gameover.caught_proximity", "value": "与变异体距离过近而被察觉。\n请保持安全距离。"},
+    {"key": "gameover.caught_vision", "value": "暴露在了变异体的侧向视野中。\n请善用掩体与正面盲区。"},
+    {"key": "rescue.channel_closed", "value": "线路已断……外部紧急频道尚未开启。"},
+    {"key": "rescue.morse_key_button", "value": "短按 / 长按发报键"},
+    {"key": "west_signal.order_hint", "value": "需按编号顺序经过中继器"}
   ]
 }

@@ -79,6 +79,7 @@ namespace Scotoma.Core
         private NextAreaElevator lobbyElevator;
         private BoxCollider stairLowerRamp;
         private BasementStairCollapseEffect stairCollapseEffect;
+        private float basementFloorTopY = -3.45f;
         private bool wasPastStairLanding;
         private Transform emergencyStairEntryHinge;
         private Quaternion emergencyStairEntryClosedRotation;
@@ -313,6 +314,22 @@ namespace Scotoma.Core
                     : "겨우 1층까지 내려왔어...";
                 HUDController.Instance?.ShowMonologue(returnLine, 3.8f);
             }
+            else if (saved.HasBasementStairCollapsed && saved.PowerState == FacilityPowerState.InitialBlackout && player != null)
+            {
+                // B1 진입 후 계단 붕괴 상태로 저장·재접속한 경우 1F 로비 갇힘(Softlock)을 막기 위해 B1 전기실 내부로 안전 스폰
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                player.transform.position = new Vector3(-16.2f, basementFloorTopY + 0.08f, 12.1f);
+                player.transform.rotation = Quaternion.Euler(0.0f, -90.0f, 0.0f);
+                player.SetLookPitch(0.0f);
+                player.ResetVerticalVelocity();
+                if (cc != null) cc.enabled = true;
+                Physics.SyncTransforms();
+                wasPastStairLanding = true;
+
+                hasShownEntryMonologue = true;
+                entryMonologueDelayTimer = -1.0f;
+            }
             else if (saved.CurrentFloor == FacilityFloor.Lobby1F && saved.PowerState == FacilityPowerState.InitialBlackout)
             {
                 ScheduleLobbyEntryMonologue();
@@ -375,6 +392,7 @@ namespace Scotoma.Core
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
+            if (InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame) return;
 
             if (ScotomaInput.DebugResetPressedThisFrame())
             {
@@ -560,6 +578,10 @@ namespace Scotoma.Core
                 Transform flight = stairs.Find("Steel_Stair_Lower_Flight");
                 stairLowerRamp = stairs.Find("Stair_Lower_Walk_Ramp")?.GetComponent<BoxCollider>();
                 Collider floor = stairs.Find("Stairwell_Basement_Floor")?.GetComponent<Collider>();
+                if (floor != null)
+                {
+                    basementFloorTopY = floor.bounds.max.y;
+                }
                 if (flight != null && stairLowerRamp != null && floor != null)
                 {
                     stairCollapseEffect = gameObject.AddComponent<BasementStairCollapseEffect>();
@@ -1586,7 +1608,14 @@ namespace Scotoma.Core
                     prompt = isAvailable ? "[E] 승강기 호출" : "[E] 승강기 호출 버튼 확인";
                     return true;
                 case LobbyLookTarget.ElevatorCabinDeparture:
-                    prompt = isAvailable ? "[E] 승강기 출발" : "[E] 승강기 제어 패널 확인";
+                    if (lobbyElevator != null && !lobbyElevator.IsOpeningOrOpen)
+                    {
+                        prompt = isAvailable ? "[E] 승강기 문 열기" : "[E] 승강기 제어 패널 확인";
+                    }
+                    else
+                    {
+                        prompt = isAvailable ? "[E] 승강기 출발" : "[E] 승강기 제어 패널 확인";
+                    }
                     return true;
                 case LobbyLookTarget.MainEntrance:
                     prompt = currentPowerState == FacilityPowerState.SecondBlackout_Emergency
@@ -1717,17 +1746,17 @@ namespace Scotoma.Core
                 }
             }
 
-            // 3. 우측 정상 엘리베이터 호출 버튼 또는 열린 객실 내부 출발 대기 상태 확인
+            // 3. 우측 정상 엘리베이터 호출 버튼 또는 객실 내부(개방/개방 중/닫힘 포함) 상태 확인
             if (lobbyElevator != null)
             {
-                if (lobbyElevator.IsOpen && lobbyElevator.IsPlayerInsideCabin)
+                if (lobbyElevator.IsPlayerInsideCabin)
                 {
                     isAvailableToUse = CanUseElevatorForNextFloor();
                     return LobbyLookTarget.ElevatorCabinDeparture;
                 }
 
                 if (lobbyElevator.CallButton != null &&
-                    IsAimingAtTarget(camPos, camFwd, lobbyElevator.CallButton.position, 1.9f, 0.22f, 0.94f))
+                    IsAimingAtTarget(camPos, camFwd, lobbyElevator.CallButton.position, 2.25f, 0.32f, 0.90f))
                 {
                     isAvailableToUse = CanUseElevatorForNextFloor();
                     return LobbyLookTarget.ElevatorCallButton;
@@ -1892,10 +1921,59 @@ namespace Scotoma.Core
         }
 
         /// <summary>
+        /// Pause 메뉴 '현재 층 체크포인트 재시작' 전용: 전체 런을 삭제하지 않고 현재 1F 진입 스냅샷 기준으로만 안전 복원합니다.
+        /// </summary>
+        public void RestartCurrentFloorFromSnapshot()
+        {
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm == null)
+            {
+                ResetPuzzleState();
+                return;
+            }
+
+            ftm.RollbackCurrentFloorItemsAndIncompleteFragments(false);
+            BreakerPuzzleUI.Instance?.ForceCloseAndReset();
+            basementTraversal?.ResetTraversal();
+
+            RunProgressState restored = ftm.Progress;
+            hasBasementStairCollapsed = false;
+            stairCollapseEffect?.ResetVisuals();
+            if (stairLowerRamp != null) stairLowerRamp.gameObject.SetActive(true);
+            if (runtimeStairCollapseBlocker != null) runtimeStairCollapseBlocker.enabled = false;
+            if (runtimeBasementDoorKey != null && !restored.HasBasementDoorKey)
+            {
+                runtimeBasementDoorKey.ResetInteractable(ResolveBasementKeySpawnPosition());
+            }
+            if (runtimeLobbyKeycard != null && !restored.HasLobby1FKeycard)
+            {
+                runtimeLobbyKeycard.ResetInteractable();
+            }
+
+            SyncFromFloorTransitionManager();
+
+            bool spawnedAtSpecialPoint = ftm.LastArrivalViaStairwell ||
+                                         restored.HasMainEntrancePass ||
+                                         (restored.HasBasementStairCollapsed && restored.PowerState == FacilityPowerState.InitialBlackout);
+            if (!spawnedAtSpecialPoint && player != null)
+            {
+                player.ResetPlayer(new Vector3(0.0f, 0.05f, -1.2f), Quaternion.identity);
+            }
+            else if (player != null)
+            {
+                player.ClearTransientMovementStates();
+            }
+
+            ClueDocumentBinder.Instance?.ResetAllBoundDocuments();
+        }
+
+        /// <summary>
         /// R키 호출 시 계단 붕괴, 발전기 전력 상태, 직원 게이트, 1층 키카드를 메모리 상에서 초기 상태로 복원합니다.
         /// </summary>
         public void ResetPuzzleState()
         {
+            FloorTransitionManager.Instance?.ResetFullRun();
+
             isBasementDoorUnlocked = false;
             hasBasementStairCollapsed = false;
             wasPastStairLanding = player != null && HasClearedBasementStairs(player.transform.position);
@@ -1987,7 +2065,6 @@ namespace Scotoma.Core
             }
 
             ApplyPowerStateToEnvironment(FacilityPowerState.InitialBlackout, true);
-            FloorTransitionManager.Instance?.ResetFullRun();
             ScotomaAudioManager.Instance?.ResetAudioState();
             HUDController.Instance?.ClearMonologue();
             ScheduleLobbyEntryMonologue();

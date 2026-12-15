@@ -80,7 +80,10 @@ namespace Scotoma.Core
         private bool captureFlashlightWasOn;
         private Light captureFaceLight;
 
+        private bool hasAppliedPendingDeathRollback;
+
         public bool IsCaptureFramingActive => captureFraming != null;
+        public bool IsDeathOrRespawnActive => isRespawning || captureFraming != null;
 
         private readonly List<Material> runtimeMaterials = new List<Material>(8);
         private readonly List<GameObject> runtimeObjects = new List<GameObject>(16);
@@ -116,32 +119,46 @@ namespace Scotoma.Core
             }
         }
 
-        private sealed class Floor3ColdStorageTerminal : MonoBehaviour, IInteractable
+        private sealed class Floor3ColdStorageTerminal : MonoBehaviour, IInteractable, ILockedInteractableFeedback
         {
             private Action onUnlocked;
             private bool isUnlocked;
+            private bool isEmergencyChannelReady = true;
 
             public float HoldDuration => 0.0f;
             public bool IsUnlocked => isUnlocked;
 
-            public void Configure(bool initiallyUnlocked, Action unlockCallback)
+            public void Configure(bool initiallyUnlocked, Action unlockCallback, bool emergencyChannelReady = true)
             {
                 isUnlocked = initiallyUnlocked;
                 onUnlocked = unlockCallback;
+                isEmergencyChannelReady = emergencyChannelReady;
             }
 
-            public bool CanInteract() => !isUnlocked;
+            public bool CanInteract() => !isUnlocked && isEmergencyChannelReady;
 
             public string GetInteractPrompt()
             {
-                return isUnlocked ? string.Empty : "[E] 약물 준비실 저온 보관함 비상 해제";
+                if (isUnlocked) return string.Empty;
+                return isEmergencyChannelReady
+                    ? "[E] 약물 준비실 저온 보관함 비상 해제"
+                    : "저온 보관함 제어 단말 (외부 비상 채널 미개방)";
             }
 
             public void OnInteractComplete()
             {
-                if (isUnlocked) return;
+                if (isUnlocked || !isEmergencyChannelReady) return;
                 isUnlocked = true;
                 onUnlocked?.Invoke();
+            }
+
+            public void OnLockedInteractAttempt()
+            {
+                if (isUnlocked || isEmergencyChannelReady) return;
+                ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.TerminalDenied, transform.position, 0.72f, 12.0f, 0.96f, 1.04f);
+                HUDController.Instance?.ShowMonologue(
+                    ScotomaLocalization.Get("rescue.channel_closed", "회선이 끊겨 있어... 아직 외부 비상 신호가 열리지 않았어."),
+                    3.8f);
             }
 
             public void ResetInteractable()
@@ -709,15 +726,19 @@ namespace Scotoma.Core
 
             // 변이 세포 괴사 약물 주사기 배치 (2차 정전 시: 동측 관찰·통제실 단말 비상 해제 -> 북서 약물 준비실 최심부 작업대 회수 2단계 동선)
             bool isSecondBlackout3F = progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
-            if (isSecondBlackout3F && progress.HasHelicopterRescueRequest && !progress.HasNecrosisSyringe)
+            if (isSecondBlackout3F && !progress.HasNecrosisSyringe)
             {
-                Vector3 deepPrepPos = ResolveSceneObjectPosition("Preparation_Bench_A_Clinical_Worktop", new Vector3(-10.55f, 0.85f, 26.85f));
-                BindOrSpawnNecrosisSyringe(null, new Vector3(deepPrepPos.x, Mathf.Max(0.85f, deepPrepPos.y + 0.04f), deepPrepPos.z));
-                if (runtimeSyringePickup != null)
+                if (progress.HasHelicopterRescueRequest)
                 {
-                    runtimeSyringePickup.SetColdStorageLocked(!progress.IsFloor3ColdStorageUnlocked);
+                    Vector3 deepPrepPos = ResolveSceneObjectPosition("Preparation_Bench_A_Clinical_Worktop", new Vector3(-10.55f, 0.85f, 26.85f));
+                    BindOrSpawnNecrosisSyringe(null, new Vector3(deepPrepPos.x, Mathf.Max(0.85f, deepPrepPos.y + 0.04f), deepPrepPos.z));
+                    if (runtimeSyringePickup != null)
+                    {
+                        runtimeSyringePickup.SetColdStorageLocked(!progress.IsFloor3ColdStorageUnlocked);
+                    }
                 }
-                SpawnFloor3ColdStorageTerminal(progress.IsFloor3ColdStorageUnlocked);
+                // 2F SOS 송신 전 3F에 먼저 방문해도 통제실 단말을 배치해 이유를 안내한다.
+                SpawnFloor3ColdStorageTerminal(progress.IsFloor3ColdStorageUnlocked, progress.HasHelicopterRescueRequest);
             }
 
             // 3층 괴물 스폰 (복도 끝 First_Encounter_Position_NotImplemented에서 정면 응시 대기 -> 첫 조우 연출 후 순찰 시작)
@@ -891,6 +912,7 @@ namespace Scotoma.Core
             if (DocumentReaderUI.IsReading || Time.frameCount == DocumentReaderUI.LastClosedFrame) return;
             if (PauseAndOptionsUI.IsOpen || Time.frameCount == PauseAndOptionsUI.LastClosedFrame) return;
             if (BreakerPuzzleUI.IsOpen || Time.frameCount == BreakerPuzzleUI.LastClosedFrame) return;
+            if (InventoryUI.IsOpen || Time.frameCount == InventoryUI.LastClosedFrame) return;
 
             if (ScotomaInput.DebugResetPressedThisFrame() && !isRespawning)
             {
@@ -965,9 +987,10 @@ namespace Scotoma.Core
         public void RestartCurrentFloorCheckpoint()
         {
             if (player == null || isRespawning) return;
-            FloorTransitionManager.Instance?.RollbackCurrentFloorItemsAndIncompleteFragments();
+            FloorTransitionManager.Instance?.RollbackCurrentFloorItemsAndIncompleteFragments(false);
             RestoreCurrentFloorPickupsAfterRollback();
             TeleportToFloorCheckpoint();
+            player.ClearTransientMovementStates();
             player.ClearInjuryState();
             player.SetMutationStageByFloor((int)activeFloor, false);
             ResetMonsterForFloorCheckpoint();
@@ -976,10 +999,10 @@ namespace Scotoma.Core
 
         private void ResetMonsterForFloorCheckpoint()
         {
-            if (runtimeMonster == null || runtimeMonster.IsDefeated) return;
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (runtimeMonster == null || (ftm != null && ftm.Progress.IsMonsterDefeated)) return;
 
             runtimeMonster.ResetMonster(monsterSpawnPosition, monsterSpawnRotation);
-            FloorTransitionManager ftm = FloorTransitionManager.Instance;
             bool isSecondBlackout = ftm != null && ftm.Progress.PowerState == FacilityPowerState.SecondBlackout_Emergency;
             if (activeFloor == FacilityFloor.ResearchLab2F && !isSecondBlackout)
                 runtimeMonster.BeginScriptedPursuit(Floor2IsolationEncounter.PursuitDuration,
@@ -1010,12 +1033,14 @@ namespace Scotoma.Core
 
             if (coldStorageTerminal != null)
             {
-                coldStorageTerminal.Configure(progress.IsFloor3ColdStorageUnlocked, HandleFloor3ColdStorageUnlocked);
+                coldStorageTerminal.Configure(progress.IsFloor3ColdStorageUnlocked, HandleFloor3ColdStorageUnlocked, progress.HasHelicopterRescueRequest);
                 if (coldStorageTerminalLed != null)
                 {
-                    coldStorageTerminalLed.color = progress.IsFloor3ColdStorageUnlocked
-                        ? new Color(0.15f, 1.0f, 0.35f)
-                        : new Color(0.95f, 0.56f, 0.16f);
+                    coldStorageTerminalLed.color = !progress.HasHelicopterRescueRequest
+                        ? new Color(0.88f, 0.22f, 0.18f)
+                        : progress.IsFloor3ColdStorageUnlocked
+                            ? new Color(0.15f, 1.0f, 0.35f)
+                            : new Color(0.95f, 0.56f, 0.16f);
                 }
             }
 
@@ -1109,9 +1134,16 @@ namespace Scotoma.Core
             FloorLookTarget target = EvaluateLookTargetInternal(cam, out isAvailable);
             if (target == FloorLookTarget.ElevatorDoor)
             {
-                if (floorNextAreaElevator != null && floorNextAreaElevator.IsOpen && floorNextAreaElevator.IsPlayerInsideCabin)
+                if (floorNextAreaElevator != null && floorNextAreaElevator.IsPlayerInsideCabin)
                 {
-                    prompt = isAvailable ? "[E] 승강기 출발" : "[E] 승강기 제어 패널 확인";
+                    if (!floorNextAreaElevator.IsOpeningOrOpen)
+                    {
+                        prompt = isAvailable ? "[E] 승강기 문 열기" : "[E] 승강기 제어 패널 확인";
+                    }
+                    else
+                    {
+                        prompt = isAvailable ? "[E] 승강기 출발" : "[E] 승강기 제어 패널 확인";
+                    }
                     return true;
                 }
 
@@ -1138,9 +1170,9 @@ namespace Scotoma.Core
             Vector3 camFwd = cam.transform.forward;
 
             if (floorNextAreaElevator != null &&
-                ((floorNextAreaElevator.IsOpen && floorNextAreaElevator.IsPlayerInsideCabin) ||
+                (floorNextAreaElevator.IsPlayerInsideCabin ||
                  (floorNextAreaElevator.CallButton != null &&
-                  IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 1.9f, 0.22f, 0.94f))))
+                  IsAimingAtTarget(camPos, camFwd, elevatorPortalPosition, 2.25f, 0.32f, 0.90f))))
             {
                 isAvailableToUse = CanUseCurrentFloorElevator();
                 return FloorLookTarget.ElevatorDoor;
@@ -1251,7 +1283,10 @@ namespace Scotoma.Core
 
             if (activeFloor == FacilityFloor.ResearchLab2F)
             {
-                return ftm.CanTravelByElevator(FacilityFloor.ExperimentLab3F);
+                // 3F 키카드 습득 직후 저장·재접속으로 관찰실·A9 CCTV·추격전을 우회하는 시퀀스 브레이크 차단
+                bool requiresIsolationRelease = FindAnyObjectByType<Floor2IsolationEncounter>() != null;
+                return ftm.CanTravelByElevator(FacilityFloor.ExperimentLab3F) &&
+                       (!requiresIsolationRelease || ftm.Progress.HasReleasedFloor2IsolationSubject);
             }
 
             if (activeFloor == FacilityFloor.ExperimentLab3F)
@@ -1346,7 +1381,7 @@ namespace Scotoma.Core
             }
         }
 
-        private void SpawnFloor3ColdStorageTerminal(bool alreadyUnlocked)
+        private void SpawnFloor3ColdStorageTerminal(bool alreadyUnlocked, bool emergencyChannelReady = true)
         {
             Vector3 compPos = ResolveSceneObjectPosition("Control_Computer", new Vector3(10.40f, 0.84f, 15.88f));
             GameObject termObj = new GameObject("Runtime_3F_ColdStorage_Terminal");
@@ -1359,12 +1394,17 @@ namespace Scotoma.Core
             col.size = new Vector3(0.62f, 0.46f, 0.54f);
 
             coldStorageTerminal = termObj.AddComponent<Floor3ColdStorageTerminal>();
-            coldStorageTerminal.Configure(alreadyUnlocked, HandleFloor3ColdStorageUnlocked);
+            coldStorageTerminal.Configure(alreadyUnlocked, HandleFloor3ColdStorageUnlocked, emergencyChannelReady);
 
+            Color ledColor = !emergencyChannelReady
+                ? new Color(0.88f, 0.22f, 0.18f)
+                : alreadyUnlocked
+                    ? new Color(0.15f, 1.0f, 0.35f)
+                    : new Color(0.95f, 0.56f, 0.16f);
             coldStorageTerminalLed = CreateDiegeticLed(
                 "Runtime_3F_ColdStorage_LED",
                 termObj.transform.position + new Vector3(0.0f, 0.18f, -0.22f),
-                alreadyUnlocked ? new Color(0.15f, 1.0f, 0.35f) : new Color(0.95f, 0.56f, 0.16f));
+                ledColor);
         }
 
         private void HandleFloor3ColdStorageUnlocked()
@@ -1558,6 +1598,10 @@ namespace Scotoma.Core
                     ? "변이체와 너무 가까이 부딪혀 발각되었습니다.\n거리를 두고 움직이세요."
                     : "변이체의 시야에 노출되었습니다.\n엄폐물과 사각지대를 활용해 피하세요.";
 
+            // 사망 확정 시점에 즉시 현재 층 롤백 및 사망 횟수 기록을 적용해 GameOver → 타이틀 복귀 시 롤백/노데스 우회를 차단한다.
+            FloorTransitionManager.Instance?.RollbackCurrentFloorItemsAndIncompleteFragments(true);
+            hasAppliedPendingDeathRollback = true;
+
             PauseAndOptionsUI overlay = PauseAndOptionsUI.EnsureInstance();
             if (overlay != null)
             {
@@ -1587,13 +1631,18 @@ namespace Scotoma.Core
             isRespawning = true;
 
             FloorTransitionManager ftm = FloorTransitionManager.Instance;
-            ftm?.RollbackCurrentFloorItemsAndIncompleteFragments();
+            if (!hasAppliedPendingDeathRollback)
+            {
+                ftm?.RollbackCurrentFloorItemsAndIncompleteFragments(true);
+            }
+            hasAppliedPendingDeathRollback = false;
             RestoreCurrentFloorPickupsAfterRollback();
 
             TeleportToFloorCheckpoint();
             if (player != null)
             {
                 player.CanMove = false;
+                player.ClearTransientMovementStates();
                 player.ClearInjuryState();
                 player.SetMutationStageByFloor((int)activeFloor, false);
             }

@@ -202,7 +202,7 @@ namespace Scotoma.UI
 
         private void HandleSettingsChanged()
         {
-            if (isOpen && hasConfiguredPreset && !keypadMode && !morseMode)
+            if (isOpen && hasConfiguredPreset && !keypadMode && !morseMode && !cctvMode && !signalMode)
             {
                 EvaluateAndRefresh(false);
             }

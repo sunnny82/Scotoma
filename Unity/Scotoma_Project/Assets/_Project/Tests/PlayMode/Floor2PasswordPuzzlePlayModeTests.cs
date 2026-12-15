@@ -22,6 +22,7 @@ namespace Scotoma.Tests.PlayMode
             ScotomaSaveSystem.SetCustomDirectoryForTesting(saves);
             try
             {
+                FloorTransitionManager.Instance?.ResetFullRun();
                 yield return SceneManager.LoadSceneAsync("Floor2_ResearchLab", LoadSceneMode.Single);
                 for (int i = 0; i < 5; i++) yield return null;
 
@@ -76,6 +77,7 @@ namespace Scotoma.Tests.PlayMode
             }
             finally
             {
+                FloorTransitionManager.Instance?.ResetFullRun();
                 BreakerPuzzleUI.Instance?.ForceCloseImmediate(true);
                 DocumentReaderUI.Instance?.ForceCloseImmediate();
                 PauseAndOptionsUI.Instance?.ForceCloseImmediate(false);

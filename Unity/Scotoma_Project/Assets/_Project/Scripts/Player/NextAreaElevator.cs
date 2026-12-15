@@ -28,14 +28,16 @@ namespace Scotoma.Player
         private Vector3 leftClosed, rightClosed;
         private float opening;
         private double? scheduledCloseAt;
-        private bool targetOpen, initialized;
+        private bool targetOpen, initialized, departureQueuedWhileOpening;
         private Camera actorCamera;
         private Func<bool> accessValidator;
         private Action<bool> accessFeedbackCallback;
+        private readonly RaycastHit[] callButtonOcclusionHits = new RaycastHit[8];
 
         public event Action OnElevatorDeparted;
 
         public bool IsOpen => opening >= .999f;
+        public bool IsOpeningOrOpen => targetOpen && opening > .001f;
         public bool IsMoving => targetOpen ? !IsOpen : opening > .001f;
         public bool IsPlayerInsideCabin => IsInsideCabin();
         public bool HasDestination => !string.IsNullOrWhiteSpace(nextAreaId);
@@ -137,16 +139,32 @@ namespace Scotoma.Player
             if (!DocumentReaderUI.IsReading && Time.frameCount != DocumentReaderUI.LastClosedFrame &&
                 !PauseAndOptionsUI.IsOpen && Time.frameCount != PauseAndOptionsUI.LastClosedFrame &&
                 !BreakerPuzzleUI.IsOpen && Time.frameCount != BreakerPuzzleUI.LastClosedFrame &&
+                !InventoryUI.IsOpen && Time.frameCount != InventoryUI.LastClosedFrame &&
                 Cursor.lockState == CursorLockMode.Locked && actor != null && actor.CanMove && !actor.IsForcedLookActive)
             {
                 if (ScotomaInput.DebugResetPressedThisFrame())
                 {
+                    departureQueuedWhileOpening = false;
                     ResetDoors();
                 }
                 else if (ScotomaInput.InteractPressedThisFrame())
                 {
-                    if (!(IsOpen && IsInsideCabin() && TryRequestDeparture()))
+                    bool insideCabin = IsInsideCabin();
+                    if (insideCabin && targetOpen)
                     {
+                        if (opening >= 0.55f)
+                        {
+                            departureQueuedWhileOpening = false;
+                            TryRequestDeparture(true);
+                        }
+                        else
+                        {
+                            departureQueuedWhileOpening = true;
+                        }
+                    }
+                    else if (!(IsOpen && insideCabin && TryRequestDeparture()))
+                    {
+                        departureQueuedWhileOpening = false;
                         TryToggleDoors();
                     }
                 }
@@ -164,9 +182,24 @@ namespace Scotoma.Player
                 ? Mathf.Min(opening, 1f - Mathf.Clamp01((float)(Time.timeAsDouble - scheduledCloseAt.Value) / duration))
                 : Mathf.MoveTowards(opening, targetOpen ? 1 : 0, Time.deltaTime / duration);
             if (scheduledClose && next <= 0f) CancelScheduledClose();
-            if (Mathf.Approximately(next, opening)) return;
-            opening = next;
-            ApplyDoors();
+            if (!Mathf.Approximately(next, opening))
+            {
+                opening = next;
+                ApplyDoors();
+            }
+
+            if (departureQueuedWhileOpening)
+            {
+                if (!targetOpen || !IsInsideCabin())
+                {
+                    departureQueuedWhileOpening = false;
+                }
+                else if (opening >= 0.55f)
+                {
+                    departureQueuedWhileOpening = false;
+                    TryRequestDeparture(true);
+                }
+            }
         }
 
         private static bool OverUI() => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
@@ -185,15 +218,21 @@ namespace Scotoma.Player
             }
 
             if (targetOpen && InDoorway()) return false;
-            targetOpen = !targetOpen;
-            accessFeedbackCallback?.Invoke(true);
+            bool openingNow = !targetOpen;
+            targetOpen = openingNow;
+            if (!openingNow) departureQueuedWhileOpening = false;
+            if (openingNow)
+            {
+                accessFeedbackCallback?.Invoke(true);
+            }
             ScotomaAudioManager.Instance?.PlaySfx3D(ScotomaSfxId.DoorSlide, leftClosed, 0.80f, 18.0f, 0.95f, 1.05f);
             return true;
         }
 
-        public bool TryRequestDeparture()
+        public bool TryRequestDeparture(bool allowWhileOpening = false)
         {
-            if (OverUI() || !IsOpen || !IsInsideCabin()) return false;
+            bool doorReady = IsOpen || (allowWhileOpening && targetOpen && opening >= 0.55f);
+            if (OverUI() || !doorReady || !IsInsideCabin()) return false;
             if (accessValidator != null && !accessValidator.Invoke())
             {
                 accessFeedbackCallback?.Invoke(false);
@@ -201,6 +240,7 @@ namespace Scotoma.Player
             }
             if (!HasDestination && OnElevatorDeparted == null) return false;
 
+            departureQueuedWhileOpening = false;
             accessFeedbackCallback?.Invoke(true);
             if (HasDestination)
             {
@@ -220,9 +260,9 @@ namespace Scotoma.Player
             }
             if (actorCamera == null) return false;
 
-            const float maxDist = 1.9f;
-            const float hitRadius = 0.22f;
-            const float minDot = 0.94f;
+            const float maxDist = 2.25f;
+            const float hitRadius = 0.32f;
+            const float minDot = 0.90f;
 
             Vector3 camPos = actorCamera.transform.position;
             Vector3 camFwd = actorCamera.transform.forward;
@@ -237,14 +277,33 @@ namespace Scotoma.Player
             if (alongRay < dist * minDot) return false;
 
             float perpDistSqr = distSqr - alongRay * alongRay;
-            return perpDistSqr <= hitRadius * hitRadius;
+            if (perpDistSqr > hitRadius * hitRadius) return false;
+
+            // 벽 너머 호출 버튼 오작동 차단 (0-GC RaycastNonAlloc)
+            if (dist > 0.25f)
+            {
+                Vector3 rayDir = toTarget / dist;
+                int hitCount = Physics.RaycastNonAlloc(camPos + rayDir * 0.12f, rayDir, callButtonOcclusionHits, dist - 0.18f, ~0, QueryTriggerInteraction.Ignore);
+                Transform actorRoot = actor.transform.root;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    Transform ht = callButtonOcclusionHits[i].transform;
+                    if (ht == null) continue;
+                    if (ht == actorRoot || ht.IsChildOf(actorRoot)) continue;
+                    if (ht == callButton || ht.IsChildOf(callButton) || callButton.IsChildOf(ht)) continue;
+                    if (ht == transform || ht.IsChildOf(transform)) continue;
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private bool IsInsideCabin()
         {
             if (actor == null || cabinCenter == null) return false;
             Vector3 p = actor.transform.position - cabinCenter.position;
-            return Mathf.Abs(p.x) < .95f && Mathf.Abs(p.y) < .3f && Mathf.Abs(p.z) < 1.05f;
+            return Mathf.Abs(p.x) < .95f && p.y >= -.3f && p.y <= 1.2f && Mathf.Abs(p.z) < 1.05f;
         }
 
         private bool InDoorway()

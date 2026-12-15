@@ -1,4 +1,5 @@
 using Scotoma.Audio;
+using Scotoma.Core;
 using UnityEngine;
 
 namespace Scotoma.Interaction
@@ -16,8 +17,8 @@ namespace Scotoma.Interaction
             if (action == Floor2IsolationAction.AccessReader) return owner.SouthAccessPrompt();
             if (!CanInteract()) return string.Empty;
             return action == Floor2IsolationAction.ReadLog
-                ? Floor2IsolationEncounter.L("read", "[E] A7 이송 기록 읽기")
-                : Floor2IsolationEncounter.L("monitor", "[E] 감시 영상 확인");
+                ? ScotomaLocalization.Get("a7_isolation.read", "[E] A7 이송 기록 읽기")
+                : ScotomaLocalization.Get("a7_isolation.monitor", "[E] 감시 영상 확인");
         }
 
         public void OnLockedInteractAttempt()

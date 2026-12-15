@@ -174,6 +174,15 @@ namespace Scotoma.Gaze
             float clamped = Mathf.Max(1.0f, range);
             if (Mathf.Abs(maxSideVisionRange - clamped) < 0.01f) return;
             maxSideVisionRange = clamped;
+            lastEvaluatedFrame = -1;
+        }
+
+        public void SetDynamicProximityRadius(float radius)
+        {
+            float clamped = Mathf.Max(0.2f, radius);
+            if (Mathf.Abs(proximityDetectRadius - clamped) < 0.01f) return;
+            proximityDetectRadius = clamped;
+            lastEvaluatedFrame = -1;
         }
 
         /// <summary>

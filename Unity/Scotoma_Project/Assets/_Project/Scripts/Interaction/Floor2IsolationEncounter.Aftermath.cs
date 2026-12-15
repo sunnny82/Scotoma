@@ -82,11 +82,11 @@ namespace Scotoma.Interaction
         {
             if (!CanUseControls || !CanReachSouthReader || !southBlocker.enabled || accessRoutine != null)
                 return string.Empty;
-            if (!clearedEastThreshold) return L("access_sealed", "A7 격리 중 · 이송 완료 대기");
-            if (!HasExitKeycard) return Floor2ObservationGate.ExitCardHint;
+            if (!clearedEastThreshold) return ScotomaLocalization.Get("a7_isolation.access_sealed", "A7 격리 중 · 이송 완료 대기");
+            if (!HasExitKeycard) return ScotomaLocalization.Get("observation_gate.exit_card_required", "상층 보안 카드 미확인");
             return flow.Progress.HasFloor2ObservationKeycard
-                ? L("access_scan", "[E] 관찰실 키카드 찍기")
-                : L("access_card_required", "관찰실 키카드 필요");
+                ? ScotomaLocalization.Get("a7_isolation.access_scan", "[E] 관찰실 키카드 찍기")
+                : ScotomaLocalization.Get("a7_isolation.access_card_required", "관찰실 키카드 필요");
         }
 
         private void RefreshSouthAccess()

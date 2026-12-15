@@ -85,18 +85,27 @@ namespace Scotoma.UI
                 return;
             }
             int digit = ScotomaInput.ReadAccessKeypadDigitPressedThisFrame();
-            if (digit >= 0) EnterKeypadDigit(digit);
-            if (ScotomaInput.AccessKeypadBackspacePressedThisFrame()) EraseKeypadDigit();
+            if (digit >= 0)
+            {
+                EventSystem.current?.SetSelectedGameObject(null);
+                EnterKeypadDigit(digit);
+            }
+            if (ScotomaInput.AccessKeypadBackspacePressedThisFrame())
+            {
+                EventSystem.current?.SetSelectedGameObject(null);
+                EraseKeypadDigit();
+            }
             EventSystem eventSystem = EventSystem.current;
             if (ScotomaInput.AccessKeypadSubmitPressedThisFrame())
             {
-                // Prevent the UI module from also submitting the currently focused digit.
-                eventSystem?.SetSelectedGameObject(null);
-                SubmitResearchKeypad();
-            }
-            else if (eventSystem != null && eventSystem.currentSelectedGameObject == null)
-            {
-                eventSystem.SetSelectedGameObject(keypadFirstButton.gameObject);
+                GameObject selected = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
+                bool selectedNonSubmitButton = selected != null &&
+                    (keypadSubmitLabel == null || !selected.transform.IsChildOf(keypadSubmitLabel.transform.parent));
+                if (!selectedNonSubmitButton)
+                {
+                    eventSystem?.SetSelectedGameObject(null);
+                    SubmitResearchKeypad();
+                }
             }
         }
 
@@ -234,9 +243,15 @@ namespace Scotoma.UI
             }
             keypadClearLabel = KeypadButton(panel, "KeypadClear", "", new Vector2(-116, -100), keySize,
                 ClearKeypad, 19).GetComponentInChildren<TMP_Text>(true);
+            keypadClearLabel.enableAutoSizing = true;
+            keypadClearLabel.fontSizeMin = 13f;
+            keypadClearLabel.fontSizeMax = 19f;
             KeypadButton(panel, "KeypadDigit_0", "0", new Vector2(0, -100), keySize, () => EnterKeypadDigit(0), 30);
             keypadBackLabel = KeypadButton(panel, "KeypadBack", "", new Vector2(116, -100), keySize,
                 EraseKeypadDigit, 19).GetComponentInChildren<TMP_Text>(true);
+            keypadBackLabel.enableAutoSizing = true;
+            keypadBackLabel.fontSizeMin = 13f;
+            keypadBackLabel.fontSizeMax = 19f;
 
             for (int i = 0; i <= 4; i++)
                 KeypadMark(panel, "KeyRowRule_" + i, new Vector2(0, 82f - i * keySize.y),

@@ -168,6 +168,15 @@
     {"key": "a7_isolation.access_sealed", "value": "A7 sealed · Transfer pending"},
     {"key": "a7_isolation.access_scan", "value": "[E] Scan the observation keycard"},
     {"key": "a7_isolation.access_card_required", "value": "Observation keycard required"},
-    {"key": "a7_isolation.cctv_signal_lost", "value": "Signal lost"}
+    {"key": "a7_isolation.cctv_signal_lost", "value": "Signal lost"},
+    {"key": "monster.syringe_ready", "value": "[E] Inject Necrosis Syringe"},
+    {"key": "monster.syringe_hint", "value": "Approach front blind spot to [E] inject"},
+    {"key": "player.injury_recovered", "value": "My breathing is finally steadying..."},
+    {"key": "gameover.caught_audio", "value": "The specimen heard your sprinting footsteps.\nWalk or crouch when close."},
+    {"key": "gameover.caught_proximity", "value": "You brushed too close to the specimen.\nKeep your distance."},
+    {"key": "gameover.caught_vision", "value": "You stepped into the specimen's lateral vision.\nUse cover and its front blind spot."},
+    {"key": "rescue.channel_closed", "value": "The line is dead... no external emergency channel is open yet."},
+    {"key": "rescue.morse_key_button", "value": "Hold / Tap Transmit Key"},
+    {"key": "west_signal.order_hint", "value": "Pass relays in numerical order"}
   ]
 }

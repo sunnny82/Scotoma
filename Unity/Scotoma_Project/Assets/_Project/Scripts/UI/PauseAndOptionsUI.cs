@@ -100,6 +100,7 @@ namespace Scotoma.UI
         private Button optionsSaveButton;
         private Button optionsResetButton;
         private Button optionsBackButton;
+        private Button pauseRestartFloorButton;
 
         private bool standaloneFromTitle = false;
         private Action onStandaloneClosedCallback;
@@ -441,6 +442,11 @@ namespace Scotoma.UI
                 return;
             }
 
+            if (FloorScenarioController.Instance != null && FloorScenarioController.Instance.IsDeathOrRespawnActive)
+            {
+                return;
+            }
+
             if (RooftopEscapeController.IsEscapeSequenceRunning)
             {
                 return;
@@ -452,7 +458,9 @@ namespace Scotoma.UI
                 return;
             }
 
-            if (ScotomaInput.PausePressedThisFrame())
+            bool pausePressed = ScotomaInput.PausePressedThisFrame();
+            bool cancelPressed = isOpen && ScotomaInput.SecondaryCancelPressedThisFrame();
+            if (pausePressed || cancelPressed)
             {
                 if (mode == OverlayMode.ConfirmModal)
                 {
@@ -477,7 +485,7 @@ namespace Scotoma.UI
                     return;
                 }
 
-                if (IsGameplayScene())
+                if (pausePressed && IsGameplayScene())
                 {
                     OpenPauseMenu();
                 }
@@ -519,6 +527,11 @@ namespace Scotoma.UI
             isOpen = true;
             ApplyPlayerAndCursorForMenu(true);
             RefreshPauseStatusSummary();
+            if (pauseRestartFloorButton != null)
+            {
+                bool supportsFloorRestart = SceneManager.GetActiveScene().name != "Rooftop_Helipad";
+                pauseRestartFloorButton.gameObject.SetActive(supportsFloorRestart);
+            }
             SetOverlayMode(OverlayMode.PauseMain);
             if (playClickSound)
             {
@@ -1175,14 +1188,7 @@ namespace Scotoma.UI
 
             if (LobbyPowerAndPuzzleController.Instance != null)
             {
-                LobbyPowerAndPuzzleController.Instance.ResetPuzzleState();
-                PlayerController player = FindAnyObjectByType<PlayerController>();
-                BasementMapTraversal traversal = player != null ? player.GetComponent<BasementMapTraversal>() : null;
-                traversal?.ResetTraversal();
-                if (player != null)
-                {
-                    player.ResetPlayer(new Vector3(0.0f, 0.05f, -1.2f), Quaternion.identity);
-                }
+                LobbyPowerAndPuzzleController.Instance.RestartCurrentFloorFromSnapshot();
                 return;
             }
         }
@@ -1206,13 +1212,14 @@ namespace Scotoma.UI
 
         private void ExecuteReturnToTitle()
         {
+            bool wasGameOver = mode == OverlayMode.GameOver;
             PlayUiClick(0.92f);
             ScotomaUserSettings.Save();
             ForceCloseImmediate(false);
 
             if (FloorTransitionManager.Instance != null)
             {
-                FloorTransitionManager.Instance.ReturnToTitleMenu();
+                FloorTransitionManager.Instance.ReturnToTitleMenu(!wasGameOver);
             }
             else
             {
@@ -1225,6 +1232,11 @@ namespace Scotoma.UI
 
         private void ExecuteQuitGame()
         {
+            if (mode != OverlayMode.GameOver && mode != OverlayMode.VictoryEnding && mode != OverlayMode.EndingCredits &&
+                SceneManager.GetActiveScene().name != "Main")
+            {
+                FloorTransitionManager.Instance?.SaveCurrentCheckpoint();
+            }
             ScotomaUserSettings.Save();
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -1713,7 +1725,7 @@ namespace Scotoma.UI
             CreateDivider(root.transform, ScotomaUiTheme.HairlineRule);
             CreateSpacer(root.transform, 10.0f);
 
-            CreateEditorialButton(root.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestRestartCurrentFloor, out pauseRestartFloorLabel);
+            pauseRestartFloorButton = CreateEditorialButton(root.transform, "Btn_RestartFloor", "현재 층 체크포인트 재시작", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestRestartCurrentFloor, out pauseRestartFloorLabel);
             CreateEditorialButton(root.transform, "Btn_RestartLobby", "처음부터 다시 시작 (1층 로비)", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestRestartFromLobby, out pauseRestartLobbyLabel);
             CreateEditorialButton(root.transform, "Btn_ReturnTitle", "타이틀 메뉴로 돌아가기", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestReturnToTitle, out pauseReturnTitleLabel);
             CreateEditorialButton(root.transform, "Btn_Quit", "게임 종료", 40.0f, 16, TextAnchor.MiddleLeft, true, false, RequestQuitGame, out pauseQuitLabel);

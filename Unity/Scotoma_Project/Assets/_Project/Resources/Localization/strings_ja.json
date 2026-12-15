@@ -168,6 +168,15 @@
     {"key": "a7_isolation.access_sealed", "value": "A7隔離中 · 移送完了待ち"},
     {"key": "a7_isolation.access_scan", "value": "[E] 観察室のキーカードをかざす"},
     {"key": "a7_isolation.access_card_required", "value": "観察室のキーカードが必要"},
-    {"key": "a7_isolation.cctv_signal_lost", "value": "信号途絶"}
+    {"key": "a7_isolation.cctv_signal_lost", "value": "信号途絶"},
+    {"key": "monster.syringe_ready", "value": "[E] 壊死薬剤を注射"},
+    {"key": "monster.syringe_hint", "value": "正面の死角から [E] 壊死薬剤を注射"},
+    {"key": "player.injury_recovered", "value": "ようやく息が整ってきた…"},
+    {"key": "gameover.caught_audio", "value": "走る足音が変異体に気づかれました。\n近くでは歩くかしゃがんで移動してください。"},
+    {"key": "gameover.caught_proximity", "value": "変異体に近づきすぎて察知されました。\n距離を保って行動してください。"},
+    {"key": "gameover.caught_vision", "value": "変異体の側面視野に入りました。\n遮蔽物と正面の死角を活用してください。"},
+    {"key": "rescue.channel_closed", "value": "回線が途絶えている…まだ外部の緊急信号が開いていない。"},
+    {"key": "rescue.morse_key_button", "value": "送信キーを短押し / 長押し"},
+    {"key": "west_signal.order_hint", "value": "番号順に中継器を通過してください"}
   ]
 }

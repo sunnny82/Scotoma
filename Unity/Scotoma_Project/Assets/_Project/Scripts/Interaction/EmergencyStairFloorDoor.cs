@@ -15,6 +15,7 @@ namespace Scotoma.Interaction
         [SerializeField] private FacilityFloor targetFloor = FacilityFloor.Lobby1F;
         [SerializeField] private bool requiresRooftopKey = false;
         [SerializeField] private Light statusLed;
+        private bool subscribedToFlow = false;
 
         public FacilityFloor TargetFloor => targetFloor;
         public bool RequiresRooftopKey => requiresRooftopKey;
@@ -30,19 +31,30 @@ namespace Scotoma.Interaction
 
         private void OnEnable()
         {
+            TrySubscribeToFlow();
             RefreshLedVisual();
-            if (FloorTransitionManager.Instance != null)
-            {
-                FloorTransitionManager.Instance.OnProgressChanged += HandleProgressChanged;
-            }
+        }
+
+        private void Start()
+        {
+            TrySubscribeToFlow();
+            RefreshLedVisual();
         }
 
         private void OnDisable()
         {
-            if (FloorTransitionManager.Instance != null)
+            if (subscribedToFlow && FloorTransitionManager.Instance != null)
             {
                 FloorTransitionManager.Instance.OnProgressChanged -= HandleProgressChanged;
             }
+            subscribedToFlow = false;
+        }
+
+        private void TrySubscribeToFlow()
+        {
+            if (subscribedToFlow || FloorTransitionManager.Instance == null) return;
+            FloorTransitionManager.Instance.OnProgressChanged += HandleProgressChanged;
+            subscribedToFlow = true;
         }
 
         private void HandleProgressChanged(RunProgressState _)
@@ -65,11 +77,21 @@ namespace Scotoma.Interaction
                 return string.Empty;
             }
 
+            FloorTransitionManager ftm = FloorTransitionManager.Instance;
+            if (ftm != null && ftm.IsTransitioning)
+            {
+                return string.Empty;
+            }
+
+            if (ftm != null && !ftm.Progress.IsEmergencyStairwellUnlocked)
+            {
+                return "비상계단 방화문 (잠겨 있음)";
+            }
+
             if (requiresRooftopKey)
             {
-                FloorTransitionManager ftm = FloorTransitionManager.Instance;
                 bool hasKey = ftm != null && ftm.Progress.HasRooftopEscapeKey;
-                return hasKey ? "[E] 옥상 헬기장으로 나가기" : "[E] 옥상 방화문 (잠겨 있음)";
+                return hasKey ? "[E] 옥상 헬기장으로 나가기" : "옥상 방화문 (잠겨 있음)";
             }
 
             switch (targetFloor)
