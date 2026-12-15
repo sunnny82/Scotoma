@@ -246,6 +246,24 @@ FOOTSTEP AUDIO — ATTRIBUTION AND MODIFICATIONS
   converted to mono PCM WAV, faded and adjusted peak levels.
 
 --------------------------------------------------------------------------------
+MONSTER AUDIO — FREESOUND CC0 1.0 & AI-GENERATED BACKGROUND MUSIC
+--------------------------------------------------------------------------------
+Monster SFX (CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/):
+- Masked_Breathing_Raspy_Loop by Mediasaur (https://freesound.org/people/Mediasaur/sounds/788055/)
+- Footstep screeching on concrete and asphalt by olivierklein (https://freesound.org/people/olivierklein/sounds/712789/)
+- Monster roar by colorsCrimsonTears (https://freesound.org/people/colorsCrimsonTears/sounds/537883/)
+- Locked_Door_Handle_Rattle_multiple by jcdecha (https://freesound.org/people/jcdecha/sounds/235473/)
+- Shoe Sliding Across The Floor by Therealnoshoes (https://freesound.org/people/Therealnoshoes/sounds/650749/)
+- Beast Breath by NearTheAtmoshphere (https://freesound.org/people/NearTheAtmoshphere/sounds/676477/)
+- Fabric_Foley_1 by Mediasaur (https://freesound.org/people/Mediasaur/sounds/789038/)
+- body_hit by insanity54 (https://freesound.org/people/insanity54/sounds/276600/)
+- Jumpscare Scream by Breviceps (https://freesound.org/people/Breviceps/sounds/587354/)
+Modifications: Trimmed, converted to mono PCM WAV, applied fades and loudness calibration.
+
+Background Music (AI-Generated):
+- BGM_Take_01.wav, BGM_Take_02.wav, BGM_Take_03.wav (generated via gpt-sol, calibrated to 48kHz PCM WAV).
+
+--------------------------------------------------------------------------------
 MIT LICENSE — MICROSOFT ROCKETBOX
 --------------------------------------------------------------------------------
 Medical Male 01 by Microsoft Rocketbox. Lower-body mesh, textures and rig
